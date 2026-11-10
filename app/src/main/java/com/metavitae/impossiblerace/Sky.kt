@@ -35,13 +35,15 @@ class Sky(private val sizeX: Float) {
     /** Where they hang (board units, from the board's middle). */
     private val sunAt: FloatArray
     private val planetAt: FloatArray
-    private val sunR = 0.42f * big          // the disc's radius
-    private val planetR = 0.30f * big
+    private val sunR = 0.50f * big          // the disc's radius
+    private val planetR = 0.32f * big
 
     init {
         val cx = sizeX / 2f; val cz = 0.5f
-        sunAt = floatArrayOf(cx - 1.55f * big, 0.95f * big, cz - 2.2f * big)
-        planetAt = floatArrayOf(cx + 1.9f * big, 0.30f * big, cz - 1.3f * big)
+        // far beyond the board, low: the cameras look down at the track, so a Sun high up would never be seen.
+        // It rises over the far edge in the track view and sits near the horizon in chase and 1st person.
+        sunAt = floatArrayOf(cx - 1.38f * big, -0.35f * big, cz - 1.97f * big)
+        planetAt = floatArrayOf(cx - 2.3f * big, -0.20f * big, cz - 0.55f * big)
     }
 
     fun init(bitmap: Bitmap?) {

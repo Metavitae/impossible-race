@@ -140,6 +140,11 @@ class HomeActivity : Activity() {
 
         root.addView(cols, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         setContentView(root)
+        // three cards side by side: on a narrower screen, shrink the whole row to fit (never cut a card off)
+        root.post {
+            val avail = root.width - 24 * dp; val need = cols.width.toFloat()
+            if (need > avail && need > 0) { val k = avail / need; cols.scaleX = k; cols.scaleY = k }
+        }
         showSize(TrackChoice.sizeM(this), true)
     }
 

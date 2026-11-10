@@ -89,6 +89,12 @@ class Scene(val track: Track) {
     /** How brightly each floor glows: the floor your ship is on at full glow, the others dimmed, fading over ~0.3 s. */
     private val floorGlow = FloatArray(3) { 1f }; private var glowT = -1f
     private val DIM = 0.28f
+    /** 0..1: the bright-light look (outdoors): a dark see-through glass under each floor and dark halos behind the rails,
+     *  so the glow keeps its contrast against a sunny camera picture. Set by RaceView from the camera's brightness. */
+    @Volatile var sun = 0f
+    /** Chase view: the ghost fades when it sits between the camera and your ship. */
+    private var chaseFade = false
+    private var lastRace: Race? = null
 
     // ---------- feel: sparks and speed lines ----------
     private class Burst(val c: FloatArray, val p: FloatArray, var life: Float) // p: x, y, z, vx, vy, vz per spark
@@ -412,7 +418,8 @@ class Scene(val track: Track) {
         lines(outline, model, vp, c, 0.9f, 1.2f)
     }
 
-    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false, drift: Boolean = true) {
+    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false, drift: Boolean = true, chase: Boolean = false) {
+        chaseFade = chase
         frozenTrails = pip
         viewM = view; if (!frozenTrails) trianglesDrawn = 0
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
@@ -426,12 +433,18 @@ class Scene(val track: Track) {
             val c = Palette.floors[f]; val g = floorGlow[f]
             // your floor at full glow (whatever its height), the others dimmed to a faint outline
             val u = ((g - DIM) / (1f - DIM)).coerceIn(0f, 1f); val b = fa * (Palette.floorBright[f] * DIM * (1f - u) + 1.0f * u)
-            lines(floorFill[f], m, vp, floatArrayOf(c[0] * 0.10f, c[1] * 0.10f, c[2] * 0.14f), 0.30f * fa * (0.4f + 0.6f * g), 1f, false)
+            val sn = sun
+            lines(floorFill[f], m, vp, floatArrayOf(c[0] * 0.10f * (1f - 0.7f * sn), c[1] * 0.10f * (1f - 0.7f * sn), c[2] * 0.14f * (1f - 0.7f * sn)), (0.30f + 0.32f * sn) * fa * (0.4f + 0.6f * g), 1f, false)
+            if (sn > 0.02f) {
+                // dark halos behind the glowing lines: in sunlight a glow added to a bright picture disappears, a dark rim does not
+                lines(railGlow[f], m, vp, floatArrayOf(0f, 0f, 0f), 0.7f * sn * fa, 1.3f, false)
+                lines(floorEdgeGlow[f], m, vp, floatArrayOf(0f, 0f, 0f), 0.55f * sn * fa, 1.3f, false)
+            }
             lines(floorEdgeGlow[f], m, vp, c, 0.35f * b, 2.5f)
             lines(floorEdgeCore[f], m, vp, c, 0.9f * b, 1f)
             lines(surface[f], m, vp, c, 0.10f * b, 0.6f)
             lines(railGlow[f], m, vp, c, 0.55f * b, 2.2f)
-            lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), 1.0f * b, 1f)
+            lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), (1.0f + 0.6f * sun) * b, 1f)
             lines(dividers[f], m, vp, c, 0.45f * b, 1f)
             if (f == 0) lines(startLine, m, vp, floatArrayOf(1f, 1f, 1f), 0.9f * fa, 1f)
         }
@@ -453,6 +466,7 @@ class Scene(val track: Track) {
         for (p in portals) solid(p, m, vp, floatArrayOf(0.5f, 0.3f, 0.7f), floatArrayOf(0.9f * pulse, 0.5f * pulse, 1f * pulse))
         if (race == null) return
         drawThings(m, vp, race, t)
+        lastRace = race
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
         if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
         drawBursts(m, vp, t)
@@ -524,6 +538,26 @@ class Scene(val track: Track) {
         }
     }
 
+    private val inv = FloatArray(16); private val mvTmp = FloatArray(16)
+    /** Chase view only: 1 = full ghost, down to 0.12 when the ghost sits on the line between the camera and your ship. */
+    private fun ghostFade(m: FloatArray, g: FloatArray): Float {
+        val r = lastRace ?: return 1f
+        if (!chaseFade) return 1f
+        Matrix.multiplyMM(mvTmp, 0, viewM, 0, m, 0)
+        if (!Matrix.invertM(inv, 0, mvTmp, 0)) return 1f
+        val ex = inv[12]; val ey = inv[13]; val ez = inv[14]          // the camera, in board units
+        val p = track.pose(r.s, r.off); p[1] -= r.drop
+        val dx = p[0] - ex; val dy = p[1] - ey; val dz = p[2] - ez
+        val gx = g[0] - ex; val gy = g[1] - ey; val gz = g[2] - ez
+        val ll = dx * dx + dy * dy + dz * dz; if (ll < 1e-6f) return 1f
+        val k = (gx * dx + gy * dy + gz * dz) / ll                   // 0 = at the camera, 1 = at your ship
+        if (k < -0.1f || k > 1.05f) return 1f
+        val px = gx - k * dx; val py = gy - k * dy; val pz = gz - k * dz
+        val off = sqrt(px * px + py * py + pz * pz) / sqrt(ll)       // how far off the line, as a share of the distance
+        val near = (1f - off / 0.35f).coerceIn(0f, 1f)
+        return 1f - 0.88f * near
+    }
+
     private fun drawShip(m: FloatArray, vp: FloatArray, s: Float, off: Float, c: FloatArray, ghost: Boolean, spinning: Boolean, t: Float,
                          tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f) {
         val q = track.pose(s, off); q[1] -= drop
@@ -549,7 +583,7 @@ class Scene(val track: Track) {
         val body = place(m, q[0], q[1] + lift, q[2], yaw, pitch + tumble, shipScale); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)
         val bodyCopy = body.clone()
         if (ghost) {
-            val f = 0.55f + 0.15f * sin(t * 9f)
+            val f = (0.55f + 0.15f * sin(t * 9f)) * ghostFade(m, q)
             solid(solids["ship"], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
         } else {
             val danger = race != null && race.overSpeed > 0

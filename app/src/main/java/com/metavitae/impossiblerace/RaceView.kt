@@ -73,6 +73,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var instantAllowed = false
     /** True when the camera picture is nearly black (phone lying on its back, or covered). */
     @Volatile var cameraDark = false
+    /** How bright the camera picture is (0-255, middle of the picture), measured twice a second; -1 = not yet. */
+    @Volatile var cameraLuma = -1
+    /** 0 = normal glow, 1 = the bright-light look (outdoors, in the sun): darker glass under the floors, stronger rails. */
+    @Volatile var sunLook = false
+    private var sunK = 0f
+    private var lastDrawNs = 0L
     @Volatile var setCornerRequest = false
     private var searchT0 = 0f
     private var aimResult: com.google.ar.core.HitResult? = null
@@ -152,7 +158,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
         bgProg = Gl.program(
             "attribute vec2 p; attribute vec2 t; varying vec2 v; void main(){ v=t; gl_Position=vec4(p,0.0,1.0); }",
-            "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 v; uniform samplerExternalOES s; void main(){ gl_FragColor=vec4(texture2D(s,v).rgb*0.85,1.0); }")
+            "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 v; uniform samplerExternalOES s; uniform float k; void main(){ gl_FragColor=vec4(texture2D(s,v).rgb*k,1.0); }")
         scene.init()
     }
 
@@ -164,6 +170,13 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        // Heat: the camera gives 30 new pictures a second, so the camera view is drawn 30 times a second, not 60
+        // (about half the graphics work). Chase and 1st person (no camera picture) stay at the screen's full rate.
+        if (ar && !(pov && phase == Phase.PLACED && race != null)) {
+            val since = System.nanoTime() - lastDrawNs
+            if (since in 0 until 31_000_000L) try { Thread.sleep((31_000_000L - since) / 1_000_000L) } catch (e: InterruptedException) { }
+        }
+        lastDrawNs = System.nanoTime()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
         val t = elapsed
@@ -177,7 +190,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             stepRace(dt, ignoreTracking = true)
             povCamera(race!!, t, dt, chase = cam == Cam.CHASE)
             Matrix.setIdentityM(model, 0)
-            scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV, drift = true)
+            scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV, drift = true, chase = cam == Cam.CHASE)
             speedLines(race!!, t, w / h.toFloat())
             trianglesLastFrame = scene.trianglesDrawn
             audio(race!!, dt, firstPerson = cam == Cam.POV)
@@ -261,7 +274,9 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad, Coordinates2d.TEXTURE_NORMALIZED, uv)
             }
             if (frame.timestamp != 0L && drawCamera) drawBackground()
-            if (frames % 30L == 0L) checkDark(frame)
+            if (frames % 15L == 0L) checkDark(frame)
+            // the bright-light look eases in and out over about a second
+            sunK += ((if (sunLook) 1f else 0f) - sunK) * 0.05f; scene.sun = sunK
             val cam = frame.camera
             trackingLost = cam.trackingState != TrackingState.TRACKING
             if (trackingLost) return false
@@ -331,6 +346,9 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 var row = img.height / 4
                 while (row < img.height * 3 / 4) { var col = img.width / 4; while (col < img.width * 3 / 4) { sum += (buf.get(row * rs + col).toInt() and 0xFF); n++; col += 16 }; row += 16 }
                 cameraDark = n > 0 && sum / n < 18
+                if (n > 0) { val l = (sum / n).toInt(); cameraLuma = l
+                    // the camera picture's own brightness (no extra AR light estimate needed); a gap so it does not flicker
+                    if (l > 150) sunLook = true else if (l < 110) sunLook = false }
             }
         } catch (e: Throwable) { /* image not ready this frame */ }
     }
@@ -527,6 +545,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private fun drawBackground() {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glUseProgram(bgProg)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(bgProg, "k"), 0.85f - 0.25f * sunK)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
         GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex)
         val pa = GLES20.glGetAttribLocation(bgProg, "p"); val ta = GLES20.glGetAttribLocation(bgProg, "t")

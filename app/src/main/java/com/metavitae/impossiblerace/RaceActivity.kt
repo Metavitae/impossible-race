@@ -86,7 +86,7 @@ class RaceActivity : Activity() {
         val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
         if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
         else { track = TrackChoice.track(seed, sizeM); race = Race(track) }
-        ar = !wantSpace && !guided && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ar = !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 2); return
@@ -351,7 +351,7 @@ class RaceActivity : Activity() {
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
                 if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, 1000) }
-                else { sounds.play("go"); started = true; countingDown = false; view.running = true; measure.start(); onStarted() }
+                else { sounds.play("go"); started = true; countingDown = false; view.running = true; measure.start(); measure.startCam(view.cam); onStarted() }
             }
         }
         ui.postDelayed(go, 400)
@@ -407,6 +407,7 @@ class RaceActivity : Activity() {
             if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say("Hold on: finding the table again", 1500) }
             measure.sample(view.fps, view.trianglesLastFrame)
             tutorial?.let { updateLesson(it) }
+            if (tutorial == null) pulseTestFocus()
             if (!(started && view.running)) sounds.keepOnly(emptySet())
             ui.postDelayed(this, 100)
         }
@@ -560,6 +561,16 @@ class RaceActivity : Activity() {
     }
 
     // ---------- one test step ----------
+    /** The button the test step is about breathes, as in the guided lap, so the step says itself. */
+    private fun pulseTestFocus() {
+        val f = testStep?.focus ?: return
+        val on = started && view.running
+        val k = if (on) 1f + 0.16f * kotlin.math.sin(System.currentTimeMillis() / 160.0).toFloat() else 1f
+        val views = when (f) { "UPDOWN" -> listOf(upBtn, downBtn); "STEER" -> listOf(steerL, steerR); "FIRE" -> listOf(fireBtn); "VIEW" -> listOf(viewBtn); else -> emptyList() }
+        for (v in views) { v.scaleX = k; v.scaleY = k
+            if (v === steerL || v === steerR) v.setTextColor(if (on) Color.WHITE else Color.argb(0x70, 255, 255, 255)) }
+    }
+
     /** The whole step while setting up; one short line while racing (so it does not hide the track). */
     private fun testCardText(full: Boolean): String {
         val s = testStep ?: return ""
@@ -669,11 +680,14 @@ class Measure {
     private var inPov = false; private var switches = 0; private val seenCams = HashSet<RaceView.Cam>()
     private val fpsPov = ArrayList<Float>(); private val fpsTable = ArrayList<Float>()
     fun switched(c: RaceView.Cam) { inPov = c != RaceView.Cam.TABLE; switches++; seenCams.add(c) }
+    /** The view the step starts in counts as seen (T13 used to miss it). */
+    fun startCam(c: RaceView.Cam) { inPov = c != RaceView.Cam.TABLE; seenCams.add(c) }
+    private var reachedTop = false; private var backDown = false
 
     fun event(e: Race.Event, r: Race) {
         events.add(e.toString())
         when (e.type) {
-            "STEP" -> { maxStep = maxOf(maxStep, r.speedStep); minStep = minOf(minStep, r.speedStep); if (e.detail.startsWith("top")) top++; if (e.detail.startsWith("bottom")) bottom++ }
+            "STEP" -> { maxStep = maxOf(maxStep, r.speedStep); minStep = minOf(minStep, r.speedStep); if (r.speedStep == 3) reachedTop = true; if (reachedTop && r.speedStep == 1) backDown = true; if (e.detail.startsWith("top")) top++; if (e.detail.startsWith("bottom")) bottom++ }
             "USE" -> if (e.detail == "WARP") { chosenAtWarp = r.speedStep; peak = 0f }
             "WARP_END" -> afterWarp = 0f
             "FIRE" -> { if (e.detail == "ROCKET") rocketFired = true else { shots++; shotStart = r.s } }
@@ -710,7 +724,7 @@ class Measure {
             "T1" -> v(placedS in 0f..60f, String.format(Locale.US, "surface found after %.1f s, track set after %.1f s, %.1f m", tableFoundS, placedS, boardM))
             "T2" -> (if (tableFoundS >= 0) P else F) to (if (tableFoundS >= 0) String.format(Locale.US, "white table found after %.1f s, board set %s", tableFoundS, if (placedS >= 0) "yes" else "no") else "white table NOT found in 60 s")
             "T3" -> v(lostS < 2f && placedS >= 0, String.format(Locale.US, "tracking lost for %.1f s while walking; %s", lostS, fpsText()))
-            "T4" -> v(maxStep == 3 && minStep == 1 && top > 0 && bottom > 0, "highest step $maxStep (refused above 3: $top times), lowest $minStep (refused below 1: $bottom times), speed now ${Race.fmt(r.v)}")
+            "T4" -> v(reachedTop && backDown, "up to step 3: $reachedTop, back down to step 1: $backDown; highest $maxStep, lowest $minStep; extra taps refused above 3: $top, below 1: $bottom (information only); speed now ${Race.fmt(r.v)}")
             "T5" -> { val taps = steersAt.sum(); val answered = lanes + rails + slips + lostSteer
                 v(taps >= 6 && lanes >= 4 && answered >= taps - 1 && lostSteer <= 1,
                     "taps $taps: lane changes $lanes, rail bumps $rails, slipping $slips, dropped $lostSteer; taps at step 1: ${steersAt[1]}, step 2: ${steersAt[2]}, step 3: ${steersAt[3]}; spins $spins") }

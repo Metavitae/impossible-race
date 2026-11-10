@@ -13,23 +13,25 @@ import java.util.Locale
  * Starting over makes a NEW dated folder, so earlier results stay on the phone.
  */
 object TestPlan {
-    /** What the person does, in at most 3 short steps. `ar` = needs Google AR. `secs` = how long the step records. */
-    class Step(val id: String, val title: String, val todo: List<String>, val ar: Boolean, val secs: Int, val give: String? = null)
+    /** What the person does, in at most 3 short steps. `ar` = needs Google AR. `secs` = how long the step records.
+     *  `focus` = the button the step is about: it pulses during the step (UPDOWN, STEER, FIRE, VIEW).
+     *  Steps without `ar` never use the camera, on any phone (less heat, no track setting before each step). */
+    class Step(val id: String, val title: String, val todo: List<String>, val ar: Boolean, val secs: Int, val give: String? = null, val focus: String? = null)
 
     val steps = listOf(
         Step("T1", "Set the track", listOf("Point the phone at the floor or table.", "Aim the + at the middle.", "Tap SET TRACK HERE."), true, 60),
         Step("T2", "Plain white table", listOf("Find a plain white table or sheet.", "Point the phone at it and move slowly.", "Tap SET TRACK HERE."), true, 60),
         Step("T3", "Track stays put", listOf("Set the track.", "Walk slowly around it (or through it) once.", "Keep the track in view."), true, 30),
-        Step("T4", "Speed steps", listOf("Tap ▲ 4 times (the 4th does nothing).", "Then tap ▼ 4 times (the 4th does nothing).", "One tap each second."), false, 15),
-        Step("T5", "Steering", listOf("Steer left and right, 4 times each.", "Tap ▲ and do it again.", "Every tap moves or bumps the ship."), false, 25),
-        Step("T6", "Warp", listOf("You hold a Warp.", "Tap FIRE to use it.", "Keep driving."), false, 12, "WARP"),
-        Step("T7", "Shot and empty", listOf("You hold a slick shot.", "Tap FIRE twice.", "Watch the shot slide and stop."), false, 15, "SLICK"),
-        Step("T8", "Rocket", listOf("You hold a rocket.", "Tap FIRE.", "Watch it fly and fizzle out."), false, 10, "ROCKET"),
+        Step("T4", "Speed steps", listOf("Tap ▲ until step 3.", "Then tap ▼ until step 1.", "Slowly: one tap a second."), false, 15, focus = "UPDOWN"),
+        Step("T5", "Steering", listOf("Tap left side, then right side.", "Do it 4 times each.", "Tap ▲ and do it again."), false, 25, focus = "STEER"),
+        Step("T6", "Warp", listOf("Tap FIRE now (it pulses).", "That is your Warp.", "Keep driving."), false, 12, "WARP", "FIRE"),
+        Step("T7", "Shot and empty", listOf("Tap FIRE now. Twice.", "The 2nd tap is empty: fine.", "Watch the shot slide and stop."), false, 15, "SLICK", "FIRE"),
+        Step("T8", "Rocket", listOf("Tap FIRE now (it pulses).", "A rocket flies off.", "Watch it fizzle out."), false, 10, "ROCKET", "FIRE"),
         Step("T9", "One full lap", listOf("Drive one full lap.", "Ramps: be on the step the arrows show.", "Through the portal at the end."), false, 70),
         Step("T10", "Ghost race", listOf("Drive two more laps.", "Race the ghost of your best lap.", "Fire at it if you get a rocket."), false, 90),
-        Step("T11", "Frame rate", listOf("Put the phone down, track in view.", "The ship drives itself for 30 s.", "Do nothing."), false, 30),
+        Step("T11", "Frame rate", listOf("Put the phone down.", "The ship drives itself for 30 s.", "Do nothing."), false, 30),
         Step("T12", "Sound and colour", listOf("Turn the sound up.", "The ship drives itself.", "Listen and watch the edges flash."), false, 20),
-        Step("T13", "Three views", listOf("Tap the view button (top right) 3 times:", "CHASE, 1ST PERSON, then back.", "Steer a little in each view."), false, 25),
+        Step("T13", "Three views", listOf("Tap the view button (it pulses).", "Twice: see all 3 views.", "Steer a little in each."), false, 25, focus = "VIEW"),
         Step("T14", "Ramps", listOf("Take a ramp on the right step.", "Take the next one too slow (step 1).", "Watch the ship fall and come back."), false, 70),
         Step("T15", "Guided lap", listOf("Do what each line says.", "The race slows down for each lesson.", "Finish the lap through the portal."), false, 120),
     )

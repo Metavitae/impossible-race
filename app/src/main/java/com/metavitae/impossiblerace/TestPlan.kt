@@ -17,8 +17,8 @@ object TestPlan {
     class Step(val id: String, val title: String, val todo: List<String>, val ar: Boolean, val secs: Int, val give: String? = null)
 
     val steps = listOf(
-        Step("T1", "Set the board", listOf("Lay a cloth or newspaper on the table.", "Tap one corner of the board.", "Tap the opposite corner."), true, 60),
-        Step("T2", "Plain white table", listOf("Find a plain white table or sheet.", "Point the phone at it and move slowly.", "Try to set the board."), true, 60),
+        Step("T1", "Set the board", listOf("Lay a cloth or newspaper on the table.", "Aim the + at a corner, tap SET CORNER 1.", "Aim at the opposite corner, tap SET CORNER 2."), true, 60),
+        Step("T2", "Plain white table", listOf("Find a plain white table or sheet.", "Point the phone at it and move slowly.", "Try SET CORNER 1 and 2."), true, 60),
         Step("T3", "Track stays put", listOf("Set the board.", "Walk slowly around the table once.", "Keep the track in view."), true, 30),
         Step("T4", "Speed steps", listOf("Tap GAS 4 times.", "Then tap BRAKE 4 times.", "One tap each second."), false, 15),
         Step("T5", "Steering", listOf("Steer left and right a few times.", "Tap GAS, steer again.", "Tap GAS, steer again."), false, 25),

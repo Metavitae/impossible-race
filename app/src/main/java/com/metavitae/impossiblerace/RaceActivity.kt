@@ -51,6 +51,10 @@ class RaceActivity : Activity() {
     private lateinit var edge: View
     private var testCard: TextView? = null
     private lateinit var viewBtn: TextView
+    private var boardBtn: TextView? = null
+    // board setting (camera mode): the + to aim with, the SET CORNER button, a status line
+    private lateinit var setup: View; private lateinit var setBtn: TextView; private lateinit var setInfo: TextView; private lateinit var cross: TextView
+    private val raceOnly = ArrayList<View>()
     private var howTo: View? = null
 
     private var started = false
@@ -139,6 +143,10 @@ class RaceActivity : Activity() {
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         viewBtn = roundButton("1ST PERSON", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
         menu.addView(viewBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
+        if (ar) {
+            boardBtn = roundButton("BOARD", 44, 12f) { setBoardAgain() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
+            menu.addView(boardBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
+        }
         for ((label, act) in listOf<Pair<String, () -> Unit>>("?" to { showHowTo() }, "↺" to { newRace() }, "⌂" to { finish() })) {
             menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
         }
@@ -171,6 +179,23 @@ class RaceActivity : Activity() {
         fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = "empty" }
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16))
+
+        raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn))
+
+        // board setting layer: a + in the middle, a big SET CORNER button, what the camera sees
+        cross = text(44f, Color.WHITE, false).apply { text = "+"; gravity = Gravity.CENTER }
+        root.addView(cross, lp(-2, -2, Gravity.CENTER))
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = glass(18f, 0x99); setPadding((18 * dp).toInt(), (12 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt()) }
+        setInfo = text(14f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxWidth = (460 * dp).toInt() }
+        setBtn = text(17f, Color.WHITE, true).apply {
+            text = "SET CORNER 1"; gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.9f)); cornerRadius = 26 * dp }
+            setPadding((28 * dp).toInt(), (14 * dp).toInt(), (28 * dp).toInt(), (14 * dp).toInt())
+            setOnClickListener { view.setCornerRequest = true; sounds.play("beep", 0.6f, 1.2f) }
+        }
+        panel.addView(setInfo, LinearLayout.LayoutParams(-2, -2)); panel.addView(space(10)); panel.addView(setBtn, LinearLayout.LayoutParams(-2, -2))
+        root.addView(panel, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 16))
+        setup = panel
 
         // colour signal: the screen edge flashes
         edge = View(this).apply { alpha = 0f; isClickable = false }
@@ -205,6 +230,14 @@ class RaceActivity : Activity() {
         v.animate().scaleX(1f).scaleY(1f).setDuration(220).withEndAction { v.setTextColor(Color.argb(0x70, 255, 255, 255)) }.start()
         sounds.play("beep", 0.25f, if (side < 0) 0.8f else 1.0f)
         measure.steer(race.speedLevel())
+    }
+
+    /** Set the board again: the race stops, the setting layer comes back. */
+    private fun setBoardAgain() {
+        view.running = false; started = false; view.pov = false; viewBtn.text = "1ST PERSON"
+        view.resetBoard()
+        view.queueEvent { race = Race(track); view.race = race }
+        diary.line("BOARD AGAIN"); say("Set the board again", 1500)
     }
 
     /** Flip the whole screen between the table view and first person. */
@@ -271,15 +304,25 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing) return
             updateHud()
-            if (ar && view.phase != RaceView.Phase.PLACED) {
-                val m = view.lastMessage
-                if (m != null) { say(m, 3000); view.lastMessage = null }
-                else if (banner.alpha < 0.1f) say(when (view.phase) {
-                    RaceView.Phase.SEARCHING -> "Move the phone slowly over the table"
-                    RaceView.Phase.CORNER_A -> "Tap one corner of the board on the table"
-                    else -> "Now tap the opposite corner"
-                }, 2500)
-                measure.setup(view.phase)
+            val setting = ar && view.phase != RaceView.Phase.PLACED
+            setup.visibility = if (setting) View.VISIBLE else View.GONE
+            cross.visibility = setup.visibility
+            for (v in raceOnly) v.visibility = if (setting) View.GONE else View.VISIBLE
+            if (setting) {
+                view.lastMessage?.let { say(it, 3000); view.lastMessage = null }
+                val ph = view.phase
+                setBtn.text = if (ph == RaceView.Phase.CORNER_B) "SET CORNER 2" else "SET CORNER 1"
+                setBtn.alpha = if (ph == RaceView.Phase.SEARCHING || view.aim == null) 0.45f else 1f
+                cross.setTextColor(if (view.aimOnSurface) Color.rgb(120, 255, 160) else Color.WHITE)
+                setInfo.text = when {
+                    view.cameraDark -> "The camera sees black. Lift the phone and point it at the table."
+                    view.trackingLost -> "Move the phone slowly so the camera can see the table."
+                    ph == RaceView.Phase.SEARCHING -> "Looking for the table... move the phone slowly over it."
+                    ph == RaceView.Phase.CORNER_A -> (if (view.aimOnSurface) "Table found. " else if (view.instantAllowed) "Table not sure yet: you can still place it. " else "") +
+                        "Aim the + at one corner of the board, tap SET CORNER 1.\nOn the floor: walk to the corner and aim at your feet."
+                    else -> String.format(Locale.US, "Now aim at the opposite corner%s, tap SET CORNER 2.", if (view.previewSizeM > 0.01f) String.format(Locale.US, " (board %.0f cm a side)", view.previewSizeM * 100) else "")
+                }
+                measure.setup(ph)
             } else if (ar && view.phase == RaceView.Phase.PLACED && !started && !countingDown) {
                 measure.placed(view.boardSizeM)
                 say(String.format(Locale.US, "Board set: %.0f cm a side", view.boardSizeM * 100), 2500)
@@ -364,7 +407,7 @@ class RaceActivity : Activity() {
         card.addView(text(20f, bold = true).apply { text = "How to race" }, LinearLayout.LayoutParams(-2, -2))
         card.addView(space(12))
         val lines = listOf(
-            "1  " + (if (ar) "Tap two opposite corners on the table to set the board. Lay a cloth or newspaper down first: plain white tables confuse the camera." else "No camera on this phone: the track floats in space. Two fingers turn the view."),
+            "1  " + (if (ar) "Set the board: aim the + at one corner, tap SET CORNER 1, then the opposite corner and SET CORNER 2. Lay a cloth or newspaper down first: plain white tables confuse the camera." else "No camera on this phone: the track floats in space. Two fingers turn the view."),
             "2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out.",
             "3  ▲ and ▼ choose speed step 1, 2 or 3. Grab pickups and tap FIRE. Beat your own ghost lap.",
             "4  1ST PERSON (top right) flies the race from your ship's nose. TABLE VIEW brings the table back.")

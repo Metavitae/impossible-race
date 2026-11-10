@@ -279,6 +279,13 @@ class Scene(val track: Track) {
         solid(solids["crystal"], place(model, 0f, 0.03f + 0.005f * sin(t * 4f), 0f, t * 120f, 0f, 1.6f), vp, dim(c, 0.6f), c)
     }
 
+    /** The aiming ring where the + lands: lies flat on the surface (metres: the ring model is about 2.7 cm wide, drawn 3x). */
+    fun drawReticle(model: FloatArray, view: FloatArray, vp: FloatArray, t: Float, c: FloatArray) {
+        viewM = view; GLES20.glEnable(GLES20.GL_BLEND)
+        val pulse = 3f + 0.3f * sin(t * 5f)
+        solid(solids["ring"], place(model, 0f, 0.002f, 0f, t * 40f, 0f, pulse, 0.3f, pulse), vp, dim(c, 0.5f), c, 1f, true)
+    }
+
     /**
      * Draw the whole race. `rise` 0..1 grows the floors up from the table when the board is first set.
      */

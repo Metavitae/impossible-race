@@ -54,6 +54,18 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     var onEvents: ((List<Race.Event>) -> Unit)? = null
     var onFrame: (() -> Unit)? = null
     @Volatile var boardSizeM = 0f
+    /** Where the + in the middle of the screen lands (world x, y, z), or null. */
+    @Volatile var aim: FloatArray? = null
+    @Volatile var aimOnSurface = false
+    /** Board size while aiming at the second corner (metres a side). */
+    @Volatile var previewSizeM = 0f
+    /** After 8 s without a found surface, the board can still be placed where the + points. */
+    @Volatile var instantAllowed = false
+    /** True when the camera picture is nearly black (phone lying on its back, or covered). */
+    @Volatile var cameraDark = false
+    @Volatile var setCornerRequest = false
+    private var searchT0 = 0f
+    private var aimResult: com.google.ar.core.HitResult? = null
     @Volatile var frames = 0L
 
     private var session: Session? = null
@@ -90,6 +102,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                     cfg.planeFindingMode = Config.PlaneFindingMode.HORIZONTAL
                     cfg.updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
                     cfg.lightEstimationMode = Config.LightEstimationMode.DISABLED
+                    cfg.instantPlacementMode = Config.InstantPlacementMode.LOCAL_Y_UP
                     s.configure(cfg)
                 }
             }
@@ -106,7 +119,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     /** Start the board setting again (AR) or reset the view (space). */
     fun resetBoard() {
-        if (ar) { queueEvent { anchor?.detach(); anchor = null; phase = Phase.SEARCHING } }
+        if (ar) { phase = Phase.SEARCHING; aim = null; queueEvent { anchor?.detach(); anchor = null; phase = Phase.SEARCHING; searchT0 = elapsed; instantAllowed = false; previewSizeM = 0f } }
         else { yaw = 35f; pitch = 52f; zoom = 1f }
     }
 
@@ -161,9 +174,16 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 scene.draw(model, view, vp, race, t, ease(rise))
                 trianglesLastFrame = scene.trianglesDrawn
             }
-            Phase.CORNER_B -> anchor?.let { a ->
-                Matrix.setIdentityM(model, 0); val p = a.pose; Matrix.translateM(model, 0, p.tx(), p.ty(), p.tz())
-                scene.drawMarker(model, view, vp, t, Palette.player)
+            Phase.CORNER_A, Phase.CORNER_B -> {
+                GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+                anchor?.takeIf { phase == Phase.CORNER_B }?.let { a ->
+                    Matrix.setIdentityM(model, 0); val p = a.pose; Matrix.translateM(model, 0, p.tx(), p.ty(), p.tz())
+                    scene.drawMarker(model, view, vp, t, Palette.player)
+                }
+                aim?.let { p ->
+                    Matrix.setIdentityM(model, 0); Matrix.translateM(model, 0, p[0], p[1], p[2])
+                    scene.drawReticle(model, view, vp, t, if (aimOnSurface) floatArrayOf(0.3f, 1f, 0.5f) else floatArrayOf(0.8f, 0.8f, 0.8f))
+                }
             }
             else -> Unit
         }
@@ -221,9 +241,27 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             cam.getProjectionMatrix(proj, 0, 0.03f, 50f)
             Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
 
+            if (frames % 30L == 0L) checkDark(frame)
             if (phase == Phase.SEARCHING) {
+                if (searchT0 == 0f) searchT0 = elapsed
                 val found = s.getAllTrackables(Plane::class.java).any { it.trackingState == TrackingState.TRACKING && it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
                 if (found) phase = Phase.CORNER_A
+                else if (elapsed - searchT0 > 8f) { instantAllowed = true; phase = Phase.CORNER_A }
+            }
+            if (phase == Phase.CORNER_A || phase == Phase.CORNER_B) {
+                // the + in the middle of the screen: a found table first, otherwise (after 8 s) a guess 0.7 m ahead
+                val cx = w / 2f; val cy = h / 2f
+                var hr = frame.hitTest(cx, cy).firstOrNull { r -> val tr = r.trackable; tr is Plane && tr.isPoseInPolygon(r.hitPose) && tr.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
+                aimOnSurface = hr != null
+                if (hr == null && instantAllowed) hr = frame.hitTestInstantPlacement(cx, cy, 0.7f).firstOrNull()
+                aimResult = hr
+                aim = hr?.hitPose?.let { floatArrayOf(it.tx(), it.ty(), it.tz()) }
+                val a0 = anchor
+                if (phase == Phase.CORNER_B && a0 != null && aim != null) {
+                    val dx = aim!![0] - a0.pose.tx(); val dz = aim!![2] - a0.pose.tz()
+                    previewSizeM = sqrt(dx * dx + dz * dz) / 1.41421356f
+                }
+                if (setCornerRequest) { setCornerRequest = false; hr?.let { placeCorner(it) } ?: run { lastMessage = "The + is not on a surface yet. Aim at the table and move slowly." } }
             }
             while (true) {
                 val tp = taps.poll() ?: break
@@ -233,23 +271,41 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                     tr is Plane && tr.isPoseInPolygon(hr.hitPose) && tr.type == Plane.Type.HORIZONTAL_UPWARD_FACING
                 }
                 if (hit == null) { lastMessage = "That spot isn't on the table yet. Move the phone slowly and tap again."; continue }
-                if (phase == Phase.CORNER_A) {
-                    anchor?.detach(); anchor = hit.createAnchor(); phase = Phase.CORNER_B; lastMessage = null
-                } else {
-                    val a = anchor!!.pose; val b = hit.hitPose
-                    val dx = b.tx() - a.tx(); val dz = b.tz() - a.tz(); val d = sqrt(dx * dx + dz * dz)
-                    if (d < MIN_DIAG_M) { lastMessage = "Too close together. Tap the far corner, at least 30 cm away."; continue }
-                    if (d > MAX_DIAG_M) { lastMessage = "Too far apart for a table. Tap a corner within 2.5 m."; continue }
-                    // square board with diagonal A to B: corner A at (0,0), B at (1,1)
-                    scale = d / 1.41421356f
-                    val psi = atan2(-dz / d, dx / d)
-                    phi = Math.toDegrees(psi.toDouble()).toFloat() + 45f
-                    boardSizeM = scale
-                    placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
-                }
+                placeCorner(hit)
             }
         } catch (e: Throwable) { return false }
         return true
+    }
+
+    /** Corner 1 then corner 2 (from the SET CORNER button or a tap). */
+    private fun placeCorner(hit: com.google.ar.core.HitResult) {
+        if (phase == Phase.CORNER_A) {
+            anchor?.detach(); anchor = hit.createAnchor(); phase = Phase.CORNER_B; lastMessage = null; previewSizeM = 0f
+        } else if (phase == Phase.CORNER_B) {
+            val a = anchor!!.pose; val b = hit.hitPose
+            val dx = b.tx() - a.tx(); val dz = b.tz() - a.tz(); val d = sqrt(dx * dx + dz * dz)
+            if (d < MIN_DIAG_M) { lastMessage = "Too close to corner 1. Aim at the far corner, at least 30 cm away."; return }
+            if (d > MAX_DIAG_M) { lastMessage = "Too far for one board. Pick a corner within 2.5 m."; return }
+            // square board with diagonal A to B: corner A at (0,0), B at (1,1)
+            scale = d / 1.41421356f
+            val psi = atan2(-dz / d, dx / d)
+            phi = Math.toDegrees(psi.toDouble()).toFloat() + 45f
+            boardSizeM = scale
+            placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
+        }
+    }
+
+    /** A rough look at the camera picture: nearly black means the camera sees nothing. */
+    private fun checkDark(frame: com.google.ar.core.Frame) {
+        try {
+            frame.acquireCameraImage().use { img ->
+                val y = img.planes[0]; val buf = y.buffer; val rs = y.rowStride
+                var sum = 0L; var n = 0
+                var row = img.height / 4
+                while (row < img.height * 3 / 4) { var col = img.width / 4; while (col < img.width * 3 / 4) { sum += (buf.get(row * rs + col).toInt() and 0xFF); n++; col += 16 }; row += 16 }
+                cameraDark = n > 0 && sum / n < 18
+            }
+        } catch (e: Throwable) { /* image not ready this frame */ }
     }
 
     private fun boardModel() {
@@ -270,11 +326,11 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         if (!lookInit) { look[0] = dx; look[1] = dy; look[2] = dz; lookInit = true }
         val k = (dt * 9f).coerceAtMost(1f)
         look[0] += (dx - look[0]) * k; look[1] += (dy - look[1]) * k; look[2] += (dz - look[2]) * k
-        val ex = q[0] + kotlin.math.cos(th) * 0.03f; val ey = q[1] + 0.016f; val ez = q[2] + kotlin.math.sin(th) * 0.03f
+        val ex = q[0] - kotlin.math.cos(th) * 0.02f; val ey = q[1] + 0.045f; val ez = q[2] - kotlin.math.sin(th) * 0.02f
         // lean into a lane change
         val lean = ((r.off - Track.laneOffset(r.lane)) * 12f).coerceIn(-0.35f, 0.35f)
         val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
-        Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.12f, ez + look[2], ux, 1f, uz)
+        Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
         val fov = if (r.warpT > 0) 92f else 72f
         Matrix.perspectiveM(proj, 0, fov, w / h.toFloat(), 0.002f, 40f)
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)

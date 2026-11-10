@@ -49,11 +49,11 @@ public final class Race {
 
     /** One recorded lap: where the ship was and what it fired. */
     public static final class Lap {
-        public final List<float[]> trace = new ArrayList<>(); // t, s, off, spinning(0/1)
+        public final List<float[]> trace = new ArrayList<>(); // t, s, off, spinning(0/1), drop (falling)
         public final List<float[]> fires = new ArrayList<>(); // t, item ordinal, s, off, v, latV
         public float time;
         float[] at(float t) {
-            if (trace.isEmpty()) return new float[]{0, 0, 0, 0};
+            if (trace.isEmpty()) return new float[]{0, 0, 0, 0, 0};
             int lo = 0, hi = trace.size() - 1;
             if (t <= trace.get(0)[0]) return trace.get(0);
             if (t >= trace.get(hi)[0]) return trace.get(hi);
@@ -61,7 +61,7 @@ public final class Race {
             float[] a = trace.get(lo), b = trace.get(hi);
             float u = (t - a[0]) / Math.max(1e-6f, b[0] - a[0]);
             float ds = b[1] - a[1];
-            return new float[]{t, a[1] + ds * u, a[2] + (b[2] - a[2]) * u, a[3]};
+            return new float[]{t, a[1] + ds * u, a[2] + (b[2] - a[2]) * u, a[3], a[4] + (b[4] - a[4]) * u};
         }
     }
 
@@ -71,6 +71,13 @@ public final class Race {
     /** The chosen speed step, 1 to 3. */
     public int speedStep = 1;
     public float spinT, slickT, glueT, iceT, gripT, warpT, shieldT, skid, overSpeed;
+    /** Falling off a ramp: 0 = not falling, 1 = too slow (fell short), 2 = too fast (flew past). */
+    public int falling; public float fallT, drop;
+    private Track.Segment fallRamp;
+    /** Tests only: the autopilot takes the next ramp on the wrong step (to see a fall). Cleared by the fall. */
+    public boolean autoMissRamp;
+    /** A steering tap waiting for the ship to be able to steer: +1 left, -1 right, 0 none. */
+    private int steerWant; private float steerAge;
     // the race
     public float time, lapStart; public int lapsDone;
     public Lap best, current = new Lap();
@@ -98,6 +105,7 @@ public final class Race {
     }
 
     private void placeItems() {
+        if (track.seed != 0) { placeAuto(); return; }
         pick(Item.ROCKET, "Start straight", 0.40f, 0);
         pick(Item.WARP, "Start straight", 0.40f, 2);
         pick(Item.SLICK, "Long side", 0.35f, 1);
@@ -114,6 +122,49 @@ public final class Race {
         crossings.add(new Crossing(track.segment("Back straight").at(0.45f), 0.0f, 1));
         crossings.add(new Crossing(track.segment("Floor 2 straight").at(0.55f), 1.1f, -1));
         crossings.add(new Crossing(track.segment("Top straight").at(0.80f), 2.0f, 1));
+    }
+
+
+    /** Random tracks: pickups, hazards and meteorite crossings on the floors, never on a ramp's run-up. */
+    private void placeAuto() {
+        java.util.Random r = new java.util.Random(track.seed * 31 + 5);
+        Item[] ammo = {Item.ROCKET, Item.SLICK, Item.ICE, Item.GLUE, Item.METEOR, Item.ROCKET};
+        Item[] power = {Item.WARP, Item.SHIELD, Item.GRIP, Item.SLOW_GHOST};
+        Item[] lying = {Item.SLICK, Item.GLUE, Item.ICE};
+        java.util.List<float[]> spots = new ArrayList<>(); // usable stretches: s0, s1
+        for (Track.Segment g : track.segments) {
+            if (g.kind != Track.Kind.FLOOR || g.s1 - g.s0 < 0.12f) continue;
+            if (g.name.startsWith("Run-up") || g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
+            float a = Math.max(g.s0 + 0.04f, 0.30f), b = g.s1 - 0.04f;
+            if (b > a) spots.add(new float[]{a, b});
+        }
+        if (spots.isEmpty()) return;
+        float total = 0; for (float[] sp : spots) total += sp[1] - sp[0];
+        int nPick = Math.max(4, Math.round(track.length() * 2.2f)), nHaz = Math.max(2, Math.round(track.length() * 0.7f)), nCross = Math.max(2, Math.round(track.length() * 0.6f));
+        java.util.List<Float> used = new ArrayList<>();
+        // what goes where, mixed: 0 pickup, 1 hazard, 2 crossing
+        java.util.List<Integer> kinds = new ArrayList<>();
+        for (int k = 0; k < nPick; k++) kinds.add(0); for (int k = 0; k < nHaz; k++) kinds.add(1); for (int k = 0; k < nCross; k++) kinds.add(2);
+        java.util.Collections.shuffle(kinds, r);
+        for (int kind : kinds) {
+            float s = -1;
+            for (int tries = 0; tries < 20 && s < 0; tries++) {
+                float u = r.nextFloat() * total, c = 0;
+                for (float[] sp : spots) { float len = sp[1] - sp[0]; if (u <= c + len) { s = sp[0] + (u - c); break; } c += len; }
+                for (float o : used) if (Math.abs(dist(o, s)) < 0.18f) { s = -1; break; }
+            }
+            if (s < 0) continue;
+            used.add(s);
+            if (kind == 0) {
+                int lane = r.nextInt(Track.LANES);
+                if (r.nextFloat() < 0.6f) pickups.add(new Pickup(ammo[r.nextInt(ammo.length)], s, lane));
+                else pickups.add(new Pickup(power[r.nextInt(power.length)], s, lane));
+                // sometimes a choice: two pickups side by side
+                if (r.nextFloat() < 0.35f) pickups.add(new Pickup(ammo[r.nextInt(ammo.length)], s, (lane + 1 + r.nextInt(2)) % Track.LANES));
+            } else if (kind == 1) {
+                placedHazards.add(new Thing(lying[r.nextInt(lying.length)], Owner.TRACK, s, Track.laneOffset(r.nextInt(Track.LANES)), 0, 0));
+            } else crossings.add(new Crossing(s, r.nextFloat() * Physics.METEOR_PERIOD, r.nextBoolean() ? 1 : -1));
+        }
     }
 
     private void resetLapItems() {
@@ -141,14 +192,25 @@ public final class Race {
 
     /** 1 to 3, or 4 while warp runs. */
     public int speedLevel() { return warpT > 0 ? 4 : speedStep; }
-    public boolean airborne() { return track.segmentAt(s).kind == Track.Kind.JUMP; }
+    public boolean airborne() { return falling > 0 || track.segmentAt(s).kind == Track.Kind.JUMP; }
+
+    /** The next ramp ahead within `within` board units: {distance to it, the step it needs}, or null. */
+    public float[] rampAhead(float within) {
+        for (Track.Segment g : track.segments) {
+            if (g.kind != Track.Kind.JUMP) continue;
+            float d = dist(s, g.s0);
+            if (d < 0) d += track.length();
+            if (d <= within && !(s >= g.s0 && s <= g.s1)) return new float[]{d, g.need};
+        }
+        return null;
+    }
 
     /** The ghost's place on the track, or null when there is no ghost yet. x = s, y = off, z = spinning. */
     public float[] ghost() {
         if (best == null) return null;
         float gt = Math.min(lapTime() - ghostDelay, best.time);
         float[] g = best.at(Math.max(0, gt));
-        return new float[]{g[1], g[2], (g[3] > 0 || ghostSpinT > 0) ? 1 : 0, gt >= best.time ? 1 : 0};
+        return new float[]{g[1], g[2], (g[3] > 0 || ghostSpinT > 0) ? 1 : 0, gt >= best.time ? 1 : 0, g[4]};
     }
 
     /**
@@ -200,6 +262,7 @@ public final class Race {
     // ---------- one frame ----------
     public void step(float dt, Input in) {
         time += dt;
+        if (falling > 0) { stepFalling(dt, in); return; }
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.kind == Track.Kind.JUMP;
         boolean control = spinT <= 0 && !air;
@@ -210,9 +273,11 @@ public final class Race {
         if (in.down) { if (speedStep > 1) { speedStep--; ev("STEP", "down " + speedStep); } else ev("STEP", "bottom " + speedStep); }
         float target = targetSpeed();
         if (spinT > 0) target = 0;
-        if (v < target) v = Math.min(target, v + Physics.ACC * dt * (warpT > 0 ? 2.5f : 1f));
-        else if (v > target && !air) v = Math.max(target, v - Physics.BRAKE * (iceT > 0 ? 0.4f : 1f) * dt);
-        if (air && v < Physics.JUMP_MIN) v = Physics.JUMP_MIN;
+        // in the air the ship keeps the speed it took off with
+        if (!air) {
+            if (v < target) v = Math.min(target, v + Physics.ACC * dt * (warpT > 0 ? 2.5f : 1f));
+            else if (v > target) v = Math.max(target, v - Physics.BRAKE * (iceT > 0 ? 0.4f : 1f) * dt);
+        }
         if (v < 0) v = 0;
 
         // corners: too fast for too long and the ship spins out (slot racing)
@@ -220,15 +285,23 @@ public final class Race {
         overSpeed = v > safe ? (v - safe) / safe : 0;
         if (overSpeed > 0 && spinT <= 0 && !air) {
             float before0 = skid;
-            skid += overSpeed * dt * Physics.SKID_RATE;
+            skid += overSpeed * Physics.SKID_RATE * dt;
             if (before0 < Physics.SKID_WARN && skid >= Physics.SKID_WARN) ev("SKID", "");
             if (skid > 1f) { spin("corner"); }
         } else skid = Math.max(0, skid - 2f * dt);
 
-        // lane change
-        if (control && slickT <= 0) {
-            if (in.left && lane < Track.LANES - 1) { lane++; ev("LANE", "left"); }
-            if (in.right && lane > 0) { lane--; ev("LANE", "right"); }
+        // steering: every tap gets an answer. A lane change, a bump on the outer rail, "slipping",
+        // or (in the air or a spin) it waits a moment and happens as soon as the ship can steer.
+        if (in.left) { steerWant = 1; steerAge = 0; }
+        if (in.right) { steerWant = -1; steerAge = 0; }
+        if (steerWant != 0) {
+            if (slickT > 0 && !air) { ev("SLIPPING", ""); steerWant = 0; }
+            else if (control) {
+                int nl = lane + steerWant;
+                if (nl < 0 || nl >= Track.LANES) { ev("RAIL", steerWant > 0 ? "left" : "right"); off += steerWant * 0.008f; }
+                else { lane = nl; ev("LANE", steerWant > 0 ? "left" : "right"); }
+                steerWant = 0;
+            } else if ((steerAge += dt) > Physics.STEER_WAIT) { ev("LOST", air ? "air" : "spin"); steerWant = 0; }
         }
         float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * dt;
         off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
@@ -240,26 +313,76 @@ public final class Race {
         float before = s;
         s += v * dt;
         if (s >= track.length()) { s -= track.length(); finishLap(); }
-        if (seg.kind != Track.Kind.JUMP && track.segmentAt(s).kind == Track.Kind.JUMP) ev("JUMP", "");
-        if (track.segmentAt(before).kind == Track.Kind.JUMP && track.segmentAt(s).kind != Track.Kind.JUMP) ev("LAND", "");
+        Track.Segment now = track.segmentAt(s);
+        if (seg.kind != Track.Kind.JUMP && now.kind == Track.Kind.JUMP) takeOff(now);
+        if (falling == 0 && track.segmentAt(before).kind == Track.Kind.JUMP && now.kind != Track.Kind.JUMP) ev("LAND", "");
 
-        // timers
+        timers(dt);
+        record(dt);
+        ghostFires();
+        pickups();
+        moveThings(dt);
+        hits();
+        meteorHits();
+    }
+
+    /** The speed window of a ramp: {lowest, highest} speed that lands. */
+    public static float[] rampWindow(int need) {
+        float lo = Physics.STEP_V[need - 1] - Physics.RAMP_LOW;
+        float hi = need < Physics.STEP_V.length ? Physics.STEP_V[need] - Physics.RAMP_HIGH : Physics.WARP_V - Physics.RAMP_HIGH;
+        return new float[]{lo, hi};
+    }
+
+    private void takeOff(Track.Segment ramp) {
+        ev("JUMP", ramp.need > 0 ? "step " + ramp.need : "");
+        if (ramp.need <= 0) return;
+        float[] w = rampWindow(ramp.need);
+        if (v < w[0]) { falling = 1; ev("FALL", "short"); }
+        else if (v > w[1]) { falling = 2; ev("FALL", "long"); }
+        if (falling > 0) { fallT = 0; drop = 0; fallRamp = ramp; steerWant = 0; skid = 0; autoMissRamp = false; }
+    }
+
+    /** Off the ramp: too slow drops short of the landing, too fast flies past it and off the side. Then put back. */
+    private void stepFalling(float dt, Input in) {
+        if (in.up) { if (speedStep < Physics.STEP_V.length) { speedStep++; ev("STEP", "up " + speedStep); } else ev("STEP", "top " + speedStep); }
+        if (in.down) { if (speedStep > 1) { speedStep--; ev("STEP", "down " + speedStep); } else ev("STEP", "bottom " + speedStep); }
+        fallT += dt;
+        Track.Segment g = fallRamp;
+        if (falling == 1) {
+            // carries on along the flight, slower, then can't reach the landing
+            float stopAt = g.s0 + (g.s1 - g.s0) * 0.75f;
+            if (s < stopAt) s = Math.min(stopAt, s + v * 0.7f * dt);
+            float t = Math.max(0, fallT - 0.12f); drop = 0.5f * Physics.FALL_G * t * t;
+        } else {
+            // flies over the landing and off the side of the track
+            s = track.wrap(s + v * dt);
+            off += (off >= 0 ? 1 : -1) * 0.35f * dt;
+            float t = Math.max(0, fallT - 0.30f); drop = 0.5f * Physics.FALL_G * t * t - 0.04f * Math.min(fallT, 0.3f) / 0.3f;
+        }
+        if (fallT >= Physics.FALL_T) {
+            // put back on the landing, standing still
+            s = track.wrap(g.s1 + 0.03f); lane = 1; off = Track.laneOffset(lane); v = 0; drop = 0; falling = 0; fallRamp = null;
+            ev("BACK", "");
+        }
+        timers(dt);
+        record(dt);
+        ghostFires();
+        moveThings(dt);
+    }
+
+    private void timers(float dt) {
         spinT = Math.max(0, spinT - dt); slickT = Math.max(0, slickT - dt); glueT = Math.max(0, glueT - dt);
         iceT = Math.max(0, iceT - dt); gripT = Math.max(0, gripT - dt);
         if (warpT > 0) { warpT = Math.max(0, warpT - dt); if (warpT == 0) ev("WARP_END", ""); }
         shieldT = Math.max(0, shieldT - dt);
         if (ghostSlowT > 0) { ghostDelay += dt * Physics.SLOW_GHOST_RATE; ghostSlowT = Math.max(0, ghostSlowT - dt); }
         ghostSpinT = Math.max(0, ghostSpinT - dt);
+    }
 
-        // record (about 30 times a second is plenty)
+    private void record(float dt) {
+        // about 30 times a second is plenty
         recordT += dt;
-        if (recordT >= 1 / 30f || current.trace.isEmpty()) { recordT = 0; current.trace.add(new float[]{lapTime(), s, off, spinT > 0 ? 1 : 0}); }
-
-        ghostFires();
-        pickups();
-        moveThings(dt);
-        hits();
-        meteorHits();
+        if (recordT >= 1 / 30f || current.trace.isEmpty()) { recordT = 0; current.trace.add(new float[]{lapTime(), s, off, spinT > 0 ? 1 : 0, drop}); }
     }
 
     private void spin(String why) {
@@ -419,8 +542,11 @@ public final class Race {
         }
         int want = 1;
         for (int i = 0; i < Physics.STEP_V.length; i++) if (Physics.STEP_V[i] <= limit * 0.97f) want = i + 1;
+        // a ramp coming: be on its step in time
+        float[] ramp = rampAhead(0.45f);
+        if (ramp != null) { int need = (int) ramp[1]; want = autoMissRamp ? (need == 1 ? 2 : need - 1) : need; }
         if (want > speedStep) in.up = true; else if (want < speedStep) in.down = true;
-        in.use = held != null;
+        in.use = held != null && !(held == Item.WARP && rampAhead(0.9f) != null);
         return in;
     }
 }

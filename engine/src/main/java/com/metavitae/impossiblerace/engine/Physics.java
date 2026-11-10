@@ -11,8 +11,13 @@ public final class Physics {
     public static final float ACC = 0.38f;        // how fast the ship reaches a higher step
     public static final float BRAKE = 0.9f;       // how fast it drops to a lower step
     public static final float LAT_ACC = 0.75f;    // how hard a corner can be taken
-    public static final float LANE_SPEED = 0.32f; // sideways speed of a lane change
-    public static final float JUMP_MIN = 0.22f;   // the jump pad launches at least this fast
+    public static final float LANE_SPEED = 0.60f; // sideways speed of a lane change (was 0.32: felt laggy)
+    /** A steering tap that comes while the ship can't steer (in the air, spinning) waits this long, then is dropped. */
+    public static final float STEER_WAIT = 0.6f;
+    /** Ramps: how far below / above the step's own speed still counts as the right speed. */
+    public static final float RAMP_LOW = 0.025f, RAMP_HIGH = 0.025f;
+    /** Falling off a ramp: how fast the ship drops (board units/s^2) and how long until it is put back. */
+    public static final float FALL_G = 1.4f, FALL_T = 1.5f;
 
     public static final float WARP_T = 2.0f;
     public static final float SHIELD_T = 8f, GRIP_T = 6f, GRIP_X = 1.6f;
@@ -28,5 +33,5 @@ public final class Physics {
     /** Meteorites crossing the track: how often one comes, how long it takes to fly across, how far out it starts. */
     public static final float METEOR_PERIOD = 2.8f, METEOR_CROSS_T = 1.6f, METEOR_START = 0.32f;
     /** How fast corner skid builds up (lower = more forgiving) and when the warning sounds. */
-    public static final float SKID_RATE = 4.5f, SKID_WARN = 0.45f;
+    public static final float SKID_RATE = 3.6f, SKID_WARN = 0.45f;
 }

@@ -210,9 +210,76 @@ public final class Tests {
         for (int k = 0; k < 10; k++) ok.step(DT, none);
         check("timing it right (speed up or slow down) gets you past a meteorite", !has(ok, "HIT", "METEOR") && ok.dist(c0.s, ok.s) > 0, "clear at " + Race.fmt(clear) + " s");
 
+        newChecks(t, none);
+
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
         if (fail > 0) System.exit(1);
+    }
+
+    static void newChecks(Track t, Race.Input none) {
+        // ---- steering always answers ----
+        Race st = new Race(t);
+        for (int k = 0; k < 30; k++) st.step(DT, none);
+        Race.Input sl = new Race.Input(); sl.left = true;
+        int lanes0 = st.lane; st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none);
+        st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none);
+        st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none);
+        check("a lane change is quick (under 0.15 s)", Math.abs(st.off - Track.laneOffset(st.lane)) < 0.002f, "");
+        check("a tap on the outer lane bumps the rail (never silent)", has(st, "RAIL", "left") && st.lane == Track.LANES - 1, "lane " + st.lane + " from " + lanes0);
+        Race sp2 = new Race(t);
+        for (int k = 0; k < 30; k++) sp2.step(DT, none);
+        sp2.spinT = 0.3f; int ln = sp2.lane; Race.Input rr = new Race.Input(); rr.left = true;
+        sp2.step(DT, rr);
+        for (int k = 0; k < 40; k++) sp2.step(DT, none);
+        check("a tap during a spin happens right after it", sp2.lane == ln + 1 && has(sp2, "LANE", "left"), "lane " + sp2.lane);
+
+        // ---- ramps: the right step lands, the wrong one falls off ----
+        Track.Segment ramp = null; for (Track.Segment g : t.segments) if (g.kind == Track.Kind.JUMP) ramp = g;
+        for (int stp = 1; stp <= 3; stp++) {
+            Race j = new Race(t); j.s = ramp.s0 - 0.05f; j.speedStep = stp; j.v = Physics.STEP_V[stp - 1];
+            for (int k = 0; k < 180; k++) j.step(DT, none);
+            boolean fell = has(j, "FALL", null);
+            if (stp == ramp.need) check("ramp needing step " + ramp.need + ": step " + stp + " lands", !fell && has(j, "LAND", null), "");
+            else check("ramp needing step " + ramp.need + ": step " + stp + " falls " + (stp < ramp.need ? "short" : "long") + " and is put back", has(j, "FALL", stp < ramp.need ? "short" : "long") && has(j, "BACK", null) && j.falling == 0, "");
+        }
+
+        // ---- random tracks ----
+        int made = 0, okIn = 0, okRamp = 0, okFloors = 0, okLaps = 0, okSame = 0, longer = 0, falls = 0;
+        float minL = 99, maxL = 0; StringBuilder lapInfo = new StringBuilder();
+        for (long seed = 1; seed <= 30; seed++) {
+            float sx = 1f + (seed % 4) * 0.45f;
+            Track g = Track.generate(seed, sx, 0.11f);
+            if (g.seed != seed) continue;
+            made++;
+            boolean in = true; for (float[] p : g.points(0, g.length(), 3)) in &= p[0] > 0 && p[0] < sx && p[2] > 0 && p[2] < 1;
+            if (in) okIn++;
+            boolean hasRamp = false; for (Track.Segment q : g.segments) hasRamp |= q.kind == Track.Kind.JUMP && q.need >= 1 && q.need <= 3;
+            if (hasRamp) okRamp++;
+            if (g.floors() >= 2) okFloors++;
+            if (sx > 1.5f && g.length() > 5f) longer++;
+            minL = Math.min(minL, g.length()); maxL = Math.max(maxL, g.length());
+            Race gr = new Race(g); drive(gr, 2, false);
+            if (gr.lapsDone == 2) okLaps++;
+            if (has(gr, "FALL", null)) falls++;
+            if (seed <= 3) lapInfo.append(Race.fmt(g.length())).append("u/").append(gr.best == null ? "-" : Race.fmt(gr.best.time)).append("s ");
+            Track g2 = Track.generate(seed, sx, 0.11f);
+            if (g2.length() == g.length() && g2.segments.size() == g.segments.size()) okSame++;
+        }
+        check("30 random tracks can be made", made == 30, made + " made");
+        check("every random track stays on its board", okIn == made, okIn + "/" + made);
+        check("every random track has a ramp", okRamp == made, okRamp + "/" + made);
+        check("every random track has 2 or 3 floors", okFloors == made, okFloors + "/" + made);
+        check("the same number makes the same track", okSame == made, okSame + "/" + made);
+        check("long boards make long laps", longer > 0, "length " + Race.fmt(minL) + " to " + Race.fmt(maxL));
+        check("the autopilot drives 2 laps on every random track", okLaps == made, okLaps + "/" + made + "  " + lapInfo);
+        check("the autopilot takes every ramp at the right step", falls == 0, falls + " tracks with a fall");
+        Track big = Track.generate(5, 2.4f, 0.05f);
+        check("a very long, low track can be made too", big.seed == 5 && big.length() > 7f, Race.fmt(big.length()));
+        Race items = new Race(Track.generate(2, 1.5f, 0.11f));
+        check("random tracks get pickups, hazards and meteorites", items.pickups.size() >= 4 && items.crossings.size() >= 2 && items.things.size() >= 2,
+            items.pickups.size() + " pickups, " + items.things.size() + " hazards, " + items.crossings.size() + " crossings");
+
     }
 
     static float[] area(Track t, int floor) { float[] b = t.floorBounds(floor); return new float[]{(b[2] - b[0]) * (b[3] - b[1])}; }

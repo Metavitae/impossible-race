@@ -21,6 +21,8 @@ public final class Track {
     public static final class Segment {
         public final String name; public final Kind kind; public final int floor; // floor -1 = link between floors
         public float s0, s1;
+        /** A ramp's speed window: the step (1 to 3) the ship must be on when it takes off. 0 = not a ramp. */
+        public int need;
         Segment(String name, Kind kind, int floor) { this.name = name; this.kind = kind; this.floor = floor; }
         public float at(float f) { return s0 + (s1 - s0) * f; }
     }
@@ -30,10 +32,16 @@ public final class Track {
     public final List<Segment> segments = new ArrayList<>();
     public final float[] floorY;
     public final String name;
+    /** The board is sizeX long (x) and 1 wide (z). The first track is 1 x 1. */
+    public final float sizeX;
+    /** The number this track was made from (0 = the hand-made first track). */
+    public final long seed;
     private float x, y, z, th;
 
-    private Track(String name, float[] floorY, float x0, float z0, float th0) {
-        this.name = name; this.floorY = floorY; x = x0; z = z0; th = th0; y = floorY[0];
+    private Track(String name, float[] floorY, float x0, float z0, float th0) { this(name, floorY, x0, z0, th0, 1f, 0); }
+
+    private Track(String name, float[] floorY, float x0, float z0, float th0, float sizeX, long seed) {
+        this.name = name; this.floorY = floorY; x = x0; z = z0; th = th0; y = floorY[0]; this.sizeX = sizeX; this.seed = seed;
         pts.add(new float[]{x, y, z, th, 0, 0});
     }
 
@@ -73,9 +81,9 @@ public final class Track {
         y = floorY[to]; s.s1 = length(); return this;
     }
 
-    /** A jump pad: a straight flight up (or down) to floor `to`, over a gap with no rails. */
-    private Track jump(String name, int to, float len, float peak) {
-        Segment s = seg(name, Kind.JUMP, -1);
+    /** A jump pad: a straight flight up (or down) to floor `to`, over a gap with no rails. `need` = the step to take it at. */
+    private Track jump(String name, int to, float len, float peak, int need) {
+        Segment s = seg(name, Kind.JUMP, -1); s.need = need;
         int n = Math.round(len / DS); float y0 = y, y1 = floorY[to];
         for (int i = 1; i <= n; i++) {
             float u = i / (float) n, ny = y0 + (y1 - y0) * u + 4f * peak * u * (1 - u);
@@ -101,12 +109,158 @@ public final class Track {
          .straight("Floor 2 straight", 1, 0.30f)
          .arc("Turn 5", 1, 0.10f, 90)
          .straight("Run-up", 1, 0.10f)
-         .jump("Jump pad", 2, 0.12f, 0.05f)
+         .jump("Jump pad", 2, 0.15f, 0.05f, 2)
          .arc("Turn 6", 2, 0.08f, 90)
          .straight("Top straight", 2, 0.12f)
          .arc("Turn 7", 2, 0.08f, 90)
          .straight("To the portal", 2, 0.05f);
         return t;
+    }
+
+
+    // ---------- random tracks ----------
+    /** How long a ramp flight is for each step (a faster step flies further). */
+    public static float rampLength(int need) { return need == 1 ? 0.10f : need == 2 ? 0.15f : 0.21f; }
+
+    /**
+     * A random track from a number: the same number always makes the same track.
+     * sizeX = how long the board is (its width is 1), floorGap = height between floors (board units).
+     * The course is laid piece by piece (straights, sweeping curves, tight turns, hairpins, chicanes,
+     * spirals between floors, ramps); a piece that would leave the board or touch the track already laid
+     * is taken back and another is tried. The end leads through the portal back to the start.
+     */
+    public static Track generate(long seed, float sizeX, float floorGap) {
+        for (int attempt = 0; attempt < 200; attempt++) {
+            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX, floorGap);
+            if (t != null) return t;
+        }
+        return first();
+    }
+
+    /** The parts of a random track, in board units. */
+    static final class Gen {
+        static final float CLEAR = 2 * HALF_W + 0.02f;      // closest two pieces of track may come (side by side)
+        static final int NEAR = Math.round(0.30f / DS);      // samples this close along the track never count as touching
+        final Track t; final java.util.Random r; final float gap;
+        final java.util.HashMap<Long, java.util.ArrayList<Integer>> grid = new java.util.HashMap<>();
+        int floor = 0, ramps = 0, spirals = 0, pieceN = 0;
+
+        Gen(Track t, java.util.Random r, float gap) { this.t = t; this.r = r; this.gap = gap; }
+
+        static Track make(java.util.Random r, long seed, float sizeX, float gap) {
+            int floors = r.nextFloat() < 0.7f ? 3 : 2;
+            float[] fy = new float[floors];
+            for (int i = 0; i < floors; i++) fy[i] = 0.05f + i * gap;
+            float m = HALF_W + 0.05f;
+            Track t = new Track("Track " + seed, fy, m + 0.05f, m, 0f, sizeX, seed);
+            Gen g = new Gen(t, r, gap);
+            float target = sizeX * (2.5f + r.nextFloat() * 1.7f) * (floors == 3 ? 1f : 0.85f);
+            t.straight("Start straight", 0, 0.30f + r.nextFloat() * 0.25f);
+            g.addGrid(0);
+            if (!g.ok(0)) return null;
+            java.util.ArrayList<int[]> marks = new java.util.ArrayList<>(); // pts size, segments size
+            java.util.ArrayList<float[]> poses = new java.util.ArrayList<>(); // x, y, z, th, floor, ramps, spirals
+            int fails = 0, pops = 0;
+            while (t.length() < target || g.ramps == 0 || (floors > 1 && g.spirals == 0)) {
+                if (t.length() > target * 1.6f) return null;
+                int mark = t.pts.size(), segMark = t.segments.size();
+                float[] pose = {t.x, t.y, t.z, t.th, g.floor, g.ramps, g.spirals};
+                g.piece();
+                if (g.ok(mark)) { g.addGrid(mark); marks.add(new int[]{mark, segMark}); poses.add(pose); fails = 0; continue; }
+                g.undo(mark, segMark, pose);
+                if (++fails > 14) {
+                    if (marks.isEmpty() || ++pops > 40) return null;
+                    int[] mk = marks.remove(marks.size() - 1); float[] ps = poses.remove(poses.size() - 1);
+                    g.undo(mk[0], mk[1], ps); fails = 0;
+                }
+            }
+            int mark = t.pts.size();
+            t.straight("To the portal", g.floor, 0.06f);
+            if (!g.ok(mark)) return null;
+            return t;
+        }
+
+        void undo(int mark, int segMark, float[] pose) {
+            while (t.pts.size() > mark) t.pts.remove(t.pts.size() - 1);
+            while (t.segments.size() > segMark) t.segments.remove(t.segments.size() - 1);
+            t.x = pose[0]; t.y = pose[1]; t.z = pose[2]; t.th = pose[3];
+            floor = (int) pose[4]; ramps = (int) pose[5]; spirals = (int) pose[6];
+            if (!t.segments.isEmpty()) t.segments.get(t.segments.size() - 1).s1 = t.length();
+        }
+
+        float rnd(float a, float b) { return a + r.nextFloat() * (b - a); }
+        /** Which way to turn: mostly toward the middle of the board, so the course stays on it. */
+        float sgn() {
+            float cx = t.sizeX / 2 - t.x, cz = 0.5f - t.z;
+            float left = -(float) Math.sin(t.th) * cx + (float) Math.cos(t.th) * cz;
+            float toward = left >= 0 ? 1f : -1f;
+            return r.nextFloat() < 0.75f ? toward : -toward;
+        }
+        int otherFloor() { int n = t.floors(); int f = r.nextInt(n - 1); return f >= floor ? f + 1 : f; }
+        String nm(String k) { return k + " " + (++pieceN); }
+
+        /** Lay one random piece. Small boards get shorter straights and tighter sweepers so they still fit. */
+        void piece() {
+            float u = r.nextFloat();
+            boolean canLink = t.floors() > 1;
+            float k = Math.min(1f, 0.65f + (t.sizeX - 1f) * 0.6f);
+            if (u < 0.20f) t.straight(nm("Straight"), floor, rnd(0.12f, 0.50f * k));
+            else if (u < 0.40f) t.arc(nm("Sweeper"), floor, rnd(0.18f, 0.42f * k), sgn() * rnd(30f, 100f));
+            else if (u < 0.58f) t.arc(nm("Turn"), floor, rnd(0.11f, 0.16f), sgn() * rnd(60f, 120f));
+            else if (u < 0.66f) t.arc(nm("Hairpin"), floor, rnd(0.10f, 0.12f), sgn() * rnd(150f, 180f));
+            else if (u < 0.74f) { float a = sgn() * rnd(25f, 45f), rr = rnd(0.14f, 0.20f); t.arc(nm("Chicane"), floor, rr, a); t.arc(nm("Chicane"), floor, rr, -a); }
+            else if (u < 0.86f && canLink) {
+                int to = otherFloor();
+                t.straight(nm("Into the spiral"), floor, 0.06f);
+                t.spiral(nm(to > floor ? "Spiral up" : "Spiral down"), to, rnd(0.10f, 0.13f), sgn() * (Math.abs(to - floor) > 1 ? 540f : 360f));
+                floor = to; spirals++;
+                t.straight(nm("Floor " + (to + 1) + " entry"), floor, 0.08f);
+            } else {
+                // a ramp: a straight run-up, the flight (to another floor or over a gap on this one), a landing straight
+                int need = 1 + r.nextInt(3);
+                int to = canLink && r.nextFloat() < 0.65f ? otherFloor() : floor;
+                t.straight(nm("Run-up"), floor, rnd(0.22f, 0.22f + 0.18f * k));
+                t.jump(nm(need == 3 ? "Long jump" : "Ramp"), to, rampLength(need) + rnd(0f, 0.02f), rnd(0.03f, 0.06f), need);
+                floor = to; ramps++;
+                t.straight(nm("Landing"), floor, 0.11f);
+            }
+        }
+
+        long key(int cx, int cz) { return ((long) cx << 32) ^ (cz & 0xffffffffL); }
+        static final int EVERY = 3; // checking every 3rd sample (1.2 cm apart, the gap allowed is 17 cm) is plenty
+        void addGrid(int from) {
+            for (int i = from; i < t.pts.size(); i += EVERY) {
+                float[] p = t.pts.get(i);
+                long k = key((int) Math.floor(p[0] / CLEAR), (int) Math.floor(p[2] / CLEAR));
+                grid.computeIfAbsent(k, q -> new java.util.ArrayList<>()).add(i);
+            }
+        }
+
+        /** The new points from `from` on stay on the board and keep clear of the track laid before. */
+        boolean ok(int from) {
+            float m = HALF_W + 0.03f;
+            for (int i = from; i < t.pts.size(); i += (i + EVERY < t.pts.size() ? EVERY : 1)) {
+                float[] p = t.pts.get(i);
+                if (p[0] < m || p[0] > t.sizeX - m || p[2] < m || p[2] > 1 - m) return false;
+                boolean air = t.segments.get((int) p[5]).kind == Kind.JUMP;
+                int cx = (int) Math.floor(p[0] / CLEAR), cz = (int) Math.floor(p[2] / CLEAR);
+                for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
+                    java.util.ArrayList<Integer> l = grid.get(key(cx + a, cz + b));
+                    if (l == null) continue;
+                    for (int j : l) {
+                        if (j >= t.pts.size() || j > i - NEAR) continue;
+                        float[] q = t.pts.get(j);
+                        float dy = Math.abs(p[1] - q[1]);
+                        // a flight may pass over other track, but not through it
+                        float needY = air ? 0.03f : gap * 0.6f;
+                        if (dy >= needY) continue;
+                        float dx = p[0] - q[0], dz = p[2] - q[2];
+                        if (dx * dx + dz * dz < CLEAR * CLEAR) return false;
+                    }
+                }
+            }
+            return true;
+        }
     }
 
     // ---------- reading the track ----------
@@ -165,7 +319,7 @@ public final class Track {
 
     /** Bounds of a floor's track (x0, z0, x1, z1), centre line plus the rails. */
     public float[] floorBounds(int floor) {
-        float x0 = 9, z0 = 9, x1 = -9, z1 = -9;
+        float x0 = 99, z0 = 99, x1 = -99, z1 = -99;
         for (float[] p : pts) {
             Segment g = segments.get((int) p[5]);
             if (g.floor != floor) continue;

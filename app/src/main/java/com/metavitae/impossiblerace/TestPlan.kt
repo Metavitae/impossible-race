@@ -17,19 +17,20 @@ object TestPlan {
     class Step(val id: String, val title: String, val todo: List<String>, val ar: Boolean, val secs: Int, val give: String? = null)
 
     val steps = listOf(
-        Step("T1", "Set the board", listOf("Lay a cloth or newspaper on the table.", "Aim the + at a corner, tap SET CORNER 1.", "Aim at the opposite corner, tap SET CORNER 2."), true, 60),
-        Step("T2", "Plain white table", listOf("Find a plain white table or sheet.", "Point the phone at it and move slowly.", "Try SET CORNER 1 and 2."), true, 60),
-        Step("T3", "Track stays put", listOf("Set the board.", "Walk slowly around the table once.", "Keep the track in view."), true, 30),
+        Step("T1", "Set the track", listOf("Point the phone at the floor or table.", "Aim the + at the middle.", "Tap SET TRACK HERE."), true, 60),
+        Step("T2", "Plain white table", listOf("Find a plain white table or sheet.", "Point the phone at it and move slowly.", "Tap SET TRACK HERE."), true, 60),
+        Step("T3", "Track stays put", listOf("Set the track.", "Walk slowly around it (or through it) once.", "Keep the track in view."), true, 30),
         Step("T4", "Speed steps", listOf("Tap ▲ 4 times (the 4th does nothing).", "Then tap ▼ 4 times (the 4th does nothing).", "One tap each second."), false, 15),
-        Step("T5", "Steering", listOf("At step 1: steer left and right twice.", "Tap ▲, steer left and right twice.", "Tap ▲, steer left and right twice."), false, 25),
+        Step("T5", "Steering", listOf("Steer left and right, 4 times each.", "Tap ▲ and do it again.", "Every tap moves or bumps the ship."), false, 25),
         Step("T6", "Warp", listOf("You hold a Warp.", "Tap FIRE to use it.", "Keep driving."), false, 12, "WARP"),
         Step("T7", "Shot and empty", listOf("You hold a slick shot.", "Tap FIRE twice.", "Watch the shot slide and stop."), false, 15, "SLICK"),
         Step("T8", "Rocket", listOf("You hold a rocket.", "Tap FIRE.", "Watch it fly and fizzle out."), false, 10, "ROCKET"),
-        Step("T9", "One full lap", listOf("Drive one full lap.", "Up the spiral, over the jump,", "through the portal."), false, 60),
+        Step("T9", "One full lap", listOf("Drive one full lap.", "Ramps: be on the step the arrows show.", "Through the portal at the end."), false, 70),
         Step("T10", "Ghost race", listOf("Drive two more laps.", "Race the ghost of your best lap.", "Fire at it if you get a rocket."), false, 90),
         Step("T11", "Frame rate", listOf("Put the phone down, track in view.", "The ship drives itself for 30 s.", "Do nothing."), false, 30),
         Step("T12", "Sound and colour", listOf("Turn the sound up.", "The ship drives itself.", "Listen and watch the edges flash."), false, 20),
-        Step("T13", "Two views", listOf("Tap 1ST PERSON (top right).", "Steer left and right.", "Tap TABLE VIEW, then 1ST PERSON again."), false, 25),
+        Step("T13", "Three views", listOf("Tap the view button (top right) 3 times:", "CHASE, 1ST PERSON, then back.", "Steer a little in each view."), false, 25),
+        Step("T14", "Ramps", listOf("Take a ramp on the right step.", "Take the next one too slow (step 1).", "Watch the ship fall and come back."), false, 70),
     )
 
     enum class Status { NOT_RUN, PASS, FAIL, SKIPPED }

@@ -76,6 +76,9 @@ class Scene(val track: Track) {
     private var portalGlow: Mesh? = null; private var portalCore: Mesh? = null
     private var startLine: Mesh? = null; private var jumpMarks: Mesh? = null
     private var stars: Mesh? = null
+    private var ground: Mesh? = null; private var outline: Mesh? = null
+    /** Ships are drawn this much bigger than their model, so they read on a big track and from across the room. */
+    private val shipScale = 1.35f
     private val trail = ArrayList<FloatArray>(); private val ghostTrail = ArrayList<FloatArray>()
     private val mvp = FloatArray(16)
 
@@ -142,20 +145,49 @@ class Scene(val track: Track) {
         }
         startLine = sl.mesh()
 
-        // jump pad: three chevrons before the gap, and a dotted flight line
-        val jm = Strip(); val jg = track.segments.first { it.kind == Track.Kind.JUMP }
-        for (k in 0 until 3) {
-            val p = track.pose(jg.s0 - 0.07f + k * 0.025f, 0f); val n = side(p[3]); val fw = floatArrayOf(cos(p[3]), 0f, sin(p[3]))
-            val w = Track.HALF_W * 0.8f
-            val l = floatArrayOf(p[0] + n[0] * w - fw[0] * 0.02f, p[1] + 0.002f, p[2] + n[2] * w - fw[2] * 0.02f)
-            val tip = floatArrayOf(p[0], p[1] + 0.002f, p[2])
-            val r = floatArrayOf(p[0] - n[0] * w - fw[0] * 0.02f, p[1] + 0.002f, p[2] - n[2] * w - fw[2] * 0.02f)
-            jm.ribbon(listOf(l, tip, r), listOf(fw, fw, fw), 0.008f)
+        // ramps: as many chevrons as the step the ramp needs (1, 2 or 3), and a dotted flight line
+        val jm = Strip()
+        for (jg in track.segments.filter { it.kind == Track.Kind.JUMP }) {
+            val n = jg.need.coerceIn(1, 3)
+            for (k in 0 until n) {
+                val p = track.pose(jg.s0 - 0.10f + k * 0.03f, 0f); val nn = side(p[3]); val fw = floatArrayOf(cos(p[3]), 0f, sin(p[3]))
+                val w = Track.HALF_W * 0.8f
+                val l = floatArrayOf(p[0] + nn[0] * w - fw[0] * 0.02f, p[1] + 0.002f, p[2] + nn[2] * w - fw[2] * 0.02f)
+                val tip = floatArrayOf(p[0], p[1] + 0.002f, p[2])
+                val r = floatArrayOf(p[0] - nn[0] * w - fw[0] * 0.02f, p[1] + 0.002f, p[2] - nn[2] * w - fw[2] * 0.02f)
+                jm.ribbon(listOf(l, tip, r), listOf(fw, fw, fw), 0.010f)
+            }
+            val fl = track.points(jg.s0, jg.s1, 1)
+            var i = 0
+            while (i + 2 < fl.size) { val d = fl.subList(i, i + 3); jm.ribbon(d.map { floatArrayOf(it[0], it[1], it[2]) }, d.map { side(it[3]) }, 0.004f); i += 6 }
         }
-        val fl = track.points(jg.s0, jg.s1, 1)
-        var i = 0
-        while (i + 2 < fl.size) { val d = fl.subList(i, i + 3); jm.ribbon(d.map { floatArrayOf(it[0], it[1], it[2]) }, d.map { side(it[3]) }, 0.004f); i += 6 }
         jumpMarks = jm.mesh()
+
+        // the ground for the space view: a faint grid that fades out, so you can feel how high the floors float
+        val gr = Strip(); val cx = track.sizeX / 2f; val R = kotlin.math.max(track.sizeX, 1f) * 2.2f
+        var gx = -R
+        while (gx <= R) {
+            val pts = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gx, 0f, 0.5f + gz) }
+            gr.ribbon(pts, pts.map { floatArrayOf(1f, 0f, 0f) }, 0.004f) { k -> val gz = -R + 2 * R * k / 24f; (1f - sqrt(gx * gx + gz * gz) / R).coerceIn(0f, 1f) }
+            val pz = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gz, 0f, 0.5f + gx) }
+            gr.ribbon(pz, pz.map { floatArrayOf(0f, 0f, 1f) }, 0.004f) { k -> val gz = -R + 2 * R * k / 24f; (1f - sqrt(gx * gx + gz * gz) / R).coerceIn(0f, 1f) }
+            gx += 0.25f
+        }
+        ground = gr.mesh()
+
+        // the board outline shown while aiming (AR): where the track will go
+        val ol = Strip(); val X = track.sizeX
+        val corners = listOf(floatArrayOf(0f, 0.002f, 0f), floatArrayOf(X, 0.002f, 0f), floatArrayOf(X, 0.002f, 1f), floatArrayOf(0f, 0.002f, 1f))
+        for (k in 0 until 4) {
+            val a0 = corners[k]; val b0 = corners[(k + 1) % 4]
+            val dx = b0[0] - a0[0]; val dz = b0[2] - a0[2]; val l = sqrt(dx * dx + dz * dz)
+            val sd = floatArrayOf(-dz / l, 0f, dx / l)
+            ol.ribbon(listOf(a0, b0), listOf(sd, sd), 0.012f)
+        }
+        // an arrow in the middle: the way the race starts
+        run { val m0 = floatArrayOf(X / 2 - 0.12f, 0.002f, 0.5f); val m1 = floatArrayOf(X / 2 + 0.12f, 0.002f, 0.5f); val sd = floatArrayOf(0f, 0f, 1f); ol.ribbon(listOf(m0, m1), listOf(sd, sd), 0.012f)
+            ol.ribbon(listOf(floatArrayOf(X / 2 + 0.05f, 0.002f, 0.44f), m1, floatArrayOf(X / 2 + 0.05f, 0.002f, 0.56f)), listOf(floatArrayOf(1f, 0f, 0f), floatArrayOf(1f, 0f, 0f), floatArrayOf(1f, 0f, 0f)), 0.012f) }
+        outline = ol.mesh()
 
         // stars for the space view
         val rnd = java.util.Random(7); val st = FloatArray(600 * 5)
@@ -215,7 +247,7 @@ class Scene(val track: Track) {
 
     // ---------- solid 3D objects ----------
     private val solids = HashMap<String, Solid>()
-    private var jumpWedge: Solid? = null; private val portals = ArrayList<Solid>()
+    private val jumpWedges = ArrayList<Solid>(); private val portals = ArrayList<Solid>()
     private val mv = FloatArray(16); private val objModel = FloatArray(16)
     private var viewM = FloatArray(16)
     var trianglesDrawn = 0; private set
@@ -231,15 +263,14 @@ class Scene(val track: Track) {
         solids["warp"] = Models.warp(); solids["shield"] = Models.shield(); solids["tyre"] = Models.tyre(); solids["crate"] = Models.crate()
         solids["drop"] = Models.drop(); solids["goo"] = Models.goo(); solids["meteor"] = Models.meteor(); solids["meteorBig"] = Models.meteor(2.6f, 0.013f)
         solids["slick"] = Models.slick(); solids["icePatch"] = Models.icePatch(); solids["glue"] = Models.glue(); solids["meteorRock"] = Models.meteorRock()
-        val jg = track.segments.first { it.kind == Track.Kind.JUMP }
-        jumpWedge = Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f)
+        for (jg in track.segments.filter { it.kind == Track.Kind.JUMP }) jumpWedges.add(Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f))
         val r = Track.HALF_W + 0.012f
         portals.add(Models.portal(track.pose(track.length() - 0.01f, 0f), r)); portals.add(Models.portal(track.pose(0.005f, 0f), r))
     }
     private var solidProg = 0
 
     /** Total triangles of the solid models (for the frame-rate report). */
-    fun modelTriangles(): Int = solids.values.sumOf { it.triangles } + (jumpWedge?.triangles ?: 0) + portals.sumOf { it.triangles }
+    fun modelTriangles(): Int = solids.values.sumOf { it.triangles } + jumpWedges.sumOf { it.triangles } + portals.sumOf { it.triangles }
 
     /** Draw one solid. `ghost` = see-through glow (no depth writing). */
     private fun solid(sd: Solid?, model: FloatArray, vp: FloatArray, c: FloatArray, em: FloatArray, a: Float = 1f, ghost: Boolean = false) {
@@ -293,7 +324,19 @@ class Scene(val track: Track) {
     /**
      * Draw the whole race. `rise` 0..1 grows the floors up from the table when the board is first set.
      */
-    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false) {
+    /** The ground grid (space view only), drawn before the race. */
+    fun drawGround(model: FloatArray, view: FloatArray, vp: FloatArray) {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
+        lines(ground, model, vp, floatArrayOf(0.30f, 0.45f, 0.9f), 0.35f, 1.5f)
+    }
+
+    /** Where the track will go, while aiming (AR). */
+    fun drawOutline(model: FloatArray, vp: FloatArray, c: FloatArray) {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
+        lines(outline, model, vp, c, 0.9f, 1.2f)
+    }
+
+    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false) {
         frozenTrails = pip
         viewM = view; if (!frozenTrails) trianglesDrawn = 0
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
@@ -312,18 +355,24 @@ class Scene(val track: Track) {
             lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), 1.0f * b, 1f)
             lines(dividers[f], m, vp, c, 0.45f * b, 1f)
             if (f == 0) lines(startLine, m, vp, floatArrayOf(1f, 1f, 1f), 0.9f * fa, 1f)
-            if (f == 1) lines(jumpMarks, m, vp, Palette.floors[2], 0.9f * fa, 1f)
         }
+        lines(jumpMarks, m, vp, floatArrayOf(1f, 0.85f, 0.35f), 0.95f * fa, 1f)
         lines(portalGlow, m, vp, floatArrayOf(0.9f, 0.5f, 1f), 0.5f * fa, 2f)
         if (fa < 0.98f) return
         // 2. solid things: links, pickups, shots, hazards, rockets, ships
-        solid(jumpWedge, m, vp, dim(Palette.floors[2], 0.5f), dim(Palette.floors[2], 0.8f))
+        for (wg in jumpWedges) solid(wg, m, vp, dim(Palette.floors[2], 0.5f), dim(Palette.floors[2], 0.8f))
         val pulse = 0.7f + 0.3f * sin(t * 3f)
         for (p in portals) solid(p, m, vp, floatArrayOf(0.5f, 0.3f, 0.7f), floatArrayOf(0.9f * pulse, 0.5f * pulse, 1f * pulse))
         if (race == null) return
         drawThings(m, vp, race, t)
-        race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null) }
-        if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race) else if (!frozenTrails) trail.clear()
+        race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
+        if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
+        // a bobbing marker over your ship, so it is easy to find on a big track
+        if (beacon && !hidePlayer) {
+            val q = track.pose(race.s, race.off)
+            val bob = 0.055f + 0.008f * sin(t * 4f)
+            solid(solids["crystal"], place(m, q[0], q[1] - race.drop + bob, q[2], t * 90f, 180f, 1.2f), vp, dim(Palette.player, 0.5f), Palette.player, 0.9f, true)
+        }
     }
 
     /** Power-ups have their own shape; ammo shows the ammo itself inside a glowing crate frame. */
@@ -387,8 +436,8 @@ class Scene(val track: Track) {
     }
 
     private fun drawShip(m: FloatArray, vp: FloatArray, s: Float, off: Float, c: FloatArray, ghost: Boolean, spinning: Boolean, t: Float,
-                         tr: ArrayList<FloatArray>, race: Race?) {
-        val q = track.pose(s, off)
+                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f) {
+        val q = track.pose(s, off); q[1] -= drop
         val lift = 0.010f
         // trail: the last few places, fading out (a glowing line on the track, not an object)
         if (!frozenTrails) { tr.add(floatArrayOf(q[0], q[1] + lift * 0.4f, q[2], q[3])); if (tr.size > 18) tr.removeAt(0) }
@@ -401,7 +450,8 @@ class Scene(val track: Track) {
         val yaw = Math.toDegrees(-q[3].toDouble()).toFloat() + if (spinning) (t * 900f) % 360f else 0f
         val pitch = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
         val bank = if (race != null) ((race.off - Track.laneOffset(race.lane)) * 900f).coerceIn(-25f, 25f) else 0f
-        val body = place(m, q[0], q[1] + lift, q[2], yaw, pitch); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)
+        val tumble = if (drop > 0.005f) (drop * 900f).coerceAtMost(160f) else 0f
+        val body = place(m, q[0], q[1] + lift, q[2], yaw, pitch + tumble, shipScale); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)
         val bodyCopy = body.clone()
         if (ghost) {
             val f = 0.55f + 0.15f * sin(t * 9f)
@@ -418,7 +468,7 @@ class Scene(val track: Track) {
         val flc = if (warp) floatArrayOf(0.6f, 0.8f, 1f) else floatArrayOf(1f, 0.55f, 0.2f)
         solid(solids["flame"], fl, vp, dim(flc, 0.5f), flc, if (ghost) 0.4f else 1f, true)
         if (race != null && race.shieldT > 0) {
-            val sh = place(m, q[0], q[1] + lift, q[2], t * 60f, 0f, 2.6f, 1.6f, 2.6f)
+            val sh = place(m, q[0], q[1] + lift, q[2], t * 60f, 0f, 2.6f * shipScale, 1.6f * shipScale, 2.6f * shipScale)
             solid(solids["ball"], sh, vp, dim(Palette.item(Item.SHIELD), 0.1f), dim(Palette.item(Item.SHIELD), 0.35f + 0.1f * sin(t * 8f)), 1f, true)
         }
     }

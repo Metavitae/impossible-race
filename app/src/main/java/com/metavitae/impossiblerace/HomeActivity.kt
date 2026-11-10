@@ -71,14 +71,20 @@ class HomeActivity : Activity() {
     private lateinit var testBtn: TextView
     private val dp get() = resources.displayMetrics.density
 
+    private lateinit var preview: TrackPreview
+    private lateinit var trackInfo: TextView; private lateinit var sizeValue: TextView; private lateinit var sizeWhere: TextView
+    private var making = 0
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val root = FrameLayout(this).apply { background = Look.space() }
+        val cols = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+
+        // left: the name and the ways in
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         col.addView(Look.text(this, 34f, bold = true).apply { text = Names.APP; setShadowLayer(18f, 0f, 0f, Palette.argb(Palette.floors[0], 0.9f)) })
         col.addView(Look.text(this, 13f, Color.argb(0x99, 255, 255, 255)).apply { text = "(${Names.NOTE})" })
-        col.addView(View(this), LinearLayout.LayoutParams(1, (28 * dp).toInt()))
-
+        col.addView(View(this), LinearLayout.LayoutParams(1, (24 * dp).toInt()))
         val race = big("RACE", Palette.player) { startRace(false) }
         col.addView(race, LinearLayout.LayoutParams((280 * dp).toInt(), (56 * dp).toInt()))
         col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
@@ -89,10 +95,66 @@ class HomeActivity : Activity() {
         holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
         row.addView(testBtn, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
         col.addView(row)
-        col.addView(View(this), LinearLayout.LayoutParams(1, (14 * dp).toInt()))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
         col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
-        root.addView(col, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        cols.addView(col)
+        cols.addView(View(this), LinearLayout.LayoutParams((32 * dp).toInt(), 1))
+
+        // right: the track card (picture, size slider, new track)
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt()) }
+        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "TRACK"; letterSpacing = 0.15f })
+        card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
+        preview = TrackPreview(this)
+        card.addView(preview, LinearLayout.LayoutParams((260 * dp).toInt(), (112 * dp).toInt()))
+        card.addView(View(this), LinearLayout.LayoutParams(1, (4 * dp).toInt()))
+        trackInfo = Look.text(this, 12f, Color.argb(0xCC, 255, 255, 255)).apply { maxWidth = (260 * dp).toInt() }
+        card.addView(trackInfo)
+        card.addView(View(this), LinearLayout.LayoutParams(1, (14 * dp).toInt()))
+        val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+        sizeRow.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SIZE  "; letterSpacing = 0.15f })
+        sizeValue = Look.text(this, 18f, bold = true); sizeRow.addView(sizeValue)
+        sizeWhere = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { setPadding((10 * dp).toInt(), 0, 0, (1 * dp).toInt()) }
+        sizeRow.addView(sizeWhere)
+        card.addView(sizeRow)
+        val bar = android.widget.SeekBar(this).apply {
+            max = 1000; progress = (TrackChoice.position(TrackChoice.sizeM(this@HomeActivity)) * 1000).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Palette.argb(Palette.player))
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, user: Boolean) { if (user) showSize(TrackChoice.round(TrackChoice.metres(v / 1000f)), false) }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) { showSize(TrackChoice.round(TrackChoice.metres(sb.progress / 1000f)), true) }
+            })
+        }
+        card.addView(bar, LinearLayout.LayoutParams((260 * dp).toInt(), (40 * dp).toInt()))
+        card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
+        val newTrack = small("NEW TRACK") { TrackChoice.newSeed(this); makeTrack() }
+        card.addView(newTrack, LinearLayout.LayoutParams((260 * dp).toInt(), (44 * dp).toInt()))
+        cols.addView(card)
+
+        root.addView(cols, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         setContentView(root)
+        showSize(TrackChoice.sizeM(this), true)
+    }
+
+    /** Show a size; when `save`, keep it and make the track for it. */
+    private fun showSize(m: Float, save: Boolean) {
+        sizeValue.text = TrackChoice.label(m); sizeWhere.text = TrackChoice.where(m)
+        if (save) { TrackChoice.setSizeM(this, m); makeTrack() }
+    }
+
+    /** Make the track away from the screen thread (it can take a second on a slow phone). */
+    private fun makeTrack() {
+        val seed = TrackChoice.seed(this); val m = TrackChoice.sizeM(this); val job = ++making
+        trackInfo.text = "Making the track..."; preview.animate().alpha(0.35f).setDuration(120).start()
+        Thread {
+            val t = TrackChoice.track(seed, m)
+            ui.post {
+                if (job != making || isFinishing) return@post
+                preview.track = t; preview.animate().alpha(1f).setDuration(220).start()
+                trackInfo.text = "Track ${t.seed}: " + TrackChoice.describe(t, m)
+            }
+        }.start()
     }
 
     override fun onResume() { super.onResume(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }

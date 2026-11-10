@@ -33,7 +33,10 @@ import kotlin.math.sqrt
  * The race rules are stepped here, on the drawing thread, once per frame.
  */
 class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : GLSurfaceView(act), GLSurfaceView.Renderer {
+    /** SEARCHING for a surface, AIM the + where the track's middle goes, PLACED. (CORNER_B is no longer used.) */
     enum class Phase { SEARCHING, CORNER_A, CORNER_B, PLACED }
+    /** TABLE = the whole track from where you stand; CHASE = just behind your ship; POV = from the ship's nose. */
+    enum class Cam { TABLE, CHASE, POV }
 
     @Volatile var phase = if (ar) Phase.SEARCHING else Phase.PLACED
     @Volatile var trackingLost = false
@@ -54,6 +57,10 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     var onEvents: ((List<Race.Event>) -> Unit)? = null
     var onFrame: (() -> Unit)? = null
     @Volatile var boardSizeM = 0f
+    /** The track's longest side in metres (from the size slider). */
+    @Volatile var sizeM = 1f
+    /** Where the camera looks along the floor (world x, z), for turning the track to face away from you. */
+    private var camFx = 0f; private var camFz = -1f
     /** Where the + in the middle of the screen lands (world x, y, z), or null. */
     @Volatile var aim: FloatArray? = null
     @Volatile var aimOnSurface = false
@@ -90,8 +97,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var pip: IntArray? = null
     @Volatile var pipOn = true
     private val arView = FloatArray(16); private val arProj = FloatArray(16)
-    /** First-person view from the ship's nose (true) or the table view (false). */
-    @Volatile var pov = false
+    @Volatile var cam = Cam.TABLE
+    val pov: Boolean get() = cam != Cam.TABLE
     private val look = floatArrayOf(1f, 0f, 0f); private var lookInit = false
     @Volatile var yaw = 35f; @Volatile var pitch = 52f; @Volatile var zoom = 1.0f
 
@@ -163,13 +170,13 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val inPov = pov && phase == Phase.PLACED && race != null
         val arOk = if (ar) arFrame(drawCamera = !inPov) else true
         if (inPov) {
-            // first person: the race goes on even if the camera loses the table for a moment
+            // chase or first person: the race goes on even if the camera loses the table for a moment
             stepRace(dt, ignoreTracking = true)
-            povCamera(race!!, t, dt)
+            povCamera(race!!, t, dt, chase = cam == Cam.CHASE)
             Matrix.setIdentityM(model, 0)
-            scene.draw(model, view, vp, race, t, 1f, hidePlayer = true)
+            scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV)
             trianglesLastFrame = scene.trianglesDrawn
-            audio(race!!, dt, firstPerson = true)
+            audio(race!!, dt, firstPerson = cam == Cam.POV)
             drawPip(t, dt, mainIsPov = true)
             onFrame?.invoke()
             return
@@ -182,19 +189,20 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 boardModel()
                 stepRace(dt)
                 val rise = if (ar) ((t - placedAt) / 1.2f).coerceIn(0f, 1f) else 1f
-                scene.draw(model, view, vp, race, t, ease(rise))
+                if (!ar) scene.drawGround(model, view, vp)
+                scene.draw(model, view, vp, race, t, ease(rise), beacon = true)
                 trianglesLastFrame = scene.trianglesDrawn
                 race?.let { r -> eyeFromView(); audio(r, dt, firstPerson = false); if (rise >= 1f) drawPip(t, dt, mainIsPov = false) }
             }
             Phase.CORNER_A, Phase.CORNER_B -> {
                 GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
-                anchor?.takeIf { phase == Phase.CORNER_B }?.let { a ->
-                    Matrix.setIdentityM(model, 0); val p = a.pose; Matrix.translateM(model, 0, p.tx(), p.ty(), p.tz())
-                    scene.drawMarker(model, view, vp, t, Palette.player)
-                }
                 aim?.let { p ->
+                    val c = if (aimOnSurface) floatArrayOf(0.3f, 1f, 0.5f) else floatArrayOf(0.8f, 0.8f, 0.8f)
                     Matrix.setIdentityM(model, 0); Matrix.translateM(model, 0, p[0], p[1], p[2])
-                    scene.drawReticle(model, view, vp, t, if (aimOnSurface) floatArrayOf(0.3f, 1f, 0.5f) else floatArrayOf(0.8f, 0.8f, 0.8f))
+                    scene.drawReticle(model, view, vp, t, c)
+                    // the outline of the track's board, the size from the slider, turned to face away from you
+                    trackModel(p[0], p[1], p[2], phiFromCamera(), sizeM / track.sizeX)
+                    scene.drawOutline(model, vp, c)
                 }
             }
             else -> Unit
@@ -251,7 +259,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             trackingLost = cam.trackingState != TrackingState.TRACKING
             if (trackingLost) return false
             cam.getViewMatrix(view, 0)
-            cam.getProjectionMatrix(proj, 0, 0.03f, 50f)
+            cam.getProjectionMatrix(proj, 0, 0.03f, 80f)
+            cam.displayOrientedPose.zAxis.let { z -> val l = sqrt(z[0] * z[0] + z[2] * z[2]); if (l > 0.1f) { camFx = -z[0] / l; camFz = -z[2] / l } }
             System.arraycopy(view, 0, arView, 0, 16); System.arraycopy(proj, 0, arProj, 0, 16)
             Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
 
@@ -269,11 +278,6 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 if (hr == null && instantAllowed) hr = frame.hitTestInstantPlacement(cx, cy, 0.7f).firstOrNull()
                 aimResult = hr
                 aim = hr?.hitPose?.let { floatArrayOf(it.tx(), it.ty(), it.tz()) }
-                val a0 = anchor
-                if (phase == Phase.CORNER_B && a0 != null && aim != null) {
-                    val dx = aim!![0] - a0.pose.tx(); val dz = aim!![2] - a0.pose.tz()
-                    previewSizeM = sqrt(dx * dx + dz * dz) / 1.41421356f
-                }
                 if (setCornerRequest) { setCornerRequest = false; hr?.let { placeCorner(it) } ?: run { lastMessage = "The + is not on a surface yet. Aim at the table and move slowly." } }
             }
             while (true) {
@@ -290,22 +294,25 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         return true
     }
 
-    /** Corner 1 then corner 2 (from the SET CORNER button or a tap). */
+    /** One tap sets the track: its middle at the +, its long side pointing away from you, its size from the slider. */
     private fun placeCorner(hit: com.google.ar.core.HitResult) {
-        if (phase == Phase.CORNER_A) {
-            anchor?.detach(); anchor = hit.createAnchor(); phase = Phase.CORNER_B; lastMessage = null; previewSizeM = 0f
-        } else if (phase == Phase.CORNER_B) {
-            val a = anchor!!.pose; val b = hit.hitPose
-            val dx = b.tx() - a.tx(); val dz = b.tz() - a.tz(); val d = sqrt(dx * dx + dz * dz)
-            if (d < MIN_DIAG_M) { lastMessage = "Too close to corner 1. Aim at the far corner, at least 30 cm away."; return }
-            if (d > MAX_DIAG_M) { lastMessage = "Too far for one board. Pick a corner within 2.5 m."; return }
-            // square board with diagonal A to B: corner A at (0,0), B at (1,1)
-            scale = d / 1.41421356f
-            val psi = atan2(-dz / d, dx / d)
-            phi = Math.toDegrees(psi.toDouble()).toFloat() + 45f
-            boardSizeM = scale
-            placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
-        }
+        if (phase != Phase.CORNER_A && phase != Phase.CORNER_B) return
+        anchor?.detach(); anchor = hit.createAnchor()
+        phi = phiFromCamera(); scale = sizeM / track.sizeX
+        boardSizeM = sizeM
+        placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
+    }
+
+    /** The turn (degrees about up) that points the board's long side (x) the way the camera looks. */
+    private fun phiFromCamera(): Float = Math.toDegrees(atan2(-camFz.toDouble(), camFx.toDouble())).toFloat()
+
+    /** Board units into the world: the board's middle at (x, y, z), turned by phi, `sc` metres per board unit. */
+    private fun trackModel(x: Float, y: Float, z: Float, phiDeg: Float, sc: Float) {
+        Matrix.setIdentityM(model, 0)
+        Matrix.translateM(model, 0, x, y, z)
+        Matrix.rotateM(model, 0, phiDeg, 0f, 1f, 0f)
+        Matrix.scaleM(model, 0, sc, sc, sc)
+        Matrix.translateM(model, 0, -track.sizeX / 2f, 0f, -0.5f)
     }
 
     /** A rough look at the camera picture: nearly black means the camera sees nothing. */
@@ -323,32 +330,45 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     private fun boardModel() {
         Matrix.setIdentityM(model, 0)
-        if (ar) {
-            val p = anchor?.pose ?: return
-            Matrix.translateM(model, 0, p.tx(), p.ty(), p.tz())
-            Matrix.rotateM(model, 0, phi, 0f, 1f, 0f)
-            Matrix.scaleM(model, 0, scale, scale, scale)
-        }
+        if (ar) { val p = anchor?.pose ?: return; trackModel(p.tx(), p.ty(), p.tz(), phi, scale) }
     }
 
-    /** First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed). */
-    private fun povCamera(r: Race, t: Float, dt: Float, aspect: Float = w / h.toFloat()) {
+    private val chaseEye = FloatArray(3); private var chaseInit = false
+    /**
+     * First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed).
+     * Chase: the eye floats a little behind and above the ship, so you see your ship racing in the track.
+     */
+    private fun povCamera(r: Race, t: Float, dt: Float, aspect: Float = w / h.toFloat(), chase: Boolean = false) {
         val q = track.pose(r.s, r.off); val th = q[3]
+        val y = q[1] - r.drop.coerceAtMost(0.12f)
         var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * 0.8f; var dz = kotlin.math.sin(th)
         if (r.spinT > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (r.spinT / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
         if (!lookInit) { look[0] = dx; look[1] = dy; look[2] = dz; lookInit = true }
         val k = (dt * 9f).coerceAtMost(1f)
         look[0] += (dx - look[0]) * k; look[1] += (dy - look[1]) * k; look[2] += (dz - look[2]) * k
-        val ex = q[0] - kotlin.math.cos(th) * 0.02f; val ey = q[1] + 0.045f; val ez = q[2] - kotlin.math.sin(th) * 0.02f
-        // lean into a lane change
         val lean = ((r.off - Track.laneOffset(r.lane)) * 12f).coerceIn(-0.35f, 0.35f)
-        val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
-        Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
-        val fov = if (r.warpT > 0) 92f else 72f
-        Matrix.perspectiveM(proj, 0, fov, aspect, 0.002f, 40f)
-        eyeBoard[0] = ex; eyeBoard[1] = ey; eyeBoard[2] = ez
+        if (chase) {
+            val hl = sqrt(look[0] * look[0] + look[2] * look[2]).coerceAtLeast(1e-3f); val fx = look[0] / hl; val fz = look[2] / hl
+            val tx = q[0] - fx * 0.16f; val ty = y + 0.065f; val tz = q[2] - fz * 0.16f
+            if (!chaseInit) { chaseEye[0] = tx; chaseEye[1] = ty; chaseEye[2] = tz; chaseInit = true }
+            val kc = (dt * 7f).coerceAtMost(1f)
+            chaseEye[0] += (tx - chaseEye[0]) * kc; chaseEye[1] += (ty - chaseEye[1]) * kc; chaseEye[2] += (tz - chaseEye[2]) * kc
+            val ux = -kotlin.math.sin(th) * lean * 0.4f; val uz = kotlin.math.cos(th) * lean * 0.4f
+            Matrix.setLookAtM(view, 0, chaseEye[0], chaseEye[1], chaseEye[2], q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f, ux, 1f, uz)
+            Matrix.perspectiveM(proj, 0, if (r.warpT > 0) 82f else 66f, aspect, 0.004f, 60f)
+            eyeBoard[0] = chaseEye[0]; eyeBoard[1] = chaseEye[1]; eyeBoard[2] = chaseEye[2]
+        } else {
+            val ex = q[0] - kotlin.math.cos(th) * 0.02f; val ey = y + 0.045f; val ez = q[2] - kotlin.math.sin(th) * 0.02f
+            // lean into a lane change
+            val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
+            Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
+            val fov = if (r.warpT > 0) 92f else 72f
+            Matrix.perspectiveM(proj, 0, fov, aspect, 0.002f, 60f)
+            eyeBoard[0] = ex; eyeBoard[1] = ey; eyeBoard[2] = ez
+        }
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
         scene.drawStars(vp)
+        if (!ar) { Matrix.setIdentityM(model, 0); scene.drawGround(model, view, vp) }
     }
 
     /** The camera's place in board units (table view), for the sounds. */
@@ -415,22 +435,32 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
             } else spaceCamera(aspect)
             boardModel()
-            scene.draw(model, view, vp, r, t, 1f, pip = true)
+            if (!ar) scene.drawGround(model, view, vp)
+            scene.draw(model, view, vp, r, t, 1f, pip = true, beacon = true)
         } else {
-            povCamera(r, t, dt, aspect)
+            povCamera(r, t, dt, aspect, chase = true)
             Matrix.setIdentityM(model, 0)
-            scene.draw(model, view, vp, r, t, 1f, hidePlayer = true, pip = true)
+            scene.draw(model, view, vp, r, t, 1f, pip = true)
         }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
         GLES20.glViewport(0, 0, w, h)
         GLES20.glClearColor(0.01f, 0.01f, 0.04f, 1f)
     }
 
+    /**
+     * No camera picture: you stand on the ground next to the track with your eyes about 1.5 m up, at the size
+     * the slider set. A table-size track is seen from above; a 10 m track from ground level, its floors at chest height.
+     * One finger drag turns around the track and changes the height, two fingers pinch to come closer.
+     */
     private fun spaceCamera(aspect: Float = w / h.toFloat()) {
-        Matrix.perspectiveM(proj, 0, 48f, aspect, 0.02f, 40f)
-        val r = 1.35f * zoom; val py = Math.toRadians(pitch.toDouble()); val yw = Math.toRadians(yaw.toDouble())
-        val ex = 0.5f + (r * cos(py) * sin(yw)).toFloat(); val ey = (r * sin(py)).toFloat(); val ez = 0.5f + (r * cos(py) * cos(yw)).toFloat()
-        Matrix.setLookAtM(view, 0, ex, ey, ez, 0.5f, 0.12f, 0.5f, 0f, 1f, 0f)
+        Matrix.perspectiveM(proj, 0, 52f, aspect, 0.004f, 60f)
+        val widthM = sizeM / track.sizeX
+        val eyeH = ((1.5f / widthM).coerceIn(0.05f, 1.4f) * (pitch / 52f)).coerceIn(0.03f, 2f)
+        val reach = (kotlin.math.max(track.sizeX, 1f) * 0.5f + 0.45f) * zoom
+        val yw = Math.toRadians(yaw.toDouble())
+        val cx = track.sizeX / 2f; val cz = 0.5f
+        val ex = cx + (reach * sin(yw)).toFloat(); val ez = cz + (reach * cos(yw)).toFloat()
+        Matrix.setLookAtM(view, 0, ex, eyeH, ez, cx, kotlin.math.min(eyeH * 0.35f, 0.12f), cz, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
         scene.drawStars(vp)
     }
@@ -453,8 +483,6 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 
     companion object {
-        const val MIN_DIAG_M = 0.30f
-        const val MAX_DIAG_M = 2.5f
 
         fun arAvailable(ctx: Context): Boolean = try {
             var a = ArCoreApk.getInstance().checkAvailability(ctx)

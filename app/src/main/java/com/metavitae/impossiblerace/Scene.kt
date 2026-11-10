@@ -83,6 +83,54 @@ class Scene(val track: Track) {
     private val floorGlow = FloatArray(3) { 1f }; private var glowT = -1f
     private val DIM = 0.28f
 
+    // ---------- feel: sparks and speed lines ----------
+    private class Burst(val c: FloatArray, val p: FloatArray, var life: Float) // p: x, y, z, vx, vy, vz per spark
+    private val bursts = ArrayList<Burst>(); private var partT = -1f
+    /** Sparks flying out from a spot (board units), with a little gravity. */
+    @Synchronized fun burst(x: Float, y: Float, z: Float, n: Int, speed: Float, c: FloatArray) {
+        if (bursts.size > 24) bursts.removeAt(0)
+        val r = java.util.Random(); val p = FloatArray(n * 6)
+        for (i in 0 until n) {
+            val a = r.nextFloat() * 2 * PI.toFloat(); val up = 0.3f + r.nextFloat(); val sp = speed * (0.4f + r.nextFloat())
+            p[i * 6] = x; p[i * 6 + 1] = y; p[i * 6 + 2] = z
+            p[i * 6 + 3] = cos(a) * sp; p[i * 6 + 4] = up * sp * 0.8f; p[i * 6 + 5] = sin(a) * sp
+        }
+        bursts.add(Burst(c, p, 0.55f))
+    }
+    @Synchronized private fun drawBursts(m: FloatArray, vp: FloatArray, t: Float) {
+        val dt = if (partT < 0) 0f else (t - partT).coerceIn(0f, 0.05f); if (!frozenTrails) partT = t
+        val it = bursts.iterator()
+        while (it.hasNext()) {
+            val b = it.next()
+            if (!frozenTrails) { b.life -= dt; for (i in 0 until b.p.size / 6) { b.p[i * 6] += b.p[i * 6 + 3] * dt; b.p[i * 6 + 1] += b.p[i * 6 + 4] * dt; b.p[i * 6 + 2] += b.p[i * 6 + 5] * dt; b.p[i * 6 + 4] -= 0.9f * dt } }
+            if (b.life <= 0f) { it.remove(); continue }
+            val st = Strip()
+            for (i in 0 until b.p.size / 6) {
+                val x = b.p[i * 6]; val y = b.p[i * 6 + 1]; val z = b.p[i * 6 + 2]
+                val vx = b.p[i * 6 + 3] * 0.05f; val vy = b.p[i * 6 + 4] * 0.05f; val vz = b.p[i * 6 + 5] * 0.05f
+                st.ribbon(listOf(floatArrayOf(x - vx, y - vy, z - vz), floatArrayOf(x, y, z)), listOf(floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, 1f, 0f)), 0.003f)
+            }
+            lines(st.mesh(), m, vp, b.c, (b.life / 0.55f).coerceIn(0f, 1f), 1.2f)
+        }
+    }
+
+    private val lineAngles = FloatArray(56) { java.util.Random(11L + it).nextFloat() * 2 * PI.toFloat() }
+    private val linePhase = FloatArray(56) { java.util.Random(91L + it).nextFloat() }
+    private val ident = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    /** Streaks rushing out from the middle of the screen (screen space), `k` 0..1 how strong. */
+    fun drawSpeedLines(k: Float, t: Float, aspect: Float) {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
+        val st = Strip(); val n = (16 + 40 * k).toInt().coerceAtMost(56)
+        for (i in 0 until n) {
+            val a = lineAngles[i]; val ph = (t * (0.9f + 1.6f * k) + linePhase[i]) % 1f
+            val r0 = 0.35f + ph * 1.2f; val len = 0.06f + 0.30f * k * ph
+            val dx = cos(a); val dy = sin(a) * aspect
+            val l = sqrt(dx * dx + dy * dy); val ux = dx / l; val uy = dy / l
+            st.ribbon(listOf(floatArrayOf(ux * r0, uy * r0, 0f), floatArrayOf(ux * (r0 + len), uy * (r0 + len), 0f)), listOf(floatArrayOf(-uy, ux, 0f), floatArrayOf(-uy, ux, 0f)), 0.006f) { j -> if (j == 0) 0f else ph }
+        }
+        lines(st.mesh(), ident, ident, floatArrayOf(0.85f, 0.92f, 1f), 0.55f * k, 1.5f)
+    }
+
     private fun updateGlow(race: Race?, t: Float) {
         val dt = if (glowT < 0) 1f else (t - glowT).coerceIn(0f, 0.1f); glowT = t
         var here = -1
@@ -351,7 +399,7 @@ class Scene(val track: Track) {
         lines(outline, model, vp, c, 0.9f, 1.2f)
     }
 
-    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false) {
+    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false, drift: Boolean = true) {
         frozenTrails = pip
         viewM = view; if (!frozenTrails) trianglesDrawn = 0
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
@@ -385,6 +433,7 @@ class Scene(val track: Track) {
         drawThings(m, vp, race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
         if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
+        drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
         if (beacon && !hidePlayer) {
             val q = track.pose(race.s, race.off)
@@ -465,7 +514,13 @@ class Scene(val track: Track) {
             val st = Strip(); st.ribbon(tr.map { floatArrayOf(it[0], it[1], it[2]) }, tr.map { side(it[3]) }, if (race?.warpT ?: 0f > 0) 0.03f else 0.018f) { k -> k / tr.size.toFloat() }
             lines(st.mesh(), m, vp, c, if (ghost) 0.3f else 0.6f, 1.5f)
         }
-        val yaw = Math.toDegrees(-q[3].toDouble()).toFloat() + if (spinning) (t * 900f) % 360f else 0f
+        var driftDeg = 0f
+        if (race != null && !spinning && race.falling == 0) {
+            val k = track.kappa(s); val sgn = if (k > 0) 1f else if (k < 0) -1f else 0f
+            driftDeg = -sgn * (race.skid * 26f + kotlin.math.min(race.overSpeed, 0.5f) * 24f)
+            if (sgn != 0f) { val out = -sgn * race.skid * 0.008f; q[0] += -sin(q[3]) * out; q[2] += cos(q[3]) * out }
+        }
+        val yaw = Math.toDegrees(-q[3].toDouble()).toFloat() + driftDeg + if (spinning) (t * 900f) % 360f else 0f
         val pitch = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
         val bank = if (race != null) ((race.off - Track.laneOffset(race.lane)) * 900f).coerceIn(-25f, 25f) else 0f
         val tumble = if (drop > 0.005f) (drop * 900f).coerceAtMost(160f) else 0f

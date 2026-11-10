@@ -457,7 +457,7 @@ class RaceActivity : Activity() {
                 "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); say("Got: " + k.label + (if (k.ammo) " — tap FIRE" else " — tap FIRE to use"), 1800) }
                 "FIRE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.ROCKET) "rocket" else "shot"); flash(Palette.item(k), 0.7f) }
                 "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); say("Nothing to fire", 1200) }
-                "USE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.WARP) "jump" else "power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200) }
+                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200) }
                 "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); say("Back to step ${race.speedStep}", 1200) }
                 "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); say(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Meteorite! Knocked a lane" }, 1600) }
                 "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); say(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
@@ -468,7 +468,7 @@ class RaceActivity : Activity() {
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
                 "JUMP" -> sounds.play("jump")
-                "LANE" -> sounds.play("beep", 0.3f, if (e.detail == "left") 0.85f else 1.05f)
+                "LANE" -> { sounds.play("swish", 0.55f, if (e.detail == "left") 0.9f else 1.1f); sounds.play("beep", 0.15f, if (e.detail == "left") 0.85f else 1.05f) }
                 "RAIL" -> { sounds.play("hit", 0.45f, 0.7f); arrow(lastSteerSide, Color.rgb(255, 90, 90)); say("Outer lane: steer the other way", 900) }
                 "SLIPPING" -> { sounds.play("skid", 0.5f, 1.3f); arrow(lastSteerSide, Color.rgb(200, 120, 255)); say("Slick! No steering for a moment", 900) }
                 "LOST" -> sounds.play("fizzle", 0.35f, 1.4f)

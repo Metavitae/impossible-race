@@ -177,7 +177,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             stepRace(dt, ignoreTracking = true)
             povCamera(race!!, t, dt, chase = cam == Cam.CHASE)
             Matrix.setIdentityM(model, 0)
-            scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV)
+            scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV, drift = true)
+            speedLines(race!!, t, w / h.toFloat())
             trianglesLastFrame = scene.trianglesDrawn
             audio(race!!, dt, firstPerson = cam == Cam.POV)
             drawPip(t, dt, mainIsPov = true)
@@ -193,7 +194,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 stepRace(dt)
                 val rise = if (ar) ((t - placedAt) / 1.2f).coerceIn(0f, 1f) else 1f
                 if (!ar) scene.drawGround(model, view, vp)
-                scene.draw(model, view, vp, race, t, ease(rise), beacon = true)
+                scene.draw(model, view, vp, race, t, ease(rise), beacon = true, drift = true)
                 trianglesLastFrame = scene.trianglesDrawn
                 race?.let { r -> eyeFromView(); audio(r, dt, firstPerson = false); if (rise >= 1f) drawPip(t, dt, mainIsPov = false) }
             }
@@ -236,6 +237,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         }
         r.step(dt * (tu?.timeScale() ?: 1f), input)
         tu?.after(r, ArrayList(r.events), dt)
+        feel(r, dt); onFeelEvents(r, r.events)
         if (r.events.isNotEmpty()) { val ev = ArrayList(r.events); r.events.clear(); onEvents?.invoke(ev) }
     }
 
@@ -339,6 +341,39 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     }
 
     private val chaseEye = FloatArray(3); private var chaseInit = false
+    // ---------- feel: speed in the camera, shake, kick ----------
+    /** 0..1: how fast the ship feels (smoothed), the camera shake (decays), the Warp kick (decays). */
+    private var speedFeel = 0f; private var shake = 0f; private var kick = 0f
+    private fun feel(r: Race, dt: Float) {
+        val want = (r.v / com.metavitae.impossiblerace.engine.Physics.WARP_V).coerceIn(0f, 1f)
+        speedFeel += (want - speedFeel) * (dt * 3f).coerceAtMost(1f)
+        shake *= kotlin.math.exp(-dt * 6f); kick *= kotlin.math.exp(-dt * 2.4f)
+    }
+    /** A jolt: x, y, z offsets for the eye, in board units. */
+    private fun jolt(t: Float, size: Float): FloatArray {
+        val a = shake * size
+        return floatArrayOf(a * sin(t * 61f) * 0.8f, a * sin(t * 47f + 1.3f), a * sin(t * 53f + 2.1f) * 0.8f)
+    }
+    private fun onFeelEvents(r: Race, evs: List<Race.Event>) {
+        for (e in evs) {
+            val q = track.pose(r.s, r.off)
+            when (e.type) {
+                "HIT" -> { shake = maxOf(shake, 1f); scene.burst(q[0], q[1] + 0.01f, q[2], 26, 0.25f, floatArrayOf(1f, 0.6f, 0.2f)) }
+                "SPIN" -> { shake = maxOf(shake, 0.8f); scene.burst(q[0], q[1] + 0.005f, q[2], 22, 0.2f, floatArrayOf(1f, 0.4f, 0.15f)) }
+                "LAND" -> { shake = maxOf(shake, 0.55f); scene.burst(q[0], q[1] + 0.002f, q[2], 18, 0.12f, Palette.floors[track.drawFloorAt(r.s)]) }
+                "RAIL" -> { shake = maxOf(shake, 0.4f); val sd = if (e.detail == "left") 1f else -1f
+                    scene.burst(q[0] - sin(q[3]) * Track.HALF_W * sd, q[1] + 0.006f, q[2] + cos(q[3]) * Track.HALF_W * sd, 16, 0.18f, floatArrayOf(1f, 0.85f, 0.4f)) }
+                "FALL" -> shake = maxOf(shake, 0.5f)
+                "USE" -> if (e.detail == "WARP") { kick = 1f; shake = maxOf(shake, 0.5f); scene.burst(q[0], q[1] + 0.01f, q[2], 30, 0.3f, Palette.item(com.metavitae.impossiblerace.engine.Item.WARP)) }
+                "SHIELD" -> scene.burst(q[0], q[1] + 0.01f, q[2], 20, 0.18f, Palette.item(com.metavitae.impossiblerace.engine.Item.SHIELD))
+            }
+        }
+        // a skid throws sparks off the outside of the ship
+        if (r.skid > 0.25f && r.falling == 0 && frames % 3L == 0L) {
+            val q = track.pose(r.s, r.off); val k = track.kappa(r.s); val sd = if (k > 0) -1f else 1f
+            scene.burst(q[0] - sin(q[3]) * 0.02f * sd, q[1] + 0.004f, q[2] + cos(q[3]) * 0.02f * sd, 3, 0.1f, floatArrayOf(1f, 0.75f, 0.3f))
+        }
+    }
     /**
      * First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed).
      * Chase: the eye floats a little behind and above the ship, so you see your ship racing in the track.
@@ -354,26 +389,38 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val lean = ((r.off - Track.laneOffset(r.lane)) * 12f).coerceIn(-0.35f, 0.35f)
         if (chase) {
             val hl = sqrt(look[0] * look[0] + look[2] * look[2]).coerceAtLeast(1e-3f); val fx = look[0] / hl; val fz = look[2] / hl
-            val tx = q[0] - fx * 0.16f; val ty = y + 0.065f; val tz = q[2] - fz * 0.16f
+            // the faster you go, the further back and lower the camera sits
+            val back = 0.15f + 0.08f * speedFeel + 0.04f * kick; val up = 0.066f - 0.014f * speedFeel
+            val tx = q[0] - fx * back; val ty = y + up; val tz = q[2] - fz * back
             if (!chaseInit) { chaseEye[0] = tx; chaseEye[1] = ty; chaseEye[2] = tz; chaseInit = true }
             val kc = (dt * 7f).coerceAtMost(1f)
             chaseEye[0] += (tx - chaseEye[0]) * kc; chaseEye[1] += (ty - chaseEye[1]) * kc; chaseEye[2] += (tz - chaseEye[2]) * kc
             val ux = -kotlin.math.sin(th) * lean * 0.4f; val uz = kotlin.math.cos(th) * lean * 0.4f
-            Matrix.setLookAtM(view, 0, chaseEye[0], chaseEye[1], chaseEye[2], q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f, ux, 1f, uz)
-            Matrix.perspectiveM(proj, 0, if (r.warpT > 0) 82f else 66f, aspect, 0.004f, 60f)
+            val j = jolt(t, 0.006f)
+            Matrix.setLookAtM(view, 0, chaseEye[0] + j[0], chaseEye[1] + j[1], chaseEye[2] + j[2], q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f, ux, 1f, uz)
+            // the view widens with speed, and kicks wide when Warp fires
+            Matrix.perspectiveM(proj, 0, (58f + 24f * speedFeel + 18f * kick).coerceAtMost(110f), aspect, 0.004f, 60f)
             eyeBoard[0] = chaseEye[0]; eyeBoard[1] = chaseEye[1]; eyeBoard[2] = chaseEye[2]
         } else {
             val ex = q[0] - kotlin.math.cos(th) * 0.02f; val ey = y + 0.045f; val ez = q[2] - kotlin.math.sin(th) * 0.02f
             // lean into a lane change
             val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
-            Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
-            val fov = if (r.warpT > 0) 92f else 72f
+            val j = jolt(t, 0.004f)
+            Matrix.setLookAtM(view, 0, ex + j[0], ey + j[1], ez + j[2], ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
+            val fov = (66f + 24f * speedFeel + 18f * kick).coerceAtMost(112f)
             Matrix.perspectiveM(proj, 0, fov, aspect, 0.002f, 60f)
             eyeBoard[0] = ex; eyeBoard[1] = ey; eyeBoard[2] = ez
         }
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
         scene.drawStars(vp)
         if (!ar) { Matrix.setIdentityM(model, 0); scene.drawGround(model, view, vp) }
+    }
+
+    /** Speed lines over the chase / first-person picture: from step 2 up, strongest in Warp. */
+    private fun speedLines(r: Race, t: Float, aspect: Float) {
+        val sp = com.metavitae.impossiblerace.engine.Physics.STEP_V
+        val k = (((r.v - sp[1]) / (com.metavitae.impossiblerace.engine.Physics.WARP_V - sp[1])).coerceIn(0f, 1f) * 0.8f + kick * 0.6f).coerceAtMost(1f)
+        if (k > 0.03f && r.falling == 0) scene.drawSpeedLines(k, t, aspect)
     }
 
     /** The camera's place in board units (table view), for the sounds. */
@@ -412,6 +459,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             val q = track.pose(r.s, r.off)
             if (firstPerson) out.add(AudioSrc("me", "whoosh", 0.25f + 0.45f * sp, 0f, 0.6f + 0.9f * sp))
             else place("me", "whoosh", q[0], q[1], q[2], 0.35f + 0.5f * sp, 0.6f + 0.9f * sp)
+            // the engine climbs with speed (a step up is heard), a hiss while skidding
+            val close = cam != Cam.TABLE
+            val eng = (0.55f + 1.2f * sp + 0.25f * kick).coerceIn(0.5f, 2f)
+            if (close) out.add(AudioSrc("engine", "engine", 0.30f + 0.30f * sp, 0f, eng))
+            else place("engine", "engine", q[0], q[1], q[2], 0.35f + 0.3f * sp, eng)
+            if (r.skid > 0.08f && r.falling == 0) out.add(AudioSrc("skid", "skidloop", (r.skid * 0.9f).coerceAtMost(0.8f), 0f, 0.9f + 0.4f * r.skid))
             r.ghost()?.let { g -> if (g[3] == 0f) { val gq = track.pose(g[0], g[1]); place("ghost", "whoosh", gq[0], gq[1], gq[2], 0.35f, 0.75f) } }
             for (th in r.things.toTypedArray()) if (th.isRocket()) { val tq = track.pose(th.s, th.off); place("rk" + System.identityHashCode(th), "rocketloop", tq[0], tq[1], tq[2], 0.8f, 1.0f) }
             for ((i, c) in r.crossings.withIndex()) r.meteor(c)?.let { mt ->
@@ -465,7 +518,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val yw = Math.toRadians(yaw.toDouble())
         val cx = track.sizeX / 2f; val cz = 0.5f
         val ex = cx + (reach * sin(yw)).toFloat(); val ez = cz + (reach * cos(yw)).toFloat()
-        Matrix.setLookAtM(view, 0, ex, eyeH, ez, cx, kotlin.math.min(eyeH * 0.35f, 0.12f), cz, 0f, 1f, 0f)
+        val j = jolt(elapsed, 0.012f * reach)
+        Matrix.setLookAtM(view, 0, ex + j[0], eyeH + j[1], ez + j[2], cx, kotlin.math.min(eyeH * 0.35f, 0.12f), cz, 0f, 1f, 0f)
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
         scene.drawStars(vp)
     }

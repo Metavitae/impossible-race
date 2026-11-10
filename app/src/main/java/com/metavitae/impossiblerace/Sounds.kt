@@ -52,6 +52,13 @@ class Sounds(private val ctx: Context) {
         make("win", 1.0f) { t -> val n = floatArrayOf(523f, 659f, 784f, 1046f)[(t / 0.16f).toInt().coerceAtMost(3)]; tone(n, t) * env(t, 1.0f) * 0.8f }
         make("lose", 0.7f) { t -> tone(330f - 120f * t, t) * env(t, 0.7f) * 0.7f }
         make("fizzle", 0.4f) { t -> (rnd.nextFloat() - 0.5f) * exp(-t * 9f) * 0.8f }
+        // feel pass: an engine hum that loops cleanly (whole-number frequencies over exactly 1 s), a tyre-ish skid hiss,
+        // a lane-change swish and the Warp boom
+        make("engine", 1.0f) { t -> val th = 0.75f + 0.25f * sin(2 * PI * 8 * t).toFloat()
+            (0.55f * saw(55f * t) + 0.35f * tone(110f, t) + 0.18f * tone(165f, t) + 0.08f * saw(220f * t)) * th * 0.55f }
+        loopFile("skidloop", 1.0f, 3800f, 0.7f)
+        make("swish", 0.28f) { t -> (rnd.nextFloat() - 0.5f) * sin(PI * t / 0.28f).toFloat() * (0.6f + 0.4f * sin(2 * PI * (300f + 2500f * t) * t).toFloat()) * 0.9f }
+        make("boom", 0.9f) { t -> (tone(48f - 18f * t, t) * 1.0f + (rnd.nextFloat() - 0.5f) * exp(-t * 14f) * 0.8f) * exp(-t * 3.2f) }
         make("skid", 0.45f) { t -> (tone(1400f + 300f * sin(2 * PI * 31 * t).toFloat(), t) * 0.3f + (rnd.nextFloat() - 0.5f) * 0.5f) * env(t, 0.45f) }
     }
 

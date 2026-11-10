@@ -467,7 +467,7 @@ public final class Race {
             float step = t.v * dt;
             t.s = track.wrap(t.s + step); t.travelled += step;
             if (track.segmentAt(t.s).kind == Track.Kind.JUMP) {
-                things.remove(i); ev(t.isRocket() ? "FIZZLE" : "FALL", t.kind.name()); continue;
+                things.remove(i); ev(t.isRocket() ? "FIZZLE" : "DROP", t.kind.name()); continue; // DROP = a shot sliding off at a ramp (not the ship falling)
             }
             if (t.isRocket()) {
                 if (t.travelled > Physics.ROCKET_RANGE) { things.remove(i); ev("FIZZLE", "rocket"); }

@@ -157,10 +157,10 @@ class RaceActivity : Activity() {
 
         // top centre: a slim strip with the lap time, best lap, ghost gap and effects (the small window has the top left)
         val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()) }
-        lapTime = text(22f, bold = true, mono = true).apply { text = "0.00" }
+        lapTime = text(20f, bold = true, mono = true).apply { text = "0.00" }
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((12 * dp).toInt(), 0, 0, 0) }
-        bestTime = text(11f, Color.argb(0xCC, 255, 255, 255), mono = true).apply { text = "LAP 1 · sets the ghost" }
-        gap = text(12f, Color.WHITE, true, true)
+        bestTime = text(11f, Color.argb(0xCC, 255, 255, 255)).apply { text = "LAP 1"; maxWidth = (150 * dp).toInt(); maxLines = 1 }
+        gap = text(12f, Color.WHITE, true).apply { maxWidth = (150 * dp).toInt(); maxLines = 1 }
         effects = text(11f, Color.WHITE, true)
         info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
         times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
@@ -415,10 +415,10 @@ class RaceActivity : Activity() {
     private fun updateHud() {
         val r = race
         lapTime.text = Race.fmt(r.lapTime())
-        bestTime.text = r.best?.let { "BEST ${Race.fmt(it.time)}  LAP ${r.lapsDone + 1}" } ?: "LAP 1 · sets the ghost"
+        bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
         val g = r.gapToGhost()
         if (g.isNaN()) gap.text = "" else {
-            gap.text = (if (g <= 0) "AHEAD OF GHOST " else "BEHIND GHOST +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g))
+            gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g))
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
         val f = track.drawFloorAt(r.s); val onLink = track.floorAt(r.s) < 0

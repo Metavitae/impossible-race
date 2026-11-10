@@ -29,6 +29,7 @@ object TestPlan {
         Step("T10", "Ghost race", listOf("Drive two more laps.", "Race the ghost of your best lap.", "Fire at it if you get a rocket."), false, 90),
         Step("T11", "Frame rate", listOf("Put the phone down, track in view.", "The ship drives itself for 30 s.", "Do nothing."), false, 30),
         Step("T12", "Sound and colour", listOf("Turn the sound up.", "The ship drives itself.", "Listen and watch the edges flash."), false, 20),
+        Step("T13", "Two views", listOf("Tap 1ST PERSON (top right).", "Steer left and right.", "Tap TABLE VIEW, then 1ST PERSON again."), false, 25),
     )
 
     enum class Status { NOT_RUN, PASS, FAIL, SKIPPED }

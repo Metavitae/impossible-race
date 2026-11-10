@@ -47,9 +47,9 @@ object Look {
         val content = a.findViewById<FrameLayout>(android.R.id.content)
         val shade = FrameLayout(a).apply { setBackgroundColor(Color.argb(0x99, 0, 0, 0)); isClickable = true }
         val card = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; background = glass(a, 20f, Color.argb(0xEE, 14, 14, 34)); setPadding((24 * d).toInt(), (20 * d).toInt(), (24 * d).toInt(), (20 * d).toInt()) }
-        card.addView(text(a, 19f, bold = true).apply { this.text = title })
+        card.addView(text(a, 19f, bold = true).apply { this.text = title }, LinearLayout.LayoutParams(-2, -2))
         card.addView(View(a), LinearLayout.LayoutParams(1, (10 * d).toInt()))
-        card.addView(text(a, 14f, Color.argb(0xDD, 255, 255, 255)).apply { this.text = body; maxWidth = (420 * d).toInt() })
+        card.addView(text(a, 14f, Color.argb(0xDD, 255, 255, 255)).apply { this.text = body; maxWidth = (420 * d).toInt() }, LinearLayout.LayoutParams(-2, -2))
         card.addView(View(a), LinearLayout.LayoutParams(1, (18 * d).toInt()))
         val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
         fun close() { content.removeView(shade) }
@@ -58,7 +58,7 @@ object Look {
         cancel.setOnClickListener { close() }
         ok.setOnClickListener { close(); onYes() }
         row.addView(cancel); row.addView(View(a), LinearLayout.LayoutParams((12 * d).toInt(), 1)); row.addView(ok)
-        card.addView(row)
+        card.addView(row, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.END })
         shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         content.addView(shade, FrameLayout.LayoutParams(-1, -1))
         card.alpha = 0f; card.translationY = 12 * d

@@ -50,6 +50,7 @@ class RaceActivity : Activity() {
     private lateinit var fireBtn: TextView; private lateinit var fireLabel: TextView
     private lateinit var edge: View
     private var testCard: TextView? = null
+    private lateinit var viewBtn: TextView
     private var howTo: View? = null
 
     private var started = false
@@ -69,7 +70,7 @@ class RaceActivity : Activity() {
         diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}")
         view = RaceView(this, ar, track)
         view.race = race
-        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", null)
+        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", null)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         setContentView(buildScreen())
         if (!ar) startCountdown()
@@ -90,7 +91,7 @@ class RaceActivity : Activity() {
     }
 
     private fun lp(w: Int, h: Int, g: Int, l: Int = 0, t: Int = 0, r: Int = 0, bt: Int = 0) =
-        FrameLayout.LayoutParams(w, h, g).apply { setMargins((l * dp).toInt(), (t * dp).toInt(), (r * dp).toInt(), (bt * dp).toInt()) }
+        FrameLayout.LayoutParams(if (w > 0) (w * dp).toInt() else w, if (h > 0) (h * dp).toInt() else h, g).apply { setMargins((l * dp).toInt(), (t * dp).toInt(), (r * dp).toInt(), (bt * dp).toInt()) }
 
     private fun roundButton(label: String, sizeDp: Int, textSp: Float, onTap: () -> Unit) = text(textSp, bold = true).apply {
         text = label; gravity = Gravity.CENTER; background = glass(sizeDp / 2f, 0x66)
@@ -116,8 +117,8 @@ class RaceActivity : Activity() {
         }
         root.addView(zones, FrameLayout.LayoutParams(-1, -1))
 
-        steerL = text(64f, Color.argb(0x70, 255, 255, 255), true).apply { text = "‹"; gravity = Gravity.CENTER }
-        steerR = text(64f, Color.argb(0x70, 255, 255, 255), true).apply { text = "›"; gravity = Gravity.CENTER }
+        steerL = text(56f, Color.argb(0x70, 255, 255, 255), true).apply { text = "‹"; gravity = Gravity.CENTER }
+        steerR = text(56f, Color.argb(0x70, 255, 255, 255), true).apply { text = "›"; gravity = Gravity.CENTER }
         root.addView(steerL, lp(72, 120, Gravity.START or Gravity.CENTER_VERTICAL, l = 8))
         root.addView(steerR, lp(72, 120, Gravity.END or Gravity.CENTER_VERTICAL, r = 8))
 
@@ -130,11 +131,14 @@ class RaceActivity : Activity() {
         floorChip = text(11f, Color.WHITE, true).apply { setPadding((8 * dp).toInt(), (3 * dp).toInt(), (8 * dp).toInt(), (3 * dp).toInt()) }
         effects = text(11f, Color.WHITE, true).apply { setPadding((8 * dp).toInt(), 0, 0, 0) }
         row.addView(floorChip); row.addView(effects)
-        times.addView(lapTime); times.addView(space(4)); times.addView(bestTime); times.addView(space(2)); times.addView(gap); times.addView(space(6)); times.addView(row)
+        val wrap = { v: View -> times.addView(v, LinearLayout.LayoutParams(-2, -2)) }
+        wrap(lapTime); times.addView(space(4)); wrap(bestTime); times.addView(space(2)); wrap(gap); times.addView(space(6)); wrap(row)
         root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.START, 16, 16))
 
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        viewBtn = roundButton("1ST PERSON", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
+        menu.addView(viewBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
         for ((label, act) in listOf<Pair<String, () -> Unit>>("?" to { showHowTo() }, "↺" to { newRace() }, "⌂" to { finish() })) {
             menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
         }
@@ -152,7 +156,8 @@ class RaceActivity : Activity() {
         stepBars = Array(4) { View(this) }
         for (i in 3 downTo 0) meter.addView(stepBars[i], LinearLayout.LayoutParams((26 * dp).toInt(), (7 * dp).toInt()).apply { bottomMargin = (4 * dp).toInt() })
         stepLabel = text(11f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
-        meter.addView(stepLabel)
+        meter.addView(stepLabel, LinearLayout.LayoutParams(-2, -2))
+        meter.minimumWidth = (64 * dp).toInt()
         val pedals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         pedals.addView(roundButton("▲", 56, 20f) { view.tapUp = true }, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         pedals.addView(space(12))
@@ -200,6 +205,17 @@ class RaceActivity : Activity() {
         v.animate().scaleX(1f).scaleY(1f).setDuration(220).withEndAction { v.setTextColor(Color.argb(0x70, 255, 255, 255)) }.start()
         sounds.play("beep", 0.25f, if (side < 0) 0.8f else 1.0f)
         measure.steer(race.speedLevel())
+    }
+
+    /** Flip the whole screen between the table view and first person. */
+    private fun switchView() {
+        if (ar && view.phase != RaceView.Phase.PLACED) { say("Set the board first", 1500); return }
+        view.pov = !view.pov
+        viewBtn.text = if (view.pov) "TABLE VIEW" else "1ST PERSON"
+        sounds.play("portal", 0.5f, if (view.pov) 1.2f else 0.9f)
+        flash(if (view.pov) Palette.floors[1] else Palette.floors[0], 0.5f)
+        measure.switched(view.pov)
+        diary.line(String.format(Locale.US, "%.2f VIEW %s", race.time, if (view.pov) "first person" else "table"))
     }
 
     private fun flash(c: FloatArray, strength: Float = 1f) {
@@ -345,13 +361,14 @@ class RaceActivity : Activity() {
     private fun showHowTo() {
         if (howTo != null) return
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(20f, 0xDD); setPadding((24 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt(), (20 * dp).toInt()) }
-        card.addView(text(20f, bold = true).apply { text = "How to race" })
+        card.addView(text(20f, bold = true).apply { text = "How to race" }, LinearLayout.LayoutParams(-2, -2))
         card.addView(space(12))
         val lines = listOf(
             "1  " + (if (ar) "Tap two opposite corners on the table to set the board. Lay a cloth or newspaper down first: plain white tables confuse the camera." else "No camera on this phone: the track floats in space. Two fingers turn the view."),
             "2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out.",
-            "3  ▲ and ▼ choose speed step 1, 2 or 3. Grab pickups and tap FIRE. Beat your own ghost lap.")
-        for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }); card.addView(space(8)) }
+            "3  ▲ and ▼ choose speed step 1, 2 or 3. Grab pickups and tap FIRE. Beat your own ghost lap.",
+            "4  1ST PERSON (top right) flies the race from your ship's nose. TABLE VIEW brings the table back.")
+        for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2)); card.addView(space(8)) }
         card.addView(space(6))
         val ok = text(15f, bold = true).apply { text = "Got it"; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.85f)); cornerRadius = 22 * dp }; setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt()) }
         ok.setOnClickListener { Prefs.setSeenHowTo(this); (card.parent as? ViewGroup)?.removeView(card); howTo = null }
@@ -398,8 +415,9 @@ class RaceActivity : Activity() {
             "T4" -> { for (i in 0 until 4) at(1f + i, { view.tapUp = true }); for (i in 0 until 4) at(6f + i, { view.tapDown = true }) }
             "T5" -> for (st in 0 until 3) { val b = 1f + st * 7f; at(b, { steer(-1) }); at(b + 1.5f, { steer(1) }); at(b + 3f, { steer(-1) }); at(b + 4.5f, { steer(1) }); at(b + 6f, { view.tapUp = true }) }
             "T6" -> { at(1f, { view.tapUp = true }); at(2.5f, { view.tapUse = true }) }
-            "T7" -> { at(1f, { view.tapUse = true }); at(1.6f, { steer(-1) }); at(2.5f, { view.tapUse = true }) }
+            "T7" -> { at(0.6f, { view.tapUse = true }); at(1.1f, { view.tapUse = true }); at(1.6f, { steer(-1) }) }
             "T8" -> at(1f, { view.tapUse = true })
+            "T13" -> { at(2f, { switchView() }); at(4f, { steer(-1) }); at(6f, { steer(1) }); at(10f, { switchView() }); at(14f, { switchView() }); at(19f, { steer(-1) }) }
         }
     }
 
@@ -447,8 +465,11 @@ class Measure {
     }
     fun placed(m: Float) { if (placedS < 0) { placedS = if (setupT0 == 0L) 0f else (System.currentTimeMillis() - setupT0) / 1000f; boardM = m } }
     fun lost(s: Float) { lostS += s }
-    fun sample(fps: Float, triangles: Int) { if (t0 > 0 && fps > 0) { fpsList.add(fps); tri = maxOf(tri, triangles) } }
+    fun sample(fps: Float, triangles: Int) { if (t0 > 0 && fps > 0) { fpsList.add(fps); (if (inPov) fpsPov else fpsTable).add(fps); tri = maxOf(tri, triangles) } }
     fun steer(level: Int) { steersAt[level.coerceIn(1, 4)]++ }
+    private var inPov = false; private var switches = 0
+    private val fpsPov = ArrayList<Float>(); private val fpsTable = ArrayList<Float>()
+    fun switched(pov: Boolean) { inPov = pov; switches++ }
 
     fun event(e: Race.Event, r: Race) {
         events.add(e.toString())
@@ -493,9 +514,16 @@ class Measure {
             "T10" -> v(laps >= 2 && r.best != null, "laps ${lapTimes.joinToString()}, best gap to ghost ${if (bestGap.isNaN()) "-" else Race.fmt(bestGap)} s, ghost hits $ghostHits, ghost shots replayed $ghostFires")
             "T11" -> { val ok = fpsList.isNotEmpty() && fpsList.average() >= 24; v(ok, fpsText()) }
             "T12" -> v(events.isNotEmpty() && flashes > 0, "events with a sound ${events.size}, colour flashes $flashes, vibration used: no (the app has no vibration permission)")
+            "T13" -> {
+                val ok = switches >= 2 && fpsPov.isNotEmpty() && fpsTable.isNotEmpty() && fpsPov.average() >= 24
+                v(ok, "view switches $switches; fps first person ${avgText(fpsPov)}, table view ${avgText(fpsTable)}; steering taps ${steersAt.sum()}, spins $spins")
+            }
             else -> F to "unknown step"
         }
     }
+
+    private fun avgText(l: List<Float>): String =
+        if (l.isEmpty()) "-" else String.format(Locale.US, "%.0f (lowest %.0f)", l.average(), l.minOrNull() ?: 0f)
 
     fun dump(): String = "events:\n" + events.joinToString("\n") + "\n" + fpsText()
 }

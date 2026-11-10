@@ -186,6 +186,14 @@ public final class Tests {
         }
         check("steering works at every step", steerOk, "");
 
+        // ---- a shot fired into a corner is thrown outwards and bumps the side rail ----
+        Race bc = new Race(t);
+        bc.s = t.segment("Turn 1").s0 - 0.05f; bc.speedStep = 3; bc.v = Physics.STEP_V[2];
+        bc.held = Item.ICE; bc.step(DT, use);
+        bc.lane = 2; // steer away so the ship does not run into its own shot
+        for (int k = 0; k < 60 * 4; k++) { bc.step(DT, none); bc.speedStep = 1; }
+        check("a shot in a corner bumps the side rail", has(bc, "BUMP", "ICE"), "");
+
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
         if (fail > 0) System.exit(1);

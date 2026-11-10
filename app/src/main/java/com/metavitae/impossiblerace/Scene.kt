@@ -282,7 +282,7 @@ class Scene(val track: Track) {
     /**
      * Draw the whole race. `rise` 0..1 grows the floors up from the table when the board is first set.
      */
-    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float) {
+    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false) {
         viewM = view; trianglesDrawn = 0
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
@@ -311,7 +311,7 @@ class Scene(val track: Track) {
         if (race == null) return
         drawThings(m, vp, race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null) }
-        drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race)
+        if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race) else trail.clear()
     }
 
     private fun pickupShape(k: Item) = when (k) {

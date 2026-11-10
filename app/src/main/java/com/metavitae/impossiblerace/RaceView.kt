@@ -69,6 +69,9 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private var w = 1; private var h = 1
     private var t0 = System.nanoTime(); private var last = System.nanoTime()
     // space view
+    /** First-person view from the ship's nose (true) or the table view (false). */
+    @Volatile var pov = false
+    private val look = floatArrayOf(1f, 0f, 0f); private var lookInit = false
     @Volatile var yaw = 35f; @Volatile var pitch = 52f; @Volatile var zoom = 1.0f
 
     init {
@@ -135,7 +138,20 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         frames++; fpsFrames++
         if (fpsT0 == 0L) fpsT0 = now
         if (now - fpsT0 >= 1_000_000_000L) { fps = fpsFrames * 1e9f / (now - fpsT0); fpsFrames = 0; fpsT0 = now }
-        if (ar) { if (!arFrame()) return } else spaceCamera()
+        val inPov = pov && phase == Phase.PLACED && race != null
+        val arOk = if (ar) arFrame(drawCamera = !inPov) else true
+        if (inPov) {
+            // first person: the race goes on even if the camera loses the table for a moment
+            stepRace(dt, ignoreTracking = true)
+            povCamera(race!!, t, dt)
+            Matrix.setIdentityM(model, 0)
+            scene.draw(model, view, vp, race, t, 1f, hidePlayer = true)
+            trianglesLastFrame = scene.trianglesDrawn
+            onFrame?.invoke()
+            return
+        }
+        if (ar && !arOk) return
+        if (!ar) spaceCamera()
 
         when (phase) {
             Phase.PLACED -> {
@@ -156,9 +172,9 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     private fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
 
-    private fun stepRace(dt: Float) {
+    private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return
-        if (!running || (ar && trackingLost)) return
+        if (!running || (ar && trackingLost && !ignoreTracking)) return
         if (autopilot) r.autopilot(input) else input.clear()
         if (tapUp) { input.up = true; tapUp = false }
         if (tapDown) { input.down = true; tapDown = false }
@@ -188,7 +204,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     }
 
     /** One AR frame: camera picture, tracking, taps. Returns false when nothing more can be drawn. */
-    private fun arFrame(): Boolean {
+    private fun arFrame(drawCamera: Boolean = true): Boolean {
         val s = session ?: return false
         try {
             s.setCameraTextureName(tex)
@@ -197,7 +213,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 quad.position(0); uv.position(0)
                 frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad, Coordinates2d.TEXTURE_NORMALIZED, uv)
             }
-            if (frame.timestamp != 0L) drawBackground()
+            if (frame.timestamp != 0L && drawCamera) drawBackground()
             val cam = frame.camera
             trackingLost = cam.trackingState != TrackingState.TRACKING
             if (trackingLost) return false
@@ -244,6 +260,25 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             Matrix.rotateM(model, 0, phi, 0f, 1f, 0f)
             Matrix.scaleM(model, 0, scale, scale, scale)
         }
+    }
+
+    /** First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed). */
+    private fun povCamera(r: Race, t: Float, dt: Float) {
+        val q = track.pose(r.s, r.off); val th = q[3]
+        var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * 0.8f; var dz = kotlin.math.sin(th)
+        if (r.spinT > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (r.spinT / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
+        if (!lookInit) { look[0] = dx; look[1] = dy; look[2] = dz; lookInit = true }
+        val k = (dt * 9f).coerceAtMost(1f)
+        look[0] += (dx - look[0]) * k; look[1] += (dy - look[1]) * k; look[2] += (dz - look[2]) * k
+        val ex = q[0] + kotlin.math.cos(th) * 0.03f; val ey = q[1] + 0.016f; val ez = q[2] + kotlin.math.sin(th) * 0.03f
+        // lean into a lane change
+        val lean = ((r.off - Track.laneOffset(r.lane)) * 12f).coerceIn(-0.35f, 0.35f)
+        val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
+        Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.12f, ez + look[2], ux, 1f, uz)
+        val fov = if (r.warpT > 0) 92f else 72f
+        Matrix.perspectiveM(proj, 0, fov, w / h.toFloat(), 0.002f, 40f)
+        Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
+        scene.drawStars(vp)
     }
 
     private fun spaceCamera() {

@@ -55,6 +55,8 @@ class RaceActivity : Activity() {
     // board setting (camera mode): the + to aim with, the SET CORNER button, a status line
     private lateinit var setup: View; private lateinit var setBtn: TextView; private lateinit var setInfo: TextView; private lateinit var cross: TextView
     private val raceOnly = ArrayList<View>()
+    private lateinit var timesPanel: View
+    private var cardAtTop: Boolean? = null
     private var howTo: View? = null
 
     private var started = false
@@ -67,6 +69,10 @@ class RaceActivity : Activity() {
         testStep = intent.getStringExtra("test")?.let { id -> TestPlan.steps.firstOrNull { it.id == id } }
         val wantSpace = intent.getBooleanExtra("space", false)
         ar = !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
+            requestPermissions(arrayOf(Manifest.permission.CAMERA), 2); return
+        }
         if (testStep?.ar == true && !ar) { finishTest(TestPlan.Status.SKIPPED, if (RaceView.arAvailable(this)) "camera not allowed" else "this phone has no Google AR"); return }
         if (testStep?.ar == true && auto) { finishTest(TestPlan.Status.SKIPPED, "needs a person holding the phone"); return }
         sounds = Sounds(this)
@@ -138,6 +144,7 @@ class RaceActivity : Activity() {
         val wrap = { v: View -> times.addView(v, LinearLayout.LayoutParams(-2, -2)) }
         wrap(lapTime); times.addView(space(4)); wrap(bestTime); times.addView(space(2)); wrap(gap); times.addView(space(6)); wrap(row)
         root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.START, 16, 16))
+        timesPanel = times
 
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -180,7 +187,7 @@ class RaceActivity : Activity() {
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16))
 
-        raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn))
+        raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn, timesPanel))
 
         // board setting layer: a + in the middle, a big SET CORNER button, what the camera sees
         cross = text(44f, Color.WHITE, false).apply { text = "+"; gravity = Gravity.CENTER }
@@ -308,6 +315,8 @@ class RaceActivity : Activity() {
             setup.visibility = if (setting) View.VISIBLE else View.GONE
             cross.visibility = setup.visibility
             for (v in raceOnly) v.visibility = if (setting) View.GONE else View.VISIBLE
+            testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
+                c.layoutParams = if (setting) lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) else lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 16) } }
             if (setting) {
                 view.lastMessage?.let { say(it, 3000); view.lastMessage = null }
                 val ph = view.phase
@@ -461,6 +470,13 @@ class RaceActivity : Activity() {
             "T7" -> { at(0.6f, { view.tapUse = true }); at(1.1f, { view.tapUse = true }); at(1.6f, { steer(-1) }) }
             "T8" -> at(1f, { view.tapUse = true })
             "T13" -> { at(2f, { switchView() }); at(4f, { steer(-1) }); at(6f, { steer(1) }); at(10f, { switchView() }); at(14f, { switchView() }); at(19f, { steer(-1) }) }
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        if (code == 2) {
+            if (res.firstOrNull() == PackageManager.PERMISSION_GRANTED) recreate()
+            else finishTest(TestPlan.Status.SKIPPED, "camera not allowed (the person said no)")
         }
     }
 

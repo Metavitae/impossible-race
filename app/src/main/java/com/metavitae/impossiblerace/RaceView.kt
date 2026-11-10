@@ -234,6 +234,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad, Coordinates2d.TEXTURE_NORMALIZED, uv)
             }
             if (frame.timestamp != 0L && drawCamera) drawBackground()
+            if (frames % 30L == 0L) checkDark(frame)
             val cam = frame.camera
             trackingLost = cam.trackingState != TrackingState.TRACKING
             if (trackingLost) return false
@@ -241,7 +242,6 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             cam.getProjectionMatrix(proj, 0, 0.03f, 50f)
             Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
 
-            if (frames % 30L == 0L) checkDark(frame)
             if (phase == Phase.SEARCHING) {
                 if (searchT0 == 0f) searchT0 = elapsed
                 val found = s.getAllTrackables(Plane::class.java).any { it.trackingState == TrackingState.TRACKING && it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }

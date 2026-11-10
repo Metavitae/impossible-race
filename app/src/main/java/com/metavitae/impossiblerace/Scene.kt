@@ -2,7 +2,9 @@ package com.metavitae.impossiblerace
 
 import android.opengl.GLES20
 import android.opengl.Matrix
+import com.metavitae.impossiblerace.engine.Cosmos
 import com.metavitae.impossiblerace.engine.Item
+import com.metavitae.impossiblerace.engine.Terrain
 import com.metavitae.impossiblerace.engine.Race
 import com.metavitae.impossiblerace.engine.Track
 import java.nio.ByteBuffer
@@ -20,7 +22,10 @@ object Palette {
     val floorBright = floatArrayOf(0.55f, 0.80f, 1.0f)
     val player = floatArrayOf(1.0f, 0.32f, 0.62f)
     val ghost = floatArrayOf(0.72f, 0.90f, 1.0f)
-    fun item(k: Item): FloatArray = when (k) {
+    private val itemCache = Item.values().map { itemColor(it) }.toTypedArray()
+    /** The item's colour (cached: called many times a frame). */
+    fun item(k: Item): FloatArray = itemCache[k.ordinal]
+    private fun itemColor(k: Item): FloatArray = when (k) {
         Item.WARP -> floatArrayOf(0.55f, 0.75f, 1f)
         Item.SHIELD -> floatArrayOf(0.35f, 0.55f, 1f)
         Item.GRIP -> floatArrayOf(0.25f, 1f, 0.5f)
@@ -36,38 +41,60 @@ object Palette {
 }
 
 /** A vertex list: x, y, z, v (across a ribbon, -1..1), a (alpha). */
-class Mesh(val mode: Int, data: FloatArray) {
-    val count = data.size / 5
-    val buf: FloatBuffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(data); position(0) }
+class Mesh(val mode: Int, data: FloatArray, n: Int = data.size) {
+    var count = n / 5; private set
+    var buf: FloatBuffer = alloc(maxOf(n, 5)).apply { put(data, 0, n); position(0) }; private set
+    private fun alloc(n: Int) = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    /** Refill (used for the meshes made every frame: trails, sparks, speed lines; no new memory once big enough). */
+    fun set(data: FloatArray, n: Int): Mesh {
+        if (buf.capacity() < n) buf = alloc(n * 3 / 2 + 64)
+        buf.clear(); buf.put(data, 0, n); buf.position(0); count = n / 5; return this
+    }
 }
 
-/** Builds ribbons (glowing lines with a soft edge) as triangle strips. */
+/** Builds ribbons (glowing lines with a soft edge) as triangle strips. Plain float storage: nothing boxed. */
 class Strip {
-    private val d = ArrayList<Float>()
-    /** pts: x,y,z; side: the width direction at each point. Breaks are made with separate strips. */
+    private var d = FloatArray(512); private var n = 0
+    private var started = false
+    private var lx = 0f; private var ly = 0f; private var lz = 0f; private var lv = 0f
+    private var pending = false
+    fun reset(): Strip { n = 0; started = false; pending = false; return this }
+    /** Start a new separate line (joined to the last one by invisible triangles). */
+    fun begin() { pending = started }
+    /** One point of the current line: centre, width direction, width, brightness. */
+    fun pt(x: Float, y: Float, z: Float, sx: Float, sy: Float, sz: Float, w: Float, a: Float) {
+        val h = w / 2
+        if (pending) { add(lx, ly, lz, lv, 0f); add(x + sx * h, y + sy * h, z + sz * h, -1f, 0f); pending = false }
+        add(x + sx * h, y + sy * h, z + sz * h, -1f, a)
+        add(x - sx * h, y - sy * h, z - sz * h, 1f, a)
+        lx = x - sx * h; ly = y - sy * h; lz = z - sz * h; lv = 1f
+        started = true
+    }
+    /** A two-point line. */
+    fun seg(x0: Float, y0: Float, z0: Float, x1: Float, y1: Float, z1: Float, sx: Float, sy: Float, sz: Float, w: Float, a0: Float = 1f, a1: Float = 1f) {
+        begin(); pt(x0, y0, z0, sx, sy, sz, w, a0); pt(x1, y1, z1, sx, sy, sz, w, a1)
+    }
+    /** pts: x,y,z; side: the width direction at each point. */
     fun ribbon(pts: List<FloatArray>, side: List<FloatArray>, w: Float, alpha: (Int) -> Float = { 1f }) {
         if (pts.size < 2) return
-        if (d.isNotEmpty()) degenerate(pts[0], side[0], w)
-        for (i in pts.indices) {
-            val p = pts[i]; val s = side[i]; val a = alpha(i)
-            add(p[0] + s[0] * w / 2, p[1] + s[1] * w / 2, p[2] + s[2] * w / 2, -1f, a)
-            add(p[0] - s[0] * w / 2, p[1] - s[1] * w / 2, p[2] - s[2] * w / 2, 1f, a)
-        }
-        last = floatArrayOf(d[d.size - 5], d[d.size - 4], d[d.size - 3], d[d.size - 2], d[d.size - 1])
+        begin()
+        for (i in pts.indices) { val p = pts[i]; val q = side[i]; pt(p[0], p[1], p[2], q[0], q[1], q[2], w, alpha(i)) }
     }
-    private var last: FloatArray? = null
-    private fun degenerate(p: FloatArray, s: FloatArray, w: Float) {
-        val l = last ?: return
-        add(l[0], l[1], l[2], l[3], 0f)
-        add(p[0] + s[0] * w / 2, p[1] + s[1] * w / 2, p[2] + s[2] * w / 2, -1f, 0f)
+    private fun add(x: Float, y: Float, z: Float, v: Float, a: Float) {
+        if (n + 5 > d.size) d = d.copyOf(d.size * 2)
+        d[n] = x; d[n + 1] = y; d[n + 2] = z; d[n + 3] = v; d[n + 4] = a; n += 5
     }
-    private fun add(x: Float, y: Float, z: Float, v: Float, a: Float) { d.add(x); d.add(y); d.add(z); d.add(v); d.add(a) }
-    fun mesh() = Mesh(GLES20.GL_TRIANGLE_STRIP, d.toFloatArray())
-    val empty get() = d.isEmpty()
+    fun mesh() = Mesh(GLES20.GL_TRIANGLE_STRIP, d, n)
+    /** Into a mesh that is reused every frame. */
+    fun into(m: Mesh) = m.set(d, n)
+    val empty get() = n == 0
 }
 
 /** Everything drawn in board units; `model` turns board units into the world (or the space view). */
 class Scene(val track: Track) {
+    /** One strip and one mesh reused for everything made every frame (no garbage, no new buffers). */
+    private val METEOR_C = floatArrayOf(1f, 0.45f, 0.1f); private val METEOR_TRAIL_C = floatArrayOf(1f, 0.5f, 0.15f)
+    private val fs = Strip(); private val fm = Mesh(GLES20.GL_TRIANGLE_STRIP, FloatArray(5))
     private var lineProg = 0; private var starProg = 0
     private val floorFill = arrayOfNulls<Mesh>(3)
     private val floorEdgeGlow = arrayOfNulls<Mesh>(3); private val floorEdgeCore = arrayOfNulls<Mesh>(3)
@@ -92,6 +119,10 @@ class Scene(val track: Track) {
     /** 0..1: the bright-light look (outdoors): a dark see-through glass under each floor and dark halos behind the rails,
      *  so the glow keeps its contrast against a sunny camera picture. Set by RaceView from the camera's brightness. */
     @Volatile var sun = 0f
+    /** 0..1: the eclipse right now (floors go dark, only the rails keep their glow). */
+    @Volatile var eclipse = 0f
+    /** The Sun's colour for its signature twists (pull arrows, ring glow). */
+    var sunColor = floatArrayOf(1f, 0.78f, 0.25f)
     /** Chase view: the ghost fades when it sits between the camera and your ship. */
     private var chaseFade = false
     private var lastRace: Race? = null
@@ -117,13 +148,13 @@ class Scene(val track: Track) {
             val b = it.next()
             if (!frozenTrails) { b.life -= dt; for (i in 0 until b.p.size / 6) { b.p[i * 6] += b.p[i * 6 + 3] * dt; b.p[i * 6 + 1] += b.p[i * 6 + 4] * dt; b.p[i * 6 + 2] += b.p[i * 6 + 5] * dt; b.p[i * 6 + 4] -= 0.9f * dt } }
             if (b.life <= 0f) { it.remove(); continue }
-            val st = Strip()
+            val st = fs.reset()
             for (i in 0 until b.p.size / 6) {
                 val x = b.p[i * 6]; val y = b.p[i * 6 + 1]; val z = b.p[i * 6 + 2]
                 val vx = b.p[i * 6 + 3] * 0.05f; val vy = b.p[i * 6 + 4] * 0.05f; val vz = b.p[i * 6 + 5] * 0.05f
-                st.ribbon(listOf(floatArrayOf(x - vx, y - vy, z - vz), floatArrayOf(x, y, z)), listOf(floatArrayOf(0f, 1f, 0f), floatArrayOf(0f, 1f, 0f)), 0.003f)
+                st.seg(x - vx, y - vy, z - vz, x, y, z, 0f, 1f, 0f, 0.003f)
             }
-            lines(st.mesh(), m, vp, b.c, (b.life / 0.55f).coerceIn(0f, 1f), 1.2f)
+            lines(st.into(fm), m, vp, b.c, (b.life / 0.55f).coerceIn(0f, 1f), 1.2f)
         }
     }
 
@@ -133,15 +164,15 @@ class Scene(val track: Track) {
     /** Streaks rushing out from the middle of the screen (screen space), `k` 0..1 how strong. */
     fun drawSpeedLines(k: Float, t: Float, aspect: Float) {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
-        val st = Strip(); val n = (16 + 40 * k).toInt().coerceAtMost(56)
+        val st = fs.reset(); val n = (16 + 40 * k).toInt().coerceAtMost(56)
         for (i in 0 until n) {
             val a = lineAngles[i]; val ph = (t * (0.9f + 1.6f * k) + linePhase[i]) % 1f
             val r0 = 0.35f + ph * 1.2f; val len = 0.06f + 0.30f * k * ph
             val dx = cos(a); val dy = sin(a) * aspect
             val l = sqrt(dx * dx + dy * dy); val ux = dx / l; val uy = dy / l
-            st.ribbon(listOf(floatArrayOf(ux * r0, uy * r0, 0f), floatArrayOf(ux * (r0 + len), uy * (r0 + len), 0f)), listOf(floatArrayOf(-uy, ux, 0f), floatArrayOf(-uy, ux, 0f)), 0.008f) { j -> if (j == 0) 0f else ph }
+            st.seg(ux * r0, uy * r0, 0f, ux * (r0 + len), uy * (r0 + len), 0f, -uy, ux, 0f, 0.008f, 0f, ph)
         }
-        lines(st.mesh(), ident, ident, floatArrayOf(0.85f, 0.92f, 1f), (0.35f + 0.6f * k).coerceAtMost(0.95f), 1.3f)
+        lines(st.into(fm), ident, ident, floatArrayOf(0.85f, 0.92f, 1f), (0.35f + 0.6f * k).coerceAtMost(0.95f), 1.3f)
     }
 
     private fun updateGlow(race: Race?, t: Float) {
@@ -159,6 +190,7 @@ class Scene(val track: Track) {
     private val mvp = FloatArray(16)
 
     fun init() {
+        lM = -1; sM = -1
         lineProg = Gl.program(
             "uniform mat4 m; attribute vec3 p; attribute vec2 va; varying vec2 w; void main(){ w=va; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 c; uniform float sharp; varying vec2 w; void main(){ float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a; gl_FragColor=vec4(c.rgb*a,a); }")
@@ -297,15 +329,19 @@ class Scene(val track: Track) {
     }
 
     // ---------- drawing ----------
+    private var lM = -1; private var lC = -1; private var lSharp = -1; private var lP = -1; private var lVa = -1
+    private var sM = -1; private var sMv = -1; private var sC = -1; private var sEm = -1; private var sA = -1; private var sP = -1; private var sN = -1
     private fun lines(m: Mesh?, model: FloatArray, vp: FloatArray, c: FloatArray, a: Float, sharp: Float, additive: Boolean = true) {
         if (m == null || m.count == 0) return
         GLES20.glUseProgram(lineProg)
+        if (lM < 0) { lM = GLES20.glGetUniformLocation(lineProg, "m"); lC = GLES20.glGetUniformLocation(lineProg, "c"); lSharp = GLES20.glGetUniformLocation(lineProg, "sharp")
+            lP = GLES20.glGetAttribLocation(lineProg, "p"); lVa = GLES20.glGetAttribLocation(lineProg, "va") }
         if (additive) GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE) else GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(lineProg, "m"), 1, false, mvp, 0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(lineProg, "c"), c[0], c[1], c[2], a)
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(lineProg, "sharp"), sharp)
-        val pa = GLES20.glGetAttribLocation(lineProg, "p"); val va = GLES20.glGetAttribLocation(lineProg, "va")
+        GLES20.glUniformMatrix4fv(lM, 1, false, mvp, 0)
+        GLES20.glUniform4f(lC, c[0], c[1], c[2], a)
+        GLES20.glUniform1f(lSharp, sharp)
+        val pa = lP; val va = lVa
         m.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, m.buf)
         m.buf.position(3); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, m.buf)
         GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(va)
@@ -358,16 +394,18 @@ class Scene(val track: Track) {
     private fun solid(sd: Solid?, model: FloatArray, vp: FloatArray, c: FloatArray, em: FloatArray, a: Float = 1f, ghost: Boolean = false) {
         if (sd == null) return
         GLES20.glUseProgram(solidProg)
+        if (sM < 0) { sM = GLES20.glGetUniformLocation(solidProg, "m"); sMv = GLES20.glGetUniformLocation(solidProg, "mv"); sC = GLES20.glGetUniformLocation(solidProg, "c")
+            sEm = GLES20.glGetUniformLocation(solidProg, "em"); sA = GLES20.glGetUniformLocation(solidProg, "a"); sP = GLES20.glGetAttribLocation(solidProg, "p"); sN = GLES20.glGetAttribLocation(solidProg, "n") }
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         if (ghost) { GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE); GLES20.glDepthMask(false) }
         else { GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true) }
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(solidProg, "m"), 1, false, mvp, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(solidProg, "mv"), 1, false, mv, 0)
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(solidProg, "c"), c[0], c[1], c[2])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(solidProg, "em"), em[0], em[1], em[2])
-        GLES20.glUniform1f(GLES20.glGetUniformLocation(solidProg, "a"), a)
-        val pa = GLES20.glGetAttribLocation(solidProg, "p"); val na = GLES20.glGetAttribLocation(solidProg, "n")
+        GLES20.glUniformMatrix4fv(sM, 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(sMv, 1, false, mv, 0)
+        GLES20.glUniform3f(sC, c[0], c[1], c[2])
+        GLES20.glUniform3f(sEm, em[0], em[1], em[2])
+        GLES20.glUniform1f(sA, a)
+        val pa = sP; val na = sN
         sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
         sd.buf.position(3); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
         GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(na)
@@ -432,7 +470,8 @@ class Scene(val track: Track) {
         for (f in 0 until track.floors()) {
             val c = Palette.floors[f]; val g = floorGlow[f]
             // your floor at full glow (whatever its height), the others dimmed to a faint outline
-            val u = ((g - DIM) / (1f - DIM)).coerceIn(0f, 1f); val b = fa * (Palette.floorBright[f] * DIM * (1f - u) + 1.0f * u)
+            val u = ((g - DIM) / (1f - DIM)).coerceIn(0f, 1f); val b0 = fa * (Palette.floorBright[f] * DIM * (1f - u) + 1.0f * u)
+            val b = b0 * (1f - 0.8f * eclipse)
             val sn = sun
             lines(floorFill[f], m, vp, floatArrayOf(c[0] * 0.10f * (1f - 0.7f * sn), c[1] * 0.10f * (1f - 0.7f * sn), c[2] * 0.14f * (1f - 0.7f * sn)), (0.30f + 0.32f * sn) * fa * (0.4f + 0.6f * g), 1f, false)
             if (sn > 0.02f) {
@@ -443,8 +482,8 @@ class Scene(val track: Track) {
             lines(floorEdgeGlow[f], m, vp, c, 0.35f * b, 2.5f)
             lines(floorEdgeCore[f], m, vp, c, 0.9f * b, 1f)
             lines(surface[f], m, vp, c, 0.10f * b, 0.6f)
-            lines(railGlow[f], m, vp, c, 0.55f * b, 2.2f)
-            lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), (1.0f + 0.6f * sun) * b, 1f)
+            lines(railGlow[f], m, vp, c, 0.55f * b0, 2.2f)
+            lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), (1.0f + 0.6f * sun + 0.4f * eclipse) * b0, 1f)
             lines(dividers[f], m, vp, c, 0.45f * b, 1f)
             if (f == 0) lines(startLine, m, vp, floatArrayOf(1f, 1f, 1f), 0.9f * fa, 1f)
         }
@@ -457,6 +496,7 @@ class Scene(val track: Track) {
             lines(lk.glow, m, vp, c, 0.6f * b, 2.2f)
             lines(lk.core, m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), 1.0f * b, 1f)
         }
+        if (race != null && fa >= 0.98f) drawTerrain(m, vp, race, t)
         lines(jumpMarks, m, vp, floatArrayOf(1f, 0.85f, 0.35f), 0.95f * fa, 1f)
         lines(portalGlow, m, vp, floatArrayOf(0.9f, 0.5f, 1f), 0.5f * fa, 2f)
         if (fa < 0.98f) return
@@ -484,6 +524,104 @@ class Scene(val track: Track) {
         Item.ROCKET -> "rocket"; Item.SLICK -> "drop"; Item.ICE -> "crystal"; Item.GLUE -> "goo"; Item.METEOR -> "meteor"
     }
 
+    private val DANGER = floatArrayOf(1f, 0.25f, 0.15f); private val ROCKET_FLAME = floatArrayOf(1f, 0.7f, 0.3f)
+    private val circle = Array(20) { i -> val a = 2 * PI.toFloat() * i / 19; floatArrayOf(cos(a), sin(a)) }
+    /** A glowing ring lying on the floor around a spot (pickup pads, danger rings). */
+    private fun floorRing(m: FloatArray, vp: FloatArray, q: FloatArray, r: Float, w: Float, c: FloatArray, a: Float) {
+        val st = fs.reset(); st.begin()
+        for (p in circle) st.pt(q[0] + p[0] * r, q[1] + 0.0015f, q[2] + p[1] * r, p[0], 0f, p[1], w, 1f)
+        lines(st.into(fm), m, vp, c, a, 1.4f)
+    }
+    private val tq = FloatArray(5)
+    /** A flat line on the floor between two track spots (s, off), width w. */
+    private fun floorSeg(st: Strip, s0: Float, o0: Float, s1: Float, o1: Float, w: Float, a0: Float = 1f, a1: Float = 1f, lift: Float = 0.0015f) {
+        val p = track.pose(s0, o0); val q = track.pose(s1, o1)
+        val dx = q[0] - p[0]; val dz = q[2] - p[2]; val l = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6f)
+        st.seg(p[0], p[1] + lift, p[2], q[0], q[1] + lift, q[2], -dz / l, 0f, dx / l, w, a0, a1)
+    }
+    /** A band along the track from s0 to s1 at offset o, width w (glue pools, heat lanes, ice). */
+    private fun band(st: Strip, s0: Float, s1: Float, o: Float, w: Float, a: Float, lift: Float = 0.0012f) {
+        st.begin(); var s = s0; val step = 0.02f
+        while (true) { val q = track.pose(s, o); st.pt(q[0], q[1] + lift, q[2], -sin(q[3]), 0f, cos(q[3]), w, a); if (s >= s1) break; s = minOf(s1, s + step) }
+    }
+    private val PULL_C = floatArrayOf(0.75f, 0.5f, 1f); private val ICE_C = floatArrayOf(0.6f, 0.92f, 1f); private val GLUE_C = floatArrayOf(0.4f, 1f, 0.3f)
+    private val GUST_C = floatArrayOf(0.85f, 0.93f, 1f); private val HEAT_C = floatArrayOf(1f, 0.45f, 0.1f); private val FLARE_C = floatArrayOf(1f, 0.9f, 0.6f)
+    /** The planet's twists on the track: every one has a sign you can read before it acts. */
+    private fun drawTerrain(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
+        val ter = race.terrain
+        for (z in ter.zones) {
+            when (z.kind) {
+                Cosmos.Twist.PULL -> {
+                    // chevrons across the floor, pointing the way it pulls, running that way
+                    val c = if (z.signature) sunColor else PULL_C
+                    val st = fs.reset(); var s = z.s0 + 0.02f
+                    while (s < z.s1 - 0.01f) {
+                        for (ln in 0 until Track.LANES) {
+                            val o = Track.laneOffset(ln); val k = ((ln * 0.33f + (t * 1.6f) * z.dir * 0.5f) % 1f + 1f) % 1f
+                            val a = 0.35f + 0.65f * k
+                            floorSeg(st, s - 0.010f, o - z.dir * 0.011f, s, o + z.dir * 0.011f, 0.004f, a, a)
+                            floorSeg(st, s + 0.010f, o - z.dir * 0.011f, s, o + z.dir * 0.011f, 0.004f, a, a)
+                        }
+                        s += 0.055f
+                    }
+                    lines(st.into(fm), m, vp, c, 0.9f, 1.2f)
+                }
+                Cosmos.Twist.ICE -> {
+                    val st = fs.reset(); band(st, z.s0, z.s1, 0f, 2 * Track.HALF_W, 1f)
+                    lines(st.into(fm), m, vp, ICE_C, 0.22f, 0.4f, false)
+                    val cr = fs.reset(); var s = z.s0 + 0.01f; var i = 0
+                    while (s < z.s1) { val o = ((i * 37) % 7 - 3) * 0.018f; floorSeg(cr, s, o - 0.01f, s + 0.018f, o + 0.012f, 0.0025f, 0.2f, 1f); s += 0.025f; i++ }
+                    lines(cr.into(fm), m, vp, ICE_C, 0.6f + 0.2f * sin(t * 3f), 1.2f)
+                }
+                Cosmos.Twist.GLUE -> {
+                    val o = Track.laneOffset(z.lane); val pl = 0.8f + 0.2f * sin(t * 2.5f + z.s0 * 5f)
+                    val st = fs.reset(); band(st, z.s0, z.s1, o, Track.LANE_W * 0.95f, 1f)
+                    lines(st.into(fm), m, vp, GLUE_C, 0.30f * pl, 0.5f)
+                    val ed = fs.reset(); band(ed, z.s0, z.s1, o + Track.LANE_W * 0.45f, 0.004f, 1f); band(ed, z.s0, z.s1, o - Track.LANE_W * 0.45f, 0.004f, 1f)
+                    lines(ed.into(fm), m, vp, GLUE_C, 0.8f * pl, 1.2f)
+                    // slow bubbles
+                    var s = z.s0 + 0.02f; var i = 0
+                    while (s < z.s1 - 0.01f) { val q = track.pose(s, o + ((i % 3) - 1) * 0.012f); val bb = ((t * 0.7f + i * 0.37f) % 1f)
+                        solid(solids["ball"], place(m, q[0], q[1] + 0.002f + bb * 0.006f, q[2], 0f, 0f, 0.35f + 0.25f * bb), vp, dim(GLUE_C, 0.05f), dim(GLUE_C, 0.5f * (1f - bb)), 1f, true); s += 0.04f; i++ }
+                }
+                Cosmos.Twist.GUST -> {
+                    val g = Terrain.gustState(z, race.time)
+                    val st = fs.reset(); floorSeg(st, z.s0, -Track.HALF_W, z.s0, Track.HALF_W, 0.006f)
+                    lines(st.into(fm), m, vp, GUST_C, 0.25f + 0.5f * minOf(g, 1f), 1.4f)
+                    if (g > 0f) {
+                        // streaks blowing across, the way it pushes; faster and brighter when it blows
+                        val sk = fs.reset(); val blow = g >= 2f; val n = if (blow) 7 else 4
+                        for (i in 0 until n) {
+                            val ph = ((t * (if (blow) 2.6f else 1.1f) + i / n.toFloat()) % 1f)
+                            val o = z.dir * (-Track.HALF_W * 1.6f + ph * Track.HALF_W * 3.2f); val len = if (blow) 0.04f else 0.018f
+                            val ds = (i - n / 2) * 0.012f
+                            floorSeg(sk, z.s0 + ds, o - z.dir * len, z.s0 + ds, o, 0.003f, 0f, 1f, 0.01f)
+                        }
+                        lines(sk.into(fm), m, vp, GUST_C, if (blow) 1f else 0.5f * g + 0.2f, 1.2f)
+                    }
+                }
+                Cosmos.Twist.HEAT -> {
+                    val h = Terrain.heatState(z, race.time); val o = Track.laneOffset(z.lane)
+                    val st = fs.reset(); band(st, z.s0, z.s1, o, Track.LANE_W * (if (h >= 2f) 1.1f else 0.9f), 1f)
+                    val flick = 0.85f + 0.15f * sin(t * 30f)
+                    if (h >= 2f) lines(st.into(fm), m, vp, FLARE_C, 0.9f * flick, 0.6f)
+                    else lines(st.into(fm), m, vp, HEAT_C, (0.10f + 0.55f * h) * flick, 0.6f)
+                    if (h >= 2f && !frozenTrails && (t * 20).toInt() % 3 == 0) { val q = track.pose(z.s0 + (z.s1 - z.s0) * ((t * 3f) % 1f), o); burst(q[0], q[1] + 0.004f, q[2], 3, 0.05f, FLARE_C) }
+                }
+                Cosmos.Twist.RINGS -> {
+                    val q = track.pose(z.s0, Track.laneOffset(z.lane)); val yawR = Math.toDegrees(-q[3].toDouble()).toFloat()
+                    val pl = 0.75f + 0.25f * sin(t * 5f)
+                    val used = race.lapsDone == z.lastPass
+                    val c = if (used) dim(sunColor, 0.35f) else sunColor
+                    solid(solids["ring"], place(m, q[0], q[1] + 0.024f, q[2], yawR, 90f, 2.4f), vp, dim(c, 0.4f), dim(c, pl), 1f, true)
+                    solid(solids["ring"], place(m, q[0], q[1] + 0.024f, q[2], yawR, 90f, 2.9f), vp, dim(c, 0.05f), dim(c, 0.25f * pl), 1f, true)
+                    floorRing(m, vp, q, 0.016f, 0.003f, c, 0.5f * pl)
+                }
+                else -> Unit
+            }
+        }
+    }
+
     private fun drawThings(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
         for (p in race.pickups) {
             if (p.taken) continue
@@ -491,6 +629,10 @@ class Scene(val track: Track) {
             val bob = 0.018f + 0.004f * sin(t * 3f + p.s * 10)
             val spin = t * 90f + p.s * 100
             val shape = pickupShape(p.kind)
+            // a soft glow around it and a glowing pad on the floor under it, so pickups read from far away
+            val pulse = 0.75f + 0.25f * sin(t * 4f + p.s * 7f)
+            floorRing(m, vp, q, 0.020f, 0.004f, c, 0.55f * pulse)
+            solid(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.3f), vp, dim(c, 0.05f), dim(c, 0.22f * pulse), 1f, true)
             if (p.kind.ammo) {
                 solid(solids["crate"], place(m, q[0], q[1] + bob, q[2], -spin * 0.5f), vp, dim(c, 0.3f), dim(c, 0.9f), 0.9f, true)
                 val sc = if (shape == "rocket") 1.1f else 0.9f
@@ -504,13 +646,20 @@ class Scene(val track: Track) {
             val q = track.pose(th.s, th.off); val c = Palette.item(th.kind); val yaw = Math.toDegrees(-q[3].toDouble()).toFloat()
             val slope = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
             when {
-                th.isRocket() -> solid(solids["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), vp, dim(c, 0.6f), c)
-                th.stopped -> when (th.kind) {
+                th.isRocket() -> {
+                    solid(solids["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), vp, dim(c, 0.6f), c)
+                    val fl = place(m, q[0], q[1] + 0.008f, q[2], yaw, slope); Matrix.translateM(fl, 0, -0.016f, 0f, 0f); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f)
+                    Matrix.scaleM(fl, 0, 0.8f, 0.03f + 0.01f * sin(t * 40f), 0.8f)
+                    solid(solids["flame"], fl, vp, dim(ROCKET_FLAME, 0.5f), ROCKET_FLAME, 1f, true)
+                    solid(solids["ball"], place(m, q[0], q[1] + 0.008f, q[2], 0f, 0f, 1.6f), vp, dim(c, 0.05f), dim(c, 0.35f), 1f, true)
+                }
+                th.stopped -> { floorRing(m, vp, q, 0.022f + 0.003f * sin(t * 6f + th.s * 9f), 0.003f, if (th.kind == Item.METEOR) DANGER else c, 0.7f + 0.3f * sin(t * 6f + th.s * 9f))
+                    when (th.kind) {
                     Item.SLICK -> solid(solids["slick"], place(m, q[0], q[1] + 0.001f, q[2], yaw + th.s * 300f), vp, floatArrayOf(0.06f, 0.03f, 0.10f), floatArrayOf(0.55f, 0.25f, 0.85f))
                     Item.ICE -> solid(solids["icePatch"], place(m, q[0], q[1] + 0.0005f, q[2], yaw + th.s * 200f), vp, dim(c, 0.55f), dim(c, 0.75f))
                     Item.GLUE -> solid(solids["glue"], place(m, q[0], q[1], q[2], yaw + th.s * 250f), vp, dim(c, 0.45f), dim(c, 0.6f))
                     else -> solid(solids["meteorRock"], place(m, q[0], q[1], q[2], yaw + th.s * 150f), vp, floatArrayOf(0.25f, 0.18f, 0.14f), floatArrayOf(1f, 0.45f, 0.1f))
-                }
+                } }
                 else -> {
                     val shape = pickupShape(th.kind)
                     solid(solids[shape], place(m, q[0], q[1] + 0.008f, q[2], if (th.kind == Item.SLICK) yaw + 180f else t * 400f, 0f, 0.8f), vp, dim(c, 0.6f), c)
@@ -522,18 +671,17 @@ class Scene(val track: Track) {
             val mt = race.meteor(cr)
             val p0 = track.pose(cr.s, 0f); val th = p0[3]; val nx = -sin(th); val nz = cos(th)
             val warn = if (mt == null) 0.15f else (0.3f + 0.7f * (1f - kotlin.math.abs(mt[0]) / com.metavitae.impossiblerace.engine.Physics.METEOR_START)).coerceIn(0.15f, 1f)
-            val line = Strip(); val fw = floatArrayOf(cos(th), 0f, sin(th))
-            line.ribbon(listOf(floatArrayOf(p0[0] - nx * Track.HALF_W, p0[1] + 0.001f, p0[2] - nz * Track.HALF_W), floatArrayOf(p0[0] + nx * Track.HALF_W, p0[1] + 0.001f, p0[2] + nz * Track.HALF_W)), listOf(fw, fw), 0.010f)
-            lines(line.mesh(), m, vp, floatArrayOf(1f, 0.45f, 0.1f), 0.5f * warn, 1.5f)
+            val line = fs.reset()
+            line.seg(p0[0] - nx * Track.HALF_W, p0[1] + 0.001f, p0[2] - nz * Track.HALF_W, p0[0] + nx * Track.HALF_W, p0[1] + 0.001f, p0[2] + nz * Track.HALF_W, cos(th), 0f, sin(th), 0.010f)
+            lines(line.into(fm), m, vp, METEOR_C, 0.5f * warn, 1.5f)
             if (mt == null) continue
             val off = mt[0]; val u = mt[1]
             val y = p0[1] + 0.012f + 0.03f * sin(PI.toFloat() * u) * 0.4f
             val x = p0[0] + nx * off; val z = p0[2] + nz * off
             // trail behind it
-            val tr = (0..8).map { k -> val o = off - cr.dir * k * 0.012f; floatArrayOf(p0[0] + nx * o, y, p0[2] + nz * o) }
-            val up = tr.map { floatArrayOf(0f, 1f, 0f) }
-            val st = Strip(); st.ribbon(tr, up, 0.012f) { k -> 1f - k / 9f }
-            lines(st.mesh(), m, vp, floatArrayOf(1f, 0.5f, 0.15f), 0.8f, 1.2f)
+            val st = fs.reset(); st.begin()
+            for (k in 0..8) { val o = off - cr.dir * k * 0.012f; st.pt(p0[0] + nx * o, y, p0[2] + nz * o, 0f, 1f, 0f, 0.012f, 1f - k / 9f) }
+            lines(st.into(fm), m, vp, METEOR_TRAIL_C, 0.8f, 1.2f)
             solid(solids["meteorBig"], place(m, x, y, z, t * 300f, t * 210f), vp, floatArrayOf(0.3f, 0.2f, 0.15f), floatArrayOf(1f, 0.5f, 0.12f))
         }
     }
@@ -563,12 +711,14 @@ class Scene(val track: Track) {
         val q = track.pose(s, off); q[1] -= drop
         val lift = 0.010f
         // trail: the last few places, fading out (a glowing line on the track, not an object)
-        if (!frozenTrails) { tr.add(floatArrayOf(q[0], q[1] + lift * 0.4f, q[2], q[3])); if (tr.size > 18) tr.removeAt(0) }
+        val fade = if (ghost) ghostFade(m, q) else 1f
+        if (!frozenTrails) { val e = if (tr.size >= 18) tr.removeAt(0) else FloatArray(4); e[0] = q[0]; e[1] = q[1] + lift * 0.4f; e[2] = q[2]; e[3] = q[3]; tr.add(e) }
         var broken = false
         for (k in 1 until tr.size) { val dx = tr[k][0] - tr[k - 1][0]; val dz = tr[k][2] - tr[k - 1][2]; if (dx * dx + dz * dz > 0.01f) broken = true }
         if (broken) tr.clear() else if (tr.size >= 2) {
-            val st = Strip(); st.ribbon(tr.map { floatArrayOf(it[0], it[1], it[2]) }, tr.map { side(it[3]) }, if (race?.warpT ?: 0f > 0) 0.03f else 0.018f) { k -> k / tr.size.toFloat() }
-            lines(st.mesh(), m, vp, c, if (ghost) 0.3f else 0.6f, 1.5f)
+            val st = fs.reset(); st.begin(); val tw = if (race?.warpT ?: 0f > 0) 0.03f else 0.018f
+            for (k in tr.indices) { val p = tr[k]; st.pt(p[0], p[1], p[2], -sin(p[3]), 0f, cos(p[3]), tw, k / tr.size.toFloat()) }
+            lines(st.into(fm), m, vp, c, if (ghost) 0.3f * fade else 0.6f, 1.5f)
         }
         var driftDeg = 0f
         if (race != null && !spinning && race.falling == 0) {
@@ -583,7 +733,7 @@ class Scene(val track: Track) {
         val body = place(m, q[0], q[1] + lift, q[2], yaw, pitch + tumble, shipScale); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)
         val bodyCopy = body.clone()
         if (ghost) {
-            val f = (0.55f + 0.15f * sin(t * 9f)) * ghostFade(m, q)
+            val f = (0.55f + 0.15f * sin(t * 9f)) * fade
             solid(solids["ship"], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
         } else {
             val danger = race != null && race.overSpeed > 0

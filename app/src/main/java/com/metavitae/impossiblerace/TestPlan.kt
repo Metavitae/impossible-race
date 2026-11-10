@@ -34,6 +34,8 @@ object TestPlan {
         Step("T13", "Three views", listOf("Tap the view button (it pulses).", "Twice: see all 3 views.", "Steer a little in each."), false, 25, focus = "VIEW"),
         Step("T14", "Ramps", listOf("Take a ramp on the right step.", "Take the next one too slow (step 1).", "Watch the ship fall and come back."), false, 70),
         Step("T15", "Guided lap", listOf("Do what each line says.", "The race slows down for each lesson.", "Finish the lap through the portal."), false, 120),
+        Step("T16", "A planet", listOf("Sun Auren, planet Miel: glue pools.", "Green pool ahead? Change lane.", "Floor arrows push you: steer back."), false, 45),
+        Step("T17", "The Six Suns", listOf("Watch the sky behind the track.", "Six Suns, one after another.", "Do nothing: just look."), false, 36),
     )
 
     enum class Status { NOT_RUN, PASS, FAIL, SKIPPED }

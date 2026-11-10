@@ -86,6 +86,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     private var session: Session? = null
     private val scene = Scene(track)
+    /** The Sun and the planet in the sky (set before the surface is made). */
+    val sky = Sky(track.sizeX)
     private val taps = ConcurrentLinkedQueue<FloatArray>()
     private var anchor: Anchor? = null
     private var phi = 0f; private var scale = 1f
@@ -160,7 +162,13 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             "attribute vec2 p; attribute vec2 t; varying vec2 v; void main(){ v=t; gl_Position=vec4(p,0.0,1.0); }",
             "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 v; uniform samplerExternalOES s; uniform float k; void main(){ gl_FragColor=vec4(texture2D(s,v).rgb*k,1.0); }")
         scene.init()
+        val bmp = try { sky.sun?.let { act.assets.open(it.texture()).use { st -> android.graphics.BitmapFactory.decodeStream(st) } } } catch (e: Exception) { null }
+        sky.init(bmp)
+        sky.sun?.let { scene.sunColor = it.color }
     }
+    fun setSunColor(c: FloatArray) { scene.sunColor = c }
+    /** Eclipse level for the sky and the floors, from the race's planet. */
+    private fun skyState() { val r = race ?: return; val e = r.terrain.eclipseLevel(r.time); sky.eclipse = e; scene.eclipse = e }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         w = width; h = height
@@ -190,6 +198,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             stepRace(dt, ignoreTracking = true)
             povCamera(race!!, t, dt, chase = cam == Cam.CHASE)
             Matrix.setIdentityM(model, 0)
+            skyState(); sky.draw(model, view, vp, t)
             scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV, drift = true, chase = cam == Cam.CHASE)
             speedLines(race!!, t, w / h.toFloat())
             trianglesLastFrame = scene.trianglesDrawn
@@ -207,6 +216,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 stepRace(dt)
                 val rise = if (ar) ((t - placedAt) / 1.2f).coerceIn(0f, 1f) else 1f
                 if (!ar) scene.drawGround(model, view, vp)
+                if (rise >= 1f) { skyState(); sky.draw(model, view, vp, t) }
                 scene.draw(model, view, vp, race, t, ease(rise), beacon = true, drift = true)
                 trianglesLastFrame = scene.trianglesDrawn
                 race?.let { r -> eyeFromView(); audio(r, dt, firstPerson = false); if (rise >= 1f) drawPip(t, dt, mainIsPov = false) }
@@ -239,6 +249,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         if (tapLeft) { input.left = true; tapLeft = false }
         if (tapRight) { input.right = true; tapRight = false }
         if (tapUse) { input.use = true; tapUse = false }
+        if (steerScreen != 0 && pov) {
+            // chase and 1st person: the camera is always behind the ship, so the screen's left IS the ship's left.
+            // (Fable review: the screen test used the small window's table camera here and reversed steering on half the track.)
+            if (steerScreen < 0) input.left = true else input.right = true
+            steerScreen = 0
+        }
         if (steerScreen != 0) {
             // the ship's own left, as seen on the screen right now
             val q = track.pose(r.s, r.off)
@@ -512,10 +528,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             } else spaceCamera(aspect)
             boardModel()
             if (!ar) scene.drawGround(model, view, vp)
+            sky.draw(model, view, vp, t)
             scene.draw(model, view, vp, r, t, 1f, pip = true, beacon = true)
         } else {
             povCamera(r, t, dt, aspect, chase = true)
             Matrix.setIdentityM(model, 0)
+            sky.draw(model, view, vp, t)
             scene.draw(model, view, vp, r, t, 1f, pip = true)
         }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST)

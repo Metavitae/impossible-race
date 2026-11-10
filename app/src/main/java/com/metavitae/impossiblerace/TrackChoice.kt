@@ -5,6 +5,8 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import android.view.View
+import com.metavitae.impossiblerace.engine.Cosmos
+import com.metavitae.impossiblerace.engine.Terrain
 import com.metavitae.impossiblerace.engine.Track
 import java.util.Locale
 import kotlin.math.ln
@@ -26,6 +28,20 @@ object TrackChoice {
     private fun p(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)
     fun seed(c: Context): Long = p(c).getLong("seed", 0L).let { if (it != 0L) it else newSeed(c) }
     fun newSeed(c: Context): Long { val s = 1L + (System.nanoTime() and 0xFFFFF); p(c).edit().putLong("seed", s).apply(); return s }
+    // ---- the Six Suns: which Sun is overhead, and which planet (its fixed track and twist), or a free track ----
+    /** 0..5 */
+    fun sunNo(c: Context): Int = p(c).getInt("sun", 0).coerceIn(0, 5)
+    /** 0..4 = that planet of the Sun; -1 = a free track (from NEW TRACK) under the Sun, with only its signature force. */
+    fun planetIdx(c: Context): Int = p(c).getInt("planetIdx", 0).coerceIn(-1, 4)
+    fun setSun(c: Context, n: Int) = p(c).edit().putInt("sun", ((n % 6) + 6) % 6).apply()
+    fun setPlanet(c: Context, i: Int) = p(c).edit().putInt("planetIdx", i.coerceIn(-1, 4)).apply()
+    fun sun(c: Context): Cosmos.Sun = Cosmos.SUNS[sunNo(c)]
+    fun planet(c: Context): Cosmos.Planet? = planetIdx(c).let { if (it < 0) null else sun(c).planets[it] }
+    /** The number the race's track is made from: the planet's own, or the free track's. */
+    fun raceSeed(c: Context): Long = planet(c)?.seed ?: seed(c)
+    /** A fresh ground for a race (each race gets its own: the zones keep their timing in it). */
+    fun terrain(c: Context, t: Track): Terrain = planet(c)?.let { Terrain.make(t, it) } ?: Terrain.make(t, sun(c))
+
     fun sizeM(c: Context): Float = p(c).getFloat("sizeM", 1.0f)
     fun setSizeM(c: Context, m: Float) = p(c).edit().putFloat("sizeM", m.coerceIn(MIN_M, MAX_M)).apply()
 

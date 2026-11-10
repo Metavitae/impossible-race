@@ -318,6 +318,98 @@ public final class Tests {
         check("random tracks get pickups, hazards and meteorites", items.pickups.size() >= 4 && items.crossings.size() >= 2 && items.things.size() >= 2,
             items.pickups.size() + " pickups, " + items.things.size() + " hazards, " + items.crossings.size() + " crossings");
 
+        planets();
+
+    }
+
+    /** The Six Suns: 30 planet tracks, each with its twist, all drivable, every twist doing what it says. */
+    static void planets() {
+        int made = 0, okLaps = 0, withZones = 0, twistSeen = 0; StringBuilder bad = new StringBuilder();
+        java.util.Set<Long> seeds = new java.util.HashSet<>();
+        for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) {
+            Track t = Track.generate(p.seed, 1.4f + (p.seed % 5) * 0.25f, 0.11f); made++; seeds.add(p.seed);
+            Terrain g = Terrain.make(t, p);
+            boolean own = p.twist == Cosmos.Twist.NONE; for (Terrain.Zone z : g.zones) own |= z.kind == p.twist;
+            if (own) twistSeen++;
+            if (!g.zones.isEmpty()) withZones++;
+            boolean clean = true; for (Terrain.Zone z : g.zones) if (z.s1 > z.s0 || z.kind != Cosmos.Twist.ECLIPSE) clean &= z.s0 >= Terrain.CLEAN_START - 1e-4f;
+            Race r = new Race(t, g); drive(r, 2, true);
+            if (r.lapsDone >= 2 && clean) okLaps++; else bad.append(p.title()).append(clean ? "" : " (zone at start)").append("; ");
+        }
+        check("30 planets, 5 per Sun, each its own fixed track", made == 30 && seeds.size() == 30, made + " planets, " + seeds.size() + " numbers");
+        check("every planet has its own twist on its track", twistSeen == 30, twistSeen + "/30");
+        check("every planet gets the Sun's signature force too", withZones == 30, withZones + "/30");
+        check("the autopilot drives 2 laps on every planet (with twists)", okLaps == 30, okLaps + "/30 " + bad);
+        check("the same planet always makes the same ground", Terrain.make(Track.generate(1003, 2f, 0.11f), Cosmos.planet(2)).zones.size() == Terrain.make(Track.generate(1003, 2f, 0.11f), Cosmos.planet(2)).zones.size(), "");
+
+        // each twist on its own, on a plain track
+        Track t = Track.generate(7, 2f, 0.11f);
+        {   // pull: stay in a pull zone and get moved a lane
+            Race r = zoneRace(t, Cosmos.Twist.PULL);
+            boolean pulled = runUntil(r, "PULLED", 30f);
+            check("pull: inside a pull zone the ship is moved a lane", pulled, "");
+        }
+        {   // ice: grip is lower on ice
+            Race r = zoneRace(t, Cosmos.Twist.ICE); Terrain.Zone z = r.terrain.zones.get(0);
+            check("ice: corners hold less on ice", r.terrain.grip(t, (z.s0 + z.s1) / 2, 0) < 0.8f && r.terrain.grip(t, z.s0 - 0.05f, 0) == 1f, "");
+            check("ice: driving onto ice says so (for the sound and look)", runUntil(r, "ICE_ZONE", 30f), "");
+        }
+        {   // glue: slower top speed in the pool's lane only
+            Race r = zoneRace(t, Cosmos.Twist.GLUE); Terrain.Zone z = r.terrain.zones.get(0);
+            r.s = (z.s0 + z.s1) / 2; r.lane = z.lane; float in = r.targetSpeed(); r.lane = (z.lane + 1) % 3; float out = r.targetSpeed();
+            check("glue: a glue pool slows only its own lane", in < out * 0.7f, Race.fmt(in) + " vs " + Race.fmt(out));
+        }
+        {   // gust: blows on a cycle, warns before
+            Race r = zoneRace(t, Cosmos.Twist.GUST); Terrain.Zone z = r.terrain.zones.get(0);
+            boolean warn = false, blow = false, calm = false;
+            for (float tt = 0; tt < Terrain.GUST_PERIOD; tt += 0.05f) { float g = Terrain.gustState(z, tt); warn |= g > 0 && g < 1; blow |= g >= 2; calm |= g == 0; }
+            check("gust: calm, a warning, then it blows (every few seconds)", warn && blow && calm, "");
+            check("gust: crossing the gust line while it blows moves the ship", runUntil(r, "GUST", 60f), "");
+        }
+        {   // heat: glows then flares; the flare slows you in its lane
+            Race r = zoneRace(t, Cosmos.Twist.HEAT); Terrain.Zone z = r.terrain.zones.get(0);
+            boolean glow = false, flare = false; for (float tt = 0; tt < Terrain.HEAT_PERIOD; tt += 0.05f) { float h = Terrain.heatState(z, tt); glow |= h > 0 && h < 1; flare |= h >= 2; }
+            check("heat: a lane glows first, then flares", glow && flare, "");
+            // park the ship in the lane while it flares
+            r.lane = z.lane; r.off = Track.laneOffset(z.lane); r.s = z.s0 + 0.01f; r.v = 0.05f; r.speedStep = 1;
+            boolean hit = false; Race.Input in = new Race.Input();
+            for (int i = 0; i < 60 * 6 && !hit; i++) { r.events.clear(); r.s = z.s0 + 0.01f; r.step(DT, in.clear()); hit = has(r, "HEAT", null); }
+            check("heat: being in the lane when it flares slows the ship", hit, "");
+        }
+        {   // rings: step 2 or 3 gives a burst, step 1 does not
+            Race r = zoneRace(t, Cosmos.Twist.RINGS); Terrain.Zone z = r.terrain.zones.get(0);
+            r.lane = z.lane; r.off = Track.laneOffset(z.lane); r.s = z.s0 - 0.03f; r.speedStep = 3; r.v = Physics.STEP_V[2];
+            Race.Input in = new Race.Input(); boolean sling = false;
+            for (int i = 0; i < 30 && !sling; i++) { r.step(DT, in.clear()); sling = has(r, "SLING", null); }
+            check("rings: through a ring on step 3 gives a burst of speed", sling && r.warpT > 0, "");
+            Race r1 = zoneRace(t, Cosmos.Twist.RINGS); Terrain.Zone z1 = r1.terrain.zones.get(0);
+            r1.lane = z1.lane; r1.off = Track.laneOffset(z1.lane); r1.s = z1.s0 - 0.01f; r1.speedStep = 1; r1.v = Physics.STEP_V[0];
+            boolean slow = false; for (int i = 0; i < 30 && !slow; i++) { r1.step(DT, in.clear()); slow = has(r1, "RING_SLOW", null); }
+            check("rings: on step 1 the ring gives nothing (and says so)", slow && r1.warpT == 0, "");
+        }
+        {   // eclipse: announced, then dark, then light again; grip a little lower in the dark
+            Terrain g = Terrain.make(t, Cosmos.SUNS[5].planets[0]);
+            float before = g.eclipseLevel(Terrain.ECLIPSE_FIRST - Terrain.ECLIPSE_WARN - 0.5f), soon = g.eclipseLevel(Terrain.ECLIPSE_FIRST - 1f), dark = g.eclipseLevel(Terrain.ECLIPSE_FIRST + 2f), after = g.eclipseLevel(Terrain.ECLIPSE_FIRST + Terrain.ECLIPSE_T + 2f);
+            check("eclipse: light, announced (dimming), dark, light again", before == 0 && soon > 0 && soon < 1 && dark == 1 && after == 0, Race.fmt(soon));
+            Race r = new Race(t, g); boolean saw = runUntil(r, "ECLIPSE_SOON", 20f) && runUntil(r, "ECLIPSE", 10f) && runUntil(r, "ECLIPSE_END", 12f);
+            check("eclipse: the race announces it, goes dark and ends it", saw, "");
+        }
+    }
+    /** A race on a track with ONE twist zone of the given kind (from the first planet that has it). */
+    static Race zoneRace(Track t, Cosmos.Twist k) {
+        for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) if (p.twist == k) {
+            Terrain g = Terrain.make(t, p);
+            java.util.List<Terrain.Zone> keep = new java.util.ArrayList<>(); for (Terrain.Zone z : g.zones) if (z.kind == k && !z.signature) { keep.add(z); break; }
+            g.zones.retainAll(keep);
+            return new Race(t, g);
+        }
+        throw new IllegalStateException("no planet with " + k);
+    }
+    /** Drive with the autopilot (steering off) until an event shows up, or `secs` pass. */
+    static boolean runUntil(Race r, String type, float secs) {
+        Race.Input in = new Race.Input();
+        for (int i = 0; i < (int) (secs * 60); i++) { r.events.clear(); r.autopilot(in); in.left = false; in.right = false; r.step(DT, in); if (has(r, type, null)) return true; }
+        return false;
     }
 
     static float[] area(Track t, int floor) { float[] b = t.floorBounds(floor); return new float[]{(b[2] - b[0]) * (b[3] - b[1])}; }

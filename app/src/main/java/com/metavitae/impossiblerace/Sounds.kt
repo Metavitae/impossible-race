@@ -59,6 +59,12 @@ class Sounds(private val ctx: Context) {
         loopFile("skidloop", 1.0f, 3800f, 0.7f)
         make("swish", 0.28f) { t -> (rnd.nextFloat() - 0.5f) * sin(PI * t / 0.28f).toFloat() * (0.6f + 0.4f * sin(2 * PI * (300f + 2500f * t) * t).toFloat()) * 0.9f }
         make("boom", 0.9f) { t -> (tone(48f - 18f * t, t) * 1.0f + (rnd.nextFloat() - 0.5f) * exp(-t * 14f) * 0.8f) * exp(-t * 3.2f) }
+        make("gust", 0.7f) { t -> (rnd.nextFloat() - 0.5f) * sin(PI * t / 0.7f).toFloat() * (0.5f + 0.5f * sin(2 * PI * (120f + 400f * t) * t).toFloat()) * 1.2f }
+        make("heat", 0.8f) { t -> (tone(55f + 30f * t, t) * 0.8f + (rnd.nextFloat() - 0.5f) * 0.9f * exp(-t * 4f)) * env(t, 0.8f) }
+        make("sling", 0.5f) { t -> (tone(500f + 1800f * t * t, t) + 0.4f * tone(1000f + 3600f * t * t, t)) * env(t, 0.5f) * 0.6f }
+        make("gloop", 0.35f) { t -> tone(180f - 120f * t + 40f * sin(2 * PI * 18 * t).toFloat(), t) * env(t, 0.35f) }
+        make("chime", 0.6f) { t -> (tone(1568f, t) + 0.6f * tone(2349f, t) + 0.3f * tone(3136f, t)) * exp(-t * 5f) * 0.45f }
+        make("eclipse", 1.6f) { t -> (tone(110f, t) + 0.6f * tone(165f, t) + 0.4f * tone(220f + 2f * t, t)) * env(t, 1.6f) * 0.55f }
         make("skid", 0.45f) { t -> (tone(1400f + 300f * sin(2 * PI * 31 * t).toFloat(), t) * 0.3f + (rnd.nextFloat() - 0.5f) * 0.5f) * env(t, 0.45f) }
     }
 

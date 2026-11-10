@@ -21,7 +21,9 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.metavitae.impossiblerace.engine.Item
 import com.metavitae.impossiblerace.engine.Physics
+import com.metavitae.impossiblerace.engine.Cosmos
 import com.metavitae.impossiblerace.engine.Race
+import com.metavitae.impossiblerace.engine.Terrain
 import com.metavitae.impossiblerace.engine.Track
 import com.metavitae.impossiblerace.engine.Tutorial
 import java.util.Locale
@@ -71,6 +73,13 @@ class RaceActivity : Activity() {
     private var cardAtTop: Boolean? = null
     private var howTo: View? = null
 
+    private var testPlanet: Cosmos.Planet? = null
+    /** Each race gets its own ground (the zones keep their timing). Tests and the guided lap: plain, except T16. */
+    private fun freshTerrain(): Terrain = when {
+        testPlanet != null -> Terrain.make(track, testPlanet!!)
+        testStep != null || tutorial != null || intent.getBooleanExtra("tutorial", false) -> Terrain.NONE
+        else -> TrackChoice.terrain(this, track)
+    }
     private var started = false
     private val measure = Measure()
 
@@ -81,11 +90,13 @@ class RaceActivity : Activity() {
         testStep = intent.getStringExtra("test")?.let { id -> TestPlan.steps.firstOrNull { it.id == id } }
         val wantSpace = intent.getBooleanExtra("space", false)
         // tests always race the same track (camera steps at the slider's size, the rest at 2 m)
-        val seed = if (testStep != null) TrackChoice.TEST_SEED else TrackChoice.seed(this)
+        // T16 races a planet (Auren 2, Miel: glue pools + the Sun's pull); other tests a plain track
+        testPlanet = if (testStep?.id == "T16") Cosmos.SUNS[0].planets[1] else null
+        val seed = testPlanet?.seed ?: if (testStep != null) TrackChoice.TEST_SEED else TrackChoice.raceSeed(this)
         sizeM = if (testStep != null && testStep?.ar != true) TrackChoice.TEST_SIZE_M else TrackChoice.sizeM(this)
         val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
         if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
-        else { track = TrackChoice.track(seed, sizeM); race = Race(track) }
+        else { track = TrackChoice.track(seed, sizeM); race = Race(track, freshTerrain()) }
         ar = !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
@@ -97,10 +108,13 @@ class RaceActivity : Activity() {
         diary = Diary(this, if (testStep != null) "tests/" + TestPlan.run(this) else "races", testStep?.let { it.id + "_raw" } ?: "race")
         diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}, track ${track.seed}, " + TrackChoice.describe(track, sizeM))
         view = RaceView(this, ar, track)
+        // the sky: the chosen Sun (tests: Auren), the planet when racing one
+        view.sky.sun = testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else TrackChoice.sun(this)
+        view.sky.planet = testPlanet ?: if (testStep != null || guided) null else TrackChoice.planet(this)
         view.sizeM = sizeM
         view.tutorial = tutorial
         view.race = race
-        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", null)
+        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", null)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
@@ -254,10 +268,18 @@ class RaceActivity : Activity() {
     private fun space(h: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, (h * dp).toInt()) }
 
     private var pinchDist = 0f
+    private var firstDownAt = 0L; private var pinching = false
     private fun onZoneTouch(side: Int, e: MotionEvent) {
         if (ar && view.phase != RaceView.Phase.PLACED) { if (e.actionMasked == MotionEvent.ACTION_UP) view.tap(e.rawX, e.rawY); return }
+        // every new finger steers, also when another finger already rests on the screen (a grip thumb used to block taps)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { firstDownAt = e.eventTime; pinching = false }
+        if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            // space view: two fingers landing together (within 0.25 s) turn and zoom the view instead
+            if (!ar && e.eventTime - firstDownAt < 250) pinching = true else { steer(side); return }
+        }
+        if (e.actionMasked == MotionEvent.ACTION_UP) pinching = false
         // space view: two fingers turn and zoom the view; one finger steers
-        if (!ar && e.pointerCount >= 2) {
+        if (!ar && pinching && e.pointerCount >= 2) {
             val dx = e.getX(1) - e.getX(0); val dy = e.getY(1) - e.getY(0); val d = kotlin.math.sqrt(dx * dx + dy * dy)
             if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) pinchDist = d
             if (e.actionMasked == MotionEvent.ACTION_MOVE && e.historySize > 0) {
@@ -301,7 +323,7 @@ class RaceActivity : Activity() {
     private fun setBoardAgain() {
         view.running = false; started = false; view.cam = RaceView.Cam.TABLE; viewBtn.text = "CHASE"; pipLabel.text = "CHASE"
         view.resetBoard()
-        view.queueEvent { race = Race(track); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
+        view.queueEvent { race = Race(track, freshTerrain()); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("BOARD AGAIN"); say("Set the board again", 1500)
     }
 
@@ -324,7 +346,10 @@ class RaceActivity : Activity() {
         diary.line(String.format(Locale.US, "%.2f VIEW %s", race.time, camName(c)))
     }
 
+    private var lastFlash = 0L
+    /** A colour flash around the screen edge. At most 3 a second (comfort: fast flashing can bother people). */
     private fun flash(c: FloatArray, strength: Float = 1f) {
+        val now = android.os.SystemClock.uptimeMillis(); if (now - lastFlash < 333) return; lastFlash = now
         edge.background = GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke((10 * dp).toInt(), Palette.argb(c, 0.9f)) }
         edge.animate().cancel(); edge.alpha = strength
         edge.animate().alpha(0f).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
@@ -359,15 +384,27 @@ class RaceActivity : Activity() {
     private var countingDown = false
 
     private fun onStarted() {
+        // the planet's name and twist, once, as the race starts
+        if (testStep == null) view.sky.planet?.let { p -> say("${p.title()} · ${p.twist.label}: ${p.twist.how}", 4500) }
+            ?: view.sky.sun?.let { sn -> say("Under ${sn.name}: free track · ${sn.signature.label}", 3500) }
         val s = testStep ?: return
+        if (s.id == "T17") for (i in 1 until 6) ui.postDelayed({ if (!isFinishing) { val sn = Cosmos.SUNS[i]; measure.sunShown(sn.name); swapSun(sn) } }, i * 6000L)
+        if (s.id == "T17") measure.sunShown(Cosmos.SUNS[0].name)
         s.give?.let { g -> view.queueEvent { race.held = Item.valueOf(g) } }
         if (auto) script(s.id)
         ui.postDelayed(endStep, s.secs * 1000L)
     }
 
+    /** Put another Sun in the sky (its picture is read here, handed to the drawing thread). */
+    private fun swapSun(sn: Cosmos.Sun) {
+        val bmp = try { assets.open(sn.texture()).use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
+        view.queueEvent { view.sky.sun = sn; view.sky.upload(bmp); view.setSunColor(sn.color) }
+        say(sn.name + " (" + sn.wavelength + " Å)", 1500)
+    }
+
     private fun newRace() {
         view.running = false; started = false
-        view.queueEvent { race = Race(track); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
+        view.queueEvent { race = Race(track, freshTerrain()); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("NEW RACE"); diary.save()
         startCountdown()
     }
@@ -448,6 +485,7 @@ class RaceActivity : Activity() {
     }
 
     // ---------- race events: sound + colour (never vibration) ----------
+    private fun scColor(): FloatArray = view.sky.sun?.color ?: floatArrayOf(1f, 0.8f, 0.3f)
     private fun onRaceEvents(evs: List<Race.Event>) {
         for (e in evs) {
             diary.line(e.toString()); measure.event(e, race)
@@ -489,6 +527,17 @@ class RaceActivity : Activity() {
                     diary.save()
                 }
                 "BEST" -> say("New best lap: ${e.detail} s — that's the new ghost", 3000)
+                // the planet's twists
+                "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); say(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${e.detail}: steer back", 1000) }
+                "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say("Gust! Pushed ${if (e.detail == "rail") "into the rail" else e.detail}", 1100) }
+                "HEAT" -> { sounds.play("heat", 0.9f); flash(floatArrayOf(1f, 0.55f, 0.15f), 0.8f); say("Heat burst! Watch the glowing lane", 1400) }
+                "SLING" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.7f); say("Ring boost!", 900) }
+                "RING_SLOW" -> { sounds.play("fizzle", 0.4f, 1.2f); say("Rings need step 2 or 3", 1200) }
+                "GLUE_ZONE" -> { sounds.play("gloop", 0.7f); say("Glue pool: change lane", 1000) }
+                "ICE_ZONE" -> { sounds.play("chime", 0.6f); say("Ice: brake early", 900) }
+                "ECLIPSE_SOON" -> { sounds.play("eclipse", 0.7f, 1.2f); say("Eclipse coming: follow the rails", 2400) }
+                "ECLIPSE" -> sounds.play("eclipse", 0.8f, 0.8f)
+                "ECLIPSE_END" -> { sounds.play("power", 0.5f); say("Light again", 1000) }
             }
         }
     }
@@ -594,7 +643,7 @@ class RaceActivity : Activity() {
         val tu = tutorial
         val (st, line) = if (s.id == "T15") ((if (tu != null && tu.finished && tu.doneCount() == tu.lessons.size) TestPlan.Status.PASS else TestPlan.Status.FAIL) to
             (if (tu == null) "no guided lap" else "lessons ${tu.doneCount()} of ${tu.lessons.size}, tried again ${tu.retries} times, finished ${tu.finished}"))
-            else measure.verdict(s.id, race)
+            else { measure.sunsLoaded = view.sky.loaded; measure.verdict(s.id, race) }
         finishTest(st, line)
     }
 
@@ -666,6 +715,10 @@ class Measure {
     private var jumps = 0; private var laps = 0; private var lapTimes = ArrayList<String>(); private var ghostHits = 0; private var ghostFires = 0; private var spins = 0
     private var bestGap = Float.NaN
 
+    private var pulled = 0; private var glues = 0; private var gusts = 0; private var heats = 0; private var slings = 0; private var ices = 0; private var eclipses = 0
+    private val suns = ArrayList<String>(); private val fpsBySun = HashMap<String, ArrayList<Float>>(); private var sunNow = ""
+    var sunsLoaded = 0
+    fun sunShown(n: String) { suns.add(n); sunNow = n }
     fun start() { t0 = System.currentTimeMillis() }
     private fun now() = (System.currentTimeMillis() - t0) / 1000f
 
@@ -675,7 +728,7 @@ class Measure {
     }
     fun placed(m: Float) { if (placedS < 0) { placedS = if (setupT0 == 0L) 0f else (System.currentTimeMillis() - setupT0) / 1000f; boardM = m } }
     fun lost(s: Float) { lostS += s }
-    fun sample(fps: Float, triangles: Int) { if (t0 > 0 && fps > 0) { fpsList.add(fps); (if (inPov) fpsPov else fpsTable).add(fps); tri = maxOf(tri, triangles) } }
+    fun sample(fps: Float, triangles: Int) { if (t0 > 0 && fps > 0) { fpsList.add(fps); if (sunNow.isNotEmpty()) fpsBySun.getOrPut(sunNow) { ArrayList() }.add(fps); (if (inPov) fpsPov else fpsTable).add(fps); tri = maxOf(tri, triangles) } }
     fun steer(level: Int) { steersAt[level.coerceIn(1, 4)]++ }
     private var inPov = false; private var switches = 0; private val seenCams = HashSet<RaceView.Cam>()
     private val fpsPov = ArrayList<Float>(); private val fpsTable = ArrayList<Float>()
@@ -707,6 +760,7 @@ class Measure {
             "FALL" -> falls++
             "LAND" -> lands++
             "BACK" -> backs++
+            "PULLED" -> pulled++; "GLUE_ZONE" -> glues++; "GUST" -> gusts++; "HEAT" -> heats++; "SLING" -> slings++; "ICE_ZONE" -> ices++; "ECLIPSE" -> eclipses++
         }
         peak = maxOf(peak, r.v); peakLevel = maxOf(peakLevel, r.speedLevel())
         if (!r.gapToGhost().isNaN()) bestGap = if (bestGap.isNaN()) r.gapToGhost() else minOf(bestGap, r.gapToGhost())
@@ -741,6 +795,10 @@ class Measure {
                 v(ok, "view switches $switches (seen: ${seenCams.joinToString()}); fps chase/1st person ${avgText(fpsPov)}, track view ${avgText(fpsTable)}; steering taps ${steersAt.sum()}, spins $spins")
             }
             "T14" -> v(lands >= 1 && falls >= 1 && backs >= 1, "ramps landed $lands, falls $falls, put back $backs, jumps $jumps")
+            "T16" -> v(laps >= 1 && r.terrain.zones.isNotEmpty() && (pulled + glues) >= 1,
+                "planet ${r.terrain.planet?.title() ?: "-"}: ${r.terrain.zones.size} twist places; pulled $pulled, glue pools entered $glues, laps ${lapTimes.joinToString()}; ${fpsText()}")
+            "T17" -> { val ok = suns.size == 6 && sunsLoaded >= 6 && fpsList.isNotEmpty() && fpsList.average() >= 24
+                v(ok, "suns shown ${suns.size} of 6, pictures loaded $sunsLoaded; " + suns.joinToString { n -> n + " " + avgText(fpsBySun[n] ?: emptyList()) + " fps" }) }
             else -> F to "unknown step"
         }
     }

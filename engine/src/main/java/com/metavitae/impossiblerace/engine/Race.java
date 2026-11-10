@@ -91,8 +91,13 @@ public final class Race {
     private int shotsFired;
     private float recordT;
 
-    public Race(Track track) {
-        this.track = track;
+    /** The planet's ground (twists); Terrain.NONE for a plain track. */
+    public final Terrain terrain;
+    private boolean wasGlue, wasIce; private int eclipsePhase;
+
+    public Race(Track track) { this(track, Terrain.NONE); }
+    public Race(Track track, Terrain terrain) {
+        this.track = track; this.terrain = terrain == null ? Terrain.NONE : terrain;
         off = Track.laneOffset(lane);
         placeItems();
         resetLapItems();
@@ -188,7 +193,9 @@ public final class Race {
     /** The speed the ship is heading for: its step, or warp, slowed by glue. */
     public float targetSpeed() {
         float t = warpT > 0 ? Physics.WARP_V : Physics.STEP_V[speedStep - 1];
-        return glueT > 0 ? t * Physics.GLUE_X : t;
+        if (glueT > 0) t *= Physics.GLUE_X;
+        if (terrain.inGlue(track, s, lane)) t *= Terrain.GLUE_ZONE_X;
+        return t;
     }
 
     /** 1 to 3, or 4 while warp runs. */
@@ -267,7 +274,8 @@ public final class Race {
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.kind == Track.Kind.JUMP;
         boolean control = spinT <= 0 && !air;
-        float grip = gripT > 0 ? Physics.GRIP_X : 1f;
+        float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * terrain.grip(track, s, time);
+        boolean ice = terrain.onIce(track, s);
 
         // speed steps: taps change the step, the ship keeps it; warp is the only way above step 3
         if (in.up) { if (speedStep < Physics.STEP_V.length) { speedStep++; ev("STEP", "up " + speedStep); } else ev("STEP", "top " + speedStep); }
@@ -277,7 +285,7 @@ public final class Race {
         // in the air the ship keeps the speed it took off with
         if (!air) {
             if (v < target) v = Math.min(target, v + Physics.ACC * dt * (warpT > 0 ? 2.5f : 1f));
-            else if (v > target) v = Math.max(target, v - Physics.BRAKE * (iceT > 0 ? 0.4f : 1f) * dt);
+            else if (v > target) v = Math.max(target, v - Physics.BRAKE * (iceT > 0 ? 0.4f : ice ? Terrain.ICE_BRAKE : 1f) * dt);
         }
         if (v < 0) v = 0;
 
@@ -318,6 +326,7 @@ public final class Race {
         if (seg.kind != Track.Kind.JUMP && now.kind == Track.Kind.JUMP) takeOff(now);
         if (falling == 0 && track.segmentAt(before).kind == Track.Kind.JUMP && now.kind != Track.Kind.JUMP) ev("LAND", "");
 
+        ground(dt, before, control);
         timers(dt);
         record(dt);
         ghostFires();
@@ -325,6 +334,73 @@ public final class Race {
         moveThings(dt);
         hits();
         meteorHits();
+    }
+
+    // ---------- the planet's ground ----------
+    /** Pull, gusts, heat, rings, glue and ice signs, eclipses: what the terrain does this frame. */
+    private void ground(float dt, float before, boolean control) {
+        if (terrain.zones.isEmpty()) return;
+        boolean air = airborne();
+        boolean glue = terrain.inGlue(track, s, lane), ice = terrain.onIce(track, s);
+        if (glue && !wasGlue) ev("GLUE_ZONE", ""); wasGlue = glue;
+        if (ice && !wasIce) ev("ICE_ZONE", ""); wasIce = ice;
+        if (terrain.eclipses) {
+            int ph = terrain.eclipseStage(time);
+            if (ph != eclipsePhase) { if (ph == 1) ev("ECLIPSE_SOON", ""); else if (ph == 2) ev("ECLIPSE", ""); else if (ph == 3) ev("ECLIPSE_END", ""); eclipsePhase = ph; }
+        }
+        for (Terrain.Zone z : terrain.zones) {
+            switch (z.kind) {
+                case PULL:
+                    if (!air && z.covers(track, s)) {
+                        float per = z.signature ? Terrain.PULL_PERIOD_SIGNATURE : Terrain.PULL_PERIOD;
+                        // the first push comes soon after you enter (you can see the arrows), then one every period
+                        if (z.clock < 0) z.clock = per - Terrain.PULL_FIRST;
+                        z.clock += dt;
+                        if (z.clock >= per) { z.clock = 0; shove(z.dir, "PULLED"); }
+                    } else z.clock = -1;
+                    break;
+                case GUST: {
+                    if (air) break;
+                    boolean crossed = crossedPoint(before, s, z.s0) || Math.abs(dist(s, z.s0)) < Physics.HIT_DS;
+                    int pass = Terrain.pass(z, time);
+                    if (crossed && Terrain.gustState(z, time) >= 2f && pass != z.lastPass) {
+                        z.lastPass = pass;
+                        if (shieldT > 0) { shieldT = 0; ev("SHIELD", "gust"); } else shove(z.dir, "GUST");
+                    }
+                    break;
+                }
+                case HEAT: {
+                    if (air || z.lane != lane || !z.covers(track, s)) break;
+                    int pass = Terrain.pass(z, time);
+                    if (Terrain.heatState(z, time) >= 2f && pass != z.lastPass) {
+                        z.lastPass = pass;
+                        if (shieldT > 0) { shieldT = 0; ev("SHIELD", "heat"); }
+                        else { v *= Terrain.HEAT_SLOW; skid = Math.min(0.9f, skid + 0.35f); ev("HEAT", ""); }
+                    }
+                    break;
+                }
+                case RINGS: {
+                    if (z.lane != lane || !crossedPoint(before, s, z.s0)) break;
+                    if (z.lastPass == lapsDone) break;
+                    z.lastPass = lapsDone;
+                    if (speedStep >= 2 && v >= Physics.STEP_V[0] + 0.02f) { warpT = Math.max(warpT, Terrain.RING_BOOST_T); ev("SLING", ""); }
+                    else ev("RING_SLOW", "");
+                    break;
+                }
+                default: break;
+            }
+        }
+    }
+    /** Did the ship pass point p between `a` and `b` this frame (also across the start line)? */
+    private boolean crossedPoint(float a, float b, float p) {
+        if (b >= a) return a < p && p <= b;
+        return p > a || p <= b;
+    }
+    /** A push one lane to the ship's left (+1) or right (-1); against the rail it just scrapes. */
+    private void shove(int dir, String what) {
+        int nl = lane + dir;
+        if (nl < 0 || nl >= Track.LANES) { off += dir * 0.006f; v *= 0.92f; ev(what, "rail"); }
+        else { lane = nl; ev(what, dir > 0 ? "left" : "right"); }
     }
 
     /** The speed window of a ramp: {lowest, highest} speed that lands. */
@@ -565,9 +641,9 @@ public final class Race {
     /** Drives sensibly: picks the highest step that the corners ahead allow, stays on the outer lane, uses items at once. */
     public Input autopilot(Input in) {
         in.clear();
-        float grip = gripT > 0 ? Physics.GRIP_X : 1f, limit = Float.MAX_VALUE;
+        float grip0 = gripT > 0 ? Physics.GRIP_X : 1f, limit = Float.MAX_VALUE;
         for (float a = 0; a <= 0.25f; a += 0.02f) {
-            float sp = track.safeSpeed(s + a, off, grip);
+            float sp = track.safeSpeed(s + a, off, grip0 * terrain.grip(track, s + a, time + a / Math.max(v, 0.1f)));
             limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * 0.6f * a));
         }
         int want = 1;
@@ -577,6 +653,13 @@ public final class Race {
         if (ramp != null) { int need = (int) ramp[1]; want = autoMissRamp ? (need == 1 ? 2 : need - 1) : need; }
         if (want > speedStep) in.up = true; else if (want < speedStep) in.down = true;
         in.use = held != null && !(held == Item.WARP && rampAhead(0.9f) != null);
+        // glue pools and heat lanes ahead on this lane: move over (the outer lanes first)
+        if (!terrain.zones.isEmpty() && !airborne()) {
+            boolean bad = false;
+            for (float a = 0; a <= 0.3f && !bad; a += 0.03f) for (Terrain.Zone z : terrain.zones)
+                if ((z.kind == Cosmos.Twist.GLUE || z.kind == Cosmos.Twist.HEAT) && z.lane == lane && z.covers(track, s + a)) { bad = true; break; }
+            if (bad) { if (lane < Track.LANES - 1) in.left = true; else in.right = true; }
+        }
         return in;
     }
 }

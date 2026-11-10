@@ -102,9 +102,9 @@ class HomeActivity : Activity() {
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
         cols.addView(col)
-        cols.addView(View(this), LinearLayout.LayoutParams((32 * dp).toInt(), 1))
+        cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
 
-        // right: the track card (picture, size slider, new track)
+        // middle: the track card (picture, size slider, new track)
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt()) }
         card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "TRACK"; letterSpacing = 0.15f })
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
@@ -132,9 +132,11 @@ class HomeActivity : Activity() {
         }
         card.addView(bar, LinearLayout.LayoutParams((260 * dp).toInt(), (40 * dp).toInt()))
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
-        val newTrack = small("NEW TRACK") { TrackChoice.newSeed(this); makeTrack() }
+        val newTrack = small("NEW TRACK") { TrackChoice.newSeed(this); TrackChoice.setPlanet(this, -1); showCosmos(); makeTrack() }
         card.addView(newTrack, LinearLayout.LayoutParams((260 * dp).toInt(), (44 * dp).toInt()))
         cols.addView(card)
+        cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
+        cols.addView(buildCosmosCard())
 
         root.addView(cols, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         setContentView(root)
@@ -149,16 +151,83 @@ class HomeActivity : Activity() {
 
     /** Make the track away from the screen thread (it can take a second on a slow phone). */
     private fun makeTrack() {
-        val seed = TrackChoice.seed(this); val m = TrackChoice.sizeM(this); val job = ++making
+        val seed = TrackChoice.raceSeed(this); val m = TrackChoice.sizeM(this); val job = ++making
         trackInfo.text = "Making the track..."; preview.animate().alpha(0.35f).setDuration(120).start()
         Thread {
             val t = TrackChoice.track(seed, m)
             ui.post {
                 if (job != making || isFinishing) return@post
                 preview.track = t; preview.animate().alpha(1f).setDuration(220).start()
-                trackInfo.text = "Track ${t.seed}: " + TrackChoice.describe(t, m)
+                trackInfo.text = (TrackChoice.planet(this)?.let { "Planet ${it.name}, track ${t.seed}: " } ?: "Free track ${t.seed}: ") + TrackChoice.describe(t, m)
             }
         }.start()
+    }
+
+    // ---------- right: the Sun and its planets ----------
+    private lateinit var sunPic: android.widget.ImageView; private lateinit var sunName: TextView; private lateinit var sunLine: TextView
+    private lateinit var planetRow: LinearLayout; private lateinit var planetName: TextView; private lateinit var planetHow: TextView
+    private val sunPics = arrayOfNulls<android.graphics.Bitmap>(6)
+
+    private fun buildCosmosCard(): View {
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt()) }
+        val w = (210 * dp).toInt()
+        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SUN"; letterSpacing = 0.15f })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun arrowBtn(label: String, d: Int) = Look.text(this, 18f, bold = true).apply { text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 20f)
+            setOnClickListener { TrackChoice.setSun(this@HomeActivity, TrackChoice.sunNo(this@HomeActivity) + d); bump(sunPic); showCosmos(); makeTrack() } }
+        row.addView(arrowBtn("◀", -1), LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()))
+        sunPic = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }
+        row.addView(sunPic, LinearLayout.LayoutParams(0, (96 * dp).toInt(), 1f))
+        row.addView(arrowBtn("▶", 1), LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()))
+        card.addView(row, LinearLayout.LayoutParams(w, -2))
+        sunName = Look.text(this, 17f, bold = true).apply { gravity = Gravity.CENTER }
+        card.addView(sunName, LinearLayout.LayoutParams(w, -2))
+        sunLine = Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255)).apply { gravity = Gravity.CENTER }
+        card.addView(sunLine, LinearLayout.LayoutParams(w, -2))
+        card.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "PLANET"; letterSpacing = 0.15f })
+        card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
+        planetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        card.addView(planetRow, LinearLayout.LayoutParams(w, -2))
+        card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
+        planetName = Look.text(this, 14f, bold = true); card.addView(planetName, LinearLayout.LayoutParams(w, -2))
+        planetHow = Look.text(this, 11f, Color.argb(0xCC, 255, 255, 255)); card.addView(planetHow, LinearLayout.LayoutParams(w, -2))
+        card.addView(Look.text(this, 9f, Color.argb(0x77, 255, 255, 255)).apply { text = "Sun images: NOAA GOES-19 SUVI (public domain). Not endorsed by NOAA."; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams(w, -2))
+        showCosmos()
+        return card
+    }
+
+    private fun bump(v: View) { v.scaleX = 0.86f; v.scaleY = 0.86f; v.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(android.view.animation.OvershootInterpolator()).start() }
+
+    private fun sunBitmap(i: Int): android.graphics.Bitmap? = sunPics[i] ?: try {
+        assets.open(com.metavitae.impossiblerace.engine.Cosmos.SUNS[i].texture()).use { st -> android.graphics.BitmapFactory.decodeStream(st, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 }) }
+    } catch (e: Exception) { null }.also { sunPics[i] = it }
+
+    /** Show the chosen Sun and its five planets (or the free track). */
+    private fun showCosmos() {
+        val sn = TrackChoice.sun(this); val pi = TrackChoice.planetIdx(this)
+        sunPic.setImageBitmap(sunBitmap(sn.index))
+        sunName.text = sn.name; sunName.setShadowLayer(16f, 0f, 0f, Palette.argb(sn.color, 0.9f))
+        sunLine.text = "Sun ${sn.index + 1} of 6 · ${arrayOf("", "kind", "fierce", "harsh")[sn.harshness]} · its force: ${sn.signature.label}"
+        planetRow.removeAllViews()
+        for (i in -1 until 5) {
+            val on = i == pi
+            val chip = Look.text(this, 12f, bold = true).apply {
+                gravity = Gravity.CENTER
+                if (i < 0) { text = "FREE"; background = Look.glass(this@HomeActivity, 14f, if (on) Palette.argb(sn.color, 0.45f) else Color.argb(0x44, 10, 12, 30), if (on) Color.WHITE else Color.argb(0x50, 255, 255, 255)) }
+                else { val pl = sn.planets[i]; text = "${i + 1}"
+                    background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setColor(Palette.argb(pl.color, if (on) 1f else 0.55f)); setStroke((if (on) 2.5f * dp else 1f * dp).toInt(), if (on) Color.WHITE else Color.argb(0x60, 255, 255, 255)) }
+                    setTextColor(if (on) Color.BLACK else Color.WHITE) }
+                setOnClickListener { TrackChoice.setPlanet(this@HomeActivity, i); bump(this); showCosmos(); makeTrack() }
+            }
+            val size = if (i < 0) LinearLayout.LayoutParams((48 * dp).toInt(), (30 * dp).toInt()) else LinearLayout.LayoutParams((30 * dp).toInt(), (30 * dp).toInt())
+            size.rightMargin = (4 * dp).toInt()
+            planetRow.addView(chip, size)
+        }
+        val pl = TrackChoice.planet(this)
+        if (pl == null) { planetName.text = "Free track under ${sn.name}"; planetHow.text = "A new track from NEW TRACK. Only the Sun's force: ${sn.signature.how}" }
+        else { planetName.text = "${pl.index + 1} ${pl.name} · ${pl.twist.label}"; planetHow.text = pl.twist.how + if (pl.sun.signature != pl.twist) " Plus the Sun's ${pl.sun.signature.label.lowercase()}." else "" }
     }
 
     override fun onResume() { super.onResume(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }

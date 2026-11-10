@@ -76,6 +76,13 @@ class Scene(val track: Track) {
     private var portalGlow: Mesh? = null; private var portalCore: Mesh? = null
     private var startLine: Mesh? = null; private var jumpMarks: Mesh? = null
     private var stars: Mesh? = null
+    /** A spiral between two floors, drawn on its own so it can glow like the floor you are on. */
+    private class Link(val from: Int, val to: Int) {
+        val glowS = Strip(); val coreS = Strip(); val surfS = Strip()
+        var glow: Mesh? = null; var core: Mesh? = null; var surf: Mesh? = null
+        fun done() { glow = glowS.mesh(); core = coreS.mesh(); surf = surfS.mesh() }
+    }
+    private val links = ArrayList<Link>()
     private var ground: Mesh? = null; private var outline: Mesh? = null
     /** Ships are drawn this much bigger than their model, so they read on a big track and from across the room. */
     private val shipScale = 1.35f
@@ -126,9 +133,9 @@ class Scene(val track: Track) {
             val r0 = 0.35f + ph * 1.2f; val len = 0.06f + 0.30f * k * ph
             val dx = cos(a); val dy = sin(a) * aspect
             val l = sqrt(dx * dx + dy * dy); val ux = dx / l; val uy = dy / l
-            st.ribbon(listOf(floatArrayOf(ux * r0, uy * r0, 0f), floatArrayOf(ux * (r0 + len), uy * (r0 + len), 0f)), listOf(floatArrayOf(-uy, ux, 0f), floatArrayOf(-uy, ux, 0f)), 0.006f) { j -> if (j == 0) 0f else ph }
+            st.ribbon(listOf(floatArrayOf(ux * r0, uy * r0, 0f), floatArrayOf(ux * (r0 + len), uy * (r0 + len), 0f)), listOf(floatArrayOf(-uy, ux, 0f), floatArrayOf(-uy, ux, 0f)), 0.008f) { j -> if (j == 0) 0f else ph }
         }
-        lines(st.mesh(), ident, ident, floatArrayOf(0.85f, 0.92f, 1f), 0.55f * k, 1.5f)
+        lines(st.mesh(), ident, ident, floatArrayOf(0.85f, 0.92f, 1f), (0.35f + 0.6f * k).coerceAtMost(0.95f), 1.3f)
     }
 
     private fun updateGlow(race: Race?, t: Float) {
@@ -172,12 +179,18 @@ class Scene(val track: Track) {
             if (g.kind == Track.Kind.JUMP) continue
             val f = track.drawFloorAt((g.s0 + g.s1) / 2)
             val pts = track.points(g.s0, g.s1, 2)
+            // a spiral between floors gets its own meshes: it glows as bright as the floors it joins
+            val link = g.kind == Track.Kind.SPIRAL
+            val i = track.segments.indexOf(g)
+            val lk = if (link) Link(track.segments.getOrNull(i - 1)?.floor?.coerceAtLeast(0) ?: 0, track.segments.getOrNull(i + 1)?.floor?.coerceAtLeast(0) ?: 0) else null
+            val gS = lk?.glowS ?: glow[f]; val cS = lk?.coreS ?: core[f]; val sS = lk?.surfS ?: surf[f]
             for (sgn in floatArrayOf(-1f, 1f)) {
                 val rail = pts.map { p -> val s = side(p[3]); floatArrayOf(p[0] + s[0] * Track.HALF_W * sgn, p[1], p[2] + s[2] * Track.HALF_W * sgn) }
                 val sides = pts.map { side(it[3]) }
-                glow[f].ribbon(rail, sides, 0.035f); core[f].ribbon(rail, sides, 0.005f)
+                gS.ribbon(rail, sides, 0.035f); cS.ribbon(rail, sides, 0.005f)
             }
-            surf[f].ribbon(pts.map { floatArrayOf(it[0], it[1], it[2]) }, pts.map { side(it[3]) }, Track.HALF_W * 2)
+            sS.ribbon(pts.map { floatArrayOf(it[0], it[1], it[2]) }, pts.map { side(it[3]) }, Track.HALF_W * 2)
+            if (lk != null) { lk.done(); links.add(lk); continue }
             // dashed lane dividers
             for (sgn in floatArrayOf(-0.5f, 0.5f)) {
                 var i = 0
@@ -421,6 +434,15 @@ class Scene(val track: Track) {
             lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), 1.0f * b, 1f)
             lines(dividers[f], m, vp, c, 0.45f * b, 1f)
             if (f == 0) lines(startLine, m, vp, floatArrayOf(1f, 1f, 1f), 0.9f * fa, 1f)
+        }
+        // spirals: full glow when you are on either of the floors they join (or on the spiral itself)
+        for (lk in links) {
+            val g = maxOf(floorGlow[lk.from], floorGlow[lk.to]); val u = ((g - DIM) / (1f - DIM)).coerceIn(0f, 1f)
+            val b = fa * (DIM * (1f - u) + 1.0f * u)
+            val c = Palette.floors[maxOf(lk.from, lk.to)]
+            lines(lk.surf, m, vp, c, 0.12f * b, 0.6f)
+            lines(lk.glow, m, vp, c, 0.6f * b, 2.2f)
+            lines(lk.core, m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), 1.0f * b, 1f)
         }
         lines(jumpMarks, m, vp, floatArrayOf(1f, 0.85f, 0.35f), 0.95f * fa, 1f)
         lines(portalGlow, m, vp, floatArrayOf(0.9f, 0.5f, 1f), 0.5f * fa, 2f)

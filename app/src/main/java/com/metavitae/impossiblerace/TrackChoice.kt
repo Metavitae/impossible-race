@@ -41,12 +41,12 @@ object TrackChoice {
         else -> "Bigger than most rooms: outdoors"
     }
 
-    /** How long the board is for its width (1 to 2.5): some tracks are long and thin, some nearly square. */
+    /** How long the board is for its width (1.4 to 2.5): some tracks are long and thin, some nearly square. */
     fun sizeX(seed: Long): Float {
         // mix the number first: nearby numbers must give very different shapes (plain Random gave all ~2.1)
         var z = seed + -0x61c8864680b583ebL
         z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L; z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L; z = z xor (z ushr 31)
-        return 1.25f + ((z ushr 40).toFloat() / (1L shl 24).toFloat()) * 1.25f
+        return 1.4f + ((z ushr 40).toFloat() / (1L shl 24).toFloat()) * 1.1f
     }
 
     /** Height between floors: about 50 cm on big tracks (you look through them), the table look on small ones. */

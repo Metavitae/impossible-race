@@ -137,7 +137,8 @@ public final class Track {
          .straight("Meteor straight", 1, 1.20f)
          .straight("Into the spiral", 1, 0.06f)
          .spiral("Spiral up", 2, 0.12f, -360)
-         .straight("To the portal", 2, 0.40f);
+         .arc("Top turn", 2, 0.20f, -180)
+         .straight("To the portal", 2, 1.40f); // ends above the start, so the portal is near the start line
         return t;
     }
 
@@ -153,11 +154,24 @@ public final class Track {
      * is taken back and another is tried. The end leads through the portal back to the start.
      */
     public static Track generate(long seed, float sizeX, float floorGap) {
-        for (int attempt = 0; attempt < 200; attempt++) {
+        // make up to 3 tracks and keep the one whose end portal is closest to the start line
+        // (AR: the player should not have to swing round to the far side); stop early when one ends close
+        Track best = null; float bestD = 99; int found = 0;
+        for (int attempt = 0; attempt < 240 && found < 3; attempt++) {
             Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX, floorGap);
-            if (t != null) return t;
+            if (t == null) continue;
+            found++;
+            float d = t.portalGap();
+            if (d < bestD) { best = t; bestD = d; }
+            if (d <= Gen.HOME) break;
         }
-        return first();
+        return best != null ? best : first();
+    }
+
+    /** How far apart (along the floor) the end portal and the start line are. */
+    public float portalGap() {
+        float[] a = pts.get(0), b = pts.get(pts.size() - 1);
+        return (float) Math.hypot(a[0] - b[0], a[2] - b[2]);
     }
 
     /** The parts of a random track, in board units. */
@@ -176,9 +190,12 @@ public final class Track {
             float[] fy = new float[floors];
             for (int i = 0; i < floors; i++) fy[i] = 0.05f + i * gap;
             float m = HALF_W + 0.05f;
-            Track t = new Track("Track " + seed, fy, m + 0.05f, m, 0f, sizeX, seed);
+            // the start line sits in the middle of the board: wherever the lap ends, the start portal is never far (AR: no swinging round)
+            Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? 0.5f - Track.HALF_W - 0.06f : 0.5f + Track.HALF_W + 0.06f, 0f, sizeX, seed);
             Gen g = new Gen(t, r, gap);
-            float target = sizeX * (2.3f + r.nextFloat() * 1.5f) * (floors == 3 ? 1f : 0.85f); g.target = target;
+            // small boards get a shorter lap (there is only so much room on them)
+            float roomy = Math.min(1f, 0.72f + (sizeX - 1.25f) * 0.5f);
+            float target = sizeX * (2.3f + r.nextFloat() * 1.5f) * (floors == 3 ? 1f : 0.85f) * roomy; g.target = target;
             t.straight("Start straight", 0, 0.30f + r.nextFloat() * 0.25f);
             g.addGrid(0);
             if (!g.ok(0)) return null;
@@ -215,9 +232,14 @@ public final class Track {
         }
 
         float rnd(float a, float b) { return a + r.nextFloat() * (b - a); }
-        /** Which way to turn: mostly toward the middle of the board, so the course stays on it. */
+        /** Near the end, the course heads back toward the start, so the end portal is close to the start line (AR: no swinging round). */
+        boolean homing; float homeX, homeZ;
+        static final float HOME = 0.40f;
+        boolean farFromStart(float x0, float z0) { homeX = x0; homeZ = z0; float dx = t.x - x0, dz = t.z - z0; return dx * dx + dz * dz > HOME * HOME; }
+
+        /** Which way to turn: mostly toward the middle of the board (or, at the end, toward the start), so the course stays on it. */
         float sgn() {
-            float cx = t.sizeX / 2 - t.x, cz = 0.5f - t.z;
+            float cx = (homing ? homeX : t.sizeX / 2) - t.x, cz = (homing ? homeZ : 0.5f) - t.z;
             float left = -(float) Math.sin(t.th) * cx + (float) Math.cos(t.th) * cz;
             float toward = left >= 0 ? 1f : -1f;
             return r.nextFloat() < 0.75f ? toward : -toward;
@@ -277,7 +299,7 @@ public final class Track {
         }
 
         long key(int cx, int cz) { return ((long) cx << 32) ^ (cz & 0xffffffffL); }
-        static final int EVERY = 3; // checking every 3rd sample (1.2 cm apart, the gap allowed is 17 cm) is plenty
+        static final int EVERY = 4; // checking every 3rd sample (1.2 cm apart, the gap allowed is 17 cm) is plenty
         void addGrid(int from) {
             for (int i = from; i < t.pts.size(); i += EVERY) {
                 float[] p = t.pts.get(i);

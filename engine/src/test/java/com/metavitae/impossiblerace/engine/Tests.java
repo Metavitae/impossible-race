@@ -279,7 +279,7 @@ public final class Tests {
         int made = 0, okIn = 0, okRamp = 0, okFloors = 0, okLaps = 0, okSame = 0, longer = 0, falls = 0;
         float minL = 99, maxL = 0; StringBuilder lapInfo = new StringBuilder();
         for (long seed = 1; seed <= 30; seed++) {
-            float sx = 1.25f + (seed % 4) * 0.4f;
+            float sx = 1.4f + (seed % 4) * 0.35f;
             Track g = Track.generate(seed, sx, 0.11f);
             if (g.seed != seed) continue;
             made++;
@@ -301,12 +301,17 @@ public final class Tests {
         check("every random track stays on its board", okIn == made, okIn + "/" + made);
         check("every random track has a ramp", okRamp == made, okRamp + "/" + made);
         check("every random track has 2 or 3 floors", okFloors == made, okFloors + "/" + made);
+        int near = 0; float worst = 0;
+        for (long seed = 1; seed <= 30; seed++) { Track g = Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f); float d = g.portalGap(); worst = Math.max(worst, d); if (d <= 0.40f) near++; }
+        check("the end portal is near the start (most within 0.4, never across the board)", near >= 18 && worst <= 0.9f, near + "/30 within 0.4, farthest " + Race.fmt(worst));
+        { Track tt = Track.tutorial(); float[] a0 = tt.pose(0, 0), a1 = tt.pose(tt.length() - 0.001f, 0);
+          check("the guided lap ends near its start too", Math.hypot(a0[0] - a1[0], a0[2] - a1[2]) <= 0.40f, Race.fmt((float) Math.hypot(a0[0] - a1[0], a0[2] - a1[2]))); }
         check("the same number makes the same track", okSame == made, okSame + "/" + made);
         check("long boards make long laps", longer > 0, "length " + Race.fmt(minL) + " to " + Race.fmt(maxL));
         check("the autopilot drives 2 laps on every random track", okLaps == made, okLaps + "/" + made + "  " + lapInfo);
         check("the autopilot takes every ramp at the right step", falls == 0, falls + " tracks with a fall");
         Track big = Track.generate(5, 2.4f, 0.05f);
-        float shareMin = 1; for (long seed = 1; seed <= 30; seed++) shareMin = Math.min(shareMin, Track.Gen.share(Track.generate(seed, 1.25f + (seed % 4) * 0.4f, 0.11f)));
+        float shareMin = 1; for (long seed = 1; seed <= 30; seed++) shareMin = Math.min(shareMin, Track.Gen.share(Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f)));
         check("no track is too twisty: at least 70% of every lap allows step 3", shareMin >= 0.70f, "lowest " + Math.round(shareMin * 100) + "%");
         check("a very long, low track can be made too", big.seed == 5 && big.length() > 5f, Race.fmt(big.length()));
         Race items = new Race(Track.generate(2, 1.5f, 0.11f));

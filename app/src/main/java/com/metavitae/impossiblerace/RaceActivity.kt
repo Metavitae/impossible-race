@@ -143,22 +143,22 @@ class RaceActivity : Activity() {
         root.addView(steerL, lp(72, 120, Gravity.START or Gravity.CENTER_VERTICAL, l = 8))
         root.addView(steerR, lp(72, 120, Gravity.END or Gravity.CENTER_VERTICAL, r = 8))
 
-        // top left: times
-        val times = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(); setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt()) }
-        lapTime = text(26f, bold = true, mono = true).apply { text = "0.00" }
-        bestTime = text(12f, Color.argb(0xCC, 255, 255, 255), mono = true).apply { text = "First lap sets the ghost" }
-        gap = text(13f, Color.WHITE, true, true)
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        floorChip = text(11f, Color.WHITE, true).apply { setPadding((8 * dp).toInt(), (3 * dp).toInt(), (8 * dp).toInt(), (3 * dp).toInt()) }
-        effects = text(11f, Color.WHITE, true).apply { setPadding((8 * dp).toInt(), 0, 0, 0) }
-        row.addView(floorChip); row.addView(effects)
-        val wrap = { v: View -> times.addView(v, LinearLayout.LayoutParams(-2, -2)) }
-        wrap(lapTime); times.addView(space(4)); wrap(bestTime); times.addView(space(2)); wrap(gap); times.addView(space(6)); wrap(row)
-        root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.START, 16, 16))
+        // top centre: a slim strip with the lap time, best lap, ghost gap and effects (the small window has the top left)
+        val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()) }
+        lapTime = text(22f, bold = true, mono = true).apply { text = "0.00" }
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((12 * dp).toInt(), 0, 0, 0) }
+        bestTime = text(11f, Color.argb(0xCC, 255, 255, 255), mono = true).apply { text = "First lap sets the ghost" }
+        gap = text(12f, Color.WHITE, true, true)
+        effects = text(11f, Color.WHITE, true)
+        info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
+        times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
+        root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16))
         timesPanel = times
 
         // top right: help, new race, home
-        val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        floorChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((12 * dp).toInt(), 0, (12 * dp).toInt(), 0) }
+        menu.addView(floorChip, LinearLayout.LayoutParams(-2, (34 * dp).toInt()).apply { marginEnd = (8 * dp).toInt() })
         viewBtn = roundButton("CHASE", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
         menu.addView(viewBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
         if (ar) {
@@ -171,8 +171,8 @@ class RaceActivity : Activity() {
         root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16))
 
         // centre: message banner and countdown
-        banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (420 * dp).toInt() }
-        root.addView(banner, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 72))
+        banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (340 * dp).toInt() }
+        root.addView(banner, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 84))
         countdown = text(96f, Color.WHITE, true).apply { gravity = Gravity.CENTER; alpha = 0f }
         root.addView(countdown, lp(-2, -2, Gravity.CENTER))
 
@@ -198,7 +198,7 @@ class RaceActivity : Activity() {
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16))
 
-        raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn, timesPanel))
+        raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn, timesPanel, floorChip))
 
         // board setting layer: a + in the middle, a big SET CORNER button, what the camera sees
         cross = text(44f, Color.WHITE, false).apply { text = "+"; gravity = Gravity.CENTER }
@@ -228,7 +228,7 @@ class RaceActivity : Activity() {
 
         // a ramp coming: which step it needs (green when you are on it)
         rampChip = text(13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((12 * dp).toInt(), (7 * dp).toInt(), (12 * dp).toInt(), (7 * dp).toInt()); alpha = 0f }
-        root.addView(rampChip, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 168))
+        root.addView(rampChip, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 100, bt = 150))
 
         // colour signal: the screen edge flashes
         edge = View(this).apply { alpha = 0f; isClickable = false }
@@ -272,12 +272,13 @@ class RaceActivity : Activity() {
     /** Size the small window: 30% of the screen width, half as tall, 16 dp above the bottom edge. */
     private fun placePip(sw: Int, sh: Int) {
         if (sw == 0) return
-        val pw = (sw * 0.30f).toInt(); val ph = pw / 2; val bm = (16 * dp).toInt()
+        val pw = (sw * 0.28f).toInt(); val ph = pw / 2; val m = (16 * dp).toInt()
         if (pipH == ph) return
         pipH = ph
-        pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = bm }
-        view.pip = intArrayOf((sw - pw) / 2, bm, pw, ph)
-        cardAtTop = null // re-place the test card above the window
+        pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m }
+        // GL pixels count from the bottom left
+        view.pip = intArrayOf(m, sh - m - ph, pw, ph)
+        cardAtTop = null // re-place the test card
     }
 
     /** Set the board again: the race stops, the setting layer comes back. */
@@ -366,7 +367,7 @@ class RaceActivity : Activity() {
             for (v in raceOnly) v.visibility = if (setting) View.GONE else View.VISIBLE
             testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
                 if (setting) { c.text = testCardText(true); c.layoutParams = lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) }
-                else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (24 * dp).toInt() + pipH } } } }
+                else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() } } } }
             if (setting) {
                 view.lastMessage?.let { say(it, 3000); view.lastMessage = null }
                 val ph = view.phase
@@ -405,7 +406,7 @@ class RaceActivity : Activity() {
         }
         val f = track.drawFloorAt(r.s); val onLink = track.floorAt(r.s) < 0
         floorChip.text = if (onLink) track.segmentAt(r.s).name.uppercase() else "FLOOR ${f + 1}"
-        floorChip.background = GradientDrawable().apply { setColor(Palette.argb(Palette.floors[f], 0.45f)); cornerRadius = 8 * dp }
+        floorChip.background = GradientDrawable().apply { setColor(Palette.argb(Palette.floors[f], 0.55f)); cornerRadius = 17 * dp; setStroke((1 * dp).toInt(), Palette.argb(Palette.floors[f], 0.9f)) }
         val ef = ArrayList<String>()
         if (r.shieldT > 0) ef.add("SHIELD"); if (r.gripT > 0) ef.add("GRIP"); if (r.slickT > 0) ef.add("SLICK"); if (r.glueT > 0) ef.add("GLUE"); if (r.iceT > 0) ef.add("ICE"); if (r.spinT > 0) ef.add("SPIN!")
         effects.text = ef.joinToString("  ")

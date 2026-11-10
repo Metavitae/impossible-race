@@ -79,6 +79,21 @@ class Scene(val track: Track) {
     private var ground: Mesh? = null; private var outline: Mesh? = null
     /** Ships are drawn this much bigger than their model, so they read on a big track and from across the room. */
     private val shipScale = 1.35f
+    /** How brightly each floor glows: the floor your ship is on at full glow, the others dimmed, fading over ~0.3 s. */
+    private val floorGlow = FloatArray(3) { 1f }; private var glowT = -1f
+    private val DIM = 0.28f
+
+    private fun updateGlow(race: Race?, t: Float) {
+        val dt = if (glowT < 0) 1f else (t - glowT).coerceIn(0f, 0.1f); glowT = t
+        var here = -1
+        if (race != null) {
+            // the floor nearest the ship's height (on a spiral, the one it is closest to)
+            val y = track.pose(race.s, race.off)[1] - race.drop; var best = 9f
+            for (f in 0 until track.floors()) { val d = kotlin.math.abs(track.floorY[f] - y); if (d < best) { best = d; here = f } }
+        }
+        val k = (dt * 7f).coerceAtMost(1f)
+        for (f in 0 until track.floors()) { val want = if (here < 0 || f == here) 1f else DIM; floorGlow[f] += (want - floorGlow[f]) * k }
+    }
     private val trail = ArrayList<FloatArray>(); private val ghostTrail = ArrayList<FloatArray>()
     private val mvp = FloatArray(16)
 
@@ -344,10 +359,13 @@ class Scene(val track: Track) {
         val m = FloatArray(16); System.arraycopy(model, 0, m, 0, 16)
         if (rise < 1f) { Matrix.scaleM(m, 0, 1f, rise.coerceAtLeast(0.01f), 1f) }
         val fa = rise.coerceIn(0f, 1f)
+        if (!frozenTrails) updateGlow(race, t)
         // 1. the glowing, see-through floors and rails
         for (f in 0 until track.floors()) {
-            val c = Palette.floors[f]; val b = Palette.floorBright[f] * fa
-            lines(floorFill[f], m, vp, floatArrayOf(c[0] * 0.10f, c[1] * 0.10f, c[2] * 0.14f), 0.30f * fa, 1f, false)
+            val c = Palette.floors[f]; val g = floorGlow[f]
+            // your floor at full glow (whatever its height), the others dimmed to a faint outline
+            val u = ((g - DIM) / (1f - DIM)).coerceIn(0f, 1f); val b = fa * (Palette.floorBright[f] * DIM * (1f - u) + 1.0f * u)
+            lines(floorFill[f], m, vp, floatArrayOf(c[0] * 0.10f, c[1] * 0.10f, c[2] * 0.14f), 0.30f * fa * (0.4f + 0.6f * g), 1f, false)
             lines(floorEdgeGlow[f], m, vp, c, 0.35f * b, 2.5f)
             lines(floorEdgeCore[f], m, vp, c, 0.9f * b, 1f)
             lines(surface[f], m, vp, c, 0.10f * b, 0.6f)

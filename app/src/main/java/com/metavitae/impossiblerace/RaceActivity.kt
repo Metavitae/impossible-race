@@ -56,6 +56,8 @@ class RaceActivity : Activity() {
     private lateinit var setup: View; private lateinit var setBtn: TextView; private lateinit var setInfo: TextView; private lateinit var cross: TextView
     private val raceOnly = ArrayList<View>()
     private lateinit var timesPanel: View
+    private lateinit var pipFrame: FrameLayout; private lateinit var pipLabel: TextView
+    private var pipH = 0
     private var cardAtTop: Boolean? = null
     private var howTo: View? = null
 
@@ -82,6 +84,7 @@ class RaceActivity : Activity() {
         view.race = race
         view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", null)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
+        view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
         if (!ar) startCountdown()
         ui.post(tick)
@@ -204,6 +207,17 @@ class RaceActivity : Activity() {
         root.addView(panel, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 16))
         setup = panel
 
+        // the small window with the other view (bottom centre); tap it to swap
+        pipFrame = FrameLayout(this).apply {
+            background = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = 10 * dp; setStroke((2 * dp).toInt(), Color.argb(0xAA, 255, 255, 255)) }
+            setOnClickListener { switchView() }
+        }
+        pipLabel = text(10f, Color.WHITE, true).apply { text = "1ST PERSON"; setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt()); background = glass(8f, 0x88) }
+        pipFrame.addView(pipLabel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
+        root.addView(pipFrame, FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        raceOnly.add(pipFrame)
+        root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> placePip(v.width, v.height) }
+
         // colour signal: the screen edge flashes
         edge = View(this).apply { alpha = 0f; isClickable = false }
         root.addView(edge, FrameLayout.LayoutParams(-1, -1))
@@ -239,9 +253,20 @@ class RaceActivity : Activity() {
         measure.steer(race.speedLevel())
     }
 
+    /** Size the small window: 30% of the screen width, half as tall, 16 dp above the bottom edge. */
+    private fun placePip(sw: Int, sh: Int) {
+        if (sw == 0) return
+        val pw = (sw * 0.30f).toInt(); val ph = pw / 2; val bm = (16 * dp).toInt()
+        if (pipH == ph) return
+        pipH = ph
+        pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = bm }
+        view.pip = intArrayOf((sw - pw) / 2, bm, pw, ph)
+        cardAtTop = null // re-place the test card above the window
+    }
+
     /** Set the board again: the race stops, the setting layer comes back. */
     private fun setBoardAgain() {
-        view.running = false; started = false; view.pov = false; viewBtn.text = "1ST PERSON"
+        view.running = false; started = false; view.pov = false; viewBtn.text = "1ST PERSON"; pipLabel.text = "1ST PERSON"
         view.resetBoard()
         view.queueEvent { race = Race(track); view.race = race }
         diary.line("BOARD AGAIN"); say("Set the board again", 1500)
@@ -252,6 +277,7 @@ class RaceActivity : Activity() {
         if (ar && view.phase != RaceView.Phase.PLACED) { say("Set the board first", 1500); return }
         view.pov = !view.pov
         viewBtn.text = if (view.pov) "TABLE VIEW" else "1ST PERSON"
+        pipLabel.text = if (view.pov) "TABLE VIEW" else "1ST PERSON"
         sounds.play("portal", 0.5f, if (view.pov) 1.2f else 0.9f)
         flash(if (view.pov) Palette.floors[1] else Palette.floors[0], 0.5f)
         measure.switched(view.pov)
@@ -316,7 +342,8 @@ class RaceActivity : Activity() {
             cross.visibility = setup.visibility
             for (v in raceOnly) v.visibility = if (setting) View.GONE else View.VISIBLE
             testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
-                c.layoutParams = if (setting) lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) else lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 16) } }
+                if (setting) { c.text = testCardText(true); c.layoutParams = lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) }
+                else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (24 * dp).toInt() + pipH } } } }
             if (setting) {
                 view.lastMessage?.let { say(it, 3000); view.lastMessage = null }
                 val ph = view.phase
@@ -339,7 +366,7 @@ class RaceActivity : Activity() {
             }
             if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say("Hold on: finding the table again", 1500) }
             measure.sample(view.fps, view.trianglesLastFrame)
-            sounds.engine(race.v / Physics.WARP_V, started && view.running)
+            if (!(started && view.running)) sounds.keepOnly(emptySet())
             ui.postDelayed(this, 100)
         }
     }
@@ -386,8 +413,9 @@ class RaceActivity : Activity() {
                 "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); say("Nothing to fire", 1200) }
                 "USE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.WARP) "jump" else "power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200) }
                 "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); say("Back to step ${race.speedStep}", 1200) }
-                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); say(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Gust! Pushed sideways" }, 1600) }
+                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); say(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Meteorite! Knocked a lane" }, 1600) }
                 "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); say(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
+                "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); say("Too fast! Tap ▼", 900) }
                 "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); say("Shield took the hit", 1400) }
                 "GRIP_SAVED" -> { sounds.play("shield", 0.6f, 1.3f); flash(Palette.item(Item.GRIP)) }
                 "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); say("Ghost hit! It lost 1.2 s", 1600) }
@@ -432,6 +460,13 @@ class RaceActivity : Activity() {
     }
 
     // ---------- one test step ----------
+    /** The whole step while setting up; one short line while racing (so it does not hide the track). */
+    private fun testCardText(full: Boolean): String {
+        val s = testStep ?: return ""
+        return if (full) "${s.id}  ${s.title}\n" + s.todo.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")
+        else "${s.id} ${s.title}: " + s.todo.joinToString(" ")
+    }
+
     private fun showTestCard(s: TestPlan.Step) {
         val c = text(13f).apply {
             text = "${s.id}  ${s.title}\n" + s.todo.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")
@@ -489,7 +524,7 @@ class RaceActivity : Activity() {
     override fun onPause() {
         super.onPause()
         if (!::view.isInitialized) return
-        view.pauseAr(); sounds.engine(0f, false); diary.save()
+        view.pauseAr(); sounds.keepOnly(emptySet()); diary.save()
     }
 
     override fun onDestroy() {

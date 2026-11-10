@@ -36,6 +36,12 @@ public final class Race {
         public boolean isRocket() { return kind == Item.ROCKET; }
     }
 
+    /** A meteorite crossing: at this spot a meteorite flies across the track every few seconds, always at the same moments. */
+    public static final class Crossing {
+        public final float s, phase; public final int dir; int lastHitPass = -1;
+        Crossing(float s, float phase, int dir) { this.s = s; this.phase = phase; this.dir = dir; }
+    }
+
     public static final class Pickup {
         public final Item kind; public final float s; public final int lane; public boolean taken;
         Pickup(Item kind, float s, int lane) { this.kind = kind; this.s = s; this.lane = lane; }
@@ -72,6 +78,7 @@ public final class Race {
     public Boolean lastBeatGhost; // null on the first lap
     public final List<Thing> things = new ArrayList<>();
     public final List<Pickup> pickups = new ArrayList<>();
+    public final List<Crossing> crossings = new ArrayList<>();
     private final List<Thing> placedHazards = new ArrayList<>();
     public final List<Event> events = new ArrayList<>();
     private int shotsFired;
@@ -99,12 +106,14 @@ public final class Race {
         pick(Item.GRIP, "Floor 2 entry", 0.50f, 0);
         pick(Item.GLUE, "Floor 2 straight", 0.30f, 1);
         pick(Item.ROCKET, "Floor 2 straight", 0.30f, 2);
-        pick(Item.GUST, "Top straight", 0.40f, 2);
+        pick(Item.METEOR, "Top straight", 0.40f, 2);
         pick(Item.SLOW_GHOST, "Top straight", 0.40f, 0);
         hazard(Item.SLICK, "Long side", 0.75f, 2);
         hazard(Item.GLUE, "Back straight", 0.70f, 1);
         hazard(Item.ICE, "Floor 2 straight", 0.75f, 0);
-        hazard(Item.GUST, "Top straight", 0.85f, 1);
+        crossings.add(new Crossing(track.segment("Back straight").at(0.45f), 0.0f, 1));
+        crossings.add(new Crossing(track.segment("Floor 2 straight").at(0.55f), 1.1f, -1));
+        crossings.add(new Crossing(track.segment("Top straight").at(0.80f), 2.0f, 1));
     }
 
     private void resetLapItems() {
@@ -154,6 +163,40 @@ public final class Race {
         return lapTime() - (ghostAt + ghostDelay);
     }
 
+    /**
+     * Where a crossing's meteorite is now: {off (sideways, 0 = track centre), progress 0..1} or null between passes.
+     * It starts well outside the track so it can be seen coming.
+     */
+    public float[] meteor(Crossing c) {
+        float t = (time + c.phase) % Physics.METEOR_PERIOD;
+        if (t > Physics.METEOR_CROSS_T) return null;
+        float u = t / Physics.METEOR_CROSS_T;
+        return new float[]{c.dir * (-Physics.METEOR_START + 2 * Physics.METEOR_START * u), u};
+    }
+
+    private void meteorHits() {
+        if (airborne()) return;
+        for (Crossing c : crossings) {
+            float[] m = meteor(c);
+            if (m == null) continue;
+            int pass = (int) Math.floor((time + c.phase) / Physics.METEOR_PERIOD);
+            if (pass == c.lastHitPass) continue;
+            if (Math.abs(dist(s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(off - m[0]) < Physics.HIT_DOFF) {
+                c.lastHitPass = pass;
+                if (shieldT > 0) { shieldT = 0; ev("SHIELD", "meteor"); continue; }
+                knock(c.dir, "METEOR");
+            }
+        }
+    }
+
+    /** Hit by a meteorite: knocked one lane the way it was flying, and slowed. */
+    private void knock(int dir, String what) {
+        int nl = lane + dir;
+        if (nl < 0 || nl >= Track.LANES) { nl = lane; v *= 0.7f; }
+        lane = nl; off += dir * 0.02f; v *= 0.6f;
+        ev("HIT", what);
+    }
+
     // ---------- one frame ----------
     public void step(float dt, Input in) {
         time += dt;
@@ -176,7 +219,9 @@ public final class Race {
         float safe = track.safeSpeed(s, off, grip);
         overSpeed = v > safe ? (v - safe) / safe : 0;
         if (overSpeed > 0 && spinT <= 0 && !air) {
-            skid += overSpeed * dt * 7f;
+            float before0 = skid;
+            skid += overSpeed * dt * Physics.SKID_RATE;
+            if (before0 < Physics.SKID_WARN && skid >= Physics.SKID_WARN) ev("SKID", "");
             if (skid > 1f) { spin("corner"); }
         } else skid = Math.max(0, skid - 2f * dt);
 
@@ -214,6 +259,7 @@ public final class Race {
         pickups();
         moveThings(dt);
         hits();
+        meteorHits();
     }
 
     private void spin(String why) {
@@ -337,14 +383,7 @@ public final class Race {
                 if (nd >= 0 && nd < Track.LANES) lane = nd; else v *= 0.8f; // already on the edge: scrapes the rail
                 ev("HIT", "ICE"); break;
             case GLUE: glueT = Physics.GLUE_T; ev("HIT", "GLUE"); break;
-            case GUST: {
-                int push = t.off > off ? -1 : 1;
-                int nl = lane + push;
-                if (nl < 0 || nl >= Track.LANES) { v *= 0.8f; nl = lane - push; } // thrown against the rail, bounced back
-                lane = Math.max(0, Math.min(Track.LANES - 1, nl));
-                off += push * 0.02f;
-                ev("HIT", "GUST"); break;
-            }
+            case METEOR: knock(t.off > off ? -1 : 1, "METEOR"); break;
             case ROCKET: spin("rocket"); break;
             default: break;
         }

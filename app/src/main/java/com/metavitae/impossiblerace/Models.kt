@@ -95,6 +95,56 @@ class Builder {
         }
         for (i in 0 until n) for (j in 0 until m) quad(p(i, j), p(i, j + 1), p(i + 1, j + 1), p(i + 1, j))
     }
+
+    /** A flat slab with an outline given as a polar radius function (irregular puddles, sheets). */
+    fun slab(n: Int, h: Float, y0: Float = 0f, r: (Float) -> Float) {
+        val top = floatArrayOf(0f, y0 + h, 0f); val bot = floatArrayOf(0f, y0, 0f)
+        for (i in 0 until n) {
+            val a = 2 * PI.toFloat() * i / n; val b = 2 * PI.toFloat() * (i + 1) / n
+            val ra = r(a); val rb = r(b)
+            val pa = floatArrayOf(ra * cos(a), y0 + h, ra * sin(a)); val pb = floatArrayOf(rb * cos(b), y0 + h, rb * sin(b))
+            val qa = floatArrayOf(ra * cos(a), y0, ra * sin(a)); val qb = floatArrayOf(rb * cos(b), y0, rb * sin(b))
+            tri(top, pb, pa); tri(bot, qa, qb); quad(qa, pa, pb, qb)
+        }
+    }
+
+    /** A lumpy rock: a ball whose radius changes with direction (same seed = same rock). */
+    fun rock(r: Float, seed: Float, lumpy: Float = 0.28f, cx: Float = 0f, cy: Float = 0f, cz: Float = 0f) {
+        val tmp = Builder(); tmp.ball(1f)
+        val s = tmp.build(); val fb = FloatArray(s.count * 6); s.buf.get(fb)
+        fun f(x: Float, y: Float, z: Float): Float {
+            val l = sqrt(x * x + y * y + z * z)
+            val nx = x / l; val ny = y / l; val nz = z / l
+            val k = 1f + lumpy * (0.5f * sin(3.1f * nx + seed) * cos(2.7f * ny - seed) + 0.35f * sin(5.3f * nz + 1.7f * seed) + 0.25f * cos(4.1f * (nx + ny) + seed * 0.5f))
+            return r * k
+        }
+        var i = 0
+        while (i < fb.size) {
+            val pts = Array(3) { j -> val x = fb[i + j * 6]; val y = fb[i + j * 6 + 1]; val z = fb[i + j * 6 + 2]; val k = f(x, y, z); floatArrayOf(cx + x * k, cy + y * k, cz + z * k) }
+            tri(pts[0], pts[1], pts[2]); i += 18
+        }
+    }
+
+    /** A thin bar from a to b (for frames and strands). */
+    fun bar(a: FloatArray, b: FloatArray, t: Float) {
+        val dx = b[0] - a[0]; val dy = b[1] - a[1]; val dz = b[2] - a[2]
+        // two crossed flat strips are enough at this size
+        val l = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-6f)
+        val ux: Float; val uy: Float; val uz: Float
+        if (kotlin.math.abs(dy / l) < 0.9f) { ux = 0f; uy = t; uz = 0f } else { ux = t; uy = 0f; uz = 0f }
+        val vx = (dy * uz - dz * uy) / l; val vy = (dz * ux - dx * uz) / l; val vz = (dx * uy - dy * ux) / l
+        quad(floatArrayOf(a[0] - ux, a[1] - uy, a[2] - uz), floatArrayOf(b[0] - ux, b[1] - uy, b[2] - uz), floatArrayOf(b[0] + ux, b[1] + uy, b[2] + uz), floatArrayOf(a[0] + ux, a[1] + uy, a[2] + uz))
+        quad(floatArrayOf(a[0] - vx, a[1] - vy, a[2] - vz), floatArrayOf(b[0] - vx, b[1] - vy, b[2] - vz), floatArrayOf(b[0] + vx, b[1] + vy, b[2] + vz), floatArrayOf(a[0] + vx, a[1] + vy, a[2] + vz))
+    }
+
+    /** Copy another model in, moved and turned (around y, degrees). */
+    fun add(src: Solid, dx: Float = 0f, dy: Float = 0f, dz: Float = 0f, yawDeg: Float = 0f, scale: Float = 1f) {
+        val fb = FloatArray(src.count * 6); src.buf.position(0); src.buf.get(fb); src.buf.position(0)
+        val c = cos(Math.toRadians(yawDeg.toDouble())).toFloat(); val sn = sin(Math.toRadians(yawDeg.toDouble())).toFloat()
+        fun tf(i: Int) = floatArrayOf(dx + (fb[i] * c + fb[i + 2] * sn) * scale, dy + fb[i + 1] * scale, dz + (-fb[i] * sn + fb[i + 2] * c) * scale)
+        var i = 0
+        while (i < fb.size) { tri(tf(i), tf(i + 6), tf(i + 12)); i += 18 }
+    }
 }
 
 object Models {
@@ -128,8 +178,82 @@ object Models {
     fun crystal(): Solid = Builder().apply { octa(0.009f, 0.017f) }.build()
     fun ball(): Solid = Builder().apply { ball(0.011f) }.build()
     fun ring(): Solid = Builder().apply { torus(0.010f, 0.0035f, 14, 6) }.build()
-    fun hourglass(): Solid = Builder().apply { tube(0.010f, 0f, 0.012f, 0f, 10); tube(0f, 0.010f, 0f, -0.012f, 10) }.build()
     fun cube(): Solid = Builder().apply { box(0f, 0f, 0f, 0.015f, 0.015f, 0.015f) }.build()
+
+    // ---------- power-ups ----------
+    /** Warp: two arrowheads one behind the other, pointing along +x. */
+    fun warp(): Solid = Builder().apply {
+        for (k in 0 until 2) {
+            val x = k * 0.011f - 0.006f
+            fun arm(z: Float) { val sgn = kotlin.math.sign(z)
+                val p = arrayOf(floatArrayOf(x + 0.008f, 0f, 0f), floatArrayOf(x, 0f, 0.012f * sgn), floatArrayOf(x - 0.005f, 0f, 0.012f * sgn), floatArrayOf(x + 0.003f, 0f, 0f))
+                for (q in p) q[1] = -0.003f
+                val up = p.map { floatArrayOf(it[0], 0.003f, it[2]) }
+                quad(up[0], up[1], up[2], up[3]); quad(p[0], p[3], p[2], p[1])
+                for (i in 0 until 4) { val j = (i + 1) % 4; quad(p[i], p[j], up[j], up[i]) } }
+            arm(1f); arm(-1f)
+        }
+    }.build()
+    /** Shield: a faceted bubble around a small core. */
+    fun shield(): Solid = Builder().apply { ball(0.012f); octa(0.005f, 0.005f) }.build()
+    /** Grip tires: a tyre with tread blocks around it (standing up, rolling along x). */
+    fun tyre(): Solid = Builder().apply {
+        torus(0.009f, 0.0045f, 16, 6)
+        for (i in 0 until 12) { val a = 2 * PI.toFloat() * i / 12; box(0.0135f * cos(a), 0f, 0.0135f * sin(a), 0.003f, 0.007f, 0.003f) }
+    }.build()
+    /** Slow the ghost: an hourglass in a frame. */
+    fun hourglass(): Solid = Builder().apply {
+        tube(0.008f, 0.0012f, 0.011f, 0f, 10); tube(0.0012f, 0.008f, 0f, -0.011f, 10)
+        tube(0.011f, 0.011f, 0.011f, 0.013f, 10); tube(0.011f, 0.011f, -0.013f, -0.011f, 10)
+        for (i in 0 until 3) { val a = 2 * PI.toFloat() * i / 3; bar(floatArrayOf(0.010f * cos(a), -0.012f, 0.010f * sin(a)), floatArrayOf(0.010f * cos(a), 0.012f, 0.010f * sin(a)), 0.0008f) }
+    }.build()
+    /** The glowing crate frame an ammo pickup floats in. */
+    fun crate(): Solid = Builder().apply {
+        val h = 0.012f; val t = 0.0009f
+        val c = listOf(-h, h)
+        for (x in c) for (y in c) bar(floatArrayOf(x, y, -h), floatArrayOf(x, y, h), t)
+        for (x in c) for (z in c) bar(floatArrayOf(x, -h, z), floatArrayOf(x, h, z), t)
+        for (y in c) for (z in c) bar(floatArrayOf(-h, y, z), floatArrayOf(h, y, z), t)
+    }.build()
+
+    // ---------- shots in flight ----------
+    /** An oil drop: a ball with a pointed tail (tail toward -x). */
+    fun drop(): Solid = Builder().apply { ball(0.006f); val b = Builder(); b.tube(0.0055f, 0f, 0f, 0.012f, 8, false); add(b.build().let { rotZ(it) }) }.build()
+    private fun rotZ(src: Solid): Solid = Builder().apply {
+        // y axis -> -x axis
+        val fb = FloatArray(src.count * 6); src.buf.get(fb)
+        var i = 0
+        while (i < fb.size) { tri(floatArrayOf(-fb[i + 1], fb[i], fb[i + 2]), floatArrayOf(-fb[i + 7], fb[i + 6], fb[i + 8]), floatArrayOf(-fb[i + 13], fb[i + 12], fb[i + 14])); i += 18 }
+    }.build()
+    fun goo(): Solid = Builder().apply { rock(0.008f, 2.1f, 0.35f) }.build()
+    fun meteor(seed: Float = 1.3f, r: Float = 0.010f): Solid = Builder().apply { rock(r, seed, 0.32f) }.build()
+
+    // ---------- perils lying on the lanes ----------
+    /** Oil slick: an irregular glossy puddle with a few droplets around it. */
+    fun slick(): Solid = Builder().apply {
+        slab(24, 0.0015f) { a -> 0.020f * (1f + 0.22f * sin(3 * a + 0.4f) + 0.12f * sin(5 * a + 1.3f) + 0.08f * cos(7 * a)) }
+        for ((x, z, r) in listOf(Triple(0.026f, 0.006f, 0.003f), Triple(-0.018f, 0.020f, 0.0025f), Triple(-0.010f, -0.024f, 0.002f))) {
+            val b = Builder(); b.slab(10, 0.0012f) { r }; add(b.build(), x, 0f, z)
+        }
+    }.build()
+    /** Ice patch: a frozen hexagonal sheet with shards sticking up at angles. */
+    fun icePatch(): Solid = Builder().apply {
+        slab(6, 0.0018f) { 0.021f }
+        for ((x, z, h) in listOf(Triple(0.004f, 0.002f, 0.016f), Triple(-0.008f, 0.006f, 0.011f), Triple(0.009f, -0.008f, 0.012f), Triple(-0.005f, -0.009f, 0.009f))) {
+            val b = Builder(); b.tube(0.0035f, 0f, 0f, h, 4, false); add(b.build(), x, 0.0015f, z, x * 9000f)
+        }
+    }.build()
+    /** Glue: a lumpy green blob with strands stretched to the ground. */
+    fun glue(): Solid = Builder().apply {
+        val b = Builder(); b.rock(0.012f, 4.2f, 0.3f); val blob = b.build()
+        val fb = FloatArray(blob.count * 6); blob.buf.get(fb)
+        var i = 0
+        while (i < fb.size) { tri(floatArrayOf(fb[i], maxOf(fb[i + 1] * 0.55f, 0f), fb[i + 2]), floatArrayOf(fb[i + 6], maxOf(fb[i + 7] * 0.55f, 0f), fb[i + 8]), floatArrayOf(fb[i + 12], maxOf(fb[i + 13] * 0.55f, 0f), fb[i + 14])); i += 18 }
+        for (k in 0 until 4) { val a = k * 1.6f + 0.3f; bar(floatArrayOf(0.009f * cos(a), 0.004f, 0.009f * sin(a)), floatArrayOf(0.019f * cos(a), 0f, 0.019f * sin(a)), 0.0012f) }
+        slab(16, 0.0008f) { a -> 0.017f * (1f + 0.15f * sin(4 * a)) }
+    }.build()
+    /** A meteorite rock that has come to rest on the lane (the meteor ammo after it stops). */
+    fun meteorRock(): Solid = Builder().apply { rock(0.011f, 3.7f, 0.3f, cy = 0.008f) }.build()
 
     fun rocket(): Solid = Builder().apply {
         // along +x: body, nose cone, three fins

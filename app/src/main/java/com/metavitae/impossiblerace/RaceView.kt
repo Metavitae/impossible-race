@@ -81,6 +81,15 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private var w = 1; private var h = 1
     private var t0 = System.nanoTime(); private var last = System.nanoTime()
     // space view
+    /** A sound in the scene this frame: which loop, how loud, left/right, pitch (speed and Doppler). */
+    class AudioSrc(val key: String, val name: String, val vol: Float, val pan: Float, val rate: Float)
+    var onAudio: ((List<AudioSrc>) -> Unit)? = null
+    private val prevD = HashMap<String, Float>(); private var audioDt = 0f
+    private val eyeBoard = FloatArray(3)
+    /** The small picture-in-picture window (GL pixels, origin bottom-left: x, y, w, h); shows the other view. */
+    @Volatile var pip: IntArray? = null
+    @Volatile var pipOn = true
+    private val arView = FloatArray(16); private val arProj = FloatArray(16)
     /** First-person view from the ship's nose (true) or the table view (false). */
     @Volatile var pov = false
     private val look = floatArrayOf(1f, 0f, 0f); private var lookInit = false
@@ -160,6 +169,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             Matrix.setIdentityM(model, 0)
             scene.draw(model, view, vp, race, t, 1f, hidePlayer = true)
             trianglesLastFrame = scene.trianglesDrawn
+            audio(race!!, dt, firstPerson = true)
+            drawPip(t, dt, mainIsPov = true)
             onFrame?.invoke()
             return
         }
@@ -173,6 +184,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 val rise = if (ar) ((t - placedAt) / 1.2f).coerceIn(0f, 1f) else 1f
                 scene.draw(model, view, vp, race, t, ease(rise))
                 trianglesLastFrame = scene.trianglesDrawn
+                race?.let { r -> eyeFromView(); audio(r, dt, firstPerson = false); if (rise >= 1f) drawPip(t, dt, mainIsPov = false) }
             }
             Phase.CORNER_A, Phase.CORNER_B -> {
                 GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
@@ -240,6 +252,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             if (trackingLost) return false
             cam.getViewMatrix(view, 0)
             cam.getProjectionMatrix(proj, 0, 0.03f, 50f)
+            System.arraycopy(view, 0, arView, 0, 16); System.arraycopy(proj, 0, arProj, 0, 16)
             Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
 
             if (phase == Phase.SEARCHING) {
@@ -319,7 +332,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     }
 
     /** First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed). */
-    private fun povCamera(r: Race, t: Float, dt: Float) {
+    private fun povCamera(r: Race, t: Float, dt: Float, aspect: Float = w / h.toFloat()) {
         val q = track.pose(r.s, r.off); val th = q[3]
         var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * 0.8f; var dz = kotlin.math.sin(th)
         if (r.spinT > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (r.spinT / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
@@ -332,13 +345,88 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
         Matrix.setLookAtM(view, 0, ex, ey, ez, ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
         val fov = if (r.warpT > 0) 92f else 72f
-        Matrix.perspectiveM(proj, 0, fov, w / h.toFloat(), 0.002f, 40f)
+        Matrix.perspectiveM(proj, 0, fov, aspect, 0.002f, 40f)
+        eyeBoard[0] = ex; eyeBoard[1] = ey; eyeBoard[2] = ez
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
         scene.drawStars(vp)
     }
 
-    private fun spaceCamera() {
-        val aspect = w / h.toFloat()
+    /** The camera's place in board units (table view), for the sounds. */
+    private fun eyeFromView() {
+        val iv = FloatArray(16); Matrix.invertM(iv, 0, view, 0)
+        val im = FloatArray(16); Matrix.invertM(im, 0, model, 0)
+        val cw = floatArrayOf(iv[12], iv[13], iv[14], 1f); val cb = FloatArray(4)
+        Matrix.multiplyMV(cb, 0, im, 0, cw, 0)
+        eyeBoard[0] = cb[0]; eyeBoard[1] = cb[1]; eyeBoard[2] = cb[2]
+    }
+
+    /**
+     * Sounds placed in the scene, about 20 times a second: louder when near, left or right as seen on the screen,
+     * pitch up when coming closer and down when going away (Doppler, made stronger than real so it can be heard).
+     */
+    private fun audio(r: Race, dt: Float, firstPerson: Boolean) {
+        audioDt += dt
+        if (frames % 3L != 0L || onAudio == null) return
+        val step = audioDt.coerceAtLeast(1e-3f); audioDt = 0f
+        val out = ArrayList<AudioSrc>()
+        val tmpV = FloatArray(4); val mv = FloatArray(16); Matrix.multiplyMM(mv, 0, view, 0, model, 0)
+        fun place(key: String, name: String, x: Float, y: Float, z: Float, base: Float, rate0: Float) {
+            val dx = x - eyeBoard[0]; val dy = y - eyeBoard[1]; val dz = z - eyeBoard[2]
+            val d = sqrt(dx * dx + dy * dy + dz * dz)
+            val vr = prevD[key]?.let { (d - it) / step } ?: 0f
+            prevD[key] = d
+            val C = 0.9f
+            val dop = (C / (C + vr.coerceIn(-0.6f, 0.6f)))
+            Matrix.multiplyMV(tmpV, 0, mv, 0, floatArrayOf(x, y, z, 1f), 0)
+            val pan = (kotlin.math.atan2(tmpV[0], -tmpV[2]) / 1.2f).coerceIn(-1f, 1f)
+            val vol = base * (0.5f / (d + 0.25f)).coerceIn(0.12f, 1f)
+            out.add(AudioSrc(key, name, vol, pan, (rate0 * dop).coerceIn(0.5f, 2f)))
+        }
+        val sp = r.v / com.metavitae.impossiblerace.engine.Physics.WARP_V
+        if (running) {
+            val q = track.pose(r.s, r.off)
+            if (firstPerson) out.add(AudioSrc("me", "whoosh", 0.25f + 0.45f * sp, 0f, 0.6f + 0.9f * sp))
+            else place("me", "whoosh", q[0], q[1], q[2], 0.35f + 0.5f * sp, 0.6f + 0.9f * sp)
+            r.ghost()?.let { g -> if (g[3] == 0f) { val gq = track.pose(g[0], g[1]); place("ghost", "whoosh", gq[0], gq[1], gq[2], 0.35f, 0.75f) } }
+            for (th in r.things.toTypedArray()) if (th.isRocket()) { val tq = track.pose(th.s, th.off); place("rk" + System.identityHashCode(th), "rocketloop", tq[0], tq[1], tq[2], 0.8f, 1.0f) }
+            for ((i, c) in r.crossings.withIndex()) r.meteor(c)?.let { mt ->
+                val p0 = track.pose(c.s, 0f); val th = p0[3]
+                place("mt$i", "meteorloop", p0[0] - sin(th) * mt[0], p0[1] + 0.015f, p0[2] + cos(th) * mt[0], 0.7f, 1.0f)
+            }
+        }
+        val keep = out.map { it.key }.toSet(); prevD.keys.retainAll(keep)
+        onAudio?.invoke(out)
+    }
+
+    /** The other view in the small window: first person while on the table view, the table while in first person. */
+    private fun drawPip(t: Float, dt: Float, mainIsPov: Boolean) {
+        val p = pip ?: return; val r = race ?: return
+        if (!pipOn || phase != Phase.PLACED) return
+        GLES20.glViewport(p[0], p[1], p[2], p[3])
+        GLES20.glEnable(GLES20.GL_SCISSOR_TEST); GLES20.glScissor(p[0], p[1], p[2], p[3])
+        GLES20.glClearColor(0.02f, 0.02f, 0.06f, 1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        val aspect = p[2] / p[3].toFloat()
+        if (mainIsPov) {
+            if (ar) {
+                drawBackground()
+                System.arraycopy(arView, 0, view, 0, 16)
+                // same camera, fitted to the small window
+                System.arraycopy(arProj, 0, proj, 0, 16); proj[0] = proj[5] / aspect
+                Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
+            } else spaceCamera(aspect)
+            boardModel()
+            scene.draw(model, view, vp, r, t, 1f, pip = true)
+        } else {
+            povCamera(r, t, dt, aspect)
+            Matrix.setIdentityM(model, 0)
+            scene.draw(model, view, vp, r, t, 1f, hidePlayer = true, pip = true)
+        }
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
+        GLES20.glViewport(0, 0, w, h)
+        GLES20.glClearColor(0.01f, 0.01f, 0.04f, 1f)
+    }
+
+    private fun spaceCamera(aspect: Float = w / h.toFloat()) {
         Matrix.perspectiveM(proj, 0, 48f, aspect, 0.02f, 40f)
         val r = 1.35f * zoom; val py = Math.toRadians(pitch.toDouble()); val yw = Math.toRadians(yaw.toDouble())
         val ex = 0.5f + (r * cos(py) * sin(yw)).toFloat(); val ey = (r * sin(py)).toFloat(); val ez = 0.5f + (r * cos(py) * cos(yw)).toFloat()

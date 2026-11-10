@@ -15,8 +15,8 @@ import kotlin.math.sin
  * Every sound is made in code (no sample files, no licences). Signals are SOUND and COLOUR only:
  * Google warns vibration can disturb AR tracking, so this app never vibrates.
  */
-class Sounds(ctx: Context) {
-    private val pool = SoundPool.Builder().setMaxStreams(8)
+class Sounds(private val ctx: Context) {
+    private val pool = SoundPool.Builder().setMaxStreams(14)
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()).build()
     private val ids = HashMap<String, Int>()
     @Volatile var loaded = 0; private set
@@ -33,7 +33,10 @@ class Sounds(ctx: Context) {
         }
         val rnd = java.util.Random(3)
         fun tone(fr: Float, t: Float) = sin(2 * PI * fr * t).toFloat()
-        make("engine", 1.0f) { t -> (0.5f * saw(110f * t) + 0.25f * saw(55.5f * t) + 0.1f * (rnd.nextFloat() - 0.5f)) * 0.45f }
+        // whooshes: soft filtered noise, made to loop without a click (the end fades into the start)
+        loopFile("whoosh", 2.0f, 900f, 0.9f)
+        loopFile("rocketloop", 1.2f, 2600f, 0.8f)
+        loopFile("meteorloop", 1.5f, 500f, 1.0f)
         make("beep", 0.18f) { t -> tone(660f, t) * env(t, 0.18f) }
         make("go", 0.45f) { t -> (tone(990f, t) + 0.4f * tone(1980f, t)) * env(t, 0.45f) * 0.7f }
         make("pickup", 0.25f) { t -> tone(600f + 1600f * t, t) * env(t, 0.25f) }
@@ -49,6 +52,7 @@ class Sounds(ctx: Context) {
         make("win", 1.0f) { t -> val n = floatArrayOf(523f, 659f, 784f, 1046f)[(t / 0.16f).toInt().coerceAtMost(3)]; tone(n, t) * env(t, 1.0f) * 0.8f }
         make("lose", 0.7f) { t -> tone(330f - 120f * t, t) * env(t, 0.7f) * 0.7f }
         make("fizzle", 0.4f) { t -> (rnd.nextFloat() - 0.5f) * exp(-t * 9f) * 0.8f }
+        make("skid", 0.45f) { t -> (tone(1400f + 300f * sin(2 * PI * 31 * t).toFloat(), t) * 0.3f + (rnd.nextFloat() - 0.5f) * 0.5f) * env(t, 0.45f) }
     }
 
     private fun saw(x: Float) = 2f * (x - kotlin.math.floor(x)) - 1f
@@ -60,15 +64,42 @@ class Sounds(ctx: Context) {
         pool.play(id, vol, vol, 1, 0, rate)
     }
 
-    /** The engine hum follows the ship's speed (0..1). */
-    fun engine(speed01: Float, running: Boolean) {
-        val id = ids["engine"] ?: return
-        if (!on || !running) { if (engineStream != 0) { pool.stop(engineStream); engineStream = 0 }; return }
-        if (engineStream == 0) engineStream = pool.play(id, 0.25f, 0.25f, 0, -1, 0.6f)
-        pool.setRate(engineStream, 0.6f + 1.3f * speed01.coerceIn(0f, 1f))
-        pool.setVolume(engineStream, 0.12f + 0.2f * speed01, 0.12f + 0.2f * speed01)
-    }
+    private val loops = HashMap<String, Int>()
 
+    /** Start or update a looping sound: volume 0..1, pan -1 (left) .. +1 (right), rate 0.5..2 (Doppler and speed). */
+    @Synchronized fun loop(key: String, name: String, vol: Float, pan: Float, rate: Float) {
+        val id = ids[name] ?: return
+        if (!on) { stopLoop(key); return }
+        val l = (vol * (1f - pan.coerceIn(-1f, 1f)) / 2f * 1.4f).coerceIn(0f, 1f); val r = (vol * (1f + pan.coerceIn(-1f, 1f)) / 2f * 1.4f).coerceIn(0f, 1f)
+        var st = loops[key] ?: 0
+        if (st == 0) { st = pool.play(id, l, r, 0, -1, rate.coerceIn(0.5f, 2f)); loops[key] = st }
+        else { pool.setVolume(st, l, r); pool.setRate(st, rate.coerceIn(0.5f, 2f)) }
+    }
+    @Synchronized fun stopLoop(key: String) { loops.remove(key)?.let { pool.stop(it) } }
+    /** Stop every loop whose key is not in `keep`. */
+    @Synchronized fun keepOnly(keep: Set<String>) { for (k in loops.keys.toList()) if (k !in keep) stopLoop(k) }
+
+    private fun loopFile(name: String, secs: Float, cutoff: Float, gain: Float) {
+        val file = File(File(ctx.cacheDir, "sounds").apply { mkdirs() }, "$name-v2.wav")
+        if (!file.exists()) {
+            val rate = 22050; val n = (secs * rate).toInt(); val fade = (0.25f * rate).toInt()
+            val rnd = java.util.Random(name.hashCode().toLong())
+            val raw = FloatArray(n + fade)
+            var lp = 0f; var lp2 = 0f
+            for (i in raw.indices) {
+                // cutoff drifts slowly so the whoosh breathes
+                val c = cutoff * (0.75f + 0.25f * sin(2 * PI * i / rate * 0.7).toFloat())
+                val k = (2 * PI * c / rate).toFloat().coerceAtMost(0.9f)
+                lp += k * ((rnd.nextFloat() * 2 - 1) - lp); lp2 += k * (lp - lp2)
+                raw[i] = lp2
+            }
+            var peak = 1e-6f; for (x in raw) peak = maxOf(peak, kotlin.math.abs(x))
+            wav(file, secs) { t -> val i = (t * rate).toInt().coerceIn(0, n - 1)
+                val v = if (i < fade) { val w = i / fade.toFloat(); raw[i] * w + raw[n + i] * (1 - w) } else raw[i]
+                v / peak * gain * 0.8f }
+        }
+        ids[name] = pool.load(file.path, 1)
+    }
     fun release() { pool.release() }
 
     private fun wav(file: File, secs: Float, f: (Float) -> Float) {

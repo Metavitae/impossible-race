@@ -28,7 +28,7 @@ object Palette {
         Item.SLICK -> floatArrayOf(0.7f, 0.3f, 0.95f)
         Item.ICE -> floatArrayOf(0.6f, 0.95f, 1f)
         Item.GLUE -> floatArrayOf(0.75f, 1f, 0.2f)
-        Item.GUST -> floatArrayOf(0.95f, 0.95f, 0.95f)
+        Item.METEOR -> floatArrayOf(1f, 0.55f, 0.2f)
         Item.ROCKET -> floatArrayOf(1f, 0.32f, 0.1f)
     }
     fun argb(c: FloatArray, a: Float = 1f): Int =
@@ -219,6 +219,8 @@ class Scene(val track: Track) {
     private val mv = FloatArray(16); private val objModel = FloatArray(16)
     private var viewM = FloatArray(16)
     var trianglesDrawn = 0; private set
+    /** True while drawing the small window: trails are drawn but not moved on (they belong to the main view). */
+    private var frozenTrails = false
 
     private fun initSolids() {
         solidProg = Gl.program(
@@ -226,7 +228,9 @@ class Scene(val track: Track) {
             "precision mediump float; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
         solids["ship"] = Models.ship(); solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
         solids["ring"] = Models.ring(); solids["hourglass"] = Models.hourglass(); solids["cube"] = Models.cube(); solids["rocket"] = Models.rocket()
-        solids["puddle"] = Models.puddle(); solids["spikes"] = Models.iceSpikes(); solids["dome"] = Models.glueDome(); solids["vortex"] = Models.vortex()
+        solids["warp"] = Models.warp(); solids["shield"] = Models.shield(); solids["tyre"] = Models.tyre(); solids["crate"] = Models.crate()
+        solids["drop"] = Models.drop(); solids["goo"] = Models.goo(); solids["meteor"] = Models.meteor(); solids["meteorBig"] = Models.meteor(2.6f, 0.013f)
+        solids["slick"] = Models.slick(); solids["icePatch"] = Models.icePatch(); solids["glue"] = Models.glue(); solids["meteorRock"] = Models.meteorRock()
         val jg = track.segments.first { it.kind == Track.Kind.JUMP }
         jumpWedge = Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f)
         val r = Track.HALF_W + 0.012f
@@ -289,8 +293,9 @@ class Scene(val track: Track) {
     /**
      * Draw the whole race. `rise` 0..1 grows the floors up from the table when the board is first set.
      */
-    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false) {
-        viewM = view; trianglesDrawn = 0
+    fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false) {
+        frozenTrails = pip
+        viewM = view; if (!frozenTrails) trianglesDrawn = 0
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         val m = FloatArray(16); System.arraycopy(model, 0, m, 0, 16)
@@ -318,21 +323,30 @@ class Scene(val track: Track) {
         if (race == null) return
         drawThings(m, vp, race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null) }
-        if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race) else trail.clear()
+        if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race) else if (!frozenTrails) trail.clear()
     }
 
+    /** Power-ups have their own shape; ammo shows the ammo itself inside a glowing crate frame. */
     private fun pickupShape(k: Item) = when (k) {
-        Item.WARP -> "crystal"; Item.SHIELD -> "ball"; Item.GRIP -> "ring"; Item.SLOW_GHOST -> "hourglass"; Item.ROCKET -> "rocket"; else -> "cube"
+        Item.WARP -> "warp"; Item.SHIELD -> "shield"; Item.GRIP -> "tyre"; Item.SLOW_GHOST -> "hourglass"
+        Item.ROCKET -> "rocket"; Item.SLICK -> "drop"; Item.ICE -> "crystal"; Item.GLUE -> "goo"; Item.METEOR -> "meteor"
     }
 
     private fun drawThings(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
         for (p in race.pickups) {
             if (p.taken) continue
             val q = track.pose(p.s, Track.laneOffset(p.lane)); val c = Palette.item(p.kind)
-            val bob = 0.016f + 0.004f * sin(t * 3f + p.s * 10)
+            val bob = 0.018f + 0.004f * sin(t * 3f + p.s * 10)
+            val spin = t * 90f + p.s * 100
             val shape = pickupShape(p.kind)
-            val tilt = if (shape == "ring") 70f else if (shape == "rocket") 35f else 0f
-            solid(solids[shape], place(m, q[0], q[1] + bob, q[2], t * 90f + p.s * 100, tilt, if (shape == "rocket") 1.4f else 1f), vp, dim(c, 0.55f), dim(c, 0.9f))
+            if (p.kind.ammo) {
+                solid(solids["crate"], place(m, q[0], q[1] + bob, q[2], -spin * 0.5f), vp, dim(c, 0.3f), dim(c, 0.9f), 0.9f, true)
+                val sc = if (shape == "rocket") 1.1f else 0.9f
+                solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, if (shape == "rocket") 30f else 0f, sc), vp, dim(c, 0.6f), dim(c, 0.8f))
+            } else {
+                val tilt = if (shape == "tyre") 90f else 0f
+                solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt), vp, dim(c, 0.6f), dim(c, 0.9f))
+            }
         }
         for (th in race.things.toTypedArray()) {
             val q = track.pose(th.s, th.off); val c = Palette.item(th.kind); val yaw = Math.toDegrees(-q[3].toDouble()).toFloat()
@@ -340,17 +354,35 @@ class Scene(val track: Track) {
             when {
                 th.isRocket() -> solid(solids["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), vp, dim(c, 0.6f), c)
                 th.stopped -> when (th.kind) {
-                    Item.SLICK -> solid(solids["puddle"], place(m, q[0], q[1] + 0.001f, q[2], yaw), vp, floatArrayOf(0.15f, 0.05f, 0.25f), dim(c, 0.9f))
-                    Item.ICE -> solid(solids["spikes"], place(m, q[0], q[1], q[2], yaw), vp, dim(c, 0.6f), dim(c, 0.7f))
-                    Item.GLUE -> solid(solids["dome"], place(m, q[0], q[1], q[2], yaw), vp, dim(c, 0.5f), dim(c, 0.7f))
-                    else -> solid(solids["vortex"], place(m, q[0], q[1], q[2], t * 360f), vp, dim(c, 0.4f), dim(c, 0.8f))
+                    Item.SLICK -> solid(solids["slick"], place(m, q[0], q[1] + 0.001f, q[2], yaw + th.s * 300f), vp, floatArrayOf(0.06f, 0.03f, 0.10f), floatArrayOf(0.55f, 0.25f, 0.85f))
+                    Item.ICE -> solid(solids["icePatch"], place(m, q[0], q[1] + 0.0005f, q[2], yaw + th.s * 200f), vp, dim(c, 0.55f), dim(c, 0.75f))
+                    Item.GLUE -> solid(solids["glue"], place(m, q[0], q[1], q[2], yaw + th.s * 250f), vp, dim(c, 0.45f), dim(c, 0.6f))
+                    else -> solid(solids["meteorRock"], place(m, q[0], q[1], q[2], yaw + th.s * 150f), vp, floatArrayOf(0.25f, 0.18f, 0.14f), floatArrayOf(1f, 0.45f, 0.1f))
                 }
                 else -> {
-                    val shape = when (th.kind) { Item.ICE -> "crystal"; Item.GUST -> "ring"; else -> "ball" }
-                    val sc = if (shape == "ball") 0.75f else 0.8f
-                    solid(solids[shape], place(m, q[0], q[1] + 0.008f, q[2], t * 400f, if (shape == "ring") 90f else 0f, sc, if (th.kind == Item.SLICK) sc * 0.6f else sc, sc), vp, dim(c, 0.6f), c)
+                    val shape = pickupShape(th.kind)
+                    solid(solids[shape], place(m, q[0], q[1] + 0.008f, q[2], if (th.kind == Item.SLICK) yaw + 180f else t * 400f, 0f, 0.8f), vp, dim(c, 0.6f), c)
                 }
             }
+        }
+        // meteorites crossing: a warning line across the track that brightens as one comes, the rock and its trail
+        for (cr in race.crossings) {
+            val mt = race.meteor(cr)
+            val p0 = track.pose(cr.s, 0f); val th = p0[3]; val nx = -sin(th); val nz = cos(th)
+            val warn = if (mt == null) 0.15f else (0.3f + 0.7f * (1f - kotlin.math.abs(mt[0]) / com.metavitae.impossiblerace.engine.Physics.METEOR_START)).coerceIn(0.15f, 1f)
+            val line = Strip(); val fw = floatArrayOf(cos(th), 0f, sin(th))
+            line.ribbon(listOf(floatArrayOf(p0[0] - nx * Track.HALF_W, p0[1] + 0.001f, p0[2] - nz * Track.HALF_W), floatArrayOf(p0[0] + nx * Track.HALF_W, p0[1] + 0.001f, p0[2] + nz * Track.HALF_W)), listOf(fw, fw), 0.010f)
+            lines(line.mesh(), m, vp, floatArrayOf(1f, 0.45f, 0.1f), 0.5f * warn, 1.5f)
+            if (mt == null) continue
+            val off = mt[0]; val u = mt[1]
+            val y = p0[1] + 0.012f + 0.03f * sin(PI.toFloat() * u) * 0.4f
+            val x = p0[0] + nx * off; val z = p0[2] + nz * off
+            // trail behind it
+            val tr = (0..8).map { k -> val o = off - cr.dir * k * 0.012f; floatArrayOf(p0[0] + nx * o, y, p0[2] + nz * o) }
+            val up = tr.map { floatArrayOf(0f, 1f, 0f) }
+            val st = Strip(); st.ribbon(tr, up, 0.012f) { k -> 1f - k / 9f }
+            lines(st.mesh(), m, vp, floatArrayOf(1f, 0.5f, 0.15f), 0.8f, 1.2f)
+            solid(solids["meteorBig"], place(m, x, y, z, t * 300f, t * 210f), vp, floatArrayOf(0.3f, 0.2f, 0.15f), floatArrayOf(1f, 0.5f, 0.12f))
         }
     }
 
@@ -359,8 +391,7 @@ class Scene(val track: Track) {
         val q = track.pose(s, off)
         val lift = 0.010f
         // trail: the last few places, fading out (a glowing line on the track, not an object)
-        tr.add(floatArrayOf(q[0], q[1] + lift * 0.4f, q[2], q[3]))
-        if (tr.size > 18) tr.removeAt(0)
+        if (!frozenTrails) { tr.add(floatArrayOf(q[0], q[1] + lift * 0.4f, q[2], q[3])); if (tr.size > 18) tr.removeAt(0) }
         var broken = false
         for (k in 1 until tr.size) { val dx = tr[k][0] - tr[k - 1][0]; val dz = tr[k][2] - tr[k - 1][2]; if (dx * dx + dz * dz > 0.01f) broken = true }
         if (broken) tr.clear() else if (tr.size >= 2) {

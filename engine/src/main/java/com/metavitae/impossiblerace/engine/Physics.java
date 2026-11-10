@@ -25,4 +25,8 @@ public final class Physics {
     public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
     public static final float HIT_DS = 0.024f, HIT_DOFF = 0.033f;
     public static final int MAX_PLAYER_HAZARDS = 8;
+    /** Meteorites crossing the track: how often one comes, how long it takes to fly across, how far out it starts. */
+    public static final float METEOR_PERIOD = 2.8f, METEOR_CROSS_T = 1.6f, METEOR_START = 0.32f;
+    /** How fast corner skid builds up (lower = more forgiving) and when the warning sounds. */
+    public static final float SKID_RATE = 4.5f, SKID_WARN = 0.45f;
 }

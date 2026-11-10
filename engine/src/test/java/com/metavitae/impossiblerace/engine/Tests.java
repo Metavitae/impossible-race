@@ -151,7 +151,7 @@ public final class Tests {
         drive(fx, 1, false);
         int placed = 0; for (Race.Thing th : fx.things) if (th.owner == Race.Owner.TRACK) placed++;
         boolean allBack = true; for (Race.Pickup pk : fx.pickups) allBack &= !pk.taken;
-        check("pickups and track hazards are back at the same spots each lap", placed == 4 && allBack, "hazards " + placed);
+        check("pickups and track hazards are back at the same spots each lap", placed == 3 && allBack, "hazards " + placed);
 
 
         // ---- one-tap controls: three steps, warp is the fourth level ----
@@ -193,6 +193,22 @@ public final class Tests {
         bc.lane = 2; // steer away so the ship does not run into its own shot
         for (int k = 0; k < 60 * 4; k++) { bc.step(DT, none); bc.speedStep = 1; }
         check("a shot in a corner bumps the side rail", has(bc, "BUMP", "ICE"), "");
+
+        // ---- meteorites crossing the track ----
+        Race mt = new Race(t);
+        Race.Crossing cr = mt.crossings.get(0);
+        float[] first = null;
+        // park the ship right on the crossing and wait through two passes
+        for (int k = 0; k < 60 * 6; k++) { mt.s = cr.s; mt.v = 0; mt.speedStep = 1; mt.step(DT, none); float[] mm = mt.meteor(cr); if (first == null && mm != null) first = mm; }
+        check("a meteorite starts outside the track, so it can be seen coming", first != null && Math.abs(first[0]) > Track.HALF_W * 2, first == null ? "none" : Race.fmt(first[0]));
+        check("a meteorite hits a ship waiting on its path", has(mt, "HIT", "METEOR"), "");
+        // a ship passing the crossing between two meteorites gets through: find a moment when none is on the track there
+        Race ok = new Race(t); Race.Crossing c0 = ok.crossings.get(0);
+        float clear = -1;
+        for (float tt = 0; tt < Physics.METEOR_PERIOD; tt += 0.02f) { ok.time = tt; float[] mm = ok.meteor(c0); if (mm == null) { clear = tt; break; } }
+        ok.time = clear; ok.s = c0.s - 0.01f; ok.v = Physics.STEP_V[2]; ok.speedStep = 3;
+        for (int k = 0; k < 10; k++) ok.step(DT, none);
+        check("timing it right (speed up or slow down) gets you past a meteorite", !has(ok, "HIT", "METEOR") && ok.dist(c0.s, ok.s) > 0, "clear at " + Race.fmt(clear) + " s");
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");

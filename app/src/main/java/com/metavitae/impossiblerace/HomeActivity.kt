@@ -27,6 +27,8 @@ object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)
     fun seenHowTo(c: Context) = p(c).getBoolean("howto", false)
     fun setSeenHowTo(c: Context) = p(c).edit().putBoolean("howto", true).apply()
+    fun tutorialDone(c: Context) = p(c).getBoolean("tutorial", false)
+    fun setTutorialDone(c: Context) = p(c).edit().putBoolean("tutorial", true).apply()
 }
 
 /** Shared look for the menus: dark glass, rounded, bright edges. */
@@ -96,6 +98,8 @@ class HomeActivity : Activity() {
         row.addView(testBtn, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
         col.addView(row)
         col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
+        col.addView(small("GUIDED LAP · learn every piece") { startTutorial() }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
         cols.addView(col)
         cols.addView(View(this), LinearLayout.LayoutParams((32 * dp).toInt(), 1))
@@ -182,7 +186,12 @@ class HomeActivity : Activity() {
         }
     }
 
+    /** The guided lap: one training lap in space view (no camera needed), each piece in turn. */
+    private fun startTutorial() { startActivity(Intent(this, RaceActivity::class.java).putExtra("tutorial", true).putExtra("space", true)) }
+
     private fun startRace(space: Boolean) {
+        // the very first race is the guided lap (once; it can be replayed from its own button)
+        if (!Prefs.tutorialDone(this)) { Prefs.setTutorialDone(this); startTutorial(); return }
         if (!space && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 1); return
         }

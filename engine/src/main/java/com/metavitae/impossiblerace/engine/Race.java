@@ -105,6 +105,7 @@ public final class Race {
     }
 
     private void placeItems() {
+        if (track.seed < 0) return; // the guided lap places its own pieces
         if (track.seed != 0) { placeAuto(); return; }
         pick(Item.ROCKET, "Start straight", 0.40f, 0);
         pick(Item.WARP, "Start straight", 0.40f, 2);
@@ -360,14 +361,43 @@ public final class Race {
             float t = Math.max(0, fallT - 0.30f); drop = 0.5f * Physics.FALL_G * t * t - 0.04f * Math.min(fallT, 0.3f) / 0.3f;
         }
         if (fallT >= Physics.FALL_T) {
-            // put back on the landing, standing still
-            s = track.wrap(g.s1 + 0.03f); lane = 1; off = Track.laneOffset(lane); v = 0; drop = 0; falling = 0; fallRamp = null;
+            // put back before the ramp, at the start of its run-up, standing still: time to pick the right step and get up to speed
+            s = track.wrap(returnPoint(g)); lane = 1; off = Track.laneOffset(lane); v = 0; drop = 0; falling = 0; fallRamp = null; skid = 0;
             ev("BACK", "");
         }
         timers(dt);
         record(dt);
         ghostFires();
         moveThings(dt);
+    }
+
+    /**
+     * Where the ship comes back after falling off a ramp: before the ramp AND before the game asks for the ramp's
+     * step (RAMP_ASK), with a little room to spare, so the player can choose the step again in time.
+     * Never back over the start line (that would count a lap again), never in the air.
+     */
+    public float returnPoint(Track.Segment ramp) {
+        float r = ramp.s0 - Physics.RAMP_ASK - 0.12f;
+        if (r < 0.06f) r = Math.min(0.06f, Math.max(0.02f, ramp.s0 - 0.3f));
+        while (r > 0.02f && track.segmentAt(r).kind == Track.Kind.JUMP) r -= 0.04f;
+        return Math.max(0.02f, r);
+    }
+
+    /** Tests and the guided lap: put a hazard lying on the track (it comes back every lap). */
+    public void addHazard(Item k, float at, int lane) {
+        placedHazards.add(new Thing(k, Owner.TRACK, at, Track.laneOffset(lane), 0, 0));
+        Thing c = new Thing(k, Owner.TRACK, at, Track.laneOffset(lane), 0, 0); c.stopped = true; things.add(c);
+    }
+    public void addPickup(Item k, float at, int lane) { pickups.add(new Pickup(k, at, lane)); }
+    public void addCrossing(float at, float phase, int dir) { crossings.add(new Crossing(at, phase, dir)); }
+
+    /** Put the ship back at `at` standing still (the guided lap uses this to try a lesson again). */
+    public void putBack(float at) {
+        s = track.wrap(at); v = 0; spinT = 0; slickT = 0; glueT = 0; iceT = 0; skid = 0; falling = 0; drop = 0; fallRamp = null;
+        lane = 1; off = Track.laneOffset(lane); steerWant = 0;
+        things.removeIf(t -> t.owner == Owner.PLAYER);
+        for (Pickup p : pickups) p.taken = false;
+        ev("BACK", "lesson");
     }
 
     private void timers(float dt) {

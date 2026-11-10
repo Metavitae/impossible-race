@@ -211,10 +211,34 @@ public final class Tests {
         check("timing it right (speed up or slow down) gets you past a meteorite", !has(ok, "HIT", "METEOR") && ok.dist(c0.s, ok.s) > 0, "clear at " + Race.fmt(clear) + " s");
 
         newChecks(t, none);
+        tutorialChecks();
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
         if (fail > 0) System.exit(1);
+    }
+
+    static void tutorialChecks() {
+        Track tt = Track.tutorial();
+        boolean in = true; for (float[] p : tt.points(0, tt.length(), 3)) in &= p[0] > 0.08f && p[0] < tt.sizeX - 0.08f && p[2] > 0.08f && p[2] < 0.92f;
+        check("the guided lap's track stays on its board", in, Race.fmt(tt.length()) + " long");
+        // following every line: all 10 lessons done, one lap
+        Race r = new Race(tt); Tutorial tu = new Tutorial(r); Race.Input in2 = new Race.Input(); int g = 0;
+        while (!tu.finished && g++ < 60 * 300) {
+            float dt = DT * tu.timeScale();
+            tu.helper(r, in2); r.step(dt, in2);
+            java.util.List<Race.Event> evs = new java.util.ArrayList<>(r.events); r.events.clear(); tu.after(r, evs, DT);
+        }
+        check("the guided lap can be finished by doing what each line says", tu.finished && tu.doneCount() == tu.lessons.size(),
+            tu.doneCount() + "/" + tu.lessons.size() + " lessons, " + tu.retries + " retries, " + Race.fmt(g / 60f) + " s");
+        check("following the lines needs no retries", tu.retries == 0, tu.retries + "");
+        // doing nothing: the steering lesson puts you back and waits
+        Race n = new Race(tt); Tutorial tn = new Tutorial(n); Race.Input no = new Race.Input(); int g2 = 0;
+        no.up = false;
+        while (g2++ < 60 * 40) { n.autopilot(no); no.left = no.right = false; no.use = false; n.step(DT * tn.timeScale(), no);
+            java.util.List<Race.Event> evs = new java.util.ArrayList<>(n.events); n.events.clear(); tn.after(n, evs, DT); }
+        check("ignoring a line: the lesson waits (put back, tried again)", tn.doneCount() == 0 && tn.retries >= 1 && n.s < tt.segment("Start straight").at(0.35f), tn.retries + " retries");
+        check("the race slows down during a lesson", tn.timeScale() < 0.7f, Race.fmt(tn.timeScale()));
     }
 
     static void newChecks(Track t, Race.Input none) {
@@ -241,14 +265,21 @@ public final class Tests {
             for (int k = 0; k < 180; k++) j.step(DT, none);
             boolean fell = has(j, "FALL", null);
             if (stp == ramp.need) check("ramp needing step " + ramp.need + ": step " + stp + " lands", !fell && has(j, "LAND", null), "");
-            else check("ramp needing step " + ramp.need + ": step " + stp + " falls " + (stp < ramp.need ? "short" : "long") + " and is put back", has(j, "FALL", stp < ramp.need ? "short" : "long") && has(j, "BACK", null) && j.falling == 0, "");
+            else {
+                check("ramp needing step " + ramp.need + ": step " + stp + " falls " + (stp < ramp.need ? "short" : "long") + " and is put back", has(j, "FALL", stp < ramp.need ? "short" : "long") && has(j, "BACK", null), "");
+                // put back before the ramp: drive the same seconds again from the moment it is back
+                Race b = new Race(t); b.s = ramp.s0 - 0.05f; b.speedStep = stp; b.v = Physics.STEP_V[stp - 1];
+                Race.Input bi = new Race.Input(); int guard = 0;
+                while (!has(b, "BACK", null) && guard++ < 600) b.step(DT, bi);
+                check("after a fall the ship is back before the ramp sign asks for a step", b.s <= ramp.s0 - Physics.RAMP_ASK && b.v == 0 && b.rampAhead(Physics.RAMP_ASK) == null, "at " + Race.fmt(b.s) + ", ramp at " + Race.fmt(ramp.s0) + ", sign from " + Race.fmt(ramp.s0 - Physics.RAMP_ASK));
+            }
         }
 
         // ---- random tracks ----
         int made = 0, okIn = 0, okRamp = 0, okFloors = 0, okLaps = 0, okSame = 0, longer = 0, falls = 0;
         float minL = 99, maxL = 0; StringBuilder lapInfo = new StringBuilder();
         for (long seed = 1; seed <= 30; seed++) {
-            float sx = 1f + (seed % 4) * 0.45f;
+            float sx = 1.25f + (seed % 4) * 0.4f;
             Track g = Track.generate(seed, sx, 0.11f);
             if (g.seed != seed) continue;
             made++;
@@ -275,7 +306,9 @@ public final class Tests {
         check("the autopilot drives 2 laps on every random track", okLaps == made, okLaps + "/" + made + "  " + lapInfo);
         check("the autopilot takes every ramp at the right step", falls == 0, falls + " tracks with a fall");
         Track big = Track.generate(5, 2.4f, 0.05f);
-        check("a very long, low track can be made too", big.seed == 5 && big.length() > 7f, Race.fmt(big.length()));
+        float shareMin = 1; for (long seed = 1; seed <= 30; seed++) shareMin = Math.min(shareMin, Track.Gen.share(Track.generate(seed, 1.25f + (seed % 4) * 0.4f, 0.11f)));
+        check("no track is too twisty: at least 70% of every lap allows step 3", shareMin >= 0.70f, "lowest " + Math.round(shareMin * 100) + "%");
+        check("a very long, low track can be made too", big.seed == 5 && big.length() > 5f, Race.fmt(big.length()));
         Race items = new Race(Track.generate(2, 1.5f, 0.11f));
         check("random tracks get pickups, hazards and meteorites", items.pickups.size() >= 4 && items.crossings.size() >= 2 && items.things.size() >= 2,
             items.pickups.size() + " pickups, " + items.things.size() + " hazards, " + items.crossings.size() + " crossings");

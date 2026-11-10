@@ -22,6 +22,7 @@ import com.metavitae.impossiblerace.engine.Item
 import com.metavitae.impossiblerace.engine.Physics
 import com.metavitae.impossiblerace.engine.Race
 import com.metavitae.impossiblerace.engine.Track
+import com.metavitae.impossiblerace.engine.Tutorial
 import java.util.Locale
 
 /**
@@ -38,6 +39,11 @@ class RaceActivity : Activity() {
     private var sizeM = 1f
     private lateinit var rampChip: TextView
     private var lastSteerSide = 0
+    // the guided lap
+    private var tutorial: Tutorial? = null
+    private var lessonCard: LinearLayout? = null; private var lessonText: TextView? = null; private var lessonNo: TextView? = null
+    private var lessonShown: String? = null; private var flashSeen = 0; private var finishedShown = false
+    private lateinit var upBtn: TextView; private lateinit var downBtn: TextView
     private lateinit var diary: Diary
     private var ar = false
     private var testStep: TestPlan.Step? = null
@@ -76,8 +82,10 @@ class RaceActivity : Activity() {
         // tests always race the same track (camera steps at the slider's size, the rest at 2 m)
         val seed = if (testStep != null) TrackChoice.TEST_SEED else TrackChoice.seed(this)
         sizeM = if (testStep != null && testStep?.ar != true) TrackChoice.TEST_SIZE_M else TrackChoice.sizeM(this)
-        track = TrackChoice.track(seed, sizeM); race = Race(track)
-        ar = !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
+        if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
+        else { track = TrackChoice.track(seed, sizeM); race = Race(track) }
+        ar = !wantSpace && !guided && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 2); return
@@ -89,14 +97,17 @@ class RaceActivity : Activity() {
         diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}, track ${track.seed}, " + TrackChoice.describe(track, sizeM))
         view = RaceView(this, ar, track)
         view.sizeM = sizeM
+        view.tutorial = tutorial
         view.race = race
-        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", null)
+        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", null)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
+        if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.TABLE) }
         if (!ar) startCountdown()
         ui.post(tick)
-        if (testStep == null && !Prefs.seenHowTo(this)) showHowTo()
+        if (testStep == null && tutorial == null && !Prefs.seenHowTo(this)) showHowTo()
+        if (tutorial != null) Prefs.setSeenHowTo(this)
         testStep?.let { showTestCard(it) }
     }
 
@@ -185,9 +196,11 @@ class RaceActivity : Activity() {
         meter.addView(stepLabel, LinearLayout.LayoutParams(-2, -2))
         meter.minimumWidth = (64 * dp).toInt()
         val pedals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        pedals.addView(roundButton("▲", 56, 20f) { view.tapUp = true }, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
+        upBtn = roundButton("▲", 56, 20f) { view.tapUp = true }
+        pedals.addView(upBtn, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         pedals.addView(space(12))
-        pedals.addView(roundButton("▼", 56, 20f) { view.tapDown = true }, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
+        downBtn = roundButton("▼", 56, 20f) { view.tapDown = true }
+        pedals.addView(downBtn, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         speed.addView(meter); speed.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1)); speed.addView(pedals)
         root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 16))
 
@@ -285,7 +298,7 @@ class RaceActivity : Activity() {
     private fun setBoardAgain() {
         view.running = false; started = false; view.cam = RaceView.Cam.TABLE; viewBtn.text = "CHASE"; pipLabel.text = "CHASE"
         view.resetBoard()
-        view.queueEvent { race = Race(track); view.race = race }
+        view.queueEvent { race = Race(track); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("BOARD AGAIN"); say("Set the board again", 1500)
     }
 
@@ -351,7 +364,7 @@ class RaceActivity : Activity() {
 
     private fun newRace() {
         view.running = false; started = false
-        view.queueEvent { race = Race(track); view.race = race }
+        view.queueEvent { race = Race(track); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("NEW RACE"); diary.save()
         startCountdown()
     }
@@ -390,6 +403,7 @@ class RaceActivity : Activity() {
             }
             if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say("Hold on: finding the table again", 1500) }
             measure.sample(view.fps, view.trianglesLastFrame)
+            tutorial?.let { updateLesson(it) }
             if (!(started && view.running)) sounds.keepOnly(emptySet())
             ui.postDelayed(this, 100)
         }
@@ -411,7 +425,7 @@ class RaceActivity : Activity() {
         if (r.shieldT > 0) ef.add("SHIELD"); if (r.gripT > 0) ef.add("GRIP"); if (r.slickT > 0) ef.add("SLICK"); if (r.glueT > 0) ef.add("GLUE"); if (r.iceT > 0) ef.add("ICE"); if (r.spinT > 0) ef.add("SPIN!")
         effects.text = ef.joinToString("  ")
         val lvl = r.speedLevel()
-        val ramp = if (r.falling == 0) r.rampAhead(0.9f) else null
+        val ramp = if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK) else null
         if (ramp != null) {
             val need = ramp[1].toInt(); val on = lvl == need
             rampChip.text = "RAMP · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
@@ -475,6 +489,51 @@ class RaceActivity : Activity() {
         }
     }
 
+    // ---------- the guided lap ----------
+    private fun buildLessonCard() {
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = glass(18f, 0xCC)
+            setPadding((18 * dp).toInt(), (10 * dp).toInt(), (18 * dp).toInt(), (12 * dp).toInt()); alpha = 0f }
+        lessonNo = text(11f, Color.argb(0xBB, 255, 255, 255), true).apply { letterSpacing = 0.12f }
+        lessonText = text(16f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxWidth = (440 * dp).toInt() }
+        card.addView(lessonNo, LinearLayout.LayoutParams(-2, -2)); card.addView(space(4)); card.addView(lessonText, LinearLayout.LayoutParams(-2, -2))
+        (window.decorView as ViewGroup).findViewById<FrameLayout>(android.R.id.content).addView(card, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 16))
+        lessonCard = card
+    }
+
+    /** Every 100 ms: show the lesson, pulse the control it is about, say "Nice!", and the end card. */
+    private fun updateLesson(tu: Tutorial) {
+        val l = tu.current()
+        val card = lessonCard ?: return
+        if (l?.id != lessonShown) {
+            lessonShown = l?.id
+            if (l != null) {
+                lessonNo?.text = "GUIDED LAP · LESSON ${tu.lessons.indexOf(l) + 1} OF ${tu.lessons.size}"
+                lessonText?.text = l.text
+                card.translationY = 10 * dp; card.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
+                sounds.play("power", 0.5f, 1.2f)
+            } else card.animate().alpha(0f).setDuration(200).start()
+        }
+        if (tu.flashSerial != flashSeen) { flashSeen = tu.flashSerial; tu.flash?.let { f -> say(f, 1400); if (f.startsWith("\u2713")) { sounds.play("win", 0.5f, 1.3f); flash(floatArrayOf(0.4f, 1f, 0.6f), 0.6f) } } }
+        // the control the lesson is about breathes
+        val k = 1f + 0.14f * kotlin.math.sin(System.currentTimeMillis() / 160.0).toFloat()
+        val p = l?.point ?: Tutorial.Point.NONE
+        for ((v, on) in listOf(steerL to (p == Tutorial.Point.STEER), steerR to (p == Tutorial.Point.STEER), upBtn to (p == Tutorial.Point.UP), downBtn to (p == Tutorial.Point.DOWN), fireBtn to (p == Tutorial.Point.FIRE))) {
+            v.scaleX = if (on) k else 1f; v.scaleY = v.scaleX
+            if (v === steerL || v === steerR) v.setTextColor(if (on) Color.WHITE else Color.argb(0x70, 255, 255, 255))
+        }
+        if (tu.finished && !finishedShown) {
+            finishedShown = true; Prefs.setTutorialDone(this)
+            ui.postDelayed({
+                if (isFinishing) return@postDelayed
+                view.running = false; card.animate().alpha(0f).setDuration(200).start()
+                if (testStep != null) return@postDelayed
+                Look.confirm(this, "Guided lap done!", "You know every piece now: steering, speed steps, rockets, tight turns, slick, ramps, Warp, Shield, spirals and the portal. Replay it any time from GUIDED LAP on the home screen.", "RACE NOW") {
+                    startActivity(Intent(this, RaceActivity::class.java)); finish()
+                }
+            }, 1800)
+        }
+    }
+
     // ---------- how-to card (opens once, reopen with ?) ----------
     private fun showHowTo() {
         if (howTo != null) return
@@ -518,7 +577,10 @@ class RaceActivity : Activity() {
         val s = testStep ?: return@Runnable
         view.running = false
         sounds.play("beep"); ui.postDelayed({ sounds.play("beep") }, 300)
-        val (st, line) = measure.verdict(s.id, race)
+        val tu = tutorial
+        val (st, line) = if (s.id == "T15") ((if (tu != null && tu.finished && tu.doneCount() == tu.lessons.size) TestPlan.Status.PASS else TestPlan.Status.FAIL) to
+            (if (tu == null) "no guided lap" else "lessons ${tu.doneCount()} of ${tu.lessons.size}, tried again ${tu.retries} times, finished ${tu.finished}"))
+            else measure.verdict(s.id, race)
         finishTest(st, line)
     }
 

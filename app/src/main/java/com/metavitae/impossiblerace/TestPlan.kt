@@ -31,6 +31,7 @@ object TestPlan {
         Step("T12", "Sound and colour", listOf("Turn the sound up.", "The ship drives itself.", "Listen and watch the edges flash."), false, 20),
         Step("T13", "Three views", listOf("Tap the view button (top right) 3 times:", "CHASE, 1ST PERSON, then back.", "Steer a little in each view."), false, 25),
         Step("T14", "Ramps", listOf("Take a ramp on the right step.", "Take the next one too slow (step 1).", "Watch the ship fall and come back."), false, 70),
+        Step("T15", "Guided lap", listOf("Do what each line says.", "The race slows down for each lesson.", "Finish the lap through the portal."), false, 120),
     )
 
     enum class Status { NOT_RUN, PASS, FAIL, SKIPPED }

@@ -118,6 +118,29 @@ public final class Track {
     }
 
 
+    // ---------- the guided lap ----------
+    /**
+     * The training track for the guided lap: a long, easy course on a 2.4 x 1 board where each piece comes up in turn
+     * (lane changes and speed on the long start straight, a rocket, a tight turn, slick, a ramp to floor 2, Warp,
+     * a shield and a meteorite crossing, a spiral to floor 3, the portal). seed -1 = no random pieces.
+     */
+    public static Track tutorial() {
+        Track t = new Track("Guided lap", new float[]{0.05f, 0.16f, 0.27f}, 0.20f, 0.15f, 0f, 2.4f, -1);
+        t.straight("Start straight", 0, 1.80f)
+         .arc("Tight turn", 0, 0.12f, 180)
+         .straight("Slick straight", 0, 0.50f)
+         .straight("Run-up", 0, 0.30f)
+         .jump("Ramp", 1, rampLength(2), 0.05f, 2)
+         .straight("Landing", 1, 0.12f)
+         .straight("Warp straight", 1, 0.60f)
+         .arc("Big turn", 1, 0.20f, -180)
+         .straight("Meteor straight", 1, 1.20f)
+         .straight("Into the spiral", 1, 0.06f)
+         .spiral("Spiral up", 2, 0.12f, -360)
+         .straight("To the portal", 2, 0.40f);
+        return t;
+    }
+
     // ---------- random tracks ----------
     /** How long a ramp flight is for each step (a faster step flies further). */
     public static float rampLength(int need) { return need == 1 ? 0.10f : need == 2 ? 0.15f : 0.21f; }
@@ -144,6 +167,7 @@ public final class Track {
         final Track t; final java.util.Random r; final float gap;
         final java.util.HashMap<Long, java.util.ArrayList<Integer>> grid = new java.util.HashMap<>();
         int floor = 0, ramps = 0, spirals = 0, pieceN = 0;
+        public static float share(Track t) { return fastShare(t); }
 
         Gen(Track t, java.util.Random r, float gap) { this.t = t; this.r = r; this.gap = gap; }
 
@@ -154,7 +178,7 @@ public final class Track {
             float m = HALF_W + 0.05f;
             Track t = new Track("Track " + seed, fy, m + 0.05f, m, 0f, sizeX, seed);
             Gen g = new Gen(t, r, gap);
-            float target = sizeX * (2.5f + r.nextFloat() * 1.7f) * (floors == 3 ? 1f : 0.85f);
+            float target = sizeX * (2.3f + r.nextFloat() * 1.5f) * (floors == 3 ? 1f : 0.85f); g.target = target;
             t.straight("Start straight", 0, 0.30f + r.nextFloat() * 0.25f);
             g.addGrid(0);
             if (!g.ok(0)) return null;
@@ -164,7 +188,7 @@ public final class Track {
             while (t.length() < target || g.ramps == 0 || (floors > 1 && g.spirals == 0)) {
                 if (t.length() > target * 1.6f) return null;
                 int mark = t.pts.size(), segMark = t.segments.size();
-                float[] pose = {t.x, t.y, t.z, t.th, g.floor, g.ramps, g.spirals};
+                float[] pose = {t.x, t.y, t.z, t.th, g.floor, g.ramps, g.spirals, g.tightLen, g.tight ? 1 : 0};
                 g.piece();
                 if (g.ok(mark)) { g.addGrid(mark); marks.add(new int[]{mark, segMark}); poses.add(pose); fails = 0; continue; }
                 g.undo(mark, segMark, pose);
@@ -177,6 +201,8 @@ public final class Track {
             int mark = t.pts.size();
             t.straight("To the portal", g.floor, 0.06f);
             if (!g.ok(mark)) return null;
+            // not too twisty: most of the lap must be fast
+            if (fastShare(t) < 0.70f) return null;
             return t;
         }
 
@@ -184,7 +210,7 @@ public final class Track {
             while (t.pts.size() > mark) t.pts.remove(t.pts.size() - 1);
             while (t.segments.size() > segMark) t.segments.remove(t.segments.size() - 1);
             t.x = pose[0]; t.y = pose[1]; t.z = pose[2]; t.th = pose[3];
-            floor = (int) pose[4]; ramps = (int) pose[5]; spirals = (int) pose[6];
+            floor = (int) pose[4]; ramps = (int) pose[5]; spirals = (int) pose[6]; tightLen = pose[7]; tight = pose[8] > 0;
             if (!t.segments.isEmpty()) t.segments.get(t.segments.size() - 1).s1 = t.length();
         }
 
@@ -199,31 +225,55 @@ public final class Track {
         int otherFloor() { int n = t.floors(); int f = r.nextInt(n - 1); return f >= floor ? f + 1 : f; }
         String nm(String k) { return k + " " + (++pieceN); }
 
-        /** Lay one random piece. Small boards get shorter straights and tighter sweepers so they still fit. */
+        /** True after a tight piece: the next one is a straight or a sweeper, so there is room to speed up again. */
+        boolean tight = false;
+        /** Tight pieces may make up at most about a fifth of the lap. */
+        float target = 1, tightLen = 0;
+
+        /**
+         * Lay one random piece. Most of a track is straights and sweepers you can take at step 3;
+         * tight turns, hairpins and spirals are the spice, never two in a row.
+         * Small boards get shorter straights and tighter sweepers so they still fit.
+         */
         void piece() {
             float u = r.nextFloat();
             boolean canLink = t.floors() > 1;
             float k = Math.min(1f, 0.65f + (t.sizeX - 1f) * 0.6f);
-            if (u < 0.20f) t.straight(nm("Straight"), floor, rnd(0.12f, 0.50f * k));
-            else if (u < 0.40f) t.arc(nm("Sweeper"), floor, rnd(0.18f, 0.42f * k), sgn() * rnd(30f, 100f));
-            else if (u < 0.58f) t.arc(nm("Turn"), floor, rnd(0.11f, 0.16f), sgn() * rnd(60f, 120f));
-            else if (u < 0.66f) t.arc(nm("Hairpin"), floor, rnd(0.10f, 0.12f), sgn() * rnd(150f, 180f));
-            else if (u < 0.74f) { float a = sgn() * rnd(25f, 45f), rr = rnd(0.14f, 0.20f); t.arc(nm("Chicane"), floor, rr, a); t.arc(nm("Chicane"), floor, rr, -a); }
-            else if (u < 0.86f && canLink) {
+            boolean noTight = tight || tightLen > target * 0.18f;
+            if (noTight && u >= 0.55f && u < 0.73f) u = r.nextFloat() * 0.55f;
+            if (noTight && u >= 0.80f && u < 0.90f) u = 0.95f; // a ramp instead of a spiral
+            tight = false;
+            float len0 = t.length();
+            if (u < 0.25f) t.straight(nm("Straight"), floor, rnd(0.15f, 0.55f * k + 0.05f));
+            else if (u < 0.55f) t.arc(nm("Sweeper"), floor, rnd(0.22f, Math.max(0.24f, 0.45f * k)), sgn() * rnd(30f, 110f));
+            else if (u < 0.68f) { t.arc(nm("Turn"), floor, rnd(0.11f, 0.16f), sgn() * rnd(60f, 110f)); tight = true; }
+            else if (u < 0.73f) { t.arc(nm("Hairpin"), floor, rnd(0.10f, 0.12f), sgn() * rnd(150f, 180f)); tight = true; }
+            else if (u < 0.80f) { float a = sgn() * rnd(20f, 40f), rr = rnd(0.22f, 0.28f); t.arc(nm("Chicane"), floor, rr, a); t.arc(nm("Chicane"), floor, rr, -a); }
+            else if (u < 0.90f && canLink) {
                 int to = otherFloor();
                 t.straight(nm("Into the spiral"), floor, 0.06f);
-                t.spiral(nm(to > floor ? "Spiral up" : "Spiral down"), to, rnd(0.10f, 0.13f), sgn() * (Math.abs(to - floor) > 1 ? 540f : 360f));
-                floor = to; spirals++;
+                t.spiral(nm(to > floor ? "Spiral up" : "Spiral down"), to, rnd(0.11f, 0.14f), sgn() * (Math.abs(to - floor) > 1 ? 540f : 360f));
+                floor = to; spirals++; tight = true;
                 t.straight(nm("Floor " + (to + 1) + " entry"), floor, 0.08f);
             } else {
-                // a ramp: a straight run-up, the flight (to another floor or over a gap on this one), a landing straight
-                int need = 1 + r.nextInt(3);
+                // a ramp: a straight run-up, the flight (to another floor or over a gap on this one), a landing straight.
+                // Mostly step 3 (fly fast), sometimes step 2, rarely the slow step 1.
+                float q = r.nextFloat();
+                int need = q < 0.5f ? 3 : q < 0.85f ? 2 : 1;
                 int to = canLink && r.nextFloat() < 0.65f ? otherFloor() : floor;
                 t.straight(nm("Run-up"), floor, rnd(0.22f, 0.22f + 0.18f * k));
                 t.jump(nm(need == 3 ? "Long jump" : "Ramp"), to, rampLength(need) + rnd(0f, 0.02f), rnd(0.03f, 0.06f), need);
                 floor = to; ramps++;
                 t.straight(nm("Landing"), floor, 0.11f);
             }
+            if (tight) tightLen += t.length() - len0;
+        }
+
+        /** How much of the track (middle lane) can be driven at step 3 without skidding. */
+        static float fastShare(Track t) {
+            int all = 0, fast = 0;
+            for (float s = 0; s < t.length(); s += 0.01f) { all++; if (t.safeSpeed(s, 0, 1) >= Physics.STEP_V[2]) fast++; }
+            return all == 0 ? 0 : fast / (float) all;
         }
 
         long key(int cx, int cz) { return ((long) cx << 32) ^ (cz & 0xffffffffL); }

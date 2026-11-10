@@ -15,6 +15,7 @@ import com.google.ar.core.Session
 import com.google.ar.core.TrackingState
 import com.metavitae.impossiblerace.engine.Race
 import com.metavitae.impossiblerace.engine.Track
+import com.metavitae.impossiblerace.engine.Tutorial
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -54,6 +55,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private var fpsFrames = 0; private var fpsT0 = 0L
     @Volatile var trianglesLastFrame = 0
     var autopilot = false
+    /** The guided lap's lessons (null in a normal race): they slow the race down and wait for the player. */
+    var tutorial: Tutorial? = null
     var onEvents: ((List<Race.Event>) -> Unit)? = null
     var onFrame: (() -> Unit)? = null
     @Volatile var boardSizeM = 0f
@@ -215,7 +218,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return
         if (!running || (ar && trackingLost && !ignoreTracking)) return
-        if (autopilot) r.autopilot(input) else input.clear()
+        val tu = tutorial
+        if (autopilot) { if (tu != null) tu.helper(r, input) else r.autopilot(input) } else input.clear()
         if (tapUp) { input.up = true; tapUp = false }
         if (tapDown) { input.down = true; tapDown = false }
         if (tapLeft) { input.left = true; tapLeft = false }
@@ -230,7 +234,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             if (wantScreenLeft == leftOnScreenIsLeft) input.left = true else input.right = true
             steerScreen = 0
         }
-        r.step(dt, input)
+        r.step(dt * (tu?.timeScale() ?: 1f), input)
+        tu?.after(r, ArrayList(r.events), dt)
         if (r.events.isNotEmpty()) { val ev = ArrayList(r.events); r.events.clear(); onEvents?.invoke(ev) }
     }
 

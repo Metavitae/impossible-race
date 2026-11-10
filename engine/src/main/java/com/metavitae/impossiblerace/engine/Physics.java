@@ -16,6 +16,8 @@ public final class Physics {
     public static final float STEER_WAIT = 0.6f;
     /** Ramps: how far below / above the step's own speed still counts as the right speed. */
     public static final float RAMP_LOW = 0.025f, RAMP_HIGH = 0.025f;
+    /** How far before a ramp the game starts asking for its step (the RAMP sign). After a fall the ship comes back behind this. */
+    public static final float RAMP_ASK = 0.60f;
     /** Falling off a ramp: how fast the ship drops (board units/s^2) and how long until it is put back. */
     public static final float FALL_G = 1.4f, FALL_T = 1.5f;
 

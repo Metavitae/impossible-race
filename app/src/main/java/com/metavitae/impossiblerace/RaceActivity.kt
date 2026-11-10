@@ -1,0 +1,501 @@
+package com.metavitae.impossiblerace
+
+import android.Manifest
+import android.app.Activity
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.metavitae.impossiblerace.engine.Item
+import com.metavitae.impossiblerace.engine.Physics
+import com.metavitae.impossiblerace.engine.Race
+import com.metavitae.impossiblerace.engine.Track
+import java.util.Locale
+
+/**
+ * The race. Landscape, both thumbs: STEERING is the whole left and right half of the screen (the main control);
+ * small one-tap buttons: GAS and BRAKE (three speed steps) at the right edge, FIRE at the bottom left.
+ * Extras (for tests over adb): "space" = no camera, "auto" = the ship drives itself, "test" = run one plan step.
+ */
+class RaceActivity : Activity() {
+    private lateinit var view: RaceView
+    private lateinit var sounds: Sounds
+    private val ui = Handler(Looper.getMainLooper())
+    private val track = Track.first()
+    private var race = Race(track)
+    private lateinit var diary: Diary
+    private var ar = false
+    private var testStep: TestPlan.Step? = null
+    private var auto = false
+    private val dp get() = resources.displayMetrics.density
+
+    // floating screen parts
+    private lateinit var lapTime: TextView; private lateinit var bestTime: TextView; private lateinit var gap: TextView
+    private lateinit var floorChip: TextView; private lateinit var effects: TextView
+    private lateinit var banner: TextView; private lateinit var countdown: TextView
+    private lateinit var steerL: TextView; private lateinit var steerR: TextView
+    private lateinit var stepBars: Array<View>; private lateinit var stepLabel: TextView
+    private lateinit var fireBtn: TextView; private lateinit var fireLabel: TextView
+    private lateinit var edge: View
+    private var testCard: TextView? = null
+    private var howTo: View? = null
+
+    private var started = false
+    private val measure = Measure()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        auto = intent.getBooleanExtra("auto", false)
+        testStep = intent.getStringExtra("test")?.let { id -> TestPlan.steps.firstOrNull { it.id == id } }
+        val wantSpace = intent.getBooleanExtra("space", false)
+        ar = !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (testStep?.ar == true && !ar) { finishTest(TestPlan.Status.SKIPPED, if (RaceView.arAvailable(this)) "camera not allowed" else "this phone has no Google AR"); return }
+        if (testStep?.ar == true && auto) { finishTest(TestPlan.Status.SKIPPED, "needs a person holding the phone"); return }
+        sounds = Sounds(this)
+        diary = Diary(this, if (testStep != null) "tests/" + TestPlan.run(this) else "races", testStep?.let { it.id + "_raw" } ?: "race")
+        diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}")
+        view = RaceView(this, ar, track)
+        view.race = race
+        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", null)
+        view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
+        setContentView(buildScreen())
+        if (!ar) startCountdown()
+        ui.post(tick)
+        if (testStep == null && !Prefs.seenHowTo(this)) showHowTo()
+        testStep?.let { showTestCard(it) }
+    }
+
+    // ---------- the floating screen ----------
+    private fun glass(radius: Float = 16f, alpha: Int = 0x55) = GradientDrawable().apply {
+        setColor(Color.argb(alpha, 6, 8, 20)); cornerRadius = radius * dp; setStroke((1 * dp).toInt(), Color.argb(0x40, 255, 255, 255))
+    }
+
+    private fun text(size: Float, color: Int = Color.WHITE, bold: Boolean = false, mono: Boolean = false) = TextView(this).apply {
+        textSize = size; setTextColor(color); includeFontPadding = false
+        typeface = Typeface.create(if (mono) Typeface.MONOSPACE else Typeface.SANS_SERIF, if (bold) Typeface.BOLD else Typeface.NORMAL)
+        setShadowLayer(6f, 0f, 0f, Color.argb(0xAA, 0, 0, 0))
+    }
+
+    private fun lp(w: Int, h: Int, g: Int, l: Int = 0, t: Int = 0, r: Int = 0, bt: Int = 0) =
+        FrameLayout.LayoutParams(w, h, g).apply { setMargins((l * dp).toInt(), (t * dp).toInt(), (r * dp).toInt(), (bt * dp).toInt()) }
+
+    private fun roundButton(label: String, sizeDp: Int, textSp: Float, onTap: () -> Unit) = text(textSp, bold = true).apply {
+        text = label; gravity = Gravity.CENTER; background = glass(sizeDp / 2f, 0x66)
+        setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(70).start(); onTap() }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(DecelerateInterpolator()).start()
+            }
+            true
+        }
+    }
+
+    private fun buildScreen(): View {
+        val root = FrameLayout(this)
+        root.addView(view, FrameLayout.LayoutParams(-1, -1))
+
+        // steering zones: the whole left and right half (behind the buttons)
+        val zones = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for (side in intArrayOf(-1, 1)) {
+            zones.addView(View(this).apply {
+                setOnTouchListener { _, e -> onZoneTouch(side, e); true }
+            }, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        root.addView(zones, FrameLayout.LayoutParams(-1, -1))
+
+        steerL = text(64f, Color.argb(0x70, 255, 255, 255), true).apply { text = "‹"; gravity = Gravity.CENTER }
+        steerR = text(64f, Color.argb(0x70, 255, 255, 255), true).apply { text = "›"; gravity = Gravity.CENTER }
+        root.addView(steerL, lp(72, 120, Gravity.START or Gravity.CENTER_VERTICAL, l = 8))
+        root.addView(steerR, lp(72, 120, Gravity.END or Gravity.CENTER_VERTICAL, r = 8))
+
+        // top left: times
+        val times = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(); setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt()) }
+        lapTime = text(26f, bold = true, mono = true).apply { text = "0.00" }
+        bestTime = text(12f, Color.argb(0xCC, 255, 255, 255), mono = true).apply { text = "First lap sets the ghost" }
+        gap = text(13f, Color.WHITE, true, true)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        floorChip = text(11f, Color.WHITE, true).apply { setPadding((8 * dp).toInt(), (3 * dp).toInt(), (8 * dp).toInt(), (3 * dp).toInt()) }
+        effects = text(11f, Color.WHITE, true).apply { setPadding((8 * dp).toInt(), 0, 0, 0) }
+        row.addView(floorChip); row.addView(effects)
+        times.addView(lapTime); times.addView(space(4)); times.addView(bestTime); times.addView(space(2)); times.addView(gap); times.addView(space(6)); times.addView(row)
+        root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.START, 16, 16))
+
+        // top right: help, new race, home
+        val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        for ((label, act) in listOf<Pair<String, () -> Unit>>("?" to { showHowTo() }, "↺" to { newRace() }, "⌂" to { finish() })) {
+            menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
+        }
+        root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16))
+
+        // centre: message banner and countdown
+        banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (420 * dp).toInt() }
+        root.addView(banner, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 72))
+        countdown = text(96f, Color.WHITE, true).apply { gravity = Gravity.CENTER; alpha = 0f }
+        root.addView(countdown, lp(-2, -2, Gravity.CENTER))
+
+        // right edge: GAS above BRAKE, with the speed-step meter beside them
+        val speed = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val meter = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = glass(12f); setPadding((8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt(), (8 * dp).toInt()) }
+        stepBars = Array(4) { View(this) }
+        for (i in 3 downTo 0) meter.addView(stepBars[i], LinearLayout.LayoutParams((26 * dp).toInt(), (7 * dp).toInt()).apply { bottomMargin = (4 * dp).toInt() })
+        stepLabel = text(11f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        meter.addView(stepLabel)
+        val pedals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        pedals.addView(roundButton("▲", 56, 20f) { view.tapUp = true }, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
+        pedals.addView(space(12))
+        pedals.addView(roundButton("▼", 56, 20f) { view.tapDown = true }, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
+        speed.addView(meter); speed.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1)); speed.addView(pedals)
+        root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 16))
+
+        // bottom left: FIRE, showing what you hold
+        val fire = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        fireBtn = roundButton("FIRE", 64, 13f) { view.tapUse = true }
+        fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = "empty" }
+        fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
+        root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16))
+
+        // colour signal: the screen edge flashes
+        edge = View(this).apply { alpha = 0f; isClickable = false }
+        root.addView(edge, FrameLayout.LayoutParams(-1, -1))
+        return root
+    }
+
+    private fun space(h: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, (h * dp).toInt()) }
+
+    private var pinchDist = 0f
+    private fun onZoneTouch(side: Int, e: MotionEvent) {
+        if (ar && view.phase != RaceView.Phase.PLACED) { if (e.actionMasked == MotionEvent.ACTION_UP) view.tap(e.rawX, e.rawY); return }
+        // space view: two fingers turn and zoom the view; one finger steers
+        if (!ar && e.pointerCount >= 2) {
+            val dx = e.getX(1) - e.getX(0); val dy = e.getY(1) - e.getY(0); val d = kotlin.math.sqrt(dx * dx + dy * dy)
+            if (e.actionMasked == MotionEvent.ACTION_POINTER_DOWN) pinchDist = d
+            if (e.actionMasked == MotionEvent.ACTION_MOVE && e.historySize > 0) {
+                view.yaw -= (e.x - e.getHistoricalX(0)) * 0.25f
+                view.pitch = (view.pitch + (e.y - e.getHistoricalY(0)) * 0.15f).coerceIn(15f, 85f)
+                if (pinchDist > 0) { view.zoom = (view.zoom * pinchDist / d).coerceIn(0.5f, 2.2f); pinchDist = d }
+            }
+            return
+        }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) steer(side)
+    }
+
+    private fun steer(side: Int) {
+        if (!started) return
+        view.steerScreen = side
+        val v = if (side < 0) steerL else steerR
+        v.animate().cancel(); v.setTextColor(Color.WHITE); v.scaleX = 1.25f; v.scaleY = 1.25f
+        v.animate().scaleX(1f).scaleY(1f).setDuration(220).withEndAction { v.setTextColor(Color.argb(0x70, 255, 255, 255)) }.start()
+        sounds.play("beep", 0.25f, if (side < 0) 0.8f else 1.0f)
+        measure.steer(race.speedLevel())
+    }
+
+    private fun flash(c: FloatArray, strength: Float = 1f) {
+        edge.background = GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke((10 * dp).toInt(), Palette.argb(c, 0.9f)) }
+        edge.animate().cancel(); edge.alpha = strength
+        edge.animate().alpha(0f).setDuration(380).setInterpolator(DecelerateInterpolator()).start()
+        measure.flashes++
+    }
+
+    private fun say(msg: String, ms: Long = 2200) {
+        banner.text = msg; banner.animate().cancel()
+        banner.translationY = -8 * dp
+        banner.animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator()).start()
+        ui.removeCallbacks(hideBanner); ui.postDelayed(hideBanner, ms)
+    }
+    private val hideBanner = Runnable { banner.animate().alpha(0f).setDuration(260).start() }
+
+    // ---------- start, countdown ----------
+    private fun startCountdown() {
+        if (started || countingDown) return
+        countingDown = true
+        var n = 3
+        val go = object : Runnable {
+            override fun run() {
+                if (isFinishing) return
+                countdown.text = if (n > 0) "$n" else "GO"
+                countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
+                countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
+                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, 1000) }
+                else { sounds.play("go"); started = true; countingDown = false; view.running = true; measure.start(); onStarted() }
+            }
+        }
+        ui.postDelayed(go, 400)
+    }
+    private var countingDown = false
+
+    private fun onStarted() {
+        val s = testStep ?: return
+        s.give?.let { g -> view.queueEvent { race.held = Item.valueOf(g) } }
+        if (auto) script(s.id)
+        ui.postDelayed(endStep, s.secs * 1000L)
+    }
+
+    private fun newRace() {
+        view.running = false; started = false
+        view.queueEvent { race = Race(track); view.race = race }
+        diary.line("NEW RACE"); diary.save()
+        startCountdown()
+    }
+
+    // ---------- every 100 ms: the floating screen follows the race ----------
+    private val tick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            updateHud()
+            if (ar && view.phase != RaceView.Phase.PLACED) {
+                val m = view.lastMessage
+                if (m != null) { say(m, 3000); view.lastMessage = null }
+                else if (banner.alpha < 0.1f) say(when (view.phase) {
+                    RaceView.Phase.SEARCHING -> "Move the phone slowly over the table"
+                    RaceView.Phase.CORNER_A -> "Tap one corner of the board on the table"
+                    else -> "Now tap the opposite corner"
+                }, 2500)
+                measure.setup(view.phase)
+            } else if (ar && view.phase == RaceView.Phase.PLACED && !started && !countingDown) {
+                measure.placed(view.boardSizeM)
+                say(String.format(Locale.US, "Board set: %.0f cm a side", view.boardSizeM * 100), 2500)
+                startCountdown()
+            }
+            if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say("Hold on: finding the table again", 1500) }
+            measure.sample(view.fps, view.trianglesLastFrame)
+            sounds.engine(race.v / Physics.WARP_V, started && view.running)
+            ui.postDelayed(this, 100)
+        }
+    }
+
+    private fun updateHud() {
+        val r = race
+        lapTime.text = Race.fmt(r.lapTime())
+        bestTime.text = r.best?.let { "BEST ${Race.fmt(it.time)}   LAP ${r.lapsDone + 1}" } ?: "First lap sets the ghost"
+        val g = r.gapToGhost()
+        if (g.isNaN()) gap.text = "" else {
+            gap.text = (if (g <= 0) "AHEAD OF GHOST " else "BEHIND GHOST +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g))
+            gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
+        }
+        val f = track.drawFloorAt(r.s); val onLink = track.floorAt(r.s) < 0
+        floorChip.text = if (onLink) track.segmentAt(r.s).name.uppercase() else "FLOOR ${f + 1}"
+        floorChip.background = GradientDrawable().apply { setColor(Palette.argb(Palette.floors[f], 0.45f)); cornerRadius = 8 * dp }
+        val ef = ArrayList<String>()
+        if (r.shieldT > 0) ef.add("SHIELD"); if (r.gripT > 0) ef.add("GRIP"); if (r.slickT > 0) ef.add("SLICK"); if (r.glueT > 0) ef.add("GLUE"); if (r.iceT > 0) ef.add("ICE"); if (r.spinT > 0) ef.add("SPIN!")
+        effects.text = ef.joinToString("  ")
+        val lvl = r.speedLevel()
+        for (i in 0 until 4) {
+            val on = i < lvl
+            val c = if (i == 3) Palette.item(Item.WARP) else Palette.player
+            stepBars[i].background = GradientDrawable().apply { cornerRadius = 3 * dp; setColor(if (on) Palette.argb(c, 1f) else Color.argb(if (i == 3) 0x22 else 0x44, 255, 255, 255)) }
+        }
+        stepLabel.text = if (lvl == 4) "WARP" else "STEP $lvl"
+        val h = r.held
+        fireLabel.text = h?.label ?: "empty"
+        fireBtn.background = GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) }
+    }
+
+    // ---------- race events: sound + colour (never vibration) ----------
+    private fun onRaceEvents(evs: List<Race.Event>) {
+        for (e in evs) {
+            diary.line(e.toString()); measure.event(e, race)
+            when (e.type) {
+                "STEP" -> when {
+                    e.detail.startsWith("up") -> { sounds.play("pickup", 0.6f, 0.8f + 0.15f * race.speedStep); flash(Palette.player, 0.6f) }
+                    e.detail.startsWith("down") -> { sounds.play("lose", 0.5f, 1.4f); flash(floatArrayOf(0.4f, 0.6f, 1f), 0.6f) }
+                    else -> { sounds.play("fizzle", 0.6f); say(if (e.detail.startsWith("top")) "Step 3 is the top. Only a Warp goes faster." else "Step 1 is the slowest", 1600) }
+                }
+                "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); say("Got: " + k.label + (if (k.ammo) " — tap FIRE" else " — tap FIRE to use"), 1800) }
+                "FIRE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.ROCKET) "rocket" else "shot"); flash(Palette.item(k), 0.7f) }
+                "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); say("Nothing to fire", 1200) }
+                "USE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.WARP) "jump" else "power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200) }
+                "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); say("Back to step ${race.speedStep}", 1200) }
+                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); say(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Gust! Pushed sideways" }, 1600) }
+                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); say(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
+                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); say("Shield took the hit", 1400) }
+                "GRIP_SAVED" -> { sounds.play("shield", 0.6f, 1.3f); flash(Palette.item(Item.GRIP)) }
+                "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); say("Ghost hit! It lost 1.2 s", 1600) }
+                "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
+                "FIZZLE" -> sounds.play("fizzle", 0.5f)
+                "JUMP" -> sounds.play("jump")
+                "LAND" -> sounds.play("hit", 0.4f, 1.6f)
+                "LAP" -> {
+                    sounds.play("portal")
+                    when {
+                        e.detail.startsWith("first") -> { sounds.play("lap"); say("Lap ${Race.fmt(race.lastLapTime)} s. Now race your ghost!", 3000) }
+                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); say("You beat the ghost! ${Race.fmt(race.lastLapTime)} s", 3000) }
+                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); say("The ghost won. ${Race.fmt(race.lastLapTime)} s", 3000) }
+                    }
+                    diary.save()
+                }
+                "BEST" -> say("New best lap: ${e.detail} s — that's the new ghost", 3000)
+            }
+        }
+    }
+
+    // ---------- how-to card (opens once, reopen with ?) ----------
+    private fun showHowTo() {
+        if (howTo != null) return
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(20f, 0xDD); setPadding((24 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt(), (20 * dp).toInt()) }
+        card.addView(text(20f, bold = true).apply { text = "How to race" })
+        card.addView(space(12))
+        val lines = listOf(
+            "1  " + (if (ar) "Tap two opposite corners on the table to set the board. Lay a cloth or newspaper down first: plain white tables confuse the camera." else "No camera on this phone: the track floats in space. Two fingers turn the view."),
+            "2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out.",
+            "3  ▲ and ▼ choose speed step 1, 2 or 3. Grab pickups and tap FIRE. Beat your own ghost lap.")
+        for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }); card.addView(space(8)) }
+        card.addView(space(6))
+        val ok = text(15f, bold = true).apply { text = "Got it"; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.85f)); cornerRadius = 22 * dp }; setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt()) }
+        ok.setOnClickListener { Prefs.setSeenHowTo(this); (card.parent as? ViewGroup)?.removeView(card); howTo = null }
+        card.addView(ok, LinearLayout.LayoutParams(-1, -2))
+        (window.decorView as ViewGroup).findViewById<FrameLayout>(android.R.id.content).addView(card, lp(-2, -2, Gravity.CENTER))
+        howTo = card
+        card.alpha = 0f; card.scaleX = 0.96f; card.scaleY = 0.96f
+        card.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    // ---------- one test step ----------
+    private fun showTestCard(s: TestPlan.Step) {
+        val c = text(13f).apply {
+            text = "${s.id}  ${s.title}\n" + s.todo.mapIndexed { i, t -> "${i + 1}. $t" }.joinToString("\n")
+            background = glass(14f, 0xAA); setPadding((14 * dp).toInt(), (10 * dp).toInt(), (14 * dp).toInt(), (10 * dp).toInt())
+        }
+        (window.decorView as ViewGroup).findViewById<FrameLayout>(android.R.id.content).addView(c, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 16))
+        testCard = c
+    }
+
+    private val endStep = Runnable {
+        val s = testStep ?: return@Runnable
+        view.running = false
+        sounds.play("beep"); ui.postDelayed({ sounds.play("beep") }, 300)
+        val (st, line) = measure.verdict(s.id, race)
+        finishTest(st, line)
+    }
+
+    private fun finishTest(st: TestPlan.Status, line: String) {
+        val s = testStep ?: return
+        TestPlan.save(this, s.id, st, line)
+        val d = Diary(this, "tests/" + TestPlan.run(this), s.id + "_result")
+        d.line("${s.id} ${s.title}: ${st.name}"); d.line(line); d.line("phone: ${android.os.Build.MODEL}, ${if (ar) "AR" else "space view"}, auto=$auto, app ${BuildConfig.VERSION_NAME}")
+        d.line(""); d.line(measure.dump()); d.save()
+        val sum = Diary(this, "tests/" + TestPlan.run(this), "SUMMARY"); sum.line(TestPlan.summary(this)); sum.save()
+        if (::diary.isInitialized) diary.save()
+        ui.postDelayed({ finish() }, 900)
+    }
+
+    /** What the ship does by itself in an automatic (adb) test run: the same taps a person would make. */
+    private fun script(id: String) {
+        fun at(sec: Float, f: () -> Unit) = ui.postDelayed({ if (!isFinishing) f() }, (sec * 1000).toLong())
+        when (id) {
+            "T4" -> { for (i in 0 until 4) at(1f + i, { view.tapUp = true }); for (i in 0 until 4) at(6f + i, { view.tapDown = true }) }
+            "T5" -> for (st in 0 until 3) { val b = 1f + st * 7f; at(b, { steer(-1) }); at(b + 1.5f, { steer(1) }); at(b + 3f, { steer(-1) }); at(b + 4.5f, { steer(1) }); at(b + 6f, { view.tapUp = true }) }
+            "T6" -> { at(1f, { view.tapUp = true }); at(2.5f, { view.tapUse = true }) }
+            "T7" -> { at(1f, { view.tapUse = true }); at(1.6f, { steer(-1) }); at(2.5f, { view.tapUse = true }) }
+            "T8" -> at(1f, { view.tapUse = true })
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::view.isInitialized) return
+        try { view.resumeAr() } catch (e: Throwable) { say("The camera could not start: " + e.javaClass.simpleName, 5000) }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (!::view.isInitialized) return
+        view.pauseAr(); sounds.engine(0f, false); diary.save()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        ui.removeCallbacksAndMessages(null)
+        if (::view.isInitialized) { view.closeAr(); sounds.release() }
+    }
+}
+
+/** Measures a test step: everything is counted by the app, not judged by eye. */
+class Measure {
+    private var t0 = 0L
+    val events = ArrayList<String>()
+    var flashes = 0
+    private val fpsList = ArrayList<Float>(); private var tri = 0
+    private var lostS = 0f
+    private var tableFoundS = -1f; private var placedS = -1f; private var boardM = 0f; private var setupT0 = 0L
+    private val steersAt = IntArray(5)
+    private var maxStep = 0; private var minStep = 9; private var top = 0; private var bottom = 0
+    private var peak = 0f; private var peakLevel = 0; private var afterWarp = -1f; private var chosenAtWarp = 0
+    private var shotStart = Float.NaN; private var bumps = 0; private var stopAt = Float.NaN; private var empty = 0; private var shots = 0
+    private var rocketFired = false; private var fizzles = 0
+    private var jumps = 0; private var laps = 0; private var lapTimes = ArrayList<String>(); private var ghostHits = 0; private var ghostFires = 0; private var spins = 0
+    private var bestGap = Float.NaN
+
+    fun start() { t0 = System.currentTimeMillis() }
+    private fun now() = (System.currentTimeMillis() - t0) / 1000f
+
+    fun setup(p: RaceView.Phase) {
+        if (setupT0 == 0L) setupT0 = System.currentTimeMillis()
+        if (p != RaceView.Phase.SEARCHING && tableFoundS < 0) tableFoundS = (System.currentTimeMillis() - setupT0) / 1000f
+    }
+    fun placed(m: Float) { if (placedS < 0) { placedS = if (setupT0 == 0L) 0f else (System.currentTimeMillis() - setupT0) / 1000f; boardM = m } }
+    fun lost(s: Float) { lostS += s }
+    fun sample(fps: Float, triangles: Int) { if (t0 > 0 && fps > 0) { fpsList.add(fps); tri = maxOf(tri, triangles) } }
+    fun steer(level: Int) { steersAt[level.coerceIn(1, 4)]++ }
+
+    fun event(e: Race.Event, r: Race) {
+        events.add(e.toString())
+        when (e.type) {
+            "STEP" -> { maxStep = maxOf(maxStep, r.speedStep); minStep = minOf(minStep, r.speedStep); if (e.detail.startsWith("top")) top++; if (e.detail.startsWith("bottom")) bottom++ }
+            "USE" -> if (e.detail == "WARP") { chosenAtWarp = r.speedStep; peak = 0f }
+            "WARP_END" -> afterWarp = 0f
+            "FIRE" -> { if (e.detail == "ROCKET") rocketFired = true else { shots++; shotStart = r.s } }
+            "BUMP" -> bumps++
+            "STOP" -> { val t = r.things.lastOrNull { it.stopped && it.owner == Race.Owner.PLAYER }; if (t != null && !shotStart.isNaN()) stopAt = r.dist(shotStart, t.s) }
+            "EMPTY" -> empty++
+            "FIZZLE" -> fizzles++
+            "JUMP" -> jumps++
+            "LAP" -> { laps++; lapTimes.add(e.detail) }
+            "HIT_GHOST" -> ghostHits++
+            "GHOST_FIRE" -> ghostFires++
+            "SPIN" -> spins++
+        }
+        peak = maxOf(peak, r.v); peakLevel = maxOf(peakLevel, r.speedLevel())
+        if (!r.gapToGhost().isNaN()) bestGap = if (bestGap.isNaN()) r.gapToGhost() else minOf(bestGap, r.gapToGhost())
+    }
+
+    private fun fpsText(): String {
+        if (fpsList.isEmpty()) return "no frames counted"
+        val s = fpsList.sorted(); return String.format(Locale.US, "fps avg %.0f, lowest %.0f, %d triangles", s.average(), s.first(), tri)
+    }
+
+    fun verdict(id: String, r: Race): Pair<TestPlan.Status, String> {
+        val P = TestPlan.Status.PASS; val F = TestPlan.Status.FAIL
+        fun v(ok: Boolean, s: String) = (if (ok) P else F) to s
+        return when (id) {
+            "T1" -> v(placedS in 0f..60f, String.format(Locale.US, "table found after %.1f s, board set after %.1f s, %.0f cm a side", tableFoundS, placedS, boardM * 100))
+            "T2" -> (if (tableFoundS >= 0) P else F) to (if (tableFoundS >= 0) String.format(Locale.US, "white table found after %.1f s, board set %s", tableFoundS, if (placedS >= 0) "yes" else "no") else "white table NOT found in 60 s")
+            "T3" -> v(lostS < 2f && placedS >= 0, String.format(Locale.US, "tracking lost for %.1f s while walking; %s", lostS, fpsText()))
+            "T4" -> v(maxStep == 3 && minStep == 1 && top > 0 && bottom > 0, "highest step $maxStep (refused above 3: $top times), lowest $minStep (refused below 1: $bottom times), speed now ${Race.fmt(r.v)}")
+            "T5" -> v(steersAt[1] >= 2 && steersAt[2] >= 2 && steersAt[3] >= 2, "steering taps at step 1: ${steersAt[1]}, step 2: ${steersAt[2]}, step 3: ${steersAt[3]}, warp: ${steersAt[4]}; spins $spins")
+            "T6" -> v(peakLevel == 4 && peak > Physics.STEP_V[2] && afterWarp >= 0 && r.speedStep == chosenAtWarp,
+                "warp peak speed ${Race.fmt(peak)} (step 3 is ${Race.fmt(Physics.STEP_V[2])}), level 4 reached: ${peakLevel == 4}, back to step ${r.speedStep} (chosen $chosenAtWarp)")
+            "T7" -> v(shots >= 1 && empty >= 1 && !stopAt.isNaN(), "shots $shots, empty taps $empty, rail bumps $bumps, stopped " + (if (stopAt.isNaN()) "not yet" else Race.fmt(stopAt) + " ahead of where it left") + ", still on track: ${r.things.any { it.stopped && it.owner == Race.Owner.PLAYER }}")
+            "T8" -> v(rocketFired && fizzles >= 1, "rocket fired: $rocketFired, fizzled: $fizzles")
+            "T9" -> v(laps >= 1 && jumps >= 1, "laps ${lapTimes.joinToString()}, jumps $jumps, spins $spins")
+            "T10" -> v(laps >= 2 && r.best != null, "laps ${lapTimes.joinToString()}, best gap to ghost ${if (bestGap.isNaN()) "-" else Race.fmt(bestGap)} s, ghost hits $ghostHits, ghost shots replayed $ghostFires")
+            "T11" -> { val ok = fpsList.isNotEmpty() && fpsList.average() >= 24; v(ok, fpsText()) }
+            "T12" -> v(events.isNotEmpty() && flashes > 0, "events with a sound ${events.size}, colour flashes $flashes, vibration used: no (the app has no vibration permission)")
+            else -> F to "unknown step"
+        }
+    }
+
+    fun dump(): String = "events:\n" + events.joinToString("\n") + "\n" + fpsText()
+}

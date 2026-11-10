@@ -1,0 +1,28 @@
+package com.metavitae.impossiblerace.engine;
+
+/** All the feel numbers in one place (board units: the board's side = 1). */
+public final class Physics {
+    private Physics() {}
+    /** The three speed steps (gas and brake taps move between them; the ship keeps its step). */
+    public static final float[] STEP_V = {0.17f, 0.26f, 0.34f};
+    /** Warp, from a pickup only: the fourth level, above step 3. */
+    public static final float WARP_V = 0.46f;
+    public static final float V_MAX = WARP_V;
+    public static final float ACC = 0.38f;        // how fast the ship reaches a higher step
+    public static final float BRAKE = 0.9f;       // how fast it drops to a lower step
+    public static final float LAT_ACC = 0.75f;    // how hard a corner can be taken
+    public static final float LANE_SPEED = 0.32f; // sideways speed of a lane change
+    public static final float JUMP_MIN = 0.22f;   // the jump pad launches at least this fast
+
+    public static final float WARP_T = 2.0f;
+    public static final float SHIELD_T = 8f, GRIP_T = 6f, GRIP_X = 1.6f;
+    public static final float SLOW_GHOST_T = 2.5f, SLOW_GHOST_RATE = 0.6f;
+    public static final float SLICK_T = 1.6f, GLUE_T = 1.8f, GLUE_X = 0.55f, ICE_T = 1.2f;
+    public static final float SPIN_T = 1.0f;
+    public static final float GHOST_HIT_DELAY = 1.2f;
+
+    public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f, SHOT_LAT = 0.10f;
+    public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
+    public static final float HIT_DS = 0.024f, HIT_DOFF = 0.033f;
+    public static final int MAX_PLAYER_HAZARDS = 8;
+}

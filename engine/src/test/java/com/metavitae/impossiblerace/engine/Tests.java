@@ -1,0 +1,195 @@
+package com.metavitae.impossiblerace.engine;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Plain checks of the race rules. Run with: java ... Tests (exits 1 if any check fails). */
+public final class Tests {
+    static int pass, fail;
+    static final List<String> out = new ArrayList<>();
+
+    static void check(String name, boolean ok, String info) {
+        if (ok) pass++; else fail++;
+        out.add((ok ? "PASS " : "FAIL ") + name + (info.isEmpty() ? "" : "  (" + info + ")"));
+    }
+
+    static final float DT = 1 / 60f;
+
+    static boolean has(Race r, String type, String detail) {
+        for (Race.Event e : r.events) if (e.type.equals(type) && (detail == null || e.detail.startsWith(detail))) return true;
+        return false;
+    }
+
+    /** Drive with the autopilot until n laps are done (or a time limit). Items are not used unless `use`. */
+    static void drive(Race r, int laps, boolean use) {
+        Race.Input in = new Race.Input();
+        int guard = 0;
+        while (r.lapsDone < laps && guard++ < 60 * 400) { r.autopilot(in); if (!use) in.use = false; r.step(DT, in); }
+    }
+
+    public static void main(String[] a) {
+        Track t = Track.first();
+
+        // ---- the track ----
+        check("track length is about 4.4 board sides", t.length() > 3.8f && t.length() < 5.2f, Race.fmt(t.length()));
+        boolean inside = true; for (float[] p : t.points(0, t.length(), 5)) inside &= p[0] > 0 && p[0] < 1 && p[2] > 0 && p[2] < 1;
+        check("whole track inside the board", inside, "");
+        float[] a0 = area(t, 0), a1 = area(t, 1), a2 = area(t, 2);
+        check("3 floors of different sizes, biggest at the bottom", a0[0] > a1[0] && a1[0] > a2[0], Race.fmt(a0[0]) + " " + Race.fmt(a1[0]) + " " + Race.fmt(a2[0]));
+        check("floors get higher", t.floorY[0] < t.floorY[1] && t.floorY[1] < t.floorY[2], "");
+        boolean sp = false, jp = false; for (Track.Segment g : t.segments) { sp |= g.kind == Track.Kind.SPIRAL; jp |= g.kind == Track.Kind.JUMP; }
+        check("has a spiral and a jump pad", sp && jp, "");
+        float[] end = t.pose(t.length() - 0.001f, 0), start = t.pose(0, 0);
+        check("the portal links the top floor to the start", Math.abs(end[1] - t.floorY[2]) < 0.01f && Math.abs(start[1] - t.floorY[0]) < 0.01f,
+            "end y " + Race.fmt(end[1]) + ", start y " + Race.fmt(start[1]));
+        check("inner lane is slower in a corner", t.safeSpeed(t.segment("Turn 1").at(0.5f), Track.laneOffset(2), 1) < t.safeSpeed(t.segment("Turn 1").at(0.5f), Track.laneOffset(0), 1), "");
+
+        // ---- driving ----
+        Race r = new Race(t);
+        drive(r, 3, false);
+        check("autopilot finishes 3 laps", r.lapsDone == 3, "laps " + r.lapsDone);
+        check("a lap takes 12 to 30 s", r.best != null && r.best.time > 12 && r.best.time < 30, r.best == null ? "none" : Race.fmt(r.best.time));
+        check("careful driving never spins out", !has(r, "SPIN", "corner"), "");
+        check("first lap sets the ghost", has(r, "LAP", "first"), "");
+
+        Race f = new Race(t);
+        Race.Input gas = new Race.Input();
+        f.speedStep = 3; f.lane = 2; f.off = Track.laneOffset(2);
+        for (int i = 0; i < 60 * 20; i++) f.step(DT, gas);
+        check("step 3 on the inner lane spins out in a corner (slot race)", has(f, "SPIN", "corner"), "");
+
+        Race d1 = new Race(t), d2 = new Race(t);
+        drive(d1, 2, true); drive(d2, 2, true);
+        check("same driving, same result", d1.lastLapTime == d2.lastLapTime && d1.events.size() == d2.events.size(), Race.fmt(d1.lastLapTime) + " / " + Race.fmt(d2.lastLapTime));
+
+        // ---- pickups ----
+        Race p = new Race(t);
+        Race.Input in = new Race.Input();
+        while (p.held == null && p.time < 10) { p.autopilot(in); in.use = false; p.step(DT, in); }
+        check("the first pickup on lane 1 is a rocket", p.held == Item.ROCKET, String.valueOf(p.held));
+
+        // ---- a rocket fizzles if it hits nothing, and does not stay ----
+        in.use = true; p.step(DT, in); in.use = false;
+        check("rocket fired", has(p, "FIRE", "ROCKET"), "");
+        for (int i = 0; i < 60 * 6; i++) { p.autopilot(in); in.use = false; p.step(DT, in); }
+        boolean rocketLeft = false; for (Race.Thing th : p.things) rocketLeft |= th.isRocket();
+        check("rocket fizzles out after its range", has(p, "FIZZLE", null) && !rocketLeft, "");
+
+        // ---- a shot slides, bumps, stops and stays ----
+        Race s = new Race(t);
+        s.speedStep = 3;
+        for (int i = 0; i < 60 * 2; i++) s.step(DT, gas);
+        s.held = Item.SLICK; in.use = true; s.step(DT, in); in.use = false;
+        float firedAt = s.s;
+        Race.Input coast = new Race.Input();
+        // steer out of the way, slow down, and watch the shot
+        Race.Input steer = new Race.Input(); steer.left = true; s.step(DT, steer); s.speedStep = 1;
+        for (int i = 0; i < 60 * 5; i++) s.step(DT, coast);
+        Race.Thing slick = null; for (Race.Thing th : s.things) if (th.owner == Race.Owner.PLAYER) slick = th;
+        check("slick shot stops and stays on the track", slick != null && slick.stopped, slick == null ? "gone" : "at " + Race.fmt(slick.s));
+        check("slick shot travelled forward first", slick != null && s.dist(firedAt, slick.s) > 0.1f, slick == null ? "" : Race.fmt(s.dist(firedAt, slick.s)));
+
+        // ---- hazard effects ----
+        Race h = new Race(t);
+        h.speedStep = 3;
+        for (int i = 0; i < 30; i++) h.step(DT, gas);
+        h.things.clear();
+        Race.Thing slk = new Race.Thing(Item.SLICK, Race.Owner.TRACK, h.s + 0.05f, h.off, 0, 0); slk.stopped = true; h.things.add(slk);
+        h.speedStep = 3;
+        for (int i = 0; i < 30; i++) h.step(DT, gas);
+        int laneBefore = h.lane; Race.Input left = new Race.Input(); left.left = true; h.step(DT, left);
+        check("slick blocks lane change", has(h, "HIT", "SLICK") && h.lane == laneBefore, "lane " + h.lane);
+
+        Race sh = new Race(t);
+        sh.speedStep = 3;
+        for (int i = 0; i < 30; i++) sh.step(DT, gas);
+        sh.things.clear(); sh.shieldT = 5;
+        Race.Thing g2 = new Race.Thing(Item.GLUE, Race.Owner.TRACK, sh.s + 0.05f, sh.off, 0, 0); g2.stopped = true; sh.things.add(g2);
+        sh.speedStep = 3;
+        for (int i = 0; i < 30; i++) sh.step(DT, gas);
+        check("shield stops a hit", has(sh, "SHIELD", null) && sh.glueT == 0, "");
+
+        Race gr = new Race(t);
+        gr.speedStep = 3;
+        for (int i = 0; i < 30; i++) gr.step(DT, gas);
+        gr.things.clear(); gr.gripT = 5;
+        Race.Thing ic = new Race.Thing(Item.ICE, Race.Owner.TRACK, gr.s + 0.05f, gr.off, 0, 0); ic.stopped = true; gr.things.add(ic);
+        gr.speedStep = 3;
+        for (int i = 0; i < 30; i++) gr.step(DT, gas);
+        check("grip tires save you from ice", has(gr, "GRIP_SAVED", "ice") && gr.iceT == 0, "");
+
+        // ---- the ghost ----
+        Race g = new Race(t);
+        drive(g, 1, false);
+        float lap1 = g.best.time;
+        // lap 2: hold back 1.5 s so the ghost gets ahead on the same lane, then fire a rocket at it
+        for (int i = 0; i < 90; i++) { g.autopilot(in); in.use = false; if (i < 60) { in.up = false; in.down = false; g.speedStep = 1; } g.step(DT, in); }
+        g.held = Item.ROCKET; in.use = true; g.step(DT, in); in.use = false;
+        for (int i = 0; i < 60 * 3; i++) { g.autopilot(in); in.use = false; g.step(DT, in); }
+        check("a rocket hit delays the ghost", has(g, "HIT_GHOST", null) && g.ghostDelay >= Physics.GHOST_HIT_DELAY - 0.01f, "delay " + Race.fmt(g.ghostDelay));
+        drive(g, 2, false);
+        check("lap 2 is a race against the ghost", g.lastBeatGhost != null, "");
+
+        Race rf = new Race(t);
+        // lap 1: fire a glue shot early, then drive the lap
+        rf.speedStep = 3;
+        for (int i = 0; i < 60; i++) rf.step(DT, gas);
+        rf.held = Item.GLUE; in.use = true; rf.step(DT, in); in.use = false;
+        drive(rf, 1, false);
+        int before = rf.events.size();
+        for (int i = 0; i < 60 * 4; i++) { rf.autopilot(in); in.use = false; rf.step(DT, in); }
+        boolean ghostFired = false; for (int i = before; i < rf.events.size(); i++) ghostFired |= rf.events.get(i).type.equals("GHOST_FIRE");
+        check("the ghost fires its recorded shot again", ghostFired, "");
+
+        Race slow = new Race(t);
+        drive(slow, 1, false);
+        slow.held = Item.SLOW_GHOST; in.use = true; slow.step(DT, in); in.use = false;
+        for (int i = 0; i < 60 * 3; i++) slow.step(DT, coast);
+        check("slow the ghost holds it back", slow.ghostDelay > 1f, Race.fmt(slow.ghostDelay));
+
+        Race fx = new Race(t);
+        drive(fx, 1, false);
+        int placed = 0; for (Race.Thing th : fx.things) if (th.owner == Race.Owner.TRACK) placed++;
+        boolean allBack = true; for (Race.Pickup pk : fx.pickups) allBack &= !pk.taken;
+        check("pickups and track hazards are back at the same spots each lap", placed == 4 && allBack, "hazards " + placed);
+
+
+        // ---- one-tap controls: three steps, warp is the fourth level ----
+        Race c = new Race(t); Race.Input none = new Race.Input(), up = new Race.Input(), down = new Race.Input();
+        up.up = true; down.down = true;
+        int maxStep = 0; for (int i = 0; i < 5; i++) { c.step(DT, up); for (int k = 0; k < 30; k++) c.step(DT, none); maxStep = Math.max(maxStep, c.speedStep); }
+        check("gas taps go 1, 2, 3 and never higher", maxStep == 3 && has(c, "STEP", "top"), "max " + maxStep);
+        for (int k = 0; k < 120; k++) c.step(DT, none);
+        check("the ship keeps step 3 without holding anything", Math.abs(c.v - Physics.STEP_V[2]) < 0.01f || c.spinT > 0, Race.fmt(c.v));
+        int minStep = 9; for (int i = 0; i < 5; i++) { c.step(DT, down); minStep = Math.min(minStep, c.speedStep); }
+        check("brake taps go down to 1 and never lower", minStep == 1 && has(c, "STEP", "bottom"), "min " + minStep);
+
+        Race w = new Race(t); w.speedStep = 2;
+        for (int k = 0; k < 120; k++) w.step(DT, none);
+        w.held = Item.WARP; Race.Input use = new Race.Input(); use.use = true; w.step(DT, use);
+        float peak = 0; int peakLevel = 0;
+        for (int k = 0; k < 60 * 2; k++) { w.step(DT, none); peak = Math.max(peak, w.v); peakLevel = Math.max(peakLevel, w.speedLevel()); }
+        for (int k = 0; k < 60 * 3; k++) w.step(DT, none);
+        check("warp reaches the fourth level, faster than step 3", peakLevel == 4 && peak > Physics.STEP_V[2] + 0.02f, "peak " + Race.fmt(peak));
+        check("after warp the ship returns to its chosen step", has(w, "WARP_END", null) && w.speedStep == 2 && Math.abs(w.v - Physics.STEP_V[1]) < 0.02f, Race.fmt(w.v));
+
+        Race e = new Race(t); e.step(DT, use);
+        check("firing with no ammo says it is empty", has(e, "EMPTY", null), "");
+
+        boolean steerOk = true;
+        for (int st = 1; st <= 3; st++) {
+            Race sr = new Race(t); sr.speedStep = st;
+            for (int k = 0; k < 60; k++) sr.step(DT, none);
+            Race.Input l = new Race.Input(); l.left = true; sr.step(DT, l);
+            for (int k = 0; k < 30; k++) sr.step(DT, none);
+            steerOk &= sr.lane == 1 && Math.abs(sr.off - Track.laneOffset(1)) < 0.002f;
+        }
+        check("steering works at every step", steerOk, "");
+
+        for (String line : out) System.out.println(line);
+        System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
+        if (fail > 0) System.exit(1);
+    }
+
+    static float[] area(Track t, int floor) { float[] b = t.floorBounds(floor); return new float[]{(b[2] - b[0]) * (b[3] - b[1])}; }
+}

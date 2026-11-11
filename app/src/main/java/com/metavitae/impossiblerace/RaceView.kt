@@ -305,7 +305,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 val moved = shipAcross() - checkFrom
                 val turned = race?.let { kotlin.math.abs(track.pose(it.s, it.off)[3] - checkHeading) } ?: 0f
                 // on a tight curve (a spiral) the ship turns too far in the half second: the screen can't judge it
-                if (turned > 0.35f) steerSkipped++
+                if (turned > 0.35f || kotlin.math.abs(lastSideSep) < 0.02f) steerSkipped++
                 else if (kotlin.math.abs(moved) > 0.004f) { if ((moved < 0) == (checkSide < 0)) steerRightWay++ else { steerWrongWay++
                     val r0 = race; val q0 = if (r0 != null) track.pose(r0.s, r0.off) else null
                     steerNotes.add("$cam tap=$checkSide moved=${"%.4f".format(moved)} sep=${"%.4f".format(lastSideSep)} L=$gameLeftOnScreenLeft s=${r0?.s} lane=${r0?.lane} off=${r0?.off} heading=${q0?.get(3)} seg=${r0?.let { track.segmentAt(it.s).name }} spin=${r0?.spinT} slick=${r0?.slickT} ice=${r0?.iceT}") } }
@@ -472,10 +472,11 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val fo = follow(r)
         val q = track.pose(fo[0], fo[1]); val th = q[3]
         val y = q[1] - fo[2].coerceAtMost(0.12f)
-        var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * 0.8f; var dz = kotlin.math.sin(th)
+        var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * (if (chase) 0.2f else 0.35f); var dz = kotlin.math.sin(th)
         if (fo[3] > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (fo[3] / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
         if (!lookInit) { look[0] = dx; look[1] = dy; look[2] = dz; lookInit = true }
-        val k = (dt * 9f).coerceAtMost(1f)
+        // a race camera turns a little after the ship (not with the rail, like a roller coaster)
+        val k = (dt * (if (chase) 3.2f else 5f)).coerceAtMost(1f)
         look[0] += (dx - look[0]) * k; look[1] += (dy - look[1]) * k; look[2] += (dz - look[2]) * k
         val lean = ((r.off - Track.laneOffset(r.lane)) * 12f).coerceIn(-0.35f, 0.35f)
         if (chase) {
@@ -484,27 +485,42 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             val back = 0.15f + 0.08f * speedFeel + 0.04f * kick; val up = 0.066f - 0.014f * speedFeel
             val tx = q[0] - fx * back; val ty = y + up; val tz = q[2] - fz * back
             if (!chaseInit) { chaseEye[0] = tx; chaseEye[1] = ty; chaseEye[2] = tz; chaseInit = true }
-            val kc = (dt * 7f).coerceAtMost(1f)
-            chaseEye[0] += (tx - chaseEye[0]) * kc; chaseEye[1] += (ty - chaseEye[1]) * kc; chaseEye[2] += (tz - chaseEye[2]) * kc
-            val ux = -kotlin.math.sin(th) * lean * 0.4f; val uz = kotlin.math.cos(th) * lean * 0.4f
-            val j = jolt(t, 0.006f)
-            Matrix.setLookAtM(view, 0, chaseEye[0] + j[0], chaseEye[1] + j[1], chaseEye[2] + j[2], q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f, ux, 1f, uz)
+            val kc = (dt * 6f).coerceAtMost(1f); val ky = (dt * 2.5f).coerceAtMost(1f)
+            chaseEye[0] += (tx - chaseEye[0]) * kc; chaseEye[1] += (ty - chaseEye[1]) * ky; chaseEye[2] += (tz - chaseEye[2]) * kc
+            val ux = -kotlin.math.sin(th) * lean * 0.12f; val uz = kotlin.math.cos(th) * lean * 0.12f
+            val j = jolt(t, 0.003f)
+            val la = rivalLook(r, q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f)
+            Matrix.setLookAtM(view, 0, chaseEye[0] + j[0], chaseEye[1] + j[1], chaseEye[2] + j[2], la[0], la[1], la[2], ux, 1f, uz)
             // the view widens with speed, and kicks wide when Warp fires
-            Matrix.perspectiveM(proj, 0, (58f + 24f * speedFeel + 18f * kick).coerceAtMost(110f), aspect, 0.004f, 60f)
+            Matrix.perspectiveM(proj, 0, (60f + 10f * speedFeel + 8f * kick).coerceAtMost(80f), aspect, 0.004f, 60f)
             eyeBoard[0] = chaseEye[0]; eyeBoard[1] = chaseEye[1]; eyeBoard[2] = chaseEye[2]
         } else {
             val ex = q[0] - kotlin.math.cos(th) * 0.02f; val ey = y + 0.045f; val ez = q[2] - kotlin.math.sin(th) * 0.02f
             // lean into a lane change
-            val ux = -kotlin.math.sin(th) * lean; val uz = kotlin.math.cos(th) * lean
-            val j = jolt(t, 0.004f)
+            val ux = -kotlin.math.sin(th) * lean * 0.35f; val uz = kotlin.math.cos(th) * lean * 0.35f
+            val j = jolt(t, 0.002f)
             Matrix.setLookAtM(view, 0, ex + j[0], ey + j[1], ez + j[2], ex + look[0], ey + look[1] - 0.30f, ez + look[2], ux, 1f, uz)
-            val fov = (66f + 24f * speedFeel + 18f * kick).coerceAtMost(112f)
+            val fov = (68f + 10f * speedFeel + 8f * kick).coerceAtMost(86f)
             Matrix.perspectiveM(proj, 0, fov, aspect, 0.002f, 60f)
             eyeBoard[0] = ex; eyeBoard[1] = ey; eyeBoard[2] = ez
         }
         Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
         scene.drawStars(vp)
         if (!ar) { Matrix.setIdentityM(model, 0); scene.drawGround(model, view, vp) }
+    }
+
+    /**
+     * Chase view: when a rival is close ahead, aim a little toward it so it stays in the picture
+     * (what makes it look like a race and not a ride). Smoothed, so the camera never jumps between ships.
+     */
+    private val rivalAim = FloatArray(3); private var rivalW = 0f
+    private fun rivalLook(r: Race, x: Float, y: Float, z: Float): FloatArray {
+        val a = if (!r.out) r.neighbour(1) else null
+        val near = a != null && !a.airborne(track) && a.falling == 0 && r.progress().let { me -> a.progress(track) - me } < 0.45f
+        val want = if (near) 0.3f else 0f
+        rivalW += (want - rivalW) * 0.05f
+        if (near) { val p = track.pose(a!!.s, a.off); rivalAim[0] = p[0]; rivalAim[1] = p[1]; rivalAim[2] = p[2] }
+        return floatArrayOf(x + (rivalAim[0] - x) * rivalW, y + (rivalAim[1] - y) * rivalW * 0.5f, z + (rivalAim[2] - z) * rivalW)
     }
 
     /** Speed lines over the chase / first-person picture: from step 2 up, strongest in Warp. */

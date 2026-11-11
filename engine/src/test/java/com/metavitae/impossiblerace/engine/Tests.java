@@ -261,6 +261,10 @@ public final class Tests {
         {   // the ghost sits out, places add up, the finish order has everyone
             Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(4, 3, 5);
             check("rivals: start grid, the player is 3rd of 5, no ghost", r.place() == 3 && r.ghost() == null && r.order().size() == 5, "place " + r.place());
+            Rival a = r.neighbour(1), b = r.neighbour(-1);
+            check("rivals: the ship just ahead and just behind on the grid, gaps in seconds", a == r.rivals.get(1) && b == r.rivals.get(2)
+                && Math.abs(r.gapSeconds(a) - 0.07f / Physics.STEP_V[0]) < 0.01f && Math.abs(r.gapSeconds(b) - 0.05f / Physics.STEP_V[0]) < 0.01f,
+                (a == null ? "-" : a.name) + " / " + (b == null ? "-" : b.name));
         }
         {   // the player's rocket hits a rival in its lane
             Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(4, 3, 5);

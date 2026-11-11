@@ -55,6 +55,7 @@ class RaceActivity : Activity() {
 
     // floating screen parts
     private lateinit var lapTime: TextView; private lateinit var bestTime: TextView; private lateinit var gap: TextView
+    private lateinit var rivalLine: TextView; private var closingShown = false
     private lateinit var floorChip: TextView; private lateinit var effects: TextView
     private lateinit var banner: TextView; private lateinit var countdown: TextView
     private lateinit var steerL: TextView; private lateinit var steerR: TextView
@@ -176,7 +177,9 @@ class RaceActivity : Activity() {
         bestTime = text(11f, Color.argb(0xCC, 255, 255, 255)).apply { text = "LAP 1"; maxWidth = (150 * dp).toInt(); maxLines = 1 }
         gap = text(12f, Color.WHITE, true).apply { maxWidth = (150 * dp).toInt(); maxLines = 1 }
         effects = text(11f, Color.WHITE, true)
-        info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
+        // the ship just ahead (gap in seconds), or a warning when one is closing in from behind
+        rivalLine = text(12f, Color.WHITE, true).apply { maxWidth = (170 * dp).toInt(); maxLines = 1; visibility = View.GONE }
+        info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(rivalLine, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
         times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
         root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(times)
         timesPanel = times
@@ -462,7 +465,19 @@ class RaceActivity : Activity() {
         if (s.id == "T17") measure.sunShown(Cosmos.SUNS[0].name)
         s.give?.let { g -> view.queueEvent { race.held = Item.valueOf(g) } }
         if (auto) script(s.id)
-        ui.postDelayed(endStep, s.secs * 1000L)
+        // steps that need whole laps: long laps (45 s+) don't fit the old windows, so they end as soon as
+        // they pass, with up to 4 times the time as a safety net
+        if (s.id in LAP_STEPS) { ui.postDelayed(endStep, s.secs * 4000L); ui.postDelayed(earlyEnd, 4000L) }
+        else ui.postDelayed(endStep, s.secs * 1000L)
+    }
+    private val LAP_STEPS = setOf("T10", "T16", "T18", "T19")
+    private val earlyEnd = object : Runnable {
+        override fun run() {
+            val s = testStep ?: return
+            if (isFinishing || !view.running) return
+            if (measure.verdict(s.id, race).first == TestPlan.Status.PASS) { ui.removeCallbacks(endStep); endStep.run() }
+            else ui.postDelayed(this, 2000L)
+        }
     }
 
     /** Put another Sun in the sky (its picture is read here, handed to the drawing thread). */
@@ -536,8 +551,31 @@ class RaceActivity : Activity() {
         return r
     }
 
+    /** Who is just ahead (and how far, in seconds), or who is closing in from behind: a race, not a ride. */
+    private fun showRivalLine(r: Race) {
+        val ahead = r.neighbour(1); val behind = r.neighbour(-1)
+        val gb = behind?.let { r.gapSeconds(it) } ?: Float.MAX_VALUE
+        val ga = ahead?.let { r.gapSeconds(it) } ?: Float.MAX_VALUE
+        val first = { n: String -> n.substringBefore(' ').uppercase() }
+        when {
+            behind != null && gb < 0.6f -> {
+                rivalLine.text = "▼ ${first(behind.name)} CLOSING · " + String.format(Locale.US, "%.1f s", gb)
+                rivalLine.setTextColor(Color.rgb(255, 120, 110))
+                if (!closingShown) { closingShown = true; rivalLine.scaleX = 1.25f; rivalLine.scaleY = 1.25f; rivalLine.animate().scaleX(1f).scaleY(1f).setDuration(260).start() }
+            }
+            ahead != null && ga < 4f -> {
+                closingShown = false
+                rivalLine.text = (if (ga < 0.5f) "▲ ${first(ahead.name)} · PASS!" else "▲ ${first(ahead.name)} +") + (if (ga < 0.5f) "" else String.format(Locale.US, "%.1f s", ga))
+                rivalLine.setTextColor(if (ga < 0.5f) Color.rgb(120, 255, 170) else Color.rgb(230, 235, 255))
+            }
+            else -> { closingShown = false; rivalLine.text = "" }
+        }
+        rivalLine.visibility = if (rivalLine.text.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     private fun updateHud() {
         val r = race
+        if (r.rivals.isEmpty() || r.out || r.raceDone()) { if (::rivalLine.isInitialized) rivalLine.visibility = View.GONE }
         lapTime.text = Race.fmt(r.lapTime())
         if (r.damageOn() && !r.out) {
             dmgRow.visibility = View.VISIBLE
@@ -556,6 +594,7 @@ class RaceActivity : Activity() {
             val p = r.place()
             gap.text = "P$p of ${r.rivals.size + 1}"
             gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
+            showRivalLine(r)
         } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
         val g = r.gapToGhost()
         if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {

@@ -171,6 +171,24 @@ public final class Race {
         for (Rival r : rivals) if (!r.out && (r.finished() || r.progress(track) > me)) p++;
         return p;
     }
+    /**
+     * The nearest rival still racing just ahead (dir = 1) or just behind (dir = -1) in race distance, or null.
+     * Only while the player is racing (not finished, not out).
+     */
+    public Rival neighbour(int dir) {
+        if (finishTime >= 0 || out) return null;
+        float me = progress(); Rival best = null; float bestD = Float.MAX_VALUE;
+        for (Rival r : rivals) {
+            if (r.out || r.finished()) continue;
+            float d = (r.progress(track) - me) * dir;
+            if (d >= 0 && d < bestD) { bestD = d; best = r; }
+        }
+        return best;
+    }
+    /** Seconds between the player and that rival at the player's speed (never below step 1, so it doesn't blow up when slow). */
+    public float gapSeconds(Rival r) {
+        return Math.abs(r.progress(track) - progress()) / Math.max(v, Physics.STEP_V[0]);
+    }
     /** Everyone in race order: the player is null in the list, rivals are themselves. */
     public List<Rival> order() {
         List<Rival> all = new ArrayList<>(rivals); all.add(null);

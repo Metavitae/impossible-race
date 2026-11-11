@@ -293,6 +293,9 @@ class RaceActivity : Activity() {
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         viewBtn = roundButton("CHASE", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
+        // LINK: shows the watch-by-link QR code (appears once the race is being shared)
+        linkBtn = roundButton("LINK", 44, 12f) { showLink() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
+        menu.addView(linkBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         if (ar) {
             boardBtn = roundButton("BOARD", 44, 12f) { setBoardAgain() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
             menu.addView(boardBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
@@ -613,6 +616,16 @@ class RaceActivity : Activity() {
     /** Watching another phone's race live (Home → WATCH A RACE finds it on the wifi). */
     private val remote: Boolean get() = intent.getBooleanExtra("remote", false)
     private var listener: Link.Listener? = null; private var sender: Link.Sender? = null; private var linkMeta: Link.Meta? = null
+    private var web: WebWatch? = null; private lateinit var linkBtn: TextView
+    /** The watch link: a QR code and the address, for phones and TVs on the same wifi. */
+    private fun showLink() {
+        val url = web?.url() ?: run { say("Not on a wifi: the watch link needs one", 1800); return }
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (8 * dp).toInt()) }
+        WebWatch.qr(url, (200 * dp).toInt())?.let { bmp -> box.addView(android.widget.ImageView(this).apply { setImageBitmap(bmp) }, LinearLayout.LayoutParams((200 * dp).toInt(), (200 * dp).toInt())) }
+        box.addView(TextView(this).apply { text = url; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) })
+        box.addView(TextView(this).apply { text = "Scan or open this on any phone, tablet or TV on this wifi to watch the race live."; gravity = Gravity.CENTER; setPadding(0, (4 * dp).toInt(), 0, 0) })
+        android.app.AlertDialog.Builder(this).setTitle("WATCH THIS RACE").setView(box).setPositiveButton("OK", null).show()
+    }
     private fun startWatching() {
         val l = Link.Listener(this); listener = l
         view.spectating = true
@@ -637,6 +650,9 @@ class RaceActivity : Activity() {
         val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
         linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL)
         sender = Link.Sender(this); ui.post(shareTick)
+        // watch by link: any browser on this wifi (iPhones, the bar's TV) can watch this race
+        web = WebWatch(this, track, { race }, (view.sky.planet?.let { "${it.sun.name.uppercase()} · ${it.name.uppercase()}" } ?: "SIX SUNS GP").let { "SIX SUNS GP · $it" })
+        if (web?.ok == true) linkBtn.visibility = View.VISIBLE
     }
     private val shareTick = object : Runnable {
         override fun run() {
@@ -702,7 +718,7 @@ class RaceActivity : Activity() {
             val setting = ar && view.phase != RaceView.Phase.PLACED
             setup.visibility = if (setting) View.VISIBLE else View.GONE
             cross.visibility = setup.visibility
-            for (v in raceOnly) v.visibility = if (setting) View.GONE else View.VISIBLE
+            for (v in raceOnly) v.visibility = if (setting || (remote && v !== timesPanel && v !== pipFrame && v !== floorChip)) View.GONE else View.VISIBLE   // a spectator gets no pilot controls
             testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
                 if (setting) { c.text = testCardText(true); c.layoutParams = lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) }
                 else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() } } } }
@@ -1076,7 +1092,7 @@ class RaceActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        listener?.stop(); sender?.close()
+        listener?.stop(); sender?.close(); web?.stop()
         commentary?.stop()
         ui.removeCallbacksAndMessages(null)
         if (::view.isInitialized) { view.closeAr(); sounds.release() }

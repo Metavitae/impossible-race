@@ -11,8 +11,8 @@ android {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
         targetSdk = 34
-        versionCode = 57
-        versionName = "0.28"
+        versionCode = 58
+        versionName = "0.29"
     }
     buildFeatures { buildConfig = true; resValues = true }
 
@@ -59,4 +59,6 @@ android {
 
 dependencies {
     implementation("com.google.ar:core:1.44.0")
+    // QR codes for the watch-by-link address
+    implementation("com.google.zxing:core:3.5.3")
 }

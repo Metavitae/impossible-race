@@ -142,8 +142,16 @@ class HomeActivity : Activity() {
         setContentView(root)
         // three cards side by side: on a narrower screen, shrink the whole row to fit (never cut a card off)
         root.post {
-            val avail = root.width - 24 * dp; val need = cols.width.toFloat()
-            if (need > avail && need > 0) { val k = avail / need; cols.scaleX = k; cols.scaleY = k }
+            // the frame squeezes a too-wide row to the screen (cutting the last card), so measure its natural size
+            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            cols.measure(free, free)
+            val needW = cols.measuredWidth.toFloat(); val needH = cols.measuredHeight.toFloat()
+            val availW = root.width - 24 * dp; val availH = root.height - 16 * dp
+            if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
+                val k = minOf(availW / needW, availH / needH)
+                cols.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER)
+                cols.scaleX = k; cols.scaleY = k
+            }
         }
         showSize(TrackChoice.sizeM(this), true)
     }

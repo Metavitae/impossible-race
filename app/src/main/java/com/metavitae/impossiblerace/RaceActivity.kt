@@ -443,6 +443,16 @@ class RaceActivity : Activity() {
         diary.save()
     }
 
+    /** The Grand Prix result: everyone in race order; still racing counts by position, knocked out scores nothing. */
+    private fun recordGp() {
+        val ord = race.order().map { rv ->
+            if (rv == null) 0 to (if (race.out) -1f else race.finishTime.coerceAtLeast(0f))
+            else (race.rivals.indexOf(rv) + 1) to (if (rv.out) -1f else rv.finishTime.coerceAtLeast(0f))
+        }
+        Gp.record(this, ord)
+        if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
+    }
+
     private fun showFinish() {
         if (finishShown) return
         finishShown = true
@@ -454,7 +464,8 @@ class RaceActivity : Activity() {
             val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
                 rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
-            Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
+            if (gpPlanet != null && !watching) Look.confirm(this, title, lines.joinToString("\n"), "CONTINUE") { recordGp(); finish() }
+            else Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
         }, 1500)
     }
 
@@ -664,6 +675,10 @@ class RaceActivity : Activity() {
     private lateinit var dmgRow: LinearLayout; private val dmgBars = arrayOfNulls<View>(4); private val dmgSaid = BooleanArray(4)
     private fun makeRace(): Race {
         val r = Race(track, freshTerrain())
+        // the Sun this race is under (home Suns and Sun-made parts count there); tests stay neutral
+        if (testStep == null) r.raceSun = (gpPlanet?.sun ?: TrackChoice.sun(this)).index
+        // the Grand Prix: the parts bought in the marketplace
+        if (gpPlanet != null) { val lv = Gp.parts(this); val ps = Gp.partSun(this); for (i in 0 until 5) { r.parts[i] = lv[i]; r.partSun[i] = ps[i] } }
         if (withRivals) {
             r.addRivals(5, 3, System.nanoTime() and 0xffff)
             // later Suns: harder rivals (Sun 1 kindest)

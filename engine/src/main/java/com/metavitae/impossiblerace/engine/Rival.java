@@ -26,6 +26,10 @@ public final class Rival {
     public int falling; Track.Segment fallRamp;
     /** Damage by part: engine, steering, weapons, shield (0 = fine, 1 = broken). Out = eliminated. */
     public final float[] dmg = new float[4]; public boolean out;
+    /** The Sun this pilot comes from (founder: each is perfected for its own Sun): faster there. -1 = none. */
+    public int homeSun = -1;
+    /** Home Suns of the roster, in order: Kessa Cian, Bram Cobre, Ilse Albor, Tavo Umbra, Mira Brasa (the player is from Auren). */
+    public static final int[] HOME_SUN = {3, 1, 4, 5, 2};
     public float hull() { return dmg[0] + dmg[1] + dmg[2] + dmg[3]; }
     /** The ammo it carries (a slick shot or a rocket), or null. */
     public Item held;

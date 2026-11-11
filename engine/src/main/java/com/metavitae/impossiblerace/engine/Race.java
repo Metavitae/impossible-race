@@ -109,6 +109,22 @@ public final class Race {
     public int raceLaps;
     /** How hard the rivals push, 0 (kindest) to 1 (harshest). Later Suns raise it. Sun 1 = 0. */
     public float rivalLevel = 0f;
+    /**
+     * The player's bought parts (the Grand Prix marketplace), level 0..3 each:
+     * 0 engine (top speed), 1 steering (lane change), 2 weapons (shot and rocket speed), 3 shield (how long), 4 radar (sphere size, drawn by the app).
+     */
+    public final int[] parts = new int[5];
+    public static final String[] PART_NAMES = {"Engine", "Steering", "Weapons", "Shield", "Radar"};
+    /** What one level of each part adds (a fraction): engine +2.5%, steering +12%, weapons +10%, shield +25%, radar +20%. */
+    public static final float[] PART_STEP = {0.025f, 0.12f, 0.10f, 0.25f, 0.20f};
+    /** Each part was made under one Sun (-1 = stock); under that Sun it works 1.5 times as well (founder). */
+    public final int[] partSun = {-1, -1, -1, -1, -1};
+    /** The Sun this race is under (-1 = none), and the player's home Sun (Auren). */
+    public int raceSun = -1, homeSun = 0;
+    /** Racing under your own Sun: +3% top speed, +10% steering. */
+    public static final float HOME_SPEED = 1.03f, HOME_STEER = 1.10f;
+    public boolean atHome() { return raceSun >= 0 && raceSun == homeSun; }
+    public float partX(int i) { return 1f + PART_STEP[i] * parts[i] * (partSun[i] >= 0 && partSun[i] == raceSun ? 1.5f : 1f); }
     /** When the player crossed the line on the last lap (-1 = not yet), and in which place. */
     public float finishTime = -1; public int finishPlace;
     private int lastPlace = -1; private float blockedSaid = -9;
@@ -148,7 +164,10 @@ public final class Race {
     /** Tests: knock the player out now. */
     public void eliminateForTest() { for (int i = 0; i < 4; i++) dmg[i] = 0.7f; out = true; finishPlace = 0; v = 0; ev("OUT", "test"); }
     /** The engine's top speed (no loss on the run-up to a ramp or Moon pass: a pass can always be made on its step). */
-    private float engineX() { return (!damageOn() || rampAhead(Physics.RAMP_ASK) != null || airborne()) ? 1f : 1f - Physics.DMG_EFFECT * dmg[0]; }
+    private float engineX() {
+        if (rampAhead(Physics.RAMP_ASK) != null || airborne()) return 1f;
+        return partX(0) * (atHome() ? HOME_SPEED : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[0] : 1f);
+    }
     /** How long a ship is, nose to tail: ships in the same lane can't come closer than this. */
     public static final float SHIP_LEN = 0.040f;
 
@@ -161,7 +180,7 @@ public final class Race {
             Rival r = Rival.ROSTER_TEMPLATE[i].copy(seed * 31L + i);
             float gs = grid[i][0];
             if (gs < 0) { r.s = L + gs; r.lapsDone = -1; } else r.s = gs;
-            r.lane = (int) grid[i][1]; r.off = Track.laneOffset(r.lane);
+            r.lane = (int) grid[i][1]; r.off = Track.laneOffset(r.lane); r.homeSun = Rival.HOME_SUN[i];
             rivals.add(r);
         }
     }
@@ -275,7 +294,7 @@ public final class Race {
         }
         r.step = want;
         float pace = 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
-        float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]));
+        float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
         if (r.spinT > 0) target = 0;
@@ -642,7 +661,7 @@ public final class Race {
                 steerWant = 0;
             } else if ((steerAge += dt) > Physics.STEER_WAIT) { ev("LOST", air ? "air" : "spin"); steerWant = 0; }
         }
-        float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[1] : 1f) * dt;
+        float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * partX(1) * (atHome() ? HOME_STEER : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[1] : 1f) * dt;
         off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
 
         // use the held item
@@ -853,7 +872,7 @@ public final class Race {
         Item k = held; held = null;
         switch (k) {
             case WARP: warpT = Physics.WARP_T; ev("USE", k.name()); break;
-            case SHIELD: shieldT = Physics.SHIELD_T * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[3] : 1f); ev("USE", k.name()); break;
+            case SHIELD: shieldT = Physics.SHIELD_T * partX(3) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[3] : 1f); ev("USE", k.name()); break;
             case GRIP: gripT = Physics.GRIP_T; ev("USE", k.name()); break;
             case SLOW_GHOST: if (best != null) ghostSlowT = Physics.SLOW_GHOST_T; ev("USE", k.name()); break;
             default: fire(k, Owner.PLAYER, s, off, v, (shotsFired++ % 2 == 0 ? 1 : -1) * Physics.SHOT_LAT);
@@ -861,7 +880,7 @@ public final class Race {
     }
 
     private void fire(Item k, Owner o, float fs, float foff, float fv, float latV) {
-        float wx = (o == Owner.PLAYER && damageOn()) ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f;
+        float wx = o == Owner.PLAYER ? partX(2) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f) : 1f;
         float sp = k == Item.ROCKET ? fv + Physics.ROCKET_SPEED * wx : fv + Physics.SHOT_SPEED * wx;
         Thing t;
         if (dropsBehind(k)) {

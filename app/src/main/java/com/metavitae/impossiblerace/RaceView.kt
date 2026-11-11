@@ -684,7 +684,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val lead = leadProgress(r)
         for (sp in shipsOut(r, lr)) {
             val gap = ((lead - sp[3]) / kotlin.math.max(r.v, com.metavitae.impossiblerace.engine.Physics.STEP_V[0])).coerceAtLeast(0f)
-            val rad = radarR * (1f + (gap / 8f).coerceIn(0f, 1f))
+            val rad = radarR * (1f + (gap / 8f).coerceIn(0f, 1f)) * (if (sp[4] < 0f) r.partX(4) else 1f)   // your Radar part makes your sphere bigger
             System.arraycopy(model, 0, mm, 0, 16)
             // far behind: the sphere waits at the edge of the view (the gap is written on it)
             val dx = lightC[0] - sp[0]; val dy = lightC[1] - sp[1]; val dz = lightC[2] - sp[2]; val d = sqrt(dx * dx + dy * dy + dz * dz)

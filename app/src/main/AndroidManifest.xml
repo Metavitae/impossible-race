@@ -23,5 +23,6 @@
         <activity android:name=".HomeActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".RaceActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".TestActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".GpActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
     </application>
 </manifest>

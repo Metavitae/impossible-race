@@ -153,6 +153,16 @@ public final class Tests {
         boolean reloaded = true, othersGone = false;
         for (Race.Pickup pk : fx.pickups) { if (Race.reloads(pk.kind)) reloaded &= !pk.taken; else othersGone |= pk.taken; }
         check("after a lap only Warp and Rocket pickups are back; the rest stay taken; perils don't come back", reloaded && othersGone && placed <= 3, "perils " + placed + ", reloaded " + reloaded + ", others taken " + othersGone);
+        {   // marketplace parts: a better engine is faster on a straight, better steering changes lane sooner
+            Race base = new Race(Track.generate(5, 2f, 0.11f)), up = new Race(Track.generate(5, 2f, 0.11f)); up.parts[0] = 3; up.parts[1] = 3;
+            Race.Input gp = new Race.Input();
+            for (int i = 0; i < 60 * 3; i++) { base.step(DT, gp); up.step(DT, gp); }
+            check("marketplace: engine level 3 is faster than the stock engine", up.s > base.s + 0.01f, Race.fmt(up.s) + " vs " + Race.fmt(base.s));
+            Race hs = new Race(Track.generate(5, 2f, 0.11f)); hs.parts[0] = 2; hs.partSun[0] = 2;
+            hs.raceSun = 1; float away = hs.partX(0); hs.raceSun = 2; float under = hs.partX(0); hs.raceSun = 0;
+            check("each part is best under the Sun it was made for (1.5 times); the player is at home under Auren", Math.abs(away - 1.05f) < 1e-4f && Math.abs(under - 1.075f) < 1e-4f && hs.atHome(), Race.fmt(away) + " / " + Race.fmt(under));
+            check("marketplace: part factors (engine 3 = +7.5%, radar 2 = +40%)", Math.abs(up.partX(0) - 1.075f) < 1e-4f && Math.abs(1f + Race.PART_STEP[4] * 2 - 1.4f) < 1e-4f, "");
+        }
         {   // a rival going through a peril clears it
             Race rc = new Race(t); rc.addRivals(1, 1, 3);
             Race.Thing hz = null; for (Race.Thing th : rc.things) if (th.owner == Race.Owner.TRACK) { hz = th; break; }

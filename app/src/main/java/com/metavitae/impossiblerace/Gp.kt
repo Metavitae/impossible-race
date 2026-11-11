@@ -1,0 +1,90 @@
+package com.metavitae.impossiblerace
+
+import android.content.Context
+import com.metavitae.impossiblerace.engine.Cosmos
+import com.metavitae.impossiblerace.engine.Rival
+
+/**
+ * The Grand Prix, saved on the phone (founder, Nov 11): 30 races, five planets under each of the six Suns, in order.
+ * After each race: points and prize money by place, then the marketplace (parts made under a Sun work best there).
+ * Pilots: 0 = the player (from Auren), 1..5 = the rivals in roster order.
+ */
+object Gp {
+    const val RACES = 30
+    /** Points and credits by place, 1st to 6th. */
+    val PTS = intArrayOf(10, 7, 5, 3, 2, 1)
+    val PRIZE = intArrayOf(1200, 900, 700, 500, 350, 200)
+    /** What the next level of a part costs (level 0→1, 1→2, 2→3). */
+    val PRICE = intArrayOf(500, 1000, 1700)
+    const val MAX_LEVEL = 3
+
+    private fun p(c: Context) = c.getSharedPreferences("gp", Context.MODE_PRIVATE)
+    private fun ints(c: Context, key: String, n: Int, def: Int): IntArray {
+        val s = p(c).getString(key, null) ?: return IntArray(n) { def }
+        val v = s.split(',').mapNotNull { it.toIntOrNull() }
+        return IntArray(n) { v.getOrElse(it) { def } }
+    }
+    private fun put(c: Context, key: String, a: IntArray) = p(c).edit().putString(key, a.joinToString(",")).apply()
+
+    /** The next race (0..29); 30 = the Grand Prix is over. */
+    fun race(c: Context): Int = p(c).getInt("race", 0)
+    fun planet(c: Context): Cosmos.Planet? = race(c).takeIf { it < RACES }?.let { Cosmos.planet(it) }
+    fun points(c: Context): IntArray = ints(c, "points", 6, 0)
+    fun money(c: Context): Int = p(c).getInt("money", 0)
+    fun parts(c: Context): IntArray = ints(c, "parts", 5, 0)
+    fun partSun(c: Context): IntArray = ints(c, "partSun", 5, -1)
+
+    fun pilotName(i: Int): String = if (i == 0) "YOU" else Rival.ROSTER_TEMPLATE[i - 1].name
+    fun pilotColor(i: Int): FloatArray = if (i == 0) Palette.player else Rival.ROSTER_TEMPLATE[i - 1].color
+    fun homeSun(i: Int): Int = if (i == 0) 0 else Rival.HOME_SUN[i - 1]
+
+    /** The race just run, waiting to be shown: (pilot, place 1..6, finish time or -1 = out). */
+    fun result(c: Context): List<Triple<Int, Int, Float>>? {
+        val s = p(c).getString("result", null) ?: return null
+        return s.split(';').mapNotNull { e -> val f = e.split(','); if (f.size < 3) null else Triple(f[0].toInt(), f[1].toInt(), f[2].toFloat()) }
+    }
+    /** The place the player took in the race just run (1..6), or 0. */
+    fun myPlace(c: Context): Int = result(c)?.firstOrNull { it.first == 0 }?.second ?: 0
+
+    /** A race finished: keep the order, add the points and the player's prize. Pilots that are out score nothing. */
+    fun record(c: Context, order: List<Pair<Int, Float>>) {
+        if (result(c) != null) return
+        val pts = points(c)
+        val rows = order.mapIndexed { i, (who, time) ->
+            if (time >= 0 && i < PTS.size) pts[who] += PTS[i]
+            "$who,${i + 1},$time"
+        }
+        put(c, "points", pts)
+        val me = order.indexOfFirst { it.first == 0 }
+        val prize = if (me >= 0 && order[me].second >= 0) PRIZE.getOrElse(me) { 0 } else 0
+        p(c).edit().putString("result", rows.joinToString(";")).putInt("money", money(c) + prize).putInt("lastPrize", prize).apply()
+    }
+    fun lastPrize(c: Context): Int = p(c).getInt("lastPrize", 0)
+
+    /** Results shown and the market visited: on to the next race. */
+    fun advance(c: Context) { p(c).edit().remove("result").putInt("race", race(c) + 1).apply() }
+
+    /** Buy the next level of a part, made under `sun`. False when there's no money or it is at the top level. */
+    fun buy(c: Context, part: Int, sun: Int): Boolean {
+        val lv = parts(c); if (lv[part] >= MAX_LEVEL) return false
+        val cost = PRICE[lv[part]]; val m = money(c); if (m < cost) return false
+        lv[part]++; val ps = partSun(c); ps[part] = sun
+        put(c, "parts", lv); put(c, "partSun", ps); p(c).edit().putInt("money", m - cost).apply()
+        return true
+    }
+
+    /** Standings: pilots sorted by points (ties: the player first). */
+    fun standings(c: Context): List<Pair<Int, Int>> = points(c).withIndex().map { it.index to it.value }.sortedWith(compareBy({ -it.second }, { it.first }))
+
+    fun reset(c: Context) { p(c).edit().clear().apply() }
+
+    /** Short words for each Sun's story screen (its force and its planets come from the Cosmos). */
+    val SUN_STORY = arrayOf(
+        "The first and kindest Sun, round and golden. Every pilot learns to race in its light.",
+        "A squashed copper Sun that spins so fast its stripes blur. Its planets feel every turn of it.",
+        "A giant of slow lava cells, so big it fills the sky. Its heat rises off the tracks.",
+        "Tiny, sharp and bright as a crystal. Its cold light reaches every corner of its planets.",
+        "One Sun with two spiral storms that never stop turning. Its pull comes in waves.",
+        "The dark Sun, ringed and spotted. Few pilots have raced here, and fewer have finished."
+    )
+}

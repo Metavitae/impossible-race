@@ -147,8 +147,9 @@ class HomeActivity : Activity() {
         add(small("GUIDED LAP · learn every piece") { startTutorial() }, 46)
         // just watch: the five rivals race on their own (founder: "if you have the app you could just watch the races")
         add(small("WATCH A RACE") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)) }, 46)
-        add(big("RACE · GRAND PRIX", Palette.player) { startGp(0) }, 60, 4)
-        add(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = "6 pilots · Sun 1, planet 1 · ${com.metavitae.impossiblerace.engine.Cosmos.planet(0).name}"; gravity = Gravity.CENTER }, 18, 12)
+        add(big("RACE · GRAND PRIX", Palette.player) { startActivity(Intent(this, GpActivity::class.java)) }, 60, 4)
+        gpLine = Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { gravity = Gravity.CENTER }
+        add(gpLine, 18, 12)
         add(small("PRACTICE · any track, any Sun") { swap(1) }, 46)
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) {
@@ -346,7 +347,14 @@ class HomeActivity : Activity() {
     }
 
     override fun onPause() { super.onPause(); sunPic.onPause() }
-    override fun onResume() { super.onResume(); sunPic.onResume(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
+    private lateinit var gpLine: TextView
+    /** Where your Grand Prix stands, under the RACE button. */
+    private fun showGpLine() {
+        val n = Gp.race(this)
+        gpLine.text = if (n >= Gp.RACES) "Grand Prix over · see the Star Captain" else { val pl = com.metavitae.impossiblerace.engine.Cosmos.planet(n)
+            "Race ${n + 1} of ${Gp.RACES} · ${pl.sun.name}, planet ${pl.index + 1} ${pl.name} · ${Gp.points(this)[0]} pts" }
+    }
+    override fun onResume() { super.onResume(); sunPic.onResume(); if (::gpLine.isInitialized) showGpLine(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
 
     private fun big(label: String, c: FloatArray, onTap: () -> Unit) = Look.text(this, 18f, bold = true).apply {
         text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 28f, Palette.argb(c, 0.85f), Palette.argb(c))

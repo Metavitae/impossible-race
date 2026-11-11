@@ -193,8 +193,8 @@ class Scene(val track: Track) {
     fun init() {
         lM = -1; sM = -1
         lineProg = Gl.program(
-            "uniform mat4 m; attribute vec3 p; attribute vec2 va; varying vec2 w; void main(){ w=va; gl_Position=m*vec4(p,1.0); }",
-            "precision mediump float; uniform vec4 c; uniform float sharp; varying vec2 w; void main(){ float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a; gl_FragColor=vec4(c.rgb*a,a); }")
+            "uniform mat4 m; uniform mat4 wm; attribute vec3 p; attribute vec2 va; varying vec2 w; varying vec3 wp; void main(){ w=va; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
+            "precision mediump float; uniform vec4 c; uniform float sharp; uniform vec4 gc; varying vec2 w; varying vec3 wp; void main(){ float f=1.0; if(gc.w>0.0){ f=smoothstep(gc.w, gc.w*0.80, length(wp-gc.xyz)); if(f<=0.0) discard; } float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a*f; gl_FragColor=vec4(c.rgb*a,a); }")
         starProg = Gl.program(
             "uniform mat4 m; attribute vec3 p; attribute vec2 va; varying float b; void main(){ b=va.y; gl_Position=m*vec4(p,1.0); gl_PointSize=1.0+va.x*2.5; }",
             "precision mediump float; varying float b; void main(){ gl_FragColor=vec4(vec3(0.75,0.82,1.0)*b,b); }")
@@ -283,9 +283,9 @@ class Scene(val track: Track) {
         val gr = Strip(); val cx = track.sizeX / 2f; val R = kotlin.math.max(track.sizeX, 1f) * 2.2f
         var gx = -R
         while (gx <= R) {
-            val pts = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gx, 0f, 0.5f + gz) }
+            val pts = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gx, 0f, track.width / 2 + gz) }
             gr.ribbon(pts, pts.map { floatArrayOf(1f, 0f, 0f) }, 0.004f) { k -> val gz = -R + 2 * R * k / 24f; (1f - sqrt(gx * gx + gz * gz) / R).coerceIn(0f, 1f) }
-            val pz = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gz, 0f, 0.5f + gx) }
+            val pz = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gz, 0f, track.width / 2 + gx) }
             gr.ribbon(pz, pz.map { floatArrayOf(0f, 0f, 1f) }, 0.004f) { k -> val gz = -R + 2 * R * k / 24f; (1f - sqrt(gx * gx + gz * gz) / R).coerceIn(0f, 1f) }
             gx += 0.25f
         }
@@ -293,7 +293,7 @@ class Scene(val track: Track) {
 
         // the board outline shown while aiming (AR): where the track will go
         val ol = Strip(); val X = track.sizeX
-        val corners = listOf(floatArrayOf(0f, 0.002f, 0f), floatArrayOf(X, 0.002f, 0f), floatArrayOf(X, 0.002f, 1f), floatArrayOf(0f, 0.002f, 1f))
+        val corners = listOf(floatArrayOf(0f, 0.002f, 0f), floatArrayOf(X, 0.002f, 0f), floatArrayOf(X, 0.002f, track.width), floatArrayOf(0f, 0.002f, track.width))
         for (k in 0 until 4) {
             val a0 = corners[k]; val b0 = corners[(k + 1) % 4]
             val dx = b0[0] - a0[0]; val dz = b0[2] - a0[2]; val l = sqrt(dx * dx + dz * dz)
@@ -301,8 +301,8 @@ class Scene(val track: Track) {
             ol.ribbon(listOf(a0, b0), listOf(sd, sd), 0.012f)
         }
         // an arrow in the middle: the way the race starts
-        run { val m0 = floatArrayOf(X / 2 - 0.12f, 0.002f, 0.5f); val m1 = floatArrayOf(X / 2 + 0.12f, 0.002f, 0.5f); val sd = floatArrayOf(0f, 0f, 1f); ol.ribbon(listOf(m0, m1), listOf(sd, sd), 0.012f)
-            ol.ribbon(listOf(floatArrayOf(X / 2 + 0.05f, 0.002f, 0.44f), m1, floatArrayOf(X / 2 + 0.05f, 0.002f, 0.56f)), listOf(floatArrayOf(1f, 0f, 0f), floatArrayOf(1f, 0f, 0f), floatArrayOf(1f, 0f, 0f)), 0.012f) }
+        run { val W2 = track.width / 2; val m0 = floatArrayOf(X / 2 - 0.12f, 0.002f, W2); val m1 = floatArrayOf(X / 2 + 0.12f, 0.002f, W2); val sd = floatArrayOf(0f, 0f, 1f); ol.ribbon(listOf(m0, m1), listOf(sd, sd), 0.012f)
+            ol.ribbon(listOf(floatArrayOf(X / 2 + 0.05f, 0.002f, W2 - 0.06f), m1, floatArrayOf(X / 2 + 0.05f, 0.002f, W2 + 0.06f)), listOf(floatArrayOf(1f, 0f, 0f), floatArrayOf(1f, 0f, 0f), floatArrayOf(1f, 0f, 0f)), 0.012f) }
         outline = ol.mesh()
 
         // stars for the space view
@@ -341,7 +341,10 @@ class Scene(val track: Track) {
         if (additive) GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE) else GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
         GLES20.glUniformMatrix4fv(lM, 1, false, mvp, 0)
-        GLES20.glUniform4f(lC, c[0], c[1], c[2], a)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(lineProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(lineProg, "gc"), globe[0], globe[1], globe[2], globe[3])
+        val fa0 = if (mode == 2) a * 0.14f else a
+        GLES20.glUniform4f(lC, c[0], c[1], c[2], fa0)
         GLES20.glUniform1f(lSharp, sharp)
         val pa = lP; val va = lVa
         m.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, m.buf)
@@ -378,8 +381,8 @@ class Scene(val track: Track) {
 
     private fun initSolids() {
         solidProg = Gl.program(
-            "uniform mat4 m; uniform mat4 mv; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=(mv*vec4(n,0.0)).xyz; gl_Position=m*vec4(p,1.0); }",
-            "precision mediump float; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
+            "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
+            "precision mediump float; uniform vec4 gc; varying vec3 wp; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
         for (k in 0 until 4) solids["rival$k"] = Models.rivalShip(k)
         solids["moon"] = Models.moon()
         solids["ship"] = Models.ship(); solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
@@ -422,6 +425,8 @@ class Scene(val track: Track) {
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
         GLES20.glUniformMatrix4fv(sM, 1, false, mvp, 0)
         GLES20.glUniformMatrix4fv(sMv, 1, false, mv, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(solidProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(solidProg, "gc"), globe[0], globe[1], globe[2], globe[3])
         GLES20.glUniform3f(sC, c[0], c[1], c[2])
         GLES20.glUniform3f(sEm, em[0], em[1], em[2])
         GLES20.glUniform1f(sA, a)
@@ -436,6 +441,14 @@ class Scene(val track: Track) {
     }
 
     /** Place an object: board model, then position, turn around the up axis (degrees), tilt, size. */
+    private fun drawMoons(m: FloatArray, vp: FloatArray, t: Float) {
+            // the Moons of the Moon passes: a cratered grey ball, slowly turning, with a faint ring of its gravity
+        for (mg in track.segments) if (mg.kind == Track.Kind.ORBIT) {
+            solid(solids["moon"], place(m, mg.mx, mg.my, mg.mz, t * 6f, 8f, mg.mr), vp, MOON, MOON_EM)
+            val pulse = 0.75f + 0.25f * sin(t * 1.8f)
+            solid(solids["ball"], place(m, mg.mx, mg.my, mg.mz, 0f, 0f, mg.mr * 1.9f / 0.011f), vp, dim(MOON_HALO, 0.02f), dim(MOON_HALO, 0.16f * pulse), 1f, true)
+        }
+    }
     /** The asteroid field: tumbling, slowly drifting rocks to fly through (nothing to hit). */
     private fun drawAsteroids(m: FloatArray, vp: FloatArray, t: Float) {
         for (a in asteroids) {
@@ -488,6 +501,36 @@ class Scene(val track: Track) {
         lines(outline, model, vp, c, 0.9f, 1.2f)
     }
 
+    /** The radar globe this pass is clipped to: centre (world) and radius; radius 0 = no clip. */
+    val globe = FloatArray(4)
+    /** 0 = everything; 1 = only what belongs in space (Moons, asteroids); 2 = a faint outline of the whole track (spectators). */
+    var mode = 0
+    /** Only the Moons and the asteroids (always visible: they belong in space). */
+    fun drawSpace(model: FloatArray, view: FloatArray, vp: FloatArray, t: Float) {
+        viewM = view
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
+        val m = FloatArray(16); System.arraycopy(model, 0, m, 0, 16)
+        drawMoons(m, vp, t); drawAsteroids(m, vp, t)
+    }
+    /** The faint whole-track outline for spectators (no clip). */
+    fun drawOutline(model: FloatArray, vp: FloatArray) {
+        val m = FloatArray(16); System.arraycopy(model, 0, m, 0, 16)
+        mode = 2; globe[3] = 0f
+        for (f in 0 until track.floors()) { val c = Palette.floors[f]; lines(railCore[f], m, vp, c, 0.8f, 1f); lines(railGlow[f], m, vp, c, 0.5f, 2.2f) }
+        for (lk in links) { val c = Palette.floors[maxOf(lk.from, lk.to)]; lines(lk.core, m, vp, c, 0.8f, 1f) }
+        lines(jumpMarks, m, vp, floatArrayOf(1f, 0.85f, 0.35f), 0.6f, 1f)
+        mode = 0
+    }
+    /** The glass shell of a radar globe (drawn after its pass): centre and radius in the model's units. */
+    fun drawShell(model: FloatArray, vp: FloatArray, x: Float, y: Float, z: Float, r: Float, t: Float) {
+        val m = FloatArray(16); System.arraycopy(model, 0, m, 0, 16)
+        val g3 = globe[3]; globe[3] = 0f
+        val sh = 0.75f + 0.25f * sin(t * 2.2f + x * 7f)
+        solid(solids["ball"], place(m, x, y, z, t * 20f, 0f, r / 0.011f), vp, dim(SHELL, 0.01f), dim(SHELL, 0.10f * sh), 1f, true)
+        globe[3] = g3
+    }
+    private val SHELL = floatArrayOf(0.45f, 0.75f, 1f)
+
     fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false, drift: Boolean = true, chase: Boolean = false) {
         chaseFade = chase
         frozenTrails = pip
@@ -534,12 +577,7 @@ class Scene(val track: Track) {
         if (fa < 0.98f) return
         // 2. solid things: links, pickups, shots, hazards, rockets, ships
         for (wg in jumpWedges) solid(wg, m, vp, dim(Palette.floors[2], 0.5f), dim(Palette.floors[2], 0.8f))
-        // the Moons of the Moon passes: a cratered grey ball, slowly turning, with a faint ring of its gravity
-        for (mg in track.segments) if (mg.kind == Track.Kind.ORBIT) {
-            solid(solids["moon"], place(m, mg.mx, mg.my, mg.mz, t * 6f, 8f, mg.mr), vp, MOON, MOON_EM)
-            val pulse = 0.75f + 0.25f * sin(t * 1.8f)
-            solid(solids["ball"], place(m, mg.mx, mg.my, mg.mz, 0f, 0f, mg.mr * 1.9f / 0.011f), vp, dim(MOON_HALO, 0.02f), dim(MOON_HALO, 0.16f * pulse), 1f, true)
-        }
+        drawMoons(m, vp, t)
         val pulse = 0.7f + 0.3f * sin(t * 3f)
         for (p in portals) solid(p, m, vp, floatArrayOf(0.5f, 0.3f, 0.7f), floatArrayOf(0.9f * pulse, 0.5f * pulse, 1f * pulse))
         drawAsteroids(m, vp, t)
@@ -547,8 +585,8 @@ class Scene(val track: Track) {
         drawThings(m, vp, race, t)
         lastRace = race
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
-        for ((i, rv) in race.rivals.withIndex()) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 4], null, rv.drop, "rival${rv.ship}", rv.v)
-        if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
+        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 4], null, rv.drop, "rival${rv.ship}", rv.v)
+        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
         if (beacon && !hidePlayer) {

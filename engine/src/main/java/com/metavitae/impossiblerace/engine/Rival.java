@@ -23,6 +23,9 @@ public final class Rival {
     public float s, v, off, drop; public int lane = 1, step = 1, lapsDone;
     public float spinT, slowT, skid, fallT, finishTime = -1, catchUp;
     public int falling; Track.Segment fallRamp;
+    /** Damage by part: engine, steering, weapons, shield (0 = fine, 1 = broken). Out = eliminated. */
+    public final float[] dmg = new float[4]; public boolean out;
+    public float hull() { return dmg[0] + dmg[1] + dmg[2] + dmg[3]; }
     /** The ammo it carries (a slick shot or a rocket), or null. */
     public Item held;
     // decisions it has made (once per ramp / corner, so it doesn't change its mind every frame)
@@ -38,6 +41,7 @@ public final class Rival {
     }
 
     public boolean finished() { return finishTime >= 0; }
+    public boolean active() { return !out; }
     public boolean airborne(Track t) { return falling > 0 || t.segmentAt(s).air(); }
     /** How far it has come in the race (laps x lap length + distance this lap). */
     public float progress(Track t) { return lapsDone * t.length() + s; }

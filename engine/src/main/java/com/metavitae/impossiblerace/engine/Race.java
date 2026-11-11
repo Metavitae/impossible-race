@@ -106,6 +106,43 @@ public final class Race {
     /** When the player crossed the line on the last lap (-1 = not yet), and in which place. */
     public float finishTime = -1; public int finishPlace;
     private int lastPlace = -1; private float blockedSaid = -9;
+    /** Damage by part (rival races only): engine, steering, weapons, shield, 0 to 1. */
+    public final float[] dmg = new float[4];
+    /** Eliminated (too much damage) or just watching: the player's ship is gone, the race goes on. */
+    public boolean out;
+    public static final String[] PARTS = {"Engine", "Steering", "Weapons", "Shield"};
+    public boolean damageOn() { return !rivals.isEmpty(); }
+    public float hull() { return dmg[0] + dmg[1] + dmg[2] + dmg[3]; }
+    /** How hard hits are: the kindest Sun forgives (0.6), the harshest bites (1.2). */
+    private float dmgScale() { return 0.6f + 0.6f * rivalLevel; }
+    /** Damage a part of the player's ship (rival races only); may knock the player out. */
+    private void damage(int part, float amount) {
+        if (!damageOn() || out || finishTime >= 0) return;
+        spill(dmg, part, amount * dmgScale());
+        ev("DAMAGE", PARTS[part] + " " + Math.round(dmg[part] * 100));
+        if (hull() >= Physics.DMG_OUT) { out = true; finishPlace = 0; v = 0; ev("OUT", ""); }
+    }
+    private void damageRival(Rival r, int part, float amount, boolean byPlayer) {
+        if (r.out || r.finished()) return;
+        spill(r.dmg, part, amount * dmgScale());
+        if (r.hull() >= Physics.DMG_OUT) { r.out = true; r.v = 0; ev("RIVAL_OUT", r.name + (byPlayer ? "|you" : "")); }
+    }
+    /** Damage one part; what a broken part can't take spills over to the healthiest part. */
+    private static void spill(float[] d, int part, float amount) {
+        float room = 1f - d[part], take = Math.min(room, amount);
+        d[part] += take; amount -= take;
+        while (amount > 1e-4f) {
+            int best = -1; for (int i = 0; i < 4; i++) if (d[i] < 1f && (best < 0 || d[i] < d[best])) best = i;
+            if (best < 0) break;
+            float t = Math.min(1f - d[best], amount); d[best] += t; amount -= t;
+        }
+    }
+    /** Watch a race: the player's ship sits out from the start (the rivals race on their own). */
+    public void watchOnly() { out = true; finishPlace = 0; }
+    /** Tests: knock the player out now. */
+    public void eliminateForTest() { for (int i = 0; i < 4; i++) dmg[i] = 0.7f; out = true; finishPlace = 0; v = 0; ev("OUT", "test"); }
+    /** The engine's top speed (no loss on the run-up to a ramp or Moon pass: a pass can always be made on its step). */
+    private float engineX() { return (!damageOn() || rampAhead(Physics.RAMP_ASK) != null || airborne()) ? 1f : 1f - Physics.DMG_EFFECT * dmg[0]; }
     /** How long a ship is, nose to tail: ships in the same lane can't come closer than this. */
     public static final float SHIP_LEN = 0.040f;
 
@@ -122,20 +159,24 @@ public final class Race {
             rivals.add(r);
         }
     }
-    public boolean raceDone() { return finishTime >= 0; }
+    public boolean raceDone() { return finishTime >= 0 || out; }
+    /** Every rival has finished or is out (the race is over for everyone). */
+    public boolean allDone() { for (Rival r : rivals) if (!r.finished() && !r.out) return false; return true; }
     /** How far the player has come in the race. */
     public float progress() { return lapsDone * track.length() + s; }
     /** 1 = in front. After the line the place is kept. */
     public int place() {
-        if (finishTime >= 0) return finishPlace;
+        if (finishTime >= 0 || out) return finishPlace;
         int p = 1; float me = progress();
-        for (Rival r : rivals) if ((r.finished()) || r.progress(track) > me) p++;
+        for (Rival r : rivals) if (!r.out && (r.finished() || r.progress(track) > me)) p++;
         return p;
     }
     /** Everyone in race order: the player is null in the list, rivals are themselves. */
     public List<Rival> order() {
         List<Rival> all = new ArrayList<>(rivals); all.add(null);
         all.sort((a, b) -> {
+            boolean oa = a == null ? out : a.out, ob = b == null ? out : b.out;
+            if (oa != ob) return oa ? 1 : -1;   // the eliminated come last
             float fa = a == null ? finishTime : a.finishTime, fb = b == null ? finishTime : b.finishTime;
             if (fa >= 0 && fb >= 0) return Float.compare(fa, fb);
             if (fa >= 0) return -1; if (fb >= 0) return 1;
@@ -147,11 +188,11 @@ public final class Race {
 
     private void stepRivals(float dt) {
         if (rivals.isEmpty()) return;
-        for (Rival r : rivals) stepRival(r, dt);
+        for (Rival r : rivals) if (!r.out) stepRival(r, dt);
         blockShips();
         rivalHits();
         int p = place();
-        if (p != lastPlace) { if (lastPlace > 0 && finishTime < 0 && time > 1f) ev(p < lastPlace ? "PASS" : "PASSED", String.valueOf(p)); lastPlace = p; }
+        if (p != lastPlace) { if (lastPlace > 0 && finishTime < 0 && !out && time > 1f) ev(p < lastPlace ? "PASS" : "PASSED", String.valueOf(p)); lastPlace = p; }
     }
 
     private Track.Segment rampAt(float from, float within) {
@@ -188,7 +229,7 @@ public final class Race {
         Track.Segment seg = track.segmentAt(r.s);
         boolean air = seg.air();
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
-        if (finishTime < 0) {
+        if (finishTime < 0 && !out) {
             float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f : diff < -0.5f * L ? -0.05f : 0f;
             r.catchUp += (want - r.catchUp) * Math.min(1f, dt * 0.5f);
         } else r.catchUp = 0;
@@ -210,7 +251,7 @@ public final class Race {
         }
         r.step = want;
         float pace = 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
-        float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp));
+        float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]));
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
         if (r.spinT > 0) target = 0;
@@ -245,7 +286,7 @@ public final class Race {
             }
         }
         // fire at the player when they are just ahead (the bolder the pilot, the sooner)
-        if (r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0) {
+        if (r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0 && !out) {
             float ahead = dist(r.s, s);
             boolean inLine = r.held != Item.ROCKET || Math.abs(off - r.off) < Physics.HIT_DOFF;
             if (ahead > 0.06f && ahead < 0.40f && inLine && r.rnd.nextFloat() < r.aggression * 0.8f * dt) {
@@ -258,6 +299,7 @@ public final class Race {
         r.s += r.v * dt;
         if (r.s >= L) {
             r.s -= L; r.lapsDone++;
+            for (int i = 0; i < 4; i++) r.dmg[i] *= 1f - Physics.REPAIR;   // the repair strip
             if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = time; ev("RIVAL_FINISH", r.name); }
         }
         Track.Segment now = track.segmentAt(r.s);
@@ -280,15 +322,15 @@ public final class Race {
     /** A slower ship ahead in this lane within `look`. */
     private boolean shipAhead(int ln, float from, float look, float myV, Rival me) {
         float o = Track.laneOffset(ln);
-        if (falling == 0) { float a = dist(from, s); if (a > 0 && a < look && Math.abs(off - o) < 0.02f && v < myV + 0.01f) return true; }
-        for (Rival r : rivals) { if (r == me || r.falling > 0) continue; float a = dist(from, r.s); if (a > 0 && a < look && Math.abs(r.off - o) < 0.02f && r.v < myV + 0.01f) return true; }
+        if (falling == 0 && !out) { float a = dist(from, s); if (a > 0 && a < look && Math.abs(off - o) < 0.02f && v < myV + 0.01f) return true; }
+        for (Rival r : rivals) { if (r == me || r.falling > 0 || r.out) continue; float a = dist(from, r.s); if (a > 0 && a < look && Math.abs(r.off - o) < 0.02f && r.v < myV + 0.01f) return true; }
         return false;
     }
     /** Another ship right beside, in that lane (no room to move over). */
     private boolean laneTaken(int ln, float at, Rival me) {
         float o = Track.laneOffset(ln);
-        if (falling == 0 && Math.abs(dist(at, s)) < SHIP_LEN * 1.3f && Math.abs(off - o) < 0.03f) return true;
-        for (Rival r : rivals) if (r != me && r.falling == 0 && Math.abs(dist(at, r.s)) < SHIP_LEN * 1.3f && Math.abs(r.off - o) < 0.03f) return true;
+        if (falling == 0 && !out && Math.abs(dist(at, s)) < SHIP_LEN * 1.3f && Math.abs(off - o) < 0.03f) return true;
+        for (Rival r : rivals) if (r != me && r.falling == 0 && !r.out && Math.abs(dist(at, r.s)) < SHIP_LEN * 1.3f && Math.abs(r.off - o) < 0.03f) return true;
         return false;
     }
 
@@ -298,6 +340,8 @@ public final class Race {
         for (int i = -1; i < n; i++) for (int j = -1; j < n; j++) {
             if (i == j) continue;
             boolean iP = i < 0, jP = j < 0;
+            if ((iP || jP) && out) continue;
+            if ((!iP && rivals.get(i).out) || (!jP && rivals.get(j).out)) continue;
             float bs = iP ? s : rivals.get(i).s, bo = iP ? off : rivals.get(i).off;      // the one behind
             float fs = jP ? s : rivals.get(j).s, fo = jP ? off : rivals.get(j).off;      // the one in front
             boolean bAir = iP ? airborne() : rivals.get(i).airborne(track), fAir = jP ? airborne() : rivals.get(j).airborne(track);
@@ -314,12 +358,12 @@ public final class Race {
     /** Shots, rockets, hazards and meteorites hit the rivals too. */
     private void rivalHits() {
         for (Rival r : rivals) {
-            if (r.airborne(track) || r.spinT > 0) continue;
+            if (r.out || r.airborne(track) || r.spinT > 0) continue;
             if (r.slowT <= 0) for (Crossing c : crossings) {
                 float[] m = meteor(c);
                 if (m != null && Math.abs(dist(r.s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(r.off - m[0]) < Physics.HIT_DOFF) {
                     int nl = r.lane + c.dir; if (nl >= 0 && nl < Track.LANES) r.lane = nl;
-                    r.v *= 0.6f; r.slowT = 0.8f; break;
+                    r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, false); damageRival(r, 0, 0.08f, false); break;
                 }
             }
             for (int i = things.size() - 1; i >= 0; i--) {
@@ -328,9 +372,10 @@ public final class Race {
                 if (Math.abs(dist(r.s, t.s)) >= Physics.HIT_DS || Math.abs(r.off - t.off) >= Physics.HIT_DOFF) continue;
                 if (t.owner == Owner.TRACK && r.slowT > 0) continue;
                 if (t.owner != Owner.TRACK) things.remove(i);
-                if (t.kind == Item.ROCKET) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; }
-                else if (t.kind == Item.METEOR) { r.v *= 0.6f; r.slowT = 0.8f; }
-                else { r.v *= 0.8f; r.slowT = 1.4f; }
+                boolean byP = t.owner == Owner.PLAYER;
+                if (t.kind == Item.ROCKET) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; damageRival(r, 0, 0.25f, byP); damageRival(r, 2, 0.08f, byP); }
+                else if (t.kind == Item.METEOR) { r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
+                else { r.v *= 0.8f; r.slowT = 1.4f; damageRival(r, t.kind == Item.GLUE ? 0 : 1, 0.12f, byP); }
                 if (t.owner == Owner.PLAYER) ev("HIT_RIVAL", r.name);
                 break;
             }
@@ -444,7 +489,7 @@ public final class Race {
 
     /** The speed the ship is heading for: its step, or warp, slowed by glue. */
     public float targetSpeed() {
-        float t = warpT > 0 ? Physics.WARP_V : Physics.STEP_V[speedStep - 1];
+        float t = (warpT > 0 ? Physics.WARP_V : Physics.STEP_V[speedStep - 1]) * engineX();
         if (glueT > 0) t *= Physics.GLUE_X;
         if (terrain.inGlue(track, s, lane)) t *= Terrain.GLUE_ZONE_X;
         return t;
@@ -507,8 +552,8 @@ public final class Race {
             if (pass == c.lastHitPass) continue;
             if (Math.abs(dist(s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(off - m[0]) < Physics.HIT_DOFF) {
                 c.lastHitPass = pass;
-                if (shieldT > 0) { shieldT = 0; ev("SHIELD", "meteor"); continue; }
-                knock(c.dir, "METEOR");
+                if (shieldT > 0) { shieldT = 0; ev("SHIELD", "meteor"); damage(3, 0.10f); continue; }
+                knock(c.dir, "METEOR"); damage(3, 0.15f); damage(0, 0.08f);
             }
         }
     }
@@ -524,11 +569,12 @@ public final class Race {
     // ---------- one frame ----------
     public void step(float dt, Input in) {
         time += dt;
+        if (out) { moveThings(dt); stepRivals(dt); return; }   // the player watches: the race goes on without them
         if (falling > 0) { stepFalling(dt, in); return; }
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.air();
         boolean control = spinT <= 0 && !air;
-        float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * terrain.grip(track, s, time);
+        float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * terrain.grip(track, s, time) * (damageOn() ? 1f - 0.5f * Physics.DMG_EFFECT * dmg[1] : 1f);
         boolean ice = terrain.onIce(track, s);
 
         // speed steps: taps change the step, the ship keeps it; warp is the only way above step 3
@@ -550,7 +596,7 @@ public final class Race {
             float before0 = skid;
             skid += overSpeed * Physics.SKID_RATE * dt;
             if (before0 < Physics.SKID_WARN && skid >= Physics.SKID_WARN) ev("SKID", "");
-            if (skid > 1f) { spin("corner"); }
+            if (skid > 1f) { spin("corner"); damage(1, 0.06f); }
         } else skid = Math.max(0, skid - 2f * dt);
 
         // steering: every tap gets an answer. A lane change, a bump on the outer rail, "slipping",
@@ -561,12 +607,12 @@ public final class Race {
             if (slickT > 0 && !air) { ev("SLIPPING", ""); steerWant = 0; }
             else if (control) {
                 int nl = lane + steerWant;
-                if (nl < 0 || nl >= Track.LANES) { ev("RAIL", steerWant > 0 ? "left" : "right"); off += steerWant * 0.008f; }
+                if (nl < 0 || nl >= Track.LANES) { ev("RAIL", steerWant > 0 ? "left" : "right"); off += steerWant * 0.008f; damage(1, 0.02f); }
                 else { lane = nl; ev("LANE", steerWant > 0 ? "left" : "right"); }
                 steerWant = 0;
             } else if ((steerAge += dt) > Physics.STEER_WAIT) { ev("LOST", air ? "air" : "spin"); steerWant = 0; }
         }
-        float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * dt;
+        float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[1] : 1f) * dt;
         off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
 
         // use the held item
@@ -777,7 +823,7 @@ public final class Race {
         Item k = held; held = null;
         switch (k) {
             case WARP: warpT = Physics.WARP_T; ev("USE", k.name()); break;
-            case SHIELD: shieldT = Physics.SHIELD_T; ev("USE", k.name()); break;
+            case SHIELD: shieldT = Physics.SHIELD_T * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[3] : 1f); ev("USE", k.name()); break;
             case GRIP: gripT = Physics.GRIP_T; ev("USE", k.name()); break;
             case SLOW_GHOST: if (best != null) ghostSlowT = Physics.SLOW_GHOST_T; ev("USE", k.name()); break;
             default: fire(k, Owner.PLAYER, s, off, v, (shotsFired++ % 2 == 0 ? 1 : -1) * Physics.SHOT_LAT);
@@ -785,7 +831,8 @@ public final class Race {
     }
 
     private void fire(Item k, Owner o, float fs, float foff, float fv, float latV) {
-        float sp = k == Item.ROCKET ? fv + Physics.ROCKET_SPEED : fv + Physics.SHOT_SPEED;
+        float wx = (o == Owner.PLAYER && damageOn()) ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f;
+        float sp = k == Item.ROCKET ? fv + Physics.ROCKET_SPEED * wx : fv + Physics.SHOT_SPEED * wx;
         Thing t = new Thing(k, o, track.wrap(fs + 0.035f), foff, sp, k == Item.ROCKET ? 0 : latV);
         things.add(t);
         if (o == Owner.PLAYER) current.fires.add(new float[]{lapTime(), k.ordinal(), fs, foff, fv, latV});
@@ -880,7 +927,7 @@ public final class Race {
         switch (t.kind) {
             case SLICK:
                 if (grip) { ev("GRIP_SAVED", "slick"); return; }
-                slickT = Physics.SLICK_T; v *= 0.85f; ev("HIT", "SLICK"); break;
+                slickT = Physics.SLICK_T; v *= 0.85f; ev("HIT", "SLICK"); damage(1, 0.15f); break;
             case ICE:
                 if (grip) { ev("GRIP_SAVED", "ice"); return; }
                 iceT = Physics.ICE_T;
@@ -888,10 +935,10 @@ public final class Race {
                 int dir = track.kappa(s) < 0 ? 1 : -1;
                 int nd = lane + dir;
                 if (nd >= 0 && nd < Track.LANES) lane = nd; else v *= 0.8f; // already on the edge: scrapes the rail
-                ev("HIT", "ICE"); break;
-            case GLUE: glueT = Physics.GLUE_T; ev("HIT", "GLUE"); break;
-            case METEOR: knock(t.off > off ? -1 : 1, "METEOR"); break;
-            case ROCKET: spin("rocket"); break;
+                ev("HIT", "ICE"); damage(1, 0.12f); break;
+            case GLUE: glueT = Physics.GLUE_T; ev("HIT", "GLUE"); damage(0, 0.10f); break;
+            case METEOR: knock(t.off > off ? -1 : 1, "METEOR"); damage(3, 0.15f); damage(0, 0.08f); break;
+            case ROCKET: spin("rocket"); damage(0, 0.25f); damage(2, 0.08f); break;
             default: break;
         }
     }
@@ -912,6 +959,7 @@ public final class Race {
             int p = 1; for (Rival r : rivals) if (r.finished()) p++;
             finishPlace = p; finishTime = time; ev("FINISH", String.valueOf(p));
         }
+        if (damageOn() && hull() > 0.01f) { for (int i = 0; i < 4; i++) dmg[i] *= 1f - Physics.REPAIR; ev("REPAIR", ""); }
         current = new Lap();
         lapStart = time; ghostDelay = 0; ghostSlowT = 0; ghostSpinT = 0; ghostFired = 0;
         resetLapItems();

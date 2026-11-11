@@ -19,7 +19,7 @@ import kotlin.math.sin
  * The planet is a smooth ball lit from the Sun, with soft bands, a thin atmosphere rim and, on some planets, rings.
  * Everything is in board units, far behind the track. Drawn first, so the track is always on top.
  */
-class Sky(private val sizeX: Float) {
+class Sky(private val sizeX: Float, private val width: Float = 1f) {
     var sun: Cosmos.Sun? = null
     var planet: Cosmos.Planet? = null
     /** 0..1: how dark the eclipse is right now (the disc goes black, the corona stays: a real eclipse look). */
@@ -39,7 +39,7 @@ class Sky(private val sizeX: Float) {
     private val planetR = 0.32f * big
 
     init {
-        val cx = sizeX / 2f; val cz = 0.5f
+        val cx = sizeX / 2f; val cz = width / 2f
         // far beyond the board, low: the cameras look down at the track, so a Sun high up would never be seen.
         // It rises over the far edge in the track view and sits near the horizon in chase and 1st person.
         sunAt = floatArrayOf(cx - 1.38f * big, -0.35f * big, cz - 1.97f * big)

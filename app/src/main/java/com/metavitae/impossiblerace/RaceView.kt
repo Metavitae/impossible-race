@@ -52,6 +52,25 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var steerScreen = 0
     /** 1 = normal; lower = slow motion (the first Moon pass ever slows the race to explain it). */
     @Volatile var slowMo = 1f
+    /** Spectating (the player is out or just watching): which rival the camera follows, -1 = whoever leads. */
+    @Volatile var spectate = -1
+    /** The ship the cameras follow: the player, or (when out) the chosen rival. {s, off, drop, spin} */
+    private fun follow(r: Race): FloatArray {
+        if (!r.out || r.rivals.isEmpty()) return floatArrayOf(r.s, r.off, r.drop, r.spinT)
+        val rv = spectated(r) ?: return floatArrayOf(r.s, r.off, r.drop, r.spinT)
+        return floatArrayOf(rv.s, rv.off, rv.drop, rv.spinT)
+    }
+    fun spectated(r: Race): com.metavitae.impossiblerace.engine.Rival? {
+        if (spectate in r.rivals.indices && !r.rivals[spectate].out) return r.rivals[spectate]
+        return r.order().firstOrNull { it != null && !it.out }
+    }
+    /** Switch the spectator camera to the next ship still racing; returns its name. */
+    fun nextSpectate(r: Race): String {
+        val n = r.rivals.size; if (n == 0) return ""
+        val cur = r.rivals.indexOf(spectated(r))
+        for (k in 1..n) { val i = (cur + k) % n; if (!r.rivals[i].out) { spectate = i; return r.rivals[i].name } }
+        return ""
+    }
     /** Frames per second, measured over the last second. */
     @Volatile var fps = 0f
     private var fpsFrames = 0; private var fpsT0 = 0L
@@ -89,7 +108,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private var session: Session? = null
     private val scene = Scene(track)
     /** The Sun and the planet in the sky (set before the surface is made). */
-    val sky = Sky(track.sizeX)
+    val sky = Sky(track.sizeX, track.width)
     private val taps = ConcurrentLinkedQueue<FloatArray>()
     private var anchor: Anchor? = null
     private var phi = 0f; private var scale = 1f
@@ -202,7 +221,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             Matrix.setIdentityM(model, 0)
             noteMainCamera()
             skyState(); sky.draw(model, view, vp, t)
-            scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV, drift = true, chase = cam == Cam.CHASE)
+            drawWorld(race, t, 1f, hidePlayer = cam == Cam.POV, pip = false, beacon = false, chase = cam == Cam.CHASE, close = true)
             speedLines(race!!, t, w / h.toFloat())
             trianglesLastFrame = scene.trianglesDrawn
             audio(race!!, dt, firstPerson = cam == Cam.POV)
@@ -221,7 +240,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 val rise = if (ar) ((t - placedAt) / 1.2f).coerceIn(0f, 1f) else 1f
                 if (!ar) scene.drawGround(model, view, vp)
                 if (rise >= 1f) { skyState(); sky.draw(model, view, vp, t) }
-                scene.draw(model, view, vp, race, t, ease(rise), beacon = true, drift = true)
+                drawWorld(race, t, ease(rise), hidePlayer = false, pip = false, beacon = true, chase = false, close = false)
                 trianglesLastFrame = scene.trianglesDrawn
                 race?.let { r -> eyeFromView(); audio(r, dt, firstPerson = false); if (rise >= 1f) drawPip(t, dt, mainIsPov = false) }
             }
@@ -387,7 +406,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         Matrix.translateM(model, 0, x, y, z)
         Matrix.rotateM(model, 0, phiDeg, 0f, 1f, 0f)
         Matrix.scaleM(model, 0, sc, sc, sc)
-        Matrix.translateM(model, 0, -track.sizeX / 2f, 0f, -0.5f)
+        Matrix.translateM(model, 0, -track.sizeX / 2f, 0f, -track.width / 2f)
     }
 
     /** A rough look at the camera picture: nearly black means the camera sees nothing. */
@@ -450,10 +469,11 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
      * Chase: the eye floats a little behind and above the ship, so you see your ship racing in the track.
      */
     private fun povCamera(r: Race, t: Float, dt: Float, aspect: Float = w / h.toFloat(), chase: Boolean = false) {
-        val q = track.pose(r.s, r.off); val th = q[3]
-        val y = q[1] - r.drop.coerceAtMost(0.12f)
+        val fo = follow(r)
+        val q = track.pose(fo[0], fo[1]); val th = q[3]
+        val y = q[1] - fo[2].coerceAtMost(0.12f)
         var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * 0.8f; var dz = kotlin.math.sin(th)
-        if (r.spinT > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (r.spinT / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
+        if (fo[3] > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (fo[3] / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
         if (!lookInit) { look[0] = dx; look[1] = dy; look[2] = dz; lookInit = true }
         val k = (dt * 9f).coerceAtMost(1f)
         look[0] += (dx - look[0]) * k; look[1] += (dy - look[1]) * k; look[2] += (dz - look[2]) * k
@@ -566,12 +586,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             boardModel()
             if (!ar) scene.drawGround(model, view, vp)
             sky.draw(model, view, vp, t)
-            scene.draw(model, view, vp, r, t, 1f, pip = true, beacon = true)
+            drawWorld(r, t, 1f, hidePlayer = false, pip = true, beacon = true, chase = false, close = false)
         } else {
             povCamera(r, t, dt, aspect, chase = true)
             Matrix.setIdentityM(model, 0)
             sky.draw(model, view, vp, t)
-            scene.draw(model, view, vp, r, t, 1f, pip = true)
+            drawWorld(r, t, 1f, hidePlayer = false, pip = true, beacon = false, chase = true, close = true)
         }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
         GLES20.glViewport(0, 0, w, h)
@@ -583,13 +603,75 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
      * the slider set. A table-size track is seen from above; a 10 m track from ground level, its floors at chest height.
      * One finger drag turns around the track and changes the height, two fingers pinch to come closer.
      */
+    // ---------- the radar globes (founder): the track is seen only inside the ships' globes ----------
+    /** Radar level 1 (every ship for now; upgrades come with the spaceport): how much track round a ship its globe reveals. */
+    private val radarR = 0.375f
+    /** How much a globe magnifies the miniature track in the board views (the canvas was shrunk this much to fit the board). */
+    private val globeZoom = Track.CANVAS
+    private val mm = FloatArray(16); private val gc4 = FloatArray(4); private val gw4 = FloatArray(4)
+    /** Where the ships are (track units): the player (unless out) and every rival still racing. */
+    private fun shipSpots(r: Race): List<FloatArray> {
+        val out = ArrayList<FloatArray>()
+        if (!r.out) { val q = track.pose(r.s, r.off); out.add(floatArrayOf(q[0], q[1] + 0.01f - r.drop, q[2])) }
+        for (rv in r.rivals) if (!rv.out) { val q = track.pose(rv.s, rv.off); out.add(floatArrayOf(q[0], q[1] + 0.01f - rv.drop, q[2])) }
+        return out
+    }
+    /** Ships close together share one globe (no double pictures): {x, y, z, radius} in track units. */
+    private fun globes(r: Race): List<FloatArray> {
+        val spots = shipSpots(r); val used = BooleanArray(spots.size); val out = ArrayList<FloatArray>()
+        for (i in spots.indices) {
+            if (used[i]) continue
+            val grp = arrayListOf(spots[i]); used[i] = true
+            var grew = true
+            while (grew) { grew = false
+                for (j in spots.indices) if (!used[j] && grp.any { g -> val dx = g[0] - spots[j][0]; val dy = g[1] - spots[j][1]; val dz = g[2] - spots[j][2]; dx * dx + dy * dy + dz * dz < (radarR * 1.5f) * (radarR * 1.5f) }) { grp.add(spots[j]); used[j] = true; grew = true } }
+            val cx = grp.sumOf { it[0].toDouble() }.toFloat() / grp.size; val cy = grp.sumOf { it[1].toDouble() }.toFloat() / grp.size; val cz = grp.sumOf { it[2].toDouble() }.toFloat() / grp.size
+            val spread = grp.maxOf { sqrt((it[0] - cx) * (it[0] - cx) + (it[1] - cy) * (it[1] - cy) + (it[2] - cz) * (it[2] - cz)) }
+            out.add(floatArrayOf(cx, cy, cz, radarR + spread))
+        }
+        return out
+    }
+    /**
+     * Draw the world as the radar allows. Always: what belongs in space (Moons, asteroids; the Sun and planets are the sky).
+     * Board views (close = false): the whole lap lies in miniature over the board but is only seen inside each globe,
+     * magnified round its ships. Close views (chase, 1st person): the track shows only within the radar's reach.
+     * Spectators (out or watching) also get a faint outline of the whole track.
+     */
+    private fun drawWorld(r: Race?, t: Float, rise: Float, hidePlayer: Boolean, pip: Boolean, beacon: Boolean, chase: Boolean, close: Boolean) {
+        if (r == null || rise < 0.98f) { scene.globe[3] = 0f; scene.draw(model, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip, beacon = beacon, drift = true, chase = chase); return }
+        val scl = sqrt(model[0] * model[0] + model[1] * model[1] + model[2] * model[2])
+        scene.drawSpace(model, view, vp, t)
+        if (r.out) scene.drawOutline(model, vp)
+        if (close) {
+            // no magnifying close up: the radar sphere round the followed ship
+            val f = if (r.out) spectated(r)?.let { rv -> track.pose(rv.s, rv.off) } else track.pose(r.s, r.off)
+            if (f == null) return
+            gc4[0] = f[0]; gc4[1] = f[1]; gc4[2] = f[2]; gc4[3] = 1f; Matrix.multiplyMV(gw4, 0, model, 0, gc4, 0)
+            scene.globe[0] = gw4[0]; scene.globe[1] = gw4[1]; scene.globe[2] = gw4[2]; scene.globe[3] = radarR * 2.2f * scl
+            scene.draw(model, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip, beacon = beacon, drift = true, chase = chase)
+            scene.globe[3] = 0f
+            return
+        }
+        val gs = globes(r)
+        for ((i, g) in gs.withIndex()) {
+            // magnify the miniature round the globe's centre, and clip to the globe
+            System.arraycopy(model, 0, mm, 0, 16)
+            Matrix.translateM(mm, 0, g[0], g[1], g[2]); Matrix.scaleM(mm, 0, globeZoom, globeZoom, globeZoom); Matrix.translateM(mm, 0, -g[0], -g[1], -g[2])
+            gc4[0] = g[0]; gc4[1] = g[1]; gc4[2] = g[2]; gc4[3] = 1f; Matrix.multiplyMV(gw4, 0, model, 0, gc4, 0)
+            scene.globe[0] = gw4[0]; scene.globe[1] = gw4[1]; scene.globe[2] = gw4[2]; scene.globe[3] = g[3] * globeZoom * scl
+            scene.draw(mm, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip || i > 0, beacon = beacon && i == 0, drift = true, chase = chase)
+            scene.globe[3] = 0f
+            scene.drawShell(model, vp, g[0], g[1], g[2], g[3] * globeZoom, t)
+        }
+    }
+
     private fun spaceCamera(aspect: Float = w / h.toFloat()) {
         Matrix.perspectiveM(proj, 0, 52f, aspect, 0.004f, 60f)
         val widthM = sizeM / track.sizeX
         val eyeH = ((1.5f / widthM).coerceIn(0.05f, 1.4f) * (pitch / 52f)).coerceIn(0.03f, 2f)
         val reach = (kotlin.math.max(track.sizeX, 1f) * 0.5f + 0.45f) * zoom
         val yw = Math.toRadians(yaw.toDouble())
-        val cx = track.sizeX / 2f; val cz = 0.5f
+        val cx = track.sizeX / 2f; val cz = track.width / 2f
         val ex = cx + (reach * sin(yw)).toFloat(); val ez = cz + (reach * cos(yw)).toFloat()
         val j = jolt(elapsed, 0.012f * reach)
         Matrix.setLookAtM(view, 0, ex + j[0], eyeH + j[1], ez + j[2], cx, kotlin.math.min(eyeH * 0.35f, 0.12f), cz, 0f, 1f, 0f)

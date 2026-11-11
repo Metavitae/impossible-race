@@ -37,6 +37,7 @@ object TestPlan {
         Step("T16", "A planet", listOf("Sun Auren, planet Miel: glue pools.", "Green pool ahead? Change lane.", "Floor arrows push you: steer back."), false, 45),
         Step("T17", "The Six Suns", listOf("Watch the sky behind the track.", "Six Suns, one after another.", "Do nothing: just look."), false, 36),
         Step("T19", "Moon pass", listOf("Watch for the MOON PASS sign.", "Be on its step: the check turns green.", "Orbit the Moon to the far ramp."), false, 75),
+        Step("T20", "Out and watching", listOf("Your ship is knocked out at 4 s.", "Watch: tap the screen to switch ships.", "The race goes on to the end."), false, 210),
         Step("T18", "Rivals", listOf("A 3-lap race against 4 rivals.", "Pass them; go round a blocked lane.", "Finish and see your place."), false, 150),
     )
 

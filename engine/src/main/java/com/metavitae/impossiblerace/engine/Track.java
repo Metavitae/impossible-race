@@ -38,6 +38,13 @@ public final class Track {
     public final String name;
     /** The board is sizeX long (x) and 1 wide (z). The first track is 1 x 1. */
     public final float sizeX;
+    /** The board's short side in track units (1 for the hand-made tracks; bigger for the long generated laps). */
+    public float width = 1f;
+    /** Generated tracks are designed on a canvas this many times bigger than the old board, then shown shrunk to fit
+     *  the board (in miniature) and seen magnified through each ship's radar globe. Founder: laps of at least 45 s. */
+    public static final float CANVAS = 2.4f;
+    /** The shortest lap a generated track may have (track units): about 45 s at today's speeds. */
+    public static final float MIN_LAP = 14.5f;
     /** The number this track was made from (0 = the hand-made first track). */
     public final long seed;
     private float x, y, z, th;
@@ -209,7 +216,7 @@ public final class Track {
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L; z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL; z ^= z >>> 31;
         boolean noRamp = ((z >>> 40) / (float) (1L << 24)) < 0.22f;
         for (int attempt = 0; attempt < 240 && found < 3; attempt++) {
-            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX, floorGap, noRamp);
+            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX * CANVAS, floorGap, noRamp, CANVAS);
             if (t == null) continue;
             found++;
             float d = t.portalGap();
@@ -237,13 +244,14 @@ public final class Track {
 
         Gen(Track t, java.util.Random r, float gap) { this.t = t; this.r = r; this.gap = gap; }
 
-        static Track make(java.util.Random r, long seed, float sizeX, float gap, boolean noRamp) {
+        static Track make(java.util.Random r, long seed, float sizeX, float gap, boolean noRamp, float W) {
             int floors = r.nextFloat() < 0.7f ? 3 : 2;
             float[] fy = new float[floors];
             for (int i = 0; i < floors; i++) fy[i] = 0.05f + i * gap;
             float m = HALF_W + 0.05f;
             // the start line sits in the middle of the board: wherever the lap ends, the start portal is never far (AR: no swinging round)
-            Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? 0.5f - Track.HALF_W - 0.06f : 0.5f + Track.HALF_W + 0.06f, 0f, sizeX, seed);
+            Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? W / 2 - Track.HALF_W - 0.06f : W / 2 + Track.HALF_W + 0.06f, 0f, sizeX, seed);
+            t.width = W;
             Gen g = new Gen(t, r, gap);
             // kinds of track: some close into a loop (no portal), some have no ramp, some cross an asteroid field
             g.loop = r.nextFloat() < 0.45f;
@@ -253,6 +261,8 @@ public final class Track {
             float roomy = Math.min(1f, 0.72f + (sizeX - 1.25f) * 0.5f);
             float target = sizeX * (2.3f + r.nextFloat() * 1.5f) * (floors == 3 ? 1f : 0.85f) * roomy; g.target = target;
             if (g.loop) { target *= 0.7f; g.target = target; } // leave room on the board for the way back to the start
+            // a lap of at least about 45 s (the way back of a loop adds the rest)
+            target = Math.max(target, MIN_LAP * (g.loop ? 0.92f : 1f)); g.target = target;
             t.straight("Start straight", 0, 0.30f + r.nextFloat() * 0.25f);
             g.addGrid(0);
             if (!g.ok(0)) return null;
@@ -302,7 +312,7 @@ public final class Track {
 
         /** Which way to turn: mostly toward the middle of the board (or, at the end, toward the start), so the course stays on it. */
         float sgn() {
-            float cx = (homing ? homeX : t.sizeX / 2) - t.x, cz = (homing ? homeZ : 0.5f) - t.z;
+            float cx = (homing ? homeX : t.sizeX / 2) - t.x, cz = (homing ? homeZ : t.width / 2) - t.z;
             float left = -(float) Math.sin(t.th) * cx + (float) Math.cos(t.th) * cz;
             float toward = left >= 0 ? 1f : -1f;
             return r.nextFloat() < 0.75f ? toward : -toward;
@@ -335,7 +345,7 @@ public final class Track {
             tight = false;
             float len0 = t.length();
             // now and then a Moon pass: the most dangerous piece (never two on one lap, not on small boards)
-            if (moons == 0 && !noRamp && t.sizeX >= 1.3f && r.nextFloat() < 0.05f) {
+            if (moons == 0 && !noRamp && t.sizeX >= 1.3f && r.nextFloat() < 0.022f) {
                 int to = canLink && r.nextFloat() < 0.5f ? otherFloor() : floor;
                 int need = r.nextFloat() < 0.6f ? 3 : 2;
                 t.straight(nm("Moon run-up"), floor, rnd(0.30f, 0.38f));
@@ -499,10 +509,22 @@ public final class Track {
 
         /** The new points from `from` on stay on the board and keep clear of the track laid before. */
         boolean ok(int from) {
+            // a Moon laid by these new points must keep clear of the track laid before it, too
+            int fromSeg = from < t.pts.size() ? (int) t.pts.get(from)[5] : t.segments.size();
+            for (int si = fromSeg; si < t.segments.size(); si++) {
+                Segment mg = t.segments.get(si);
+                if (mg.kind != Kind.ORBIT) continue;
+                float lim = mg.mr + HALF_W + 0.02f;
+                for (int i = 0; i < from; i += 2) {
+                    float[] q = t.pts.get(i); if (Math.abs((int) q[5] - si) <= 1) continue;
+                    float dx = q[0] - mg.mx, dy = q[1] - mg.my, dz = q[2] - mg.mz;
+                    if (dx * dx + dy * dy + dz * dz < lim * lim) return false;
+                }
+            }
             float m = HALF_W + 0.03f;
             for (int i = from; i < t.pts.size(); i += (i + EVERY < t.pts.size() ? EVERY : 1)) {
                 float[] p = t.pts.get(i);
-                if (p[0] < m || p[0] > t.sizeX - m || p[2] < m || p[2] > 1 - m) return false;
+                if (p[0] < m || p[0] > t.sizeX - m || p[2] < m || p[2] > t.width - m) return false;
                 boolean air = t.segments.get((int) p[5]).air();
                 // a Moon must keep clear of every other piece of track (and every new piece clear of a Moon)
                 for (Segment mg : t.segments) {

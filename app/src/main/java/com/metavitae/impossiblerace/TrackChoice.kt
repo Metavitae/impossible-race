@@ -105,9 +105,9 @@ class TrackPreview(c: Context) : View(c) {
         val t = track ?: return
         val d = resources.displayMetrics.density
         val pad = 8 * d
-        val sx = (width - 2 * pad) / t.sizeX; val sz = (height - 2 * pad) / 1f
+        val sx = (width - 2 * pad) / t.sizeX; val sz = (height - 2 * pad) / t.width
         val k = minOf(sx, sz)
-        val ox = (width - t.sizeX * k) / 2; val oz = (height - k) / 2
+        val ox = (width - t.sizeX * k) / 2; val oz = (height - t.width * k) / 2
         // lower floors first, so the top floor reads on top
         for (f in 0 until t.floors()) {
             val c = Palette.floors[f]

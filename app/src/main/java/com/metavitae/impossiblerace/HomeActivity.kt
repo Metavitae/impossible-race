@@ -118,6 +118,9 @@ class HomeActivity : Activity() {
         modeBtn = small(modeText()) { Prefs.setRivals(this, !Prefs.rivals(this)); modeBtn?.text = modeText(); bump(modeBtn!!) }
         col.addView(modeBtn, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+        // just watch: the four rivals race on their own (founder: "if you have the app you could just watch the races")
+        col.addView(small("WATCH A RACE") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)) }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
         cols.addView(col)
         cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))

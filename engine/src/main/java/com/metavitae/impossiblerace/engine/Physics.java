@@ -20,6 +20,12 @@ public final class Physics {
     public static final float MOON_LOW = 0.02f, MOON_HIGH = 0.04f;
     /** Nothing lies on the last stretch before a Moon pass (from where a fallen ship is put back to the launch). */
     public static final float MOON_CLEAN = 0.90f;
+    /** Damage by part (rival races only): how much a fully broken part costs (engine top speed, steering, weapons, shield). */
+    public static final float DMG_EFFECT = 0.30f;
+    /** A ship is out when its four parts add up to this much damage (out of 4). */
+    public static final float DMG_OUT = 2.4f;
+    /** Crossing the start line repairs this share of every part's damage. */
+    public static final float REPAIR = 0.35f;
     /** How far before a ramp the game starts asking for its step (the RAMP sign). After a fall the ship comes back behind this. */
     public static final float RAMP_ASK = 0.60f;
     /** Falling off a ramp: how fast the ship drops (board units/s^2) and how long until it is put back. */

@@ -214,6 +214,7 @@ public final class Tests {
         tutorialChecks();
         rivalChecks();
         moonChecks();
+        damageChecks();
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
@@ -224,7 +225,7 @@ public final class Tests {
     static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level) {
         Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(4, 3, seed); r.rivalLevel = level;
         Race.Input in = new Race.Input(); int overlaps = 0, fires = 0, falls = 0;
-        for (int i = 0; i < 60 * 300; i++) {
+        for (int i = 0; i < 60 * 600; i++) {   // 3 long laps (about 45-60 s each) and the last rival home
             boolean all = r.raceDone(); for (Rival x : r.rivals) all &= x.finished(); if (all) break;
             r.events.clear(); r.autopilot(in);
             if (mode == 1) { in.left = in.right = false; if (r.speedStep >= 2) in.up = false; if (r.speedStep > 2) in.down = true; }
@@ -233,8 +234,8 @@ public final class Tests {
             for (Rival a : r.rivals) for (Rival b : r.rivals)
                 if (a != b && a.falling == 0 && b.falling == 0 && !a.airborne(t) && !b.airborne(t) && Math.abs(a.off - b.off) < 0.01f && Math.abs(r.dist(a.s, b.s)) < 0.02f) overlaps++;
         }
-        int done = 0; for (Rival x : r.rivals) if (x.finished()) done++;
-        return new int[]{r.raceDone() ? r.finishPlace : 9, done, overlaps, fires, falls};
+        int done = 0; for (Rival x : r.rivals) if (x.finished() || x.out) done++;   // knocked out by damage counts as done
+        return new int[]{r.raceDone() ? (r.out ? 6 : r.finishPlace) : 9, done, overlaps, fires, falls};
     }
 
     static void rivalChecks() {
@@ -249,7 +250,7 @@ public final class Tests {
         check("rivals: always beatable (a good driver wins most races on the kindest Sun)", wins >= n * 0.55f && top2 >= n * 0.65f, wins + " wins, " + top2 + " top-2 of " + n);
         check("rivals: not a pushover (a lazy driver, never on step 3, comes last)", lazyLast >= n * 0.8f, lazyLast + "/" + n);
         check("rivals: ships block, never drive through each other in a lane", overlaps == 0, overlaps + "");
-        check("rivals: they fire at the player and sometimes miss a ramp", fires > n && falls > 0 && falls < n * 3, fires + " shots, " + falls + " falls");
+        check("rivals: they fire at the player and sometimes miss a ramp", fires > n && falls > 0 && falls < n * 8, fires + " shots, " + falls + " falls");
         int planetsOk = 0;
         for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) {
             Track t = Track.generate(p.seed, 2f, 0.11f);
@@ -310,6 +311,58 @@ public final class Tests {
             if (mode == 1) check("moon pass: too slow, the Moon pulls the ship in (then put back before it)", in_ && back && !landed, "");
             if (mode == 2 && g.need < 3) check("moon pass: too fast, the ship flies off into space (then put back)", out && back && !landed, "");
             if (mode == 2 && g.need == 3) check("moon pass: Warp on a step-3 Moon pass still makes the orbit or flies off (never lands wrong)", !in_, "");
+        }
+    }
+
+    static void damageChecks() {
+        Track t = Track.generate(5, 2f, 0.11f);
+        {   // only in rival races
+            Race g = new Race(t); g.held = Item.ROCKET;
+            check("damage: none in a ghost run", !g.damageOn() && g.hull() == 0f, "");
+        }
+        {   // a rocket hurts the engine; the engine's damage lowers the top speed (not on a ramp's run-up)
+            Race r = new Race(t); r.addRivals(4, 3, 5); r.rivalLevel = 1f;
+            float s0 = 0.5f; while (r.track.segmentAt(s0).air() || r.rampAhead(Physics.RAMP_ASK) != null) s0 += 0.05f;
+            r.s = s0; r.speedStep = 3; float before = r.targetSpeed();
+            Race.Thing rk = null;
+            for (int i = 0; i < 3; i++) { r.things.add(new Race.Thing(Item.ROCKET, Race.Owner.RIVAL, r.s, r.off, 0, 0)); r.things.get(r.things.size() - 1).age = 1f; r.events.clear(); r.step(DT, new Race.Input()); r.spinT = 0; }
+            float after = r.targetSpeed();
+            check("damage: rockets hurt the engine, the top speed drops", r.dmg[0] > 0.3f && after < before * 0.95f, "engine " + Math.round(r.dmg[0] * 100) + "%, top " + Race.fmt(before) + " -> " + Race.fmt(after));
+            // on the run-up to a ramp or Moon pass the engine gives full power (a pass can always be made)
+            for (Track.Segment g : t.segments) if (g.air() && g.need > 0) { r.s = g.s0 - 0.2f; break; }
+            r.speedStep = 3;
+            check("damage: full power on a ramp's run-up (the pass stays possible)", Math.abs(r.targetSpeed() - Physics.STEP_V[2]) < 1e-4f, "");
+        }
+        {   // the repair strip: a lap repairs part of the damage
+            Race r = new Race(t); r.addRivals(4, 3, 5); r.dmg[0] = 0.5f; r.dmg[1] = 0.4f; r.s = t.length() - 0.25f;   // just before the line
+            Race.Input in = new Race.Input(); float h0 = r.hull(); boolean rep = false;
+            for (int i = 0; i < 60 * 60 && !rep; i++) { r.events.clear(); r.autopilot(in); r.step(DT, in); rep = has(r, "REPAIR", null); }
+            check("damage: crossing the start line repairs every part", rep && r.hull() < h0 * 0.8f, Race.fmt(h0) + " -> " + Race.fmt(r.hull()));
+        }
+        {   // too much damage: out; the race goes on without the player and finishes
+            Race r = new Race(t); r.addRivals(4, 3, 5); r.rivalLevel = 1f;
+            Race.Input in = new Race.Input(); boolean outEv = false;
+            for (int i = 0; i < 12 && !r.out; i++) { r.things.add(new Race.Thing(Item.ROCKET, Race.Owner.RIVAL, r.s, r.off, 0, 0)); r.things.get(r.things.size() - 1).age = 1f; r.events.clear(); r.step(DT, in); outEv |= has(r, "OUT", null); r.spinT = 0; }
+            check("damage: too much and the ship is out (eliminated)", r.out && outEv && r.raceDone(), "hull " + Race.fmt(r.hull()));
+            for (int i = 0; i < 60 * 300 && !r.allDone(); i++) { r.events.clear(); r.step(DT, in); }
+            check("damage: after the player is out, the race goes on to the end (spectator)", r.allDone() && r.order().get(r.order().size() - 1) == null, "");
+        }
+        {   // watch a race: only the rivals race
+            Race r = new Race(t); r.addRivals(4, 3, 7); r.watchOnly(); Race.Input in = new Race.Input();
+            for (int i = 0; i < 60 * 300 && !r.allDone(); i++) { r.events.clear(); r.step(DT, in); }
+            int fin = 0; for (Rival x : r.rivals) if (x.finished()) fin++;
+            check("watch a race: the four rivals race on their own to the end", r.allDone() && fin >= 3, fin + " finished");
+        }
+        {   // the player's rockets can knock a rival out
+            Race r = new Race(t); r.addRivals(4, 3, 5); r.rivalLevel = 1f; Rival k = r.rivals.get(0); boolean outEv = false;
+            for (int i = 0; i < 12 && !k.out; i++) { r.things.add(new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, k.s, k.off, 0, 0)); r.things.get(r.things.size() - 1).age = 1f; r.events.clear(); r.step(DT, new Race.Input()); k.spinT = 0; outEv |= has(r, "RIVAL_OUT", null); }
+            check("damage: rivals can be knocked out too", k.out && outEv, "");
+        }
+        {   // a normal race on the kindest Sun rarely knocks the good driver out
+            int outs = 0;
+            for (long seed = 1; seed <= 20; seed++) { Race r = new Race(Track.generate(seed, 2f, 0.11f)); r.addRivals(4, 3, seed); Race.Input in = new Race.Input();
+                for (int i = 0; i < 60 * 300 && !r.raceDone(); i++) { r.events.clear(); r.autopilot(in); r.step(DT, in); } if (r.out) outs++; }
+            check("damage: on the kindest Sun a good driver is (almost) never knocked out", outs <= 1, outs + "/20");
         }
     }
 
@@ -378,7 +431,7 @@ public final class Tests {
             Track g = Track.generate(seed, sx, 0.11f);
             if (g.seed != seed) continue;
             made++;
-            boolean in = true; for (float[] p : g.points(0, g.length(), 3)) in &= p[0] > 0 && p[0] < sx && p[2] > 0 && p[2] < 1;
+            boolean in = true; for (float[] p : g.points(0, g.length(), 3)) in &= p[0] > 0 && p[0] < g.sizeX && p[2] > 0 && p[2] < g.width;
             if (in) okIn++;
             boolean hasRamp = false; for (Track.Segment q : g.segments) hasRamp |= q.kind == Track.Kind.JUMP && q.need >= 1 && q.need <= 3;
             if (hasRamp) okRamp++;
@@ -414,7 +467,7 @@ public final class Tests {
         }
         check("every random track has 2 or 3 floors", okFloors == made, okFloors + "/" + made);
         int near = 0; float worst = 0;
-        for (long seed = 1; seed <= 30; seed++) { Track g = Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f); float d = g.portalGap(); worst = Math.max(worst, d); if (d <= 0.40f) near++; }
+        for (long seed = 1; seed <= 30; seed++) { Track g = Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f); float d = g.portalGap() / g.width; worst = Math.max(worst, d); if (d <= 0.40f) near++; }   // in board widths (the lap is shown shrunk to the board)
         check("the end portal is near the start (most within 0.4, never across the board)", near >= 18 && worst <= 0.9f, near + "/30 within 0.4, farthest " + Race.fmt(worst));
         { Track tt = Track.tutorial(); float[] a0 = tt.pose(0, 0), a1 = tt.pose(tt.length() - 0.001f, 0);
           check("the guided lap ends near its start too", Math.hypot(a0[0] - a1[0], a0[2] - a1[2]) <= 0.40f, Race.fmt((float) Math.hypot(a0[0] - a1[0], a0[2] - a1[2]))); }
@@ -459,7 +512,8 @@ public final class Tests {
         // each twist on its own, on a plain track
         Track t = Track.generate(7, 2f, 0.11f);
         {   // pull: stay in a pull zone and get moved a lane
-            Race r = zoneRace(t, Cosmos.Twist.PULL);
+            Race r = zoneRace(t, Cosmos.Twist.PULL); Terrain.Zone pz = r.terrain.zones.get(0);
+            r.s = t.wrap(pz.s0 - 0.1f);   // start just before it (long laps: it can be far from the start line)
             boolean pulled = runUntil(r, "PULLED", 30f);
             check("pull: inside a pull zone the ship is moved a lane", pulled, "");
         }

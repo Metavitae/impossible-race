@@ -114,7 +114,7 @@ class RaceActivity : Activity() {
         view.sizeM = sizeM
         view.tutorial = tutorial
         view.race = race
-        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", null)
+        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
@@ -166,8 +166,8 @@ class RaceActivity : Activity() {
 
         steerL = text(56f, Color.argb(0x70, 255, 255, 255), true).apply { text = "‹"; gravity = Gravity.CENTER }
         steerR = text(56f, Color.argb(0x70, 255, 255, 255), true).apply { text = "›"; gravity = Gravity.CENTER }
-        root.addView(steerL, lp(72, 120, Gravity.START or Gravity.CENTER_VERTICAL, l = 8))
-        root.addView(steerR, lp(72, 120, Gravity.END or Gravity.CENTER_VERTICAL, r = 8))
+        root.addView(steerL, lp(72, 120, Gravity.START or Gravity.CENTER_VERTICAL, l = 8)); hud.add(steerL)
+        root.addView(steerR, lp(72, 120, Gravity.END or Gravity.CENTER_VERTICAL, r = 8)); hud.add(steerR)
 
         // top centre: a slim strip with the lap time, best lap, ghost gap and effects (the small window has the top left)
         val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()) }
@@ -178,7 +178,7 @@ class RaceActivity : Activity() {
         effects = text(11f, Color.WHITE, true)
         info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
         times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
-        root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16))
+        root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(times)
         timesPanel = times
 
         // top right: help, new race, home
@@ -192,10 +192,10 @@ class RaceActivity : Activity() {
         for ((label, act) in listOf<Pair<String, () -> Unit>>("?" to { showHowTo() }, "↺" to { newRace() }, "⌂" to { finish() })) {
             menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
         }
-        root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16))
+        root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16)); hud.add(menu)
         // the floor you are on, right under the view button
         floorChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
-        root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (68 * dp).toInt(); rightMargin = ((16 + 3 * 44 + 3 * 12) * dp).toInt() })
+        root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (68 * dp).toInt(); rightMargin = ((16 + 3 * 44 + 3 * 12) * dp).toInt() }); hud.add(floorChip)
 
         // centre: message banner and countdown
         banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (340 * dp).toInt() }
@@ -210,6 +210,17 @@ class RaceActivity : Activity() {
         for (i in 3 downTo 0) meter.addView(stepBars[i], LinearLayout.LayoutParams((26 * dp).toInt(), (7 * dp).toInt()).apply { bottomMargin = (4 * dp).toInt() })
         stepLabel = text(11f, Color.WHITE, true).apply { gravity = Gravity.CENTER }
         meter.addView(stepLabel, LinearLayout.LayoutParams(-2, -2))
+        // damage by part (rival races): four small bars, green when fine, red when broken
+        dmgRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(0, (6 * dp).toInt(), 0, 0) }
+        for (i in 0 until 4) {
+            val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            val bar = View(this); dmgBars[i] = bar
+            col.addView(bar, LinearLayout.LayoutParams((9 * dp).toInt(), (16 * dp).toInt()))
+            col.addView(text(7f, Color.argb(0xBB, 255, 255, 255), true).apply { text = arrayOf("E", "S", "W", "Sh")[i]; gravity = Gravity.CENTER })
+            dmgRow.addView(col, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (1 * dp).toInt(); rightMargin = (1 * dp).toInt() })
+        }
+        dmgRow.visibility = View.GONE
+        meter.addView(dmgRow, LinearLayout.LayoutParams(-2, -2))
         meter.minimumWidth = (64 * dp).toInt()
         val pedals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         upBtn = roundButton("▲", 56, 20f) { view.tapUp = true }
@@ -218,14 +229,14 @@ class RaceActivity : Activity() {
         downBtn = roundButton("▼", 56, 20f) { view.tapDown = true }
         pedals.addView(downBtn, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         speed.addView(meter); speed.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1)); speed.addView(pedals)
-        root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 16))
+        root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 16)); hud.add(speed)
 
         // bottom left: FIRE, showing what you hold
         val fire = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         fireBtn = roundButton("FIRE", 64, 13f) { view.tapUse = true }
         fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = "empty" }
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
-        root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16))
+        root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16)); hud.add(fire)
 
         raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn, timesPanel, floorChip))
 
@@ -317,14 +328,16 @@ class RaceActivity : Activity() {
         if (p == 1) { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)) } else sounds.play("lap")
         if (testStep != null) return
         ui.postDelayed({
-            val lines = race.order().mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + (if (rv == null) "  " + Race.fmt(race.finishTime) + " s" else if (rv.finished()) "  " + Race.fmt(rv.finishTime) + " s" else "  (still racing)") }
-            val title = when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
+            val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
+                rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
+            val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
             Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
         }, 1500)
     }
 
     private fun steer(side: Int) {
         if (!started) return
+        if (race.out && race.rivals.isNotEmpty()) { val n = view.nextSpectate(race); if (n.isNotEmpty()) say("Watching $n", 900); measure.spectateSwitches++; return }
         view.steerScreen = side; lastSteerSide = side
         arrow(side, Color.WHITE)
         // the sound comes with the answer (lane change, rail bump, slipping), not with the tap
@@ -396,9 +409,35 @@ class RaceActivity : Activity() {
     private val hideBanner = Runnable { banner.animate().alpha(0f).setDuration(260).start() }
 
     // ---------- start, countdown ----------
+    /** The indicators and buttons (not the track): they come in on a gust, a different one every race (founder: "mistral"). */
+    private val hud = ArrayList<View>(); private var rampShown = false
+    private val hudAlpha = HashMap<View, Float>()
+    private fun mistralIn() {
+        val rnd = java.util.Random()
+        val ang = rnd.nextFloat() * 2 * Math.PI.toFloat(); val style = rnd.nextInt(3); val swirl = (rnd.nextFloat() - 0.5f) * 540f
+        val far = 520 * dp
+        for ((i, v) in hud.withIndex()) {
+            val target = hudAlpha.getOrPut(v) { v.alpha }
+            // 0: all from one side; 1: a spiral round the screen; 2: scattered, each its own way
+            val a = when (style) { 0 -> ang + (rnd.nextFloat() - 0.5f) * 0.5f; 1 -> ang + i * 0.9f; else -> rnd.nextFloat() * 6.283f }
+            v.translationX = kotlin.math.cos(a) * far; v.translationY = kotlin.math.sin(a) * far * 0.6f
+            v.rotation = swirl * (0.4f + rnd.nextFloat() * 0.6f); v.alpha = 0f; v.scaleX = 0.55f; v.scaleY = 0.55f
+            v.animate().translationX(0f).translationY(0f).rotation(0f).alpha(target).scaleX(1f).scaleY(1f)
+                .setStartDelay((i * 70 + rnd.nextInt(140)).toLong()).setDuration((650 + rnd.nextInt(350)).toLong())
+                .setInterpolator(android.view.animation.OvershootInterpolator(0.9f)).start()
+        }
+    }
+    /** A sign blown into view, or away again, on a gust. */
+    private fun gustIn(v: View) {
+        v.animate().cancel(); if (v.alpha < 0.05f) { v.translationX = 260 * dp; v.rotation = 25f; v.scaleX = 0.7f; v.scaleY = 0.7f }
+        v.animate().translationX(0f).rotation(0f).alpha(1f).scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(android.view.animation.OvershootInterpolator(1f)).start() }
+    private fun gustOut(v: View) {
+        v.animate().cancel(); v.animate().translationX(-260 * dp).rotation(-20f).alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(320).withEndAction { v.translationX = 0f; v.rotation = 0f; v.scaleX = 1f; v.scaleY = 1f }.start() }
+
     private fun startCountdown() {
         if (started || countingDown) return
         countingDown = true
+        mistralIn()
         var n = 3
         val go = object : Runnable {
             override fun run() {
@@ -482,14 +521,17 @@ class RaceActivity : Activity() {
     }
 
     /** Rivals in this race: the home switch, or test T18; never in the guided lap or the other tests. */
-    private val withRivals: Boolean get() = if (testStep != null) testStep?.id == "T18" else Prefs.rivals(this)
+    private val watching: Boolean get() = intent.getBooleanExtra("watch", false)
+    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || Prefs.rivals(this)
     private var finishShown = false
+    private lateinit var dmgRow: LinearLayout; private val dmgBars = arrayOfNulls<View>(4); private val dmgSaid = BooleanArray(4)
     private fun makeRace(): Race {
         val r = Race(track, freshTerrain())
         if (withRivals) {
             r.addRivals(4, 3, System.nanoTime() and 0xffff)
             // later Suns: harder rivals (Sun 1 kindest)
             r.rivalLevel = (if (testStep != null) 0 else TrackChoice.sunNo(this)) / 5f
+            if (watching) r.watchOnly()
         }
         return r
     }
@@ -497,7 +539,18 @@ class RaceActivity : Activity() {
     private fun updateHud() {
         val r = race
         lapTime.text = Race.fmt(r.lapTime())
-        if (r.rivals.isNotEmpty()) {
+        if (r.damageOn() && !r.out) {
+            dmgRow.visibility = View.VISIBLE
+            for (i in 0 until 4) { val d = r.dmg[i]; val c = Color.rgb((80 + 175 * d).toInt(), (220 - 170 * d).toInt(), 90)
+                dmgBars[i]?.background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(c, c, Color.argb(0x33, 255, 255, 255))).apply { cornerRadius = 2 * dp; setGradientCenter(0.5f, 1f - d) } }
+        } else if (::dmgRow.isInitialized) dmgRow.visibility = View.GONE
+        if (r.out && r.rivals.isNotEmpty()) {
+            val sp = view.spectated(r)
+            bestTime.text = if (watching) "WATCHING" else "OUT · SPECTATING"
+            gap.text = sp?.let { s -> "${s.name.substringBefore(' ')} P${r.order().indexOf(s) + 1}" } ?: "RACE OVER"
+            gap.setTextColor(Color.rgb(200, 210, 255))
+            if (r.allDone() && !finishShown) ui.post { showFinish() }
+        } else if (r.rivals.isNotEmpty()) {
             val lap = (r.lapsDone + 1).coerceAtMost(r.raceLaps)
             bestTime.text = if (r.raceDone()) "FINISHED" else "LAP $lap/${r.raceLaps}"
             val p = r.place()
@@ -527,8 +580,8 @@ class RaceActivity : Activity() {
                 else "RAMP · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
             rampChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) }
             if (moon) moonWarning(need, ramp[0])
-            if (rampChip.alpha < 1f) rampChip.animate().alpha(1f).setDuration(150).start()
-        } else if (rampChip.alpha > 0f) rampChip.animate().alpha(0f).setDuration(250).start()
+            if (!rampShown) { rampShown = true; gustIn(rampChip) }
+        } else if (rampShown) { rampShown = false; gustOut(rampChip) }
         for (i in 0 until 4) {
             val on = i < lvl
             val c = if (i == 3) Palette.item(Item.WARP) else Palette.player
@@ -599,6 +652,14 @@ class RaceActivity : Activity() {
                 "RIVAL_FIRE" -> sounds.play(if (e.detail == "ROCKET") "rocket" else "shot", 0.35f, 0.85f)
                 "RIVAL_FALL" -> say("${e.detail} came off!", 1100)
                 "FINISH" -> showFinish()
+                "DAMAGE" -> { val part = Race.PARTS.indexOf(e.detail.substringBefore(' ')); val pc = e.detail.substringAfter(' ').toIntOrNull() ?: 0
+                    sounds.play("hit", 0.35f, 0.7f)
+                    if (part >= 0 && pc >= 50 && !dmgSaid[part]) { dmgSaid[part] = true; say(when (part) { 0 -> "Engine damaged: lower top speed"; 1 -> "Steering damaged: slower lane changes"; 2 -> "Weapons damaged: shorter shots"; else -> "Shield damaged: it lasts less" } + " · the start line repairs", 1800) } }
+                "REPAIR" -> { sounds.play("power", 0.5f, 1.2f); say("Repair strip: every part mended a little", 1300); for (i in 0 until 4) dmgSaid[i] = false }
+                "OUT" -> { sounds.play("lose"); sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.3f, 0.2f))
+                    if (view.cam == RaceView.Cam.TABLE) switchView()
+                    if (!watching) say("ELIMINATED: too much damage. You're spectating now: tap the screen to switch ships", 3500) }
+                "RIVAL_OUT" -> { sounds.play("boom", 0.8f); val who = e.detail.substringBefore('|'); say(if (e.detail.endsWith("|you")) "You knocked $who out!" else "$who is out!", 1600) }
                 // the planet's twists
                 "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); say(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
                 "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say("Gust! Pushed ${if (e.detail == "rail") "into the rail" else onScreen(e.detail)}", 1100) }
@@ -739,6 +800,7 @@ class RaceActivity : Activity() {
             "T6" -> { at(1f, { view.tapUp = true }); at(2.5f, { view.tapUse = true }) }
             "T7" -> { at(0.6f, { view.tapUse = true }); at(1.1f, { view.tapUse = true }); at(1.6f, { steer(-1) }) }
             "T8" -> at(1f, { view.tapUse = true })
+            "T20" -> { at(4f, { view.queueEvent { race.eliminateForTest() } }); at(9f, { steer(-1) }); at(14f, { steer(1) }) }
             "T13" -> { at(2f, { switchView() }); at(4f, { steer(-1) }); at(6f, { steer(1) }); at(10f, { switchView() }); at(14f, { switchView() }); at(19f, { steer(-1) }) }
         }
     }
@@ -773,6 +835,7 @@ class RaceActivity : Activity() {
 class Measure {
     /** On-screen steering check (from the race view): taps that moved the ship toward the tapped side, and away. */
     var rightWay = 0; var wrongWay = 0; var wrongNotes = ""; var skippedChecks = 0
+    var spectateSwitches = 0; private var outSeen = 0; private var rivalFinishes = 0; private var rivalOuts = 0
     private var moonLaunches = 0; private var moonLands = 0; private var moonFails = 0; private var moonCrashes = 0
     private var rivalPasses = 0; private var rivalPassedBy = 0; private var rivalBlocks = 0; private var rivalFires = 0; private var rivalHitsMade = 0; private var finishPlace = 0
     private var t0 = 0L
@@ -830,6 +893,7 @@ class Measure {
             "PASS" -> rivalPasses++; "PASSED" -> rivalPassedBy++; "BLOCKED" -> rivalBlocks++; "RIVAL_FIRE" -> rivalFires++; "HIT_RIVAL" -> rivalHitsMade++
             "FINISH" -> finishPlace = e.detail.toIntOrNull() ?: 0
             "CRASH" -> moonCrashes++
+            "OUT" -> outSeen++; "RIVAL_FINISH" -> rivalFinishes++; "RIVAL_OUT" -> rivalOuts++
             "HIT_GHOST" -> ghostHits++
             "GHOST_FIRE" -> ghostFires++
             "SPIN" -> spins++
@@ -877,6 +941,8 @@ class Measure {
             "T14" -> v(lands >= 1 && falls >= 1 && backs >= 1, "ramps landed $lands, falls $falls, put back $backs, jumps $jumps")
             "T16" -> v(laps >= 1 && r.terrain.zones.isNotEmpty() && (pulled + glues) >= 1,
                 "planet ${r.terrain.planet?.title() ?: "-"}: ${r.terrain.zones.size} twist places; pulled $pulled, glue pools entered $glues, laps ${lapTimes.joinToString()}; ${fpsText()}")
+            "T20" -> v(outSeen >= 1 && spectateSwitches >= 2 && (rivalFinishes + rivalOuts) >= 3 && fpsList.isNotEmpty() && fpsList.average() >= 24,
+                "knocked out $outSeen, switched ships $spectateSwitches, rivals home $rivalFinishes (out $rivalOuts); ${fpsText()}")
             "T19" -> v(moonLaunches >= 2 && moonLands >= 1 && moonFails >= 1 && fpsList.isNotEmpty() && fpsList.average() >= 24,
                 "Moon launches $moonLaunches, orbits made $moonLands, failed on the wrong step $moonFails (into the Moon $moonCrashes); ${fpsText()}")
             "T18" -> v(finishPlace > 0 && fpsList.isNotEmpty() && fpsList.average() >= 24,

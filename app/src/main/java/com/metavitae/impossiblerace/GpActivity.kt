@@ -258,7 +258,7 @@ class GpActivity : Activity() {
                 r.addView(Look.text(this, 14f, bold = true).apply { text = Race.PART_NAMES[i] }, LinearLayout.LayoutParams((86 * dp).toInt(), -2))
                 r.addView(Look.text(this, 14f, Color.rgb(255, 210, 90), true).apply { text = "●".repeat(lv[i]) + "○".repeat(Gp.MAX_LEVEL - lv[i]) }, LinearLayout.LayoutParams((56 * dp).toInt(), -2))
                 val made = if (ps[i] >= 0) " · ${Cosmos.SUNS[ps[i]].name}-made" else ""
-                r.addView(Look.text(this, 11f, Color.argb(0xBB, 255, 255, 255)).apply { text = "+${(Race.PART_STEP[i] * 100).toInt()}% ${effect[i]}$made"; maxLines = 1 }, LinearLayout.LayoutParams((210 * dp).toInt(), -2))
+                r.addView(Look.text(this, 11f, Color.argb(0xBB, 255, 255, 255)).apply { text = "+${String.format(Locale.US, "%.1f", Race.PART_STEP[i] * 100).removeSuffix(".0")}% ${effect[i]}$made"; maxLines = 1 }, LinearLayout.LayoutParams((210 * dp).toInt(), -2))
                 val buy = if (lv[i] >= Gp.MAX_LEVEL) Look.text(this, 12f, Color.argb(0x88, 255, 255, 255), true).apply { text = "TOP" ; gravity = Gravity.CENTER }
                     else button("${Gp.PRICE[lv[i]]}") {
                         if (Gp.buy(this, i, sn.index)) refresh() else money.animate().translationX(8 * dp).setDuration(60).withEndAction { money.animate().translationX(0f).setDuration(120).start() }.start()

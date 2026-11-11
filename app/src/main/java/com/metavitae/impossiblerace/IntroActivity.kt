@@ -176,15 +176,17 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
         // --- 2. the Kithe logo: silhouette across the Sun, then lit, then it steps back ---
         if (t < 10.2f) {
             val kx = -4.6f * (1f - cover)
-            val back = io(span(t, 8.3f, 9.8f))
-            val kz = 0f - 5f * back
-            val ka = (1f - back) * span(t, 0.9f, 1.6f)
+            // it steps aside (right and away) while the Sun goes left to the ring's centre; fully solid until it is small
+            val back = io(span(t, 8.3f, 9.7f))
+            val kz = 0f - 7f * back
+            val ka = (1f - span(t, 9.3f, 9.8f)) * span(t, 0.9f, 1.6f)
             val sil = 1f - io(span(t, 6.0f, 6.9f))
             val turn = -38f * (1f - cover) + 14f * sin((t - 6.0f).coerceAtLeast(0f) * 1.3f) * span(t, 6.0f, 7.0f)
-            val rimA = 1.6f * eclipseNow + 0.35f * (1f - sil)
+            // a thin edge of sunlight shows the dark K coming; it blazes in the eclipse
+            val rimA = 0.55f * sil * span(t, 0.9f, 2.0f) + 1.6f * eclipseNow + 0.35f * (1f - sil)
             GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
             GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-            Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, kx, 0.05f, kz); Matrix.rotateM(M, 0, turn, 0f, 1f, 0f)
+            Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, kx + 4.2f * back, 0.05f + 0.6f * back, kz); Matrix.rotateM(M, 0, turn, 0f, 1f, 0f)
             Matrix.scaleM(M, 0, 1.06f, 1.06f, 1.06f)
             Matrix.multiplyMM(MV, 0, V, 0, M, 0); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
             GLES20.glUseProgram(meshProg); u(meshProg, "MVP", MVP); u(meshProg, "MV", MV)

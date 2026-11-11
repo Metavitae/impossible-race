@@ -91,7 +91,7 @@ class HomeActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams((84 * dp).toInt(), (84 * dp).toInt()))
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * dp).toInt(), 0, 0, 0) }
-        names.addView(Look.text(this, 28f, bold = true).apply { text = Names.APP; letterSpacing = 0.08f; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
+        names.addView(Look.text(this, 24f, bold = true).apply { text = Names.APP; letterSpacing = 0.06f; maxLines = 1; isSingleLine = true; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
         names.addView(Look.text(this, 13f, Color.rgb(214, 190, 128), true).apply { text = Names.NOTE; letterSpacing = 0.3f })
         head.addView(names)
         col.addView(head)

@@ -75,30 +75,30 @@ class RaceActivity : Activity() {
     private fun showStandings(r: Race) {
         if (r.rivals.isEmpty()) { standings.visibility = View.GONE; return }
         standings.visibility = View.VISIBLE
-        val ord = r.order(); val sp = com.metavitae.impossiblerace.engine.Physics.STEP_V[0]
-        var prevProg = Float.NaN
+        val ord = r.order(); val ahead = r.neighbour(1); val behind = r.neighbour(-1)
+        val closing = behind != null && r.gapSeconds(behind) < 0.6f
         for ((i, row) in standingRows.withIndex()) {
             val rv = ord.getOrNull(i)
-            if (i >= ord.size) { row.visibility = View.GONE; continue }
+            if (i >= ord.size || (rv == null && watching)) { row.visibility = View.GONE; continue }
             row.visibility = View.VISIBLE
             val me = rv == null
             val out = if (me) r.out else rv!!.out
-            val done = if (me) r.finishTime >= 0 else rv!!.finished()
-            val prog = if (me) r.progress() else rv!!.progress(track)
-            val name = if (me) (if (watching) "" else "YOU") else rv!!.name.substringBefore(' ').uppercase()
-            if (me && watching) { row.visibility = View.GONE; continue }
-            val gap = if (i == 0 || prevProg.isNaN() || out || done) "" else String.format(Locale.US, "  +%.1f", ((prevProg - prog) / kotlin.math.max(r.v, sp)).coerceAtLeast(0f))
-            prevProg = prog
+            val code = if (me) "YOU" else rv!!.name.take(3).uppercase()
             val c = Palette.argb(if (me) Palette.player else rv!!.color)
-            val sb = android.text.SpannableStringBuilder()
-            sb.append("${i + 1}  ")
-            val dot = sb.length; sb.append("●  "); sb.setSpan(android.text.style.ForegroundColorSpan(c), dot, dot + 1, 0)
-            sb.append(name); sb.append(if (out) "  OUT" else if (done) "  ✓" else gap)
+            val extra = when {
+                out -> " ✕"
+                !me && rv === ahead && !r.raceDone() -> String.format(Locale.US, " +%.1f", r.gapSeconds(ahead!!))
+                !me && rv === behind && closing && !r.raceDone() -> " ▼"
+                else -> ""
+            }
+            val sb = android.text.SpannableStringBuilder("${i + 1} ")
+            val dot = sb.length; sb.append("●"); sb.setSpan(android.text.style.ForegroundColorSpan(c), dot, dot + 1, 0)
+            sb.append(code); sb.append(extra)
             row.text = sb
-            row.setTextColor(if (out) Color.argb(0x77, 255, 255, 255) else Color.WHITE)
-            row.background = if (me) glass(6f, 0x55) else null
+            row.setTextColor(when { out -> Color.argb(0x66, 255, 255, 255); !me && rv === behind && closing -> Color.rgb(255, 120, 110); else -> Color.WHITE })
+            row.background = if (me) glass(8f, 0x66) else null
         }
-    }
+    }    }
     /** 30 times a second: the gap labels follow their spheres; SNAP shows while watching. */
     private val tagTick = object : Runnable {
         override fun run() {
@@ -258,15 +258,20 @@ class RaceActivity : Activity() {
         effects = text(11f, Color.WHITE, true)
         // the ship just ahead (gap in seconds), or a warning when one is closing in from behind
         rivalLine = text(12f, Color.WHITE, true).apply { maxWidth = (170 * dp).toInt(); maxLines = 1; visibility = View.GONE }
-        info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(rivalLine, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
-        times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
+        // founder: no timer on screen (times are statistics, kept in the race record); the strip shows the places
+        lapTime.visibility = View.GONE
+        info.orientation = LinearLayout.HORIZONTAL; info.gravity = Gravity.CENTER_VERTICAL; info.setPadding(0, 0, 0, 0)
+        info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (8 * dp).toInt() })
+        info.addView(effects, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (8 * dp).toInt() })
+        times.addView(info, LinearLayout.LayoutParams(-2, -2))
         // the running order (founder: the panel must make every pilot's place clear): P, colour, name, gap to the one ahead
-        val lapPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()) }
+        val lapPanel = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((12 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt()) }
         lapPanel.addView(times, LinearLayout.LayoutParams(-2, -2))
-        standings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(0, (4 * dp).toInt(), 0, 0) }
-        for (i in 0 until 6) { val row = text(10.5f, Color.WHITE, true).apply { maxLines = 1; setPadding((4 * dp).toInt(), (1 * dp).toInt(), (6 * dp).toInt(), (1 * dp).toInt()) }
-            standings.addView(row, LinearLayout.LayoutParams(-1, -2)); standingRows.add(row) }
-        lapPanel.addView(standings, LinearLayout.LayoutParams(-1, -2))
+        // the places as a strip, like a race broadcast: three-letter codes in order
+        standings = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE; setPadding((8 * dp).toInt(), 0, 0, 0) }
+        for (i in 0 until 6) { val row = text(11f, Color.WHITE, true).apply { maxLines = 1; setPadding((5 * dp).toInt(), (2 * dp).toInt(), (5 * dp).toInt(), (2 * dp).toInt()) }
+            standings.addView(row, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (2 * dp).toInt() }); standingRows.add(row) }
+        lapPanel.addView(standings, LinearLayout.LayoutParams(-2, -2))
         root.addView(lapPanel, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(lapPanel)
         timesPanel = lapPanel
         // the radar spheres' gap labels ("+12.4 s"), and the spectators' SNAP button
@@ -723,7 +728,7 @@ class RaceActivity : Activity() {
             }
             else -> { closingShown = false; rivalLine.text = "" }
         }
-        rivalLine.visibility = if (rivalLine.text.isEmpty()) View.GONE else View.VISIBLE
+        rivalLine.visibility = View.GONE   // folded into the strip (gap on the one ahead, red ▼ on the one closing)
     }
 
     private fun updateHud() {
@@ -746,12 +751,13 @@ class RaceActivity : Activity() {
             val lap = (r.lapsDone + 1).coerceAtMost(r.raceLaps)
             bestTime.text = if (r.raceDone()) "FINISHED" else "LAP $lap/${r.raceLaps}"
             val p = r.place()
-            gap.text = "P$p of ${r.rivals.size + 1}"
+            gap.text = ""; gap.visibility = View.GONE   // the strip shows the places
             gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
             showRivalLine(r)
             showStandings(r)
         } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
         val g = r.gapToGhost()
+        if (r.rivals.isEmpty() || r.out) gap.visibility = View.VISIBLE
         if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {
             gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g))
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))

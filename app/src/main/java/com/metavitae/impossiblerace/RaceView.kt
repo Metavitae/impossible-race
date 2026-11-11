@@ -447,7 +447,10 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         shake *= kotlin.math.exp(-dt * 6f); kick *= kotlin.math.exp(-dt * 2.4f)
     }
     /** A jolt: x, y, z offsets for the eye, in board units. */
+    /** The player's effect settings (Settings): camera shake and speed lines. */
+    @Volatile var shakeOn = true; @Volatile var speedLinesOn = true
     private fun jolt(t: Float, size: Float): FloatArray {
+        if (!shakeOn) return floatArrayOf(0f, 0f, 0f)
         val a = shake * size
         return floatArrayOf(a * sin(t * 61f) * 0.8f, a * sin(t * 47f + 1.3f), a * sin(t * 53f + 2.1f) * 0.8f)
     }
@@ -532,6 +535,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     /** Speed lines over the chase / first-person picture: from step 2 up, strongest in Warp. */
     private fun speedLines(r: Race, t: Float, aspect: Float) {
+        if (!speedLinesOn) return
         val sp = com.metavitae.impossiblerace.engine.Physics.STEP_V
         val k = (((r.v - sp[1]) / (com.metavitae.impossiblerace.engine.Physics.WARP_V - sp[1])).coerceIn(0f, 1f) * 0.8f + kick * 0.6f).coerceAtMost(1f)
         if (k > 0.03f && r.falling == 0) scene.drawSpeedLines(k, t, aspect)

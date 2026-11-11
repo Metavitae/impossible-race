@@ -171,10 +171,10 @@ class RaceActivity : Activity() {
         }
         if (testStep?.ar == true && !ar) { finishTest(TestPlan.Status.SKIPPED, if (RaceView.arAvailable(this)) "camera not allowed" else "this phone has no Google AR"); return }
         if (testStep?.ar == true && auto) { finishTest(TestPlan.Status.SKIPPED, "needs a person holding the phone"); return }
-        sounds = Sounds(this)
+        sounds = Sounds(this).also { it.fxVol = Settings.fx(this); it.loopVol = Settings.engines(this) }
         diary = Diary(this, if (testStep != null) "tests/" + TestPlan.run(this) else "races", testStep?.let { it.id + "_raw" } ?: "race")
         diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}, track ${track.seed}, " + TrackChoice.describe(track, sizeM))
-        view = RaceView(this, ar, track)
+        view = RaceView(this, ar, track).also { it.shakeOn = Settings.shake(this); it.speedLinesOn = Settings.speedLines(this) }
         // the sky: the chosen Sun (tests: Auren), the planet when racing one
         view.sky.sun = testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else gpPlanet?.sun ?: TrackChoice.sun(this)
         view.sky.planet = testPlanet ?: if (testStep != null || guided) null else gpPlanet ?: TrackChoice.planet(this)
@@ -535,6 +535,7 @@ class RaceActivity : Activity() {
     private var lastFlash = 0L
     /** A colour flash around the screen edge. At most 3 a second (comfort: fast flashing can bother people). */
     private fun flash(c: FloatArray, strength: Float = 1f) {
+        if (!Settings.flashes(this)) return
         val now = android.os.SystemClock.uptimeMillis(); if (now - lastFlash < 333) return; lastFlash = now
         edge.background = GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke((10 * dp).toInt(), Palette.argb(c, 0.9f)) }
         edge.animate().cancel(); edge.alpha = strength

@@ -22,6 +22,8 @@ class Sounds(private val ctx: Context) {
     @Volatile var loaded = 0; private set
     private var engineStream = 0
     var on = true
+    /** The player's volumes (Settings): one-shot effects, and the engine / whoosh loops. */
+    var fxVol = 1f; var loopVol = 1f
 
     init {
         pool.setOnLoadCompleteListener { _, _, st -> if (st == 0) loaded++ }
@@ -74,14 +76,16 @@ class Sounds(private val ctx: Context) {
     fun play(name: String, vol: Float = 0.8f, rate: Float = 1f) {
         if (!on) return
         val id = ids[name] ?: return
-        pool.play(id, vol, vol, 1, 0, rate)
+        val v = (vol * fxVol).coerceIn(0f, 1f); if (v <= 0.001f) return
+        pool.play(id, v, v, 1, 0, rate)
     }
 
     private val loops = HashMap<String, Int>()
 
     /** Start or update a looping sound: volume 0..1, pan -1 (left) .. +1 (right), rate 0.5..2 (Doppler and speed). */
-    @Synchronized fun loop(key: String, name: String, vol: Float, pan: Float, rate: Float) {
+    @Synchronized fun loop(key: String, name: String, volIn: Float, pan: Float, rate: Float) {
         val id = ids[name] ?: return
+        val vol = volIn * loopVol
         if (!on) { stopLoop(key); return }
         val l = (vol * (1f - pan.coerceIn(-1f, 1f)) / 2f * 1.4f).coerceIn(0f, 1f); val r = (vol * (1f + pan.coerceIn(-1f, 1f)) / 2f * 1.4f).coerceIn(0f, 1f)
         var st = loops[key] ?: 0

@@ -1,0 +1,20 @@
+package com.metavitae.impossiblerace
+
+import android.content.Context
+
+/** The player's settings for sounds and effects (founder, Nov 11), from the SETTINGS panel on the home screen. */
+object Settings {
+    private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    /** Volumes 0..1. */
+    fun fx(c: Context) = p(c).getFloat("fx", 1f)
+    fun engines(c: Context) = p(c).getFloat("engines", 1f)
+    fun voices(c: Context) = p(c).getFloat("voices", 1f)
+    fun voicesOn(c: Context) = p(c).getBoolean("voicesOn", true)
+    fun music(c: Context) = p(c).getBoolean("music", true)
+    /** Effects that can be too much for some people: flashes on hits, the camera shake, the speed lines. */
+    fun flashes(c: Context) = p(c).getBoolean("flashes", true)
+    fun shake(c: Context) = p(c).getBoolean("shake", true)
+    fun speedLines(c: Context) = p(c).getBoolean("speedLines", true)
+    fun set(c: Context, key: String, v: Float) = p(c).edit().putFloat(key, v).apply()
+    fun set(c: Context, key: String, v: Boolean) = p(c).edit().putBoolean(key, v).apply()
+}

@@ -32,7 +32,9 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
     private var lyraVoice: Voice? = null; private var dexVoice: Voice? = null
     private var lastSpoke = 0L; private var lastPromo = 0L; private var lastLine = ""
     private val venue = Venue.name(ctx); private val specials = Venue.specials(ctx)
-    val on = Venue.commentators(ctx)
+    val on = Settings.voicesOn(ctx)
+    private val vol = Settings.voices(ctx)
+    private fun params() = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol) }
     /** What the race screen shows as who is talking (for the diary). */
     var lastSaid = ""
     /** Each spoken line, for the race diary (so what was said is on record). */
@@ -64,7 +66,7 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
         val v = if (who == Who.LYRA) lyraVoice else dexVoice
         if (v != null) { tts.voice = v; tts.setPitch(1f) } else tts.setPitch(if (who == Who.LYRA) 1.25f else 0.8f)
         tts.setSpeechRate(if (who == Who.LYRA) 1.12f else 1.0f)
-        tts.speak(text, if (urgent) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "c$now")
+        tts.speak(text, if (urgent) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, params(), "c$now")
     }
     /** One line, then sometimes the other one answers. */
     private fun call(lines: Array<String>, vararg kv: Pair<String, String>, urgent: Boolean = false, reply: Float = 0.35f) {
@@ -75,7 +77,7 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
             val r = if (other == Who.LYRA) LYRA_REPLY.random() else DEX_REPLY.random()
             val v = if (other == Who.LYRA) lyraVoice else dexVoice
             if (v != null) tts.voice = v else tts.setPitch(if (other == Who.LYRA) 1.25f else 0.8f)
-            tts.speak(r, TextToSpeech.QUEUE_ADD, null, "r${System.currentTimeMillis()}")
+            tts.speak(r, TextToSpeech.QUEUE_ADD, params(), "r${System.currentTimeMillis()}")
             if (v != null) tts.voice = if (who == Who.LYRA) lyraVoice else dexVoice
         }
     }

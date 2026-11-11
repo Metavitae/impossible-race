@@ -86,7 +86,7 @@ class HomeActivity : Activity() {
     // ---------- two panels that swap in depth (founder: "mistral", the mistral.ai depth-swap) ----------
     // the one you leave sinks back (shrinks, fades), the next comes forward; each panel has its own colour,
     // and the marker at the top lights where you are
-    private val panels = ArrayList<View>(); private val fit = FloatArray(2) { 1f }; private var current = 0
+    private val panels = ArrayList<View>(); private val fit = FloatArray(3) { 1f }; private var current = 0
     private lateinit var tint: View; private var tintColor = 0
     private val crumbs = ArrayList<TextView>()
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
@@ -98,12 +98,13 @@ class HomeActivity : Activity() {
         tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
         val stage = FrameLayout(this)
         root.addView(stage, FrameLayout.LayoutParams(-1, -1))
-        val menu = buildMenu(); val practice = buildPractice()
+        val menu = buildMenu(); val practice = buildPractice(); val settings = buildSettings()
         stage.addView(menu, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); stage.addView(practice, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        panels.add(menu); panels.add(practice); practice.visibility = View.INVISIBLE
+        stage.addView(settings, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        panels.add(menu); panels.add(practice); panels.add(settings); practice.visibility = View.INVISIBLE; settings.visibility = View.INVISIBLE
         // where you are: HOME › PRACTICE, the current one lit
         val marker = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        for ((i, name) in listOf("HOME", "PRACTICE").withIndex()) {
+        for ((i, name) in listOf("HOME", "PRACTICE", "SETTINGS").withIndex()) {
             if (i > 0) marker.addView(Look.text(this, 12f, Color.argb(0x66, 255, 255, 255)).apply { text = "  ›  " })
             val c = Look.text(this, 12f, bold = true).apply { text = name; letterSpacing = 0.15f; setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
                 setOnClickListener { swap(i) } }
@@ -152,6 +153,7 @@ class HomeActivity : Activity() {
         gpLine = Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { gravity = Gravity.CENTER }
         add(gpLine, 18, 12)
         add(small("PRACTICE · any track, any Sun") { swap(1) }, 46)
+        add(small("SETTINGS · sound and effects") { swap(2) }, 40)
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) {
             holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
@@ -218,8 +220,47 @@ class HomeActivity : Activity() {
         return cols
     }
 
-    /** Each panel's own colour: HOME the player's pink, PRACTICE the chosen Sun's. */
-    private fun panelColor(i: Int): Int = if (i == 0) Palette.argb(Palette.player, 1f) else Palette.argb(TrackChoice.sun(this).color, 1f)
+    /** Each panel's own colour: HOME the player's pink, PRACTICE the chosen Sun's, SETTINGS a calm blue. */
+    private fun panelColor(i: Int): Int = when (i) { 0 -> Palette.argb(Palette.player, 1f); 2 -> Color.rgb(90, 150, 255); else -> Palette.argb(TrackChoice.sun(this).color, 1f) }
+
+    /** SETTINGS (founder): the volumes, the commentators, the opening music, and the effects some people find too much. */
+    private fun buildSettings(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(this@HomeActivity, 20f)
+            setPadding((22 * dp).toInt(), (14 * dp).toInt(), (22 * dp).toInt(), (16 * dp).toInt()) }
+        col.addView(Look.text(this, 20f, bold = true).apply { text = "SETTINGS"; letterSpacing = 0.12f; gravity = Gravity.CENTER })
+        col.addView(View(this), LinearLayout.LayoutParams(1, (8 * dp).toInt()))
+        fun row(label: String, control: View) {
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt()) }
+            r.addView(Look.text(this, 14f, bold = true).apply { text = label }, LinearLayout.LayoutParams((190 * dp).toInt(), -2))
+            r.addView(control, LinearLayout.LayoutParams((220 * dp).toInt(), (40 * dp).toInt()))
+            col.addView(r)
+        }
+        fun slider(key: String, now: Float) = android.widget.SeekBar(this).apply {
+            max = 100; progress = (now * 100).toInt()
+            progressTintList = android.content.res.ColorStateList.valueOf(Palette.argb(Palette.player)); thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, user: Boolean) { if (user) Settings.set(this@HomeActivity, key, v / 100f) }
+                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
+                override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
+            })
+        }
+        fun toggle(key: String, now: Boolean) = android.widget.Switch(this).apply {
+            isChecked = now; thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            trackTintList = android.content.res.ColorStateList.valueOf(Palette.argb(Palette.player, 0.8f))
+            setOnCheckedChangeListener { _, on -> Settings.set(this@HomeActivity, key, on) }
+        }
+        row("Sound effects", slider("fx", Settings.fx(this)))
+        row("Engines and whoosh", slider("engines", Settings.engines(this)))
+        row("Commentators", toggle("voicesOn", Settings.voicesOn(this)))
+        row("Commentators' volume", slider("voices", Settings.voices(this)))
+        row("Opening music", toggle("music", Settings.music(this)))
+        row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
+        row("Screen shake", toggle("shake", Settings.shake(this)))
+        row("Speed lines", toggle("speedLines", Settings.speedLines(this)))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+        col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
+        return col
+    }
     private fun paintTint(c: Int) {
         tintColor = c
         tint.background = android.graphics.drawable.GradientDrawable().apply {
@@ -264,10 +305,10 @@ class HomeActivity : Activity() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0) }
         val name = android.widget.EditText(this).apply { hint = "Venue name (e.g. The Harbor Tap)"; setText(Venue.name(this@HomeActivity)); isSingleLine = true }
         val specials = android.widget.EditText(this).apply { hint = "Specials, one per line (e.g. happy hour until 7, two-for-one wings)"; setText(Venue.specials(this@HomeActivity).joinToString("\n")); minLines = 3 }
-        val voices = android.widget.CheckBox(this).apply { text = "Commentators Lyra and Dex"; isChecked = Venue.commentators(this@HomeActivity) }
+        val voices = android.widget.CheckBox(this).apply { text = "Commentators Lyra and Dex"; isChecked = Settings.voicesOn(this@HomeActivity) }
         box.addView(name); box.addView(specials); box.addView(voices)
         android.app.AlertDialog.Builder(this).setTitle("VENUE").setView(box)
-            .setPositiveButton("SAVE") { _, _ -> Venue.save(this, name.text.toString(), specials.text.toString(), voices.isChecked) }
+            .setPositiveButton("SAVE") { _, _ -> Venue.save(this, name.text.toString(), specials.text.toString(), voices.isChecked); Settings.set(this, "voicesOn", voices.isChecked) }
             .setNegativeButton("Cancel", null).show()
     }
 

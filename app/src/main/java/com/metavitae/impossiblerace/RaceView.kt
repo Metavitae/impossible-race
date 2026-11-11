@@ -598,7 +598,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         GLES20.glEnable(GLES20.GL_SCISSOR_TEST); GLES20.glScissor(p[0], p[1], p[2], p[3])
         GLES20.glClearColor(0.02f, 0.02f, 0.06f, 1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val aspect = p[2] / p[3].toFloat()
-        if (mainIsPov) {
+        // the small window shows the NEXT view (founder: the small window is the view switch): track → chase → 1st person → track
+        if (mainIsPov && cam == Cam.POV) {
             if (ar) {
                 drawBackground()
                 System.arraycopy(arView, 0, view, 0, 16)
@@ -611,10 +612,11 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             sky.draw(baseModel, view, vp, t)
             drawWorld(r, t, 1f, hidePlayer = false, pip = true, beacon = true, chase = false, close = false)
         } else {
-            povCamera(r, t, dt, aspect, chase = true)
+            val pc = cam == Cam.TABLE   // main = track: the window shows the chase; main = chase: it shows 1st person
+            povCamera(r, t, dt, aspect, chase = pc)
             Matrix.setIdentityM(model, 0)
             sky.draw(model, view, vp, t)
-            drawWorld(r, t, 1f, hidePlayer = false, pip = true, beacon = false, chase = true, close = true)
+            drawWorld(r, t, 1f, hidePlayer = !pc, pip = true, beacon = false, chase = pc, close = true)
         }
         GLES20.glDisable(GLES20.GL_SCISSOR_TEST)
         GLES20.glViewport(0, 0, w, h)

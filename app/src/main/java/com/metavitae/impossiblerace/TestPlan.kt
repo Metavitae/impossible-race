@@ -31,7 +31,7 @@ object TestPlan {
         Step("T10", "Ghost race", listOf("Drive two more laps.", "Race the ghost of your best lap.", "Fire at it if you get a rocket."), false, 90),
         Step("T11", "Frame rate", listOf("Put the phone down.", "The ship drives itself for 30 s.", "Do nothing."), false, 30),
         Step("T12", "Sound and colour", listOf("Turn the sound up.", "The ship drives itself.", "Listen and watch the edges flash."), false, 20),
-        Step("T13", "Three views", listOf("Tap the view button (it pulses).", "Twice: see all 3 views.", "Steer a little in each."), false, 25, focus = "VIEW"),
+        Step("T13", "Three views", listOf("Tap the small window (it pulses).", "Twice: see all 3 views.", "Steer a little in each."), false, 25, focus = "VIEW"),
         Step("T14", "Ramps", listOf("Take a ramp on the right step.", "Take the next one too slow (step 1).", "Watch the ship fall and come back."), false, 70),
         Step("T15", "Guided lap", listOf("Do what each line says.", "The race slows down for each lesson.", "Finish the lap through the portal."), false, 120),
         Step("T16", "A planet", listOf("Sun Auren, planet Miel: glue pools.", "Green pool ahead? Change lane.", "Floor arrows push you: steer back."), false, 45),

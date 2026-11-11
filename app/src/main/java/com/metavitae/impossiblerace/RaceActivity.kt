@@ -70,6 +70,35 @@ class RaceActivity : Activity() {
     private val raceOnly = ArrayList<View>()
     private lateinit var timesPanel: View
     private val tagViews = ArrayList<TextView>(); private lateinit var snapBtn: TextView
+    private lateinit var standings: LinearLayout; private val standingRows = ArrayList<TextView>()
+    /** Every pilot's place: "1 ● KESSA", "2 ● YOU +0.8"... (you highlighted, the out ones last). */
+    private fun showStandings(r: Race) {
+        if (r.rivals.isEmpty()) { standings.visibility = View.GONE; return }
+        standings.visibility = View.VISIBLE
+        val ord = r.order(); val sp = com.metavitae.impossiblerace.engine.Physics.STEP_V[0]
+        var prevProg = Float.NaN
+        for ((i, row) in standingRows.withIndex()) {
+            val rv = ord.getOrNull(i)
+            if (i >= ord.size) { row.visibility = View.GONE; continue }
+            row.visibility = View.VISIBLE
+            val me = rv == null
+            val out = if (me) r.out else rv!!.out
+            val done = if (me) r.finishTime >= 0 else rv!!.finished()
+            val prog = if (me) r.progress() else rv!!.progress(track)
+            val name = if (me) (if (watching) "" else "YOU") else rv!!.name.substringBefore(' ').uppercase()
+            if (me && watching) { row.visibility = View.GONE; continue }
+            val gap = if (i == 0 || prevProg.isNaN() || out || done) "" else String.format(Locale.US, "  +%.1f", ((prevProg - prog) / kotlin.math.max(r.v, sp)).coerceAtLeast(0f))
+            prevProg = prog
+            val c = Palette.argb(if (me) Palette.player else rv!!.color)
+            val sb = android.text.SpannableStringBuilder()
+            sb.append("${i + 1}  ")
+            val dot = sb.length; sb.append("●  "); sb.setSpan(android.text.style.ForegroundColorSpan(c), dot, dot + 1, 0)
+            sb.append(name); sb.append(if (out) "  OUT" else if (done) "  ✓" else gap)
+            row.text = sb
+            row.setTextColor(if (out) Color.argb(0x77, 255, 255, 255) else Color.WHITE)
+            row.background = if (me) glass(6f, 0x55) else null
+        }
+    }
     /** 30 times a second: the gap labels follow their spheres; SNAP shows while watching. */
     private val tagTick = object : Runnable {
         override fun run() {
@@ -156,7 +185,7 @@ class RaceActivity : Activity() {
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
-        if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.TABLE) }
+        if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.POV) }
         if (!ar) startCountdown()
         ui.post(tick)
         if (testStep == null && tutorial == null && !Prefs.seenHowTo(this)) showHowTo()
@@ -221,7 +250,7 @@ class RaceActivity : Activity() {
         root.addView(steerR, lp(104, 104, Gravity.END or Gravity.BOTTOM, r = 14, bt = 14)); hud.add(steerR)
 
         // top centre: a slim strip with the lap time, best lap, ghost gap and effects (the small window has the top left)
-        val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()) }
+        val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         lapTime = text(20f, bold = true, mono = true).apply { text = "0.00" }
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((12 * dp).toInt(), 0, 0, 0) }
         bestTime = text(11f, Color.argb(0xCC, 255, 255, 255)).apply { text = "LAP 1"; maxWidth = (150 * dp).toInt(); maxLines = 1 }
@@ -231,8 +260,15 @@ class RaceActivity : Activity() {
         rivalLine = text(12f, Color.WHITE, true).apply { maxWidth = (170 * dp).toInt(); maxLines = 1; visibility = View.GONE }
         info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(rivalLine, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
         times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
-        root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(times)
-        timesPanel = times
+        // the running order (founder: the panel must make every pilot's place clear): P, colour, name, gap to the one ahead
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()) }
+        panel.addView(times, LinearLayout.LayoutParams(-2, -2))
+        standings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(0, (4 * dp).toInt(), 0, 0) }
+        for (i in 0 until 6) { val row = text(10.5f, Color.WHITE, true).apply { maxLines = 1; setPadding((4 * dp).toInt(), (1 * dp).toInt(), (6 * dp).toInt(), (1 * dp).toInt()) }
+            standings.addView(row, LinearLayout.LayoutParams(-1, -2)); standingRows.add(row) }
+        panel.addView(standings, LinearLayout.LayoutParams(-1, -2))
+        root.addView(panel, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(panel)
+        timesPanel = panel
         // the radar spheres' gap labels ("+12.4 s"), and the spectators' SNAP button
         for (i in 0 until 6) { val tv = text(11f, Color.WHITE, true).apply { visibility = View.GONE; background = glass(10f); setPadding((7 * dp).toInt(), (2 * dp).toInt(), (7 * dp).toInt(), (2 * dp).toInt()) }
             root.addView(tv, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START)); tagViews.add(tv) }
@@ -253,7 +289,7 @@ class RaceActivity : Activity() {
             menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
         }
         root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16)); hud.add(menu)
-        root.addView(viewBtn, lp(-2, 40, Gravity.TOP or Gravity.END, t = 70, r = 16)); hud.add(viewBtn)
+        // (no separate view button: the small window is the switch; viewBtn stays as a hidden holder for older code)
         // the floor you are on, right under the view button
         floorChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
         // the floor chip sits just above the small window (bottom centre); the right edge now holds the speed control
@@ -300,7 +336,7 @@ class RaceActivity : Activity() {
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 30, bt = 124)); hud.add(fire)   // above the left steering
 
-        raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn, timesPanel, floorChip))
+        raceOnly.addAll(listOf(steerL, steerR, speed, fire, timesPanel, floorChip))
 
         // board setting layer: a + in the middle, a big SET CORNER button, what the camera sees
         cross = text(44f, Color.WHITE, false).apply { text = "+"; gravity = Gravity.CENTER }
@@ -320,7 +356,7 @@ class RaceActivity : Activity() {
         // the small window with the other view (bottom centre); tap it to swap
         pipFrame = FrameLayout(this).apply {
             background = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = 10 * dp; setStroke((2 * dp).toInt(), Color.argb(0xAA, 255, 255, 255)) }
-            setOnClickListener { setCam(if (view.cam == RaceView.Cam.TABLE) RaceView.Cam.CHASE else RaceView.Cam.TABLE) }
+            setOnClickListener { switchView() }   // the small window shows the next view; tap it to go there
         }
         pipLabel = text(10f, Color.WHITE, true).apply { text = "CHASE"; setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt()); background = glass(8f, 0x88) }
         pipFrame.addView(pipLabel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
@@ -459,7 +495,7 @@ class RaceActivity : Activity() {
         diary.line("BOARD AGAIN"); say("Set the board again", 1500)
     }
 
-    /** The view button goes TABLE → CHASE → 1ST PERSON → TABLE. */
+    /** The view goes TABLE → CHASE → 1ST PERSON → TABLE (tap the small window, which shows the next one). */
     private fun switchView() {
         setCam(when (view.cam) { RaceView.Cam.TABLE -> RaceView.Cam.CHASE; RaceView.Cam.CHASE -> RaceView.Cam.POV; RaceView.Cam.POV -> RaceView.Cam.TABLE })
     }
@@ -471,7 +507,7 @@ class RaceActivity : Activity() {
         view.cam = c
         val next = when (c) { RaceView.Cam.TABLE -> RaceView.Cam.CHASE; RaceView.Cam.CHASE -> RaceView.Cam.POV; RaceView.Cam.POV -> RaceView.Cam.TABLE }
         viewBtn.text = camName(next)
-        pipLabel.text = if (c == RaceView.Cam.TABLE) "CHASE" else camName(RaceView.Cam.TABLE)
+        pipLabel.text = camName(next)
         sounds.play("portal", 0.5f, when (c) { RaceView.Cam.TABLE -> 0.9f; RaceView.Cam.CHASE -> 1.05f; RaceView.Cam.POV -> 1.2f })
         flash(Palette.floors[c.ordinal], 0.5f)
         measure.switched(c)
@@ -673,6 +709,7 @@ class RaceActivity : Activity() {
             bestTime.text = if (watching) "WATCHING" else "OUT · SPECTATING"
             gap.text = sp?.let { s -> "${s.name.substringBefore(' ')} P${r.order().indexOf(s) + 1}" } ?: "RACE OVER"
             gap.setTextColor(Color.rgb(200, 210, 255))
+            showStandings(r)
             if (r.allDone() && !finishShown) ui.post { showFinish() }
         } else if (r.rivals.isNotEmpty()) {
             val lap = (r.lapsDone + 1).coerceAtMost(r.raceLaps)
@@ -681,6 +718,7 @@ class RaceActivity : Activity() {
             gap.text = "P$p of ${r.rivals.size + 1}"
             gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
             showRivalLine(r)
+            showStandings(r)
         } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
         val g = r.gapToGhost()
         if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {
@@ -856,7 +894,7 @@ class RaceActivity : Activity() {
             "1  " + (if (ar) "Pick the size on the home screen. Aim the + where the middle of the track goes and tap SET TRACK HERE. Big tracks go all around you." else "No camera on this phone: you stand next to the track. Two fingers turn the view and pinch closer."),
             "2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out.",
             "3  Ramps: the chevrons say the step (1, 2 or 3 arrows). Too slow and you fall short, too fast and you fly off.",
-            "4  The view button (top right): CHASE flies just behind your ship, 1ST PERSON from its nose, then back.")
+            "4  The small window (top left) shows the next view: tap it to go there. Track view, then CHASE just behind your ship, then 1ST PERSON from its nose.")
         for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2)); card.addView(space(8)) }
         card.addView(space(6))
         val ok = text(15f, bold = true).apply { text = "Got it"; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.85f)); cornerRadius = 22 * dp }; setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt()) }
@@ -874,7 +912,7 @@ class RaceActivity : Activity() {
         val f = testStep?.focus ?: return
         val on = started && view.running
         val k = if (on) 1f + 0.16f * kotlin.math.sin(System.currentTimeMillis() / 160.0).toFloat() else 1f
-        val views = when (f) { "UPDOWN" -> listOf(upBtn, downBtn); "STEER" -> listOf(steerL, steerR); "FIRE" -> listOf(fireBtn); "VIEW" -> listOf(viewBtn); else -> emptyList() }
+        val views = when (f) { "UPDOWN" -> listOf(upBtn, downBtn); "STEER" -> listOf(steerL, steerR); "FIRE" -> listOf(fireBtn); "VIEW" -> listOf(pipFrame); else -> emptyList() }
         for (v in views) { v.scaleX = k; v.scaleY = k
             if (v === steerL || v === steerR) v.setTextColor(if (on) Color.WHITE else Color.argb(0x70, 255, 255, 255)) }
     }

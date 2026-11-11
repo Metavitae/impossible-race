@@ -272,7 +272,8 @@ class RaceActivity : Activity() {
         for (i in 0 until 6) { val row = text(11f, Color.WHITE, true).apply { maxLines = 1; setPadding((5 * dp).toInt(), (2 * dp).toInt(), (5 * dp).toInt(), (2 * dp).toInt()) }
             standings.addView(row, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (2 * dp).toInt() }); standingRows.add(row) }
         lapPanel.addView(standings, LinearLayout.LayoutParams(-2, -2))
-        root.addView(lapPanel, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(lapPanel)
+        // bottom centre, between the steering buttons (at the top it ran under the menu buttons)
+        root.addView(lapPanel, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 18)); hud.add(lapPanel)
         timesPanel = lapPanel
         // the radar spheres' gap labels ("+12.4 s"), and the spectators' SNAP button
         for (i in 0 until 6) { val tv = text(11f, Color.WHITE, true).apply { visibility = View.GONE; background = glass(10f); setPadding((7 * dp).toInt(), (2 * dp).toInt(), (7 * dp).toInt(), (2 * dp).toInt()) }
@@ -301,8 +302,8 @@ class RaceActivity : Activity() {
         root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() }); hud.add(floorChip)
 
         // centre: message banner and countdown
-        banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (340 * dp).toInt() }
-        root.addView(banner, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 22))   // bottom centre, between the steering buttons (the running order has the top)
+        banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (300 * dp).toInt() }
+        root.addView(banner, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16))   // top centre, between the small window and the menu (the places strip has the bottom)
         countdown = text(96f, Color.WHITE, true).apply { gravity = Gravity.CENTER; alpha = 0f }
         root.addView(countdown, lp(-2, -2, Gravity.CENTER))
 
@@ -499,7 +500,6 @@ class RaceActivity : Activity() {
         pipH = ph
         pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m }
         if (::floorChip.isInitialized) floorChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (8 * dp).toInt() }
-        timesPanel.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = m + pw + m; topMargin = m }
         // GL pixels count from the bottom left
         view.pip = intArrayOf(m, sh - m - ph, pw, ph)
         cardAtTop = null // re-place the test card

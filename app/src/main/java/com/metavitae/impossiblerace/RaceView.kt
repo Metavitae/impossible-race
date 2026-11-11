@@ -277,19 +277,23 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         val a = screenX(q[0] - sin(th) * 0.05f, q[1], q[2] + cos(th) * 0.05f)
         val b = screenX(q[0] + sin(th) * 0.05f, q[1], q[2] - cos(th) * 0.05f)
         // only when the two sides are clearly apart on screen (a ship seen nose-on keeps the last answer)
+        lastSideSep = a - b
         if (kotlin.math.abs(a - b) > 0.004f) gameLeftOnScreenLeft = a < b
         // the check: a short moment after a tap, did the ship really move toward the tapped side of the screen?
         if (checkSide != 0 && !checkFrom.isNaN()) {
             checkT -= 1f / 60f
             if (checkT <= 0f) {
                 val moved = shipAcross() - checkFrom
-                if (kotlin.math.abs(moved) > 0.004f) { if ((moved < 0) == (checkSide < 0)) steerRightWay++ else steerWrongWay++ }
+                if (kotlin.math.abs(moved) > 0.004f) { if ((moved < 0) == (checkSide < 0)) steerRightWay++ else { steerWrongWay++
+                    val r0 = race; val q0 = if (r0 != null) track.pose(r0.s, r0.off) else null
+                    android.util.Log.w("SixSunsSteer", "WRONG WAY cam=$cam tapSide=$checkSide moved=$moved sideSep=$lastSideSep gameLeftOnScreenLeft=$gameLeftOnScreenLeft s=${r0?.s} lane=${r0?.lane} off=${r0?.off} heading=${q0?.get(3)} seg=${r0?.let { track.segmentAt(it.s).name }} spin=${r0?.spinT} slick=${r0?.slickT} ice=${r0?.iceT}") } }
                 checkSide = 0
             }
         }
     }
     /** Taps that moved the ship toward the tapped side of the screen, and taps that moved it away (must stay 0). */
     @Volatile var steerRightWay = 0; @Volatile var steerWrongWay = 0
+    private var lastSideSep = 0f
     private var checkSide = 0; private var checkFrom = Float.NaN; private var checkT = 0f
     /** Where the ship sits across the screen, measured from the middle of the track under it (the camera may follow it). */
     private fun shipAcross(): Float {

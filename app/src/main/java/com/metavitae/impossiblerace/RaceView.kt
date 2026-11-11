@@ -691,7 +691,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             val cap = lr * 1.9f
             if (!close && d > cap) { val k = 1f - cap / d; Matrix.translateM(mm, 0, dx * k, dy * k, dz * k) }
             clipTo(mm, sp[0], sp[1], sp[2], rad, scl)
-            scene.draw(mm, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = true, beacon = false, drift = true, chase = chase)
+            scene.draw(mm, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = true, beacon = beacon && sp[4] < 0f, drift = true, chase = chase)   // your sphere keeps your marker
             scene.globe[3] = 0f
             scene.drawShell(mm, vp, sp[0], sp[1], sp[2], rad, t)
             if (!close && !pip) screenPx(mm, sp[0], sp[1] + rad, sp[2])?.let { px -> newTags.add(floatArrayOf(px[0], px[1], gap, sp[4])) }

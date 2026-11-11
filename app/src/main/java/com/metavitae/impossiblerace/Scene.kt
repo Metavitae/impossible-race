@@ -589,10 +589,18 @@ class Scene(val track: Track) {
         if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
-        if (beacon && !hidePlayer) {
-            val q = track.pose(race.s, race.off)
-            val bob = 0.055f + 0.008f * sin(t * 4f)
-            solid(solids["crystal"], place(m, q[0], q[1] - race.drop + bob, q[2], t * 90f, 180f, 1.2f), vp, dim(Palette.player, 0.5f), Palette.player, 0.9f, true)
+        // your ship stands out (founder: each player must find their own ship at a glance): a pulsing ring of light on the
+        // track under it, a soft glow round it, and a bigger marker bobbing over it; on your own phone only you get these
+        if (beacon && !hidePlayer && !race.out) {
+            val q = track.pose(race.s, race.off); q[1] -= race.drop
+            val pulse = 0.7f + 0.3f * sin(t * 5f)
+            floorRing(m, vp, q, 0.024f + 0.004f * pulse, 0.005f, Palette.player, 0.95f * pulse)
+            floorRing(m, vp, q, 0.036f + 0.010f * pulse, 0.003f, Palette.player, 0.45f * (1.2f - pulse))
+            solid(solids["ball"], place(m, q[0], q[1] + 0.008f, q[2], 0f, 0f, 3.0f), vp, dim(Palette.player, 0.03f), dim(Palette.player, 0.30f * pulse), 1f, true)
+            // a pillar of light straight up from your ship: found across the whole board at a glance
+            solid(solids["ball"], place(m, q[0], q[1] + 0.07f, q[2], 0f, 0f, 0.35f, 6.5f, 0.35f), vp, dim(Palette.player, 0.02f), dim(Palette.player, 0.55f * pulse), 1f, true)
+            val bob = 0.060f + 0.008f * sin(t * 4f)
+            solid(solids["crystal"], place(m, q[0], q[1] + bob, q[2], t * 90f, 180f, 2.0f), vp, dim(Palette.player, 0.5f), Palette.player, 0.95f, true)
         }
     }
 

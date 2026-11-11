@@ -666,20 +666,22 @@ class Scene(val track: Track) {
         for (p in race.pickups) {
             if (p.taken) continue
             val q = track.pose(p.s, Track.laneOffset(p.lane)); val c = Palette.item(p.kind)
-            val bob = 0.018f + 0.004f * sin(t * 3f + p.s * 10)
+            // pickups stay small so they never hide the track (founder): about 60% of their old size
+            val PK = 0.6f
+            val bob = 0.013f + 0.003f * sin(t * 3f + p.s * 10)
             val spin = t * 90f + p.s * 100
             val shape = pickupShape(p.kind)
             // a soft glow around it and a glowing pad on the floor under it, so pickups read from far away
             val pulse = 0.75f + 0.25f * sin(t * 4f + p.s * 7f)
-            floorRing(m, vp, q, 0.020f, 0.004f, c, 0.55f * pulse)
-            solid(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.3f), vp, dim(c, 0.05f), dim(c, 0.22f * pulse), 1f, true)
+            floorRing(m, vp, q, 0.013f, 0.003f, c, 0.5f * pulse)
+            solid(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 1.5f), vp, dim(c, 0.05f), dim(c, 0.20f * pulse), 1f, true)
             if (p.kind.ammo) {
-                solid(solids["crate"], place(m, q[0], q[1] + bob, q[2], -spin * 0.5f), vp, dim(c, 0.3f), dim(c, 0.9f), 0.9f, true)
-                val sc = if (shape == "rocket") 1.1f else 0.9f
+                solid(solids["crate"], place(m, q[0], q[1] + bob, q[2], -spin * 0.5f, 0f, PK), vp, dim(c, 0.3f), dim(c, 0.9f), 0.9f, true)
+                val sc = (if (shape == "rocket") 1.1f else 0.9f) * PK
                 solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, if (shape == "rocket") 30f else 0f, sc), vp, dim(c, 0.6f), dim(c, 0.8f))
             } else {
                 val tilt = if (shape == "tyre") 90f else 0f
-                solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt), vp, dim(c, 0.6f), dim(c, 0.9f))
+                solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt, PK), vp, dim(c, 0.6f), dim(c, 0.9f))
             }
         }
         for (th in race.things.toTypedArray()) {
@@ -698,7 +700,9 @@ class Scene(val track: Track) {
                     val ph = th.s * 37f + th.off * 90f
                     val y = q[1] + 0.012f + 0.0025f * sin(t * 1.6f + ph)
                     val w = 0.09f
-                    val sx = 1f + w * sin(t * 2.3f + ph); val sy = 1f + w * sin(t * 1.7f + ph + 1.1f); val sz = 1f + w * sin(t * 2.9f + ph + 2.3f)
+                    // an active peril takes up room by its nature: glue a big sticky mass, slick a spreading oily blob, ice a frozen lump
+                    val big = when (th.kind) { Item.GLUE -> 1.45f; Item.SLICK -> 1.3f; Item.ICE -> 1.15f; else -> 1f }
+                    val sx = big * (1f + w * sin(t * 2.3f + ph)); val sy = big * (1f + w * sin(t * 1.7f + ph + 1.1f)); val sz = big * (1f + w * sin(t * 2.9f + ph + 2.3f))
                     val spin = yaw + th.s * 300f + t * 25f
                     val (sd, base, em) = when (th.kind) {
                         Item.SLICK -> Triple(solids["slick"], floatArrayOf(0.06f, 0.03f, 0.10f), floatArrayOf(0.55f, 0.25f, 0.85f))
@@ -709,7 +713,7 @@ class Scene(val track: Track) {
                     solid(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, base, em)
                     // a soft breathing glow round it, so it reads from far off (danger red round a meteor)
                     val gc = if (th.kind == Item.METEOR) DANGER else c
-                    solid(solids["ball"], place(m, q[0], y, q[2], 0f, 0f, 2.1f + 0.25f * sin(t * 5f + ph)), vp, dim(gc, 0.04f), dim(gc, 0.30f), 1f, true)
+                    solid(solids["ball"], place(m, q[0], y, q[2], 0f, 0f, big * (2.1f + 0.25f * sin(t * 5f + ph))), vp, dim(gc, 0.04f), dim(gc, 0.30f), 1f, true)
                 }
                 else -> {
                     val shape = pickupShape(th.kind)

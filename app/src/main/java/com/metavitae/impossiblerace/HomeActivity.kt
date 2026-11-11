@@ -183,7 +183,7 @@ class HomeActivity : Activity() {
 
     private fun buildCosmosCard(): View {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt()) }
-        val w = (210 * dp).toInt()
+        val w = (228 * dp).toInt()   // FREE + 5 planet chips = 222 dp
         card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SUN"; letterSpacing = 0.15f })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fun arrowBtn(label: String, d: Int) = Look.text(this, 18f, bold = true).apply { text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 20f)

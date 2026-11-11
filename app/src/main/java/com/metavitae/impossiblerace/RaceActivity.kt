@@ -457,6 +457,8 @@ class RaceActivity : Activity() {
         if (finishShown) return
         finishShown = true
         recordResult("finished")
+        // the Grand Prix keeps the result the moment the race is over for you, however the screen is left afterwards
+        if (gpPlanet != null && !watching) recordGp()
         val p = race.place()
         if (p == 1) { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)) } else sounds.play("lap")
         if (testStep != null) return
@@ -464,7 +466,7 @@ class RaceActivity : Activity() {
             val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
                 rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
-            if (gpPlanet != null && !watching) Look.confirm(this, title, lines.joinToString("\n"), "CONTINUE") { recordGp(); finish() }
+            if (gpPlanet != null && !watching) Look.confirm(this, title, lines.joinToString("\n"), "CONTINUE") { finish() }
             else Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
         }, 1500)
     }

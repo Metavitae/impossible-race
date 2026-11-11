@@ -202,10 +202,23 @@ class RaceActivity : Activity() {
         }
         root.addView(zones, FrameLayout.LayoutParams(-1, -1))
 
-        steerL = text(56f, Color.argb(0x70, 255, 255, 255), true).apply { text = "‹"; gravity = Gravity.CENTER }
-        steerR = text(56f, Color.argb(0x70, 255, 255, 255), true).apply { text = "›"; gravity = Gravity.CENTER }
-        root.addView(steerL, lp(72, 120, Gravity.START or Gravity.CENTER_VERTICAL, l = 8)); hud.add(steerL)
-        root.addView(steerR, lp(72, 120, Gravity.END or Gravity.CENTER_VERTICAL, r = 8)); hud.add(steerR)
+        // founder: the steering goes low, under the thumbs (the whole half of the screen still steers; these show where)
+        // founder: real steering BUTTONS, low under the thumbs (the rest of each half of the screen still steers too)
+        fun steerButton(label: String, side: Int) = text(54f, Color.argb(0xDD, 255, 255, 255), true).apply {
+            text = label; gravity = Gravity.CENTER; setPadding(0, 0, 0, (8 * dp).toInt())
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0x5A, 20, 22, 48)); setStroke((2 * dp).toInt(), Palette.argb(Palette.player, 0.75f)) }
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> { v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(70).start()
+                        if (ar && view.phase != RaceView.Phase.PLACED) Unit else steer(side) }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(140).setInterpolator(DecelerateInterpolator()).start()
+                }
+                true
+            }
+        }
+        steerL = steerButton("‹", -1); steerR = steerButton("›", 1)
+        root.addView(steerL, lp(104, 104, Gravity.START or Gravity.BOTTOM, l = 14, bt = 14)); hud.add(steerL)
+        root.addView(steerR, lp(104, 104, Gravity.END or Gravity.BOTTOM, r = 14, bt = 14)); hud.add(steerR)
 
         // top centre: a slim strip with the lap time, best lap, ghost gap and effects (the small window has the top left)
         val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()) }
@@ -232,18 +245,19 @@ class RaceActivity : Activity() {
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         viewBtn = roundButton("CHASE", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
-        menu.addView(viewBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
         if (ar) {
             boardBtn = roundButton("BOARD", 44, 12f) { setBoardAgain() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
-            menu.addView(boardBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
+            menu.addView(boardBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
         }
         for ((label, act) in listOf<Pair<String, () -> Unit>>("?" to { showHowTo() }, "↺" to { newRace() }, "⌂" to { finish() })) {
             menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
         }
         root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16)); hud.add(menu)
+        root.addView(viewBtn, lp(-2, 40, Gravity.TOP or Gravity.END, t = 70, r = 16)); hud.add(viewBtn)
         // the floor you are on, right under the view button
         floorChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
-        root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.END).apply { topMargin = (68 * dp).toInt(); rightMargin = ((16 + 3 * 44 + 3 * 12) * dp).toInt() }); hud.add(floorChip)
+        // the floor chip sits just above the small window (bottom centre); the right edge now holds the speed control
+        root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() }); hud.add(floorChip)
 
         // centre: message banner and countdown
         banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (340 * dp).toInt() }
@@ -277,14 +291,14 @@ class RaceActivity : Activity() {
         downBtn = roundButton("▼", 56, 20f) { view.tapDown = true }
         pedals.addView(downBtn, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         speed.addView(meter); speed.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1)); speed.addView(pedals)
-        root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 16)); hud.add(speed)
+        root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 124)); hud.add(speed)   // above the right steering
 
         // bottom left: FIRE, showing what you hold
         val fire = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         fireBtn = roundButton("FIRE", 64, 13f) { view.tapUse = true }
         fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = "empty" }
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
-        root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 16, bt = 16)); hud.add(fire)
+        root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 30, bt = 124)); hud.add(fire)   // above the left steering
 
         raceOnly.addAll(listOf(steerL, steerR, speed, fire, viewBtn, timesPanel, floorChip))
 
@@ -420,7 +434,7 @@ class RaceActivity : Activity() {
     private fun arrow(side: Int, c: Int) {
         val v = if (side < 0) steerL else steerR
         v.animate().cancel(); v.setTextColor(c); v.scaleX = 1.25f; v.scaleY = 1.25f
-        v.animate().scaleX(1f).scaleY(1f).setDuration(240).withEndAction { v.setTextColor(Color.argb(0x70, 255, 255, 255)) }.start()
+        v.animate().scaleX(1f).scaleY(1f).setDuration(240).withEndAction { v.setTextColor(Color.argb(0xDD, 255, 255, 255)) }.start()
     }
 
     /** Size the small window: 30% of the screen width, half as tall, 16 dp above the bottom edge. */
@@ -430,6 +444,7 @@ class RaceActivity : Activity() {
         if (pipH == ph) return
         pipH = ph
         pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m }
+        if (::floorChip.isInitialized) floorChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (8 * dp).toInt() }
         timesPanel.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = m + pw + m; topMargin = m }
         // GL pixels count from the bottom left
         view.pip = intArrayOf(m, sh - m - ph, pw, ph)

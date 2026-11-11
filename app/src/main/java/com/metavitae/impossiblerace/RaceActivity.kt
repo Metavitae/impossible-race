@@ -83,7 +83,7 @@ class RaceActivity : Activity() {
             row.visibility = View.VISIBLE
             val me = rv == null
             val out = if (me) r.out else rv!!.out
-            val code = if (me) "YOU" else rv!!.name.take(3).uppercase()
+            val code = if (me) (if (remote) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else "YOU") else rv!!.name.take(3).uppercase()
             val c = Palette.argb(if (me) Palette.player else rv!!.color)
             val extra = when {
                 out -> " ✕"
@@ -162,9 +162,15 @@ class RaceActivity : Activity() {
         val seed = testPlanet?.seed ?: if (testStep?.id == "T19") TrackChoice.MOON_TEST_SEED else if (testStep != null) TrackChoice.TEST_SEED else gpPlanet?.seed ?: TrackChoice.raceSeed(this)
         sizeM = if (testStep != null && testStep?.ar != true) TrackChoice.TEST_SIZE_M else TrackChoice.sizeM(this)
         val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
-        if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
+        if (remote) {
+            sizeM = intent.getFloatExtra("sizeM", 1f)
+            track = TrackChoice.track(intent.getLongExtra("seed", 1L), sizeM)
+            val pn = intent.getIntExtra("planet", -1)
+            race = Race(track, if (pn >= 0) Terrain.make(track, Cosmos.planet(pn)) else Terrain.make(track, Cosmos.SUNS[intent.getIntExtra("sun", 0).coerceIn(0, 5)]))
+            val n = intent.getIntExtra("rivals", 0); if (n > 0) race.addRivals(n, intent.getIntExtra("laps", 3), 0)
+        } else if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
         else { track = TrackChoice.track(seed, sizeM); race = makeRace() }
-        ar = !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ar = !remote && !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 2); return
@@ -176,8 +182,8 @@ class RaceActivity : Activity() {
         diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}, track ${track.seed}, " + TrackChoice.describe(track, sizeM))
         view = RaceView(this, ar, track).also { it.shakeOn = Settings.shake(this); it.speedLinesOn = Settings.speedLines(this) }
         // the sky: the chosen Sun (tests: Auren), the planet when racing one
-        view.sky.sun = testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else gpPlanet?.sun ?: TrackChoice.sun(this)
-        view.sky.planet = testPlanet ?: if (testStep != null || guided) null else gpPlanet ?: TrackChoice.planet(this)
+        view.sky.sun = if (remote) Cosmos.SUNS[intent.getIntExtra("sun", 0).coerceIn(0, 5)] else testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else gpPlanet?.sun ?: TrackChoice.sun(this)
+        view.sky.planet = if (remote) intent.getIntExtra("planet", -1).takeIf { it >= 0 }?.let { Cosmos.planet(it) } else testPlanet ?: if (testStep != null || guided) null else gpPlanet ?: TrackChoice.planet(this)
         view.sizeM = sizeM
         view.tutorial = tutorial
         view.race = race
@@ -186,7 +192,7 @@ class RaceActivity : Activity() {
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
         if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.POV) }
-        if (!ar) startCountdown()
+        if (remote) startWatching() else if (!ar) startCountdown()
         ui.post(tick)
         if (testStep == null && tutorial == null && !Prefs.seenHowTo(this)) showHowTo()
         if (tutorial != null) Prefs.setSeenHowTo(this)
@@ -460,7 +466,7 @@ class RaceActivity : Activity() {
     }
 
     private fun showFinish() {
-        if (finishShown) return
+        if (finishShown || remote) return
         finishShown = true
         recordResult("finished")
         // the Grand Prix keeps the result the moment the race is over for you, however the screen is left afterwards
@@ -603,9 +609,48 @@ class RaceActivity : Activity() {
     }
     private var countingDown = false
 
+    // ---------- the two-phone link ----------
+    /** Watching another phone's race live (Home → WATCH A RACE finds it on the wifi). */
+    private val remote: Boolean get() = intent.getBooleanExtra("remote", false)
+    private var listener: Link.Listener? = null; private var sender: Link.Sender? = null; private var linkMeta: Link.Meta? = null
+    private fun startWatching() {
+        val l = Link.Listener(this); listener = l
+        view.spectating = true
+        view.remoteApply = { l.latest?.let { Link.apply(it, race) } }
+        started = true; view.running = true
+        for (v in raceOnly) if (v !== timesPanel && v !== pipFrame) v.visibility = View.GONE
+        say("LIVE · ${intent.getStringExtra("host") ?: "a race nearby"}", 3000)
+        ui.post(watchTick)
+    }
+    private val watchTick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            val l = listener ?: return
+            for (v in listOf(steerL, steerR, fireBtn, upBtn, downBtn)) v.visibility = View.GONE
+            if (System.currentTimeMillis() - l.latestAt > 3000) say("Signal lost: the race may be over", 1500)
+            ui.postDelayed(this, 1000)
+        }
+    }
+    /** While you race, your race is shared on the wifi so another phone can watch it (Settings: on by default). */
+    private fun startSharing() {
+        if (remote || testStep != null || watching || tutorial != null || !Settings.share(this) || sender != null) return
+        val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
+        linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL)
+        sender = Link.Sender(this); ui.post(shareTick)
+    }
+    private val shareTick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            val s = sender ?: return; val m = linkMeta ?: return
+            if (started) s.send(Link.encode(race, m))
+            ui.postDelayed(this, 66)
+        }
+    }
+
     /** Lyra and Dex, the two commentators (not in the tests or the guided lap). */
     private var commentary: Commentary? = null
     private fun onStarted() {
+        startSharing()
         if (testStep == null && tutorial == null) {
             makeCommentary()
             val sn = view.sky.sun?.name ?: "the Suns"; val pl = view.sky.planet?.name ?: "this track"
@@ -1031,6 +1076,7 @@ class RaceActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        listener?.stop(); sender?.close()
         commentary?.stop()
         ui.removeCallbacksAndMessages(null)
         if (::view.isInitialized) { view.closeAr(); sounds.release() }

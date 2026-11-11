@@ -86,6 +86,8 @@ public final class Race {
     public float lastLapTime = -1, ghostDelay, ghostSlowT, ghostSpinT; private int ghostFired;
     public Boolean lastBeatGhost; // null on the first lap
     public final List<Thing> things = new ArrayList<>();
+    /** A watching phone (the two-phone link) rebuilds the things on the track from what the racing phone sends. */
+    public Thing remoteThing(Item k, Owner o, float ts, float toff, boolean stopped) { Thing t = new Thing(k, o, ts, toff, 0, 0); t.stopped = stopped; return t; }
     /** Rocket blasts for the drawing: {s, off, age}; they last BLAST_T seconds. */
     public final List<float[]> blasts = new ArrayList<>();
     public static final float BLAST_T = 0.6f;

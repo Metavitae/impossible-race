@@ -263,8 +263,13 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     private fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
 
+    /** Watching another phone's race (the two-phone link): the race is never stepped here, only filled from the wifi. */
+    @Volatile var remoteApply: (() -> Unit)? = null
+    /** A spectator sees the whole track (the light is for pilots). */
+    @Volatile var spectating = false
     private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return
+        remoteApply?.let { it(); return }
         if (!running || (ar && trackingLost && !ignoreTracking)) return
         val tu = tutorial
         if (autopilot) { if (tu != null) tu.helper(r, input) else r.autopilot(input) } else input.clear()
@@ -705,7 +710,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     // ---------- the light (founder's final design, Nov 11) ----------
     /** On while the player races (spectators see the whole track, free to move); only for the long tracks. */
-    fun lightOn(r: Race): Boolean = LIGHT && !r.out && track.width > 1.01f
+    fun lightOn(r: Race): Boolean = LIGHT && !r.out && !spectating && track.width > 1.01f
     private val LIGHT = true
     /** The light's centre (track units): eases after the leader. */
     private val lightC = FloatArray(3); private var lightInit = false; private var lightFrame = -1L

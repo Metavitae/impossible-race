@@ -148,7 +148,10 @@ class HomeActivity : Activity() {
         fun add(v: View, h: Int, gap: Int = 10) { col.addView(v, LinearLayout.LayoutParams(w, (h * dp).toInt())); col.addView(View(this), LinearLayout.LayoutParams(1, (gap * dp).toInt())); menuButtons.add(v) }
         add(small("GUIDED LAP · learn every piece") { startTutorial() }, 46)
         // just watch: the five rivals race on their own (founder: "if you have the app you could just watch the races")
-        add(small("WATCH A RACE") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)) }, 46)
+        // the two-phone link: a race shared on this wifi is watched live; otherwise the five rivals race on their own
+        var watchBtn: TextView? = null
+        watchBtn = small("WATCH A RACE") { findRaceToWatch(watchBtn!!) }
+        add(watchBtn, 46)
         add(big("RACE · GRAND PRIX", Palette.player) { startActivity(Intent(this, GpActivity::class.java)) }, 60, 4)
         gpLine = Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { gravity = Gravity.CENTER }
         add(gpLine, 18, 12)
@@ -257,6 +260,7 @@ class HomeActivity : Activity() {
         row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
         row("Screen shake", toggle("shake", Settings.shake(this)))
         row("Speed lines", toggle("speedLines", Settings.speedLines(this)))
+        row("Share my races on this wifi", toggle("share", Settings.share(this)))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         return col
@@ -299,6 +303,22 @@ class HomeActivity : Activity() {
     }
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (current != 0) swap(0) else @Suppress("DEPRECATION") super.onBackPressed() }
+
+    /** Listen 1.5 s for a race shared on this wifi: found = watch it live; none = the rivals race on their own. */
+    private fun findRaceToWatch(btn: TextView) {
+        val l = Link.Listener(this)
+        if (!l.ok) { l.stop(); startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)); return }
+        btn.text = "Looking for races nearby…"
+        ui.postDelayed({
+            val bytes = l.latest; l.stop(); btn.text = "WATCH A RACE"
+            val m = bytes?.let { Link.meta(it) }
+            if (m == null) startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true))
+            else Look.confirm(this, "A race is on nearby", "${m.host} is racing right now on this wifi. Watch it live?", "WATCH LIVE") {
+                startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
+                    .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host))
+            }
+        }, 1500)
+    }
 
     /** The venue's own settings: its name, its specials (one per line), commentators on or off. */
     private fun venueScreen() {

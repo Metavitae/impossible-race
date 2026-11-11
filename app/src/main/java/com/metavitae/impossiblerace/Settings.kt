@@ -15,6 +15,8 @@ object Settings {
     fun flashes(c: Context) = p(c).getBoolean("flashes", true)
     fun shake(c: Context) = p(c).getBoolean("shake", true)
     fun speedLines(c: Context) = p(c).getBoolean("speedLines", true)
+    /** Share my race on this wifi so another phone can watch it live (the two-phone link). */
+    fun share(c: Context) = p(c).getBoolean("share", true)
     fun set(c: Context, key: String, v: Float) = p(c).edit().putFloat(key, v).apply()
     fun set(c: Context, key: String, v: Boolean) = p(c).edit().putBoolean(key, v).apply()
 }

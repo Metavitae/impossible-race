@@ -106,7 +106,11 @@ class GpActivity : Activity() {
         setPadding((26 * dp).toInt(), (12 * dp).toInt(), (26 * dp).toInt(), (12 * dp).toInt())
         setOnClickListener { onTap() }
     }
-    private fun LinearLayout.add(v: View, w: Int = -2, h: Int = -2) { addView(v, LinearLayout.LayoutParams(if (w > 0) (w * dp).toInt() else w, if (h > 0) (h * dp).toInt() else h)) }
+    private fun LinearLayout.add(v: View, w: Int = -2, h: Int = -2) {
+        // a spacer keeps its own fixed size (a plain View on wrap-content would swallow the whole panel)
+        if (w == -2 && h == -2 && v.layoutParams is LinearLayout.LayoutParams) { addView(v); return }
+        addView(v, LinearLayout.LayoutParams(if (w > 0) (w * dp).toInt() else w, if (h > 0) (h * dp).toInt() else h))
+    }
     private fun raceLine(n: Int): String { val pl = Cosmos.planet(n); return "RACE ${n + 1} OF ${Gp.RACES}  ·  SUN ${pl.sun.index + 1}  ·  PLANET ${pl.index + 1} OF 5" }
 
     // ---------- 1. the Sun ----------

@@ -212,10 +212,62 @@ public final class Tests {
 
         newChecks(t, none);
         tutorialChecks();
+        rivalChecks();
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
         if (fail > 0) System.exit(1);
+    }
+
+    /** One race against the 4 rivals; mode 0 = the autopilot, 1 = lazy (never step 3, never steers). {place, rivals finished, overlaps, rival fires, rival falls}. */
+    static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level) {
+        Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(4, 3, seed); r.rivalLevel = level;
+        Race.Input in = new Race.Input(); int overlaps = 0, fires = 0, falls = 0;
+        for (int i = 0; i < 60 * 300; i++) {
+            boolean all = r.raceDone(); for (Rival x : r.rivals) all &= x.finished(); if (all) break;
+            r.events.clear(); r.autopilot(in);
+            if (mode == 1) { in.left = in.right = false; if (r.speedStep >= 2) in.up = false; if (r.speedStep > 2) in.down = true; }
+            r.step(DT, in);
+            for (Race.Event e : r.events) { if (e.type.equals("RIVAL_FIRE")) fires++; if (e.type.equals("RIVAL_FALL")) falls++; }
+            for (Rival a : r.rivals) for (Rival b : r.rivals)
+                if (a != b && a.falling == 0 && b.falling == 0 && !a.airborne(t) && !b.airborne(t) && Math.abs(a.off - b.off) < 0.01f && Math.abs(r.dist(a.s, b.s)) < 0.02f) overlaps++;
+        }
+        int done = 0; for (Rival x : r.rivals) if (x.finished()) done++;
+        return new int[]{r.raceDone() ? r.finishPlace : 9, done, overlaps, fires, falls};
+    }
+
+    static void rivalChecks() {
+        int wins = 0, top2 = 0, lazyLast = 0, finishedAll = 0, overlaps = 0, fires = 0, falls = 0, n = 30;
+        for (long seed = 1; seed <= n; seed++) {
+            int[] a = rivalRace(Track.generate(seed, 2f, 0.11f), null, seed, 0, 0f);
+            if (a[0] == 1) wins++; if (a[0] <= 2) top2++; if (a[1] == 4) finishedAll++; overlaps += a[2]; fires += a[3]; falls += a[4];
+            int[] b = rivalRace(Track.generate(seed, 2f, 0.11f), null, seed, 1, 0f);
+            if (b[0] >= 5 || b[0] == 9) lazyLast++;
+        }
+        check("rivals: every rival finishes the 3 laps on 30 random tracks", finishedAll == n, finishedAll + "/" + n);
+        check("rivals: always beatable (a good driver wins most races on the kindest Sun)", wins >= n * 0.55f && top2 >= n * 0.65f, wins + " wins, " + top2 + " top-2 of " + n);
+        check("rivals: not a pushover (a lazy driver, never on step 3, comes last)", lazyLast >= n * 0.8f, lazyLast + "/" + n);
+        check("rivals: ships block, never drive through each other in a lane", overlaps == 0, overlaps + "");
+        check("rivals: they fire at the player and sometimes miss a ramp", fires > n && falls > 0 && falls < n * 3, fires + " shots, " + falls + " falls");
+        int planetsOk = 0;
+        for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) {
+            Track t = Track.generate(p.seed, 2f, 0.11f);
+            int[] a = rivalRace(t, Terrain.make(t, p), p.seed, 0, sun.index / 5f);
+            if (a[1] == 4 && a[0] != 9) planetsOk++;
+        }
+        check("rivals: a full race finishes on every planet (rivals harder Sun by Sun)", planetsOk == 30, planetsOk + "/30");
+        {   // the ghost sits out, places add up, the finish order has everyone
+            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(4, 3, 5);
+            check("rivals: start grid, the player is 3rd of 5, no ghost", r.place() == 3 && r.ghost() == null && r.order().size() == 5, "place " + r.place());
+        }
+        {   // the player's rocket hits a rival in its lane
+            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(4, 3, 5);
+            Rival k = r.rivals.get(1); r.lane = k.lane; r.off = k.off; r.held = Item.ROCKET;
+            Race.Input in = new Race.Input(); boolean hit = false;
+            in.use = true; r.step(DT, in); in.use = false;
+            for (int i = 0; i < 120 && !hit; i++) { r.events.clear(); r.step(DT, in); hit = has(r, "HIT_RIVAL", null); }
+            check("rivals: the player's rocket hits a rival (it spins)", hit, "");
+        }
     }
 
     static void tutorialChecks() {

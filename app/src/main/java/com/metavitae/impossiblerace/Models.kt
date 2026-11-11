@@ -172,6 +172,44 @@ object Models {
         box(-0.019f, 0.003f, 0.012f, 0.012f, 0.005f, 0.005f); box(-0.019f, 0.003f, -0.012f, 0.012f, 0.005f, 0.005f)
     }.build()
 
+    /** The rivals' ships: four different shapes, all original, all about the size of the player's ship (nose along +x). */
+    fun rivalShip(k: Int): Solid = Builder().apply {
+        when (k) {
+            0 -> { // "Needle": long slim hull, small swept wings, one big engine
+                val nose = floatArrayOf(0.040f, 0.003f, 0f); val top = floatArrayOf(0.006f, 0.010f, 0f); val side = floatArrayOf(0f, 0.003f, 0.006f)
+                val tSide = floatArrayOf(-0.024f, 0.003f, 0.006f); val tTop = floatArrayOf(-0.022f, 0.007f, 0f); val belly = floatArrayOf(0f, -0.001f, 0f); val tBelly = floatArrayOf(-0.024f, 0f, 0f)
+                sym(nose, top, side); sym(top, tTop, tSide); sym(top, tSide, side); sym(nose, side, belly); sym(side, tSide, tBelly); sym(side, tBelly, belly); sym(tTop, tBelly, tSide)
+                val wf = floatArrayOf(-0.004f, 0.003f, 0.006f); val wt = floatArrayOf(-0.022f, 0.001f, 0.021f); val wb = floatArrayOf(-0.022f, 0.003f, 0.006f)
+                sym(wf, wt, wb); sym(wf, wb, wt)
+                box(-0.024f, 0.004f, 0f, 0.014f, 0.007f, 0.007f)
+            }
+            1 -> { // "Brick": wide flat hull, stubby wings, two big pods
+                box(-0.002f, 0.004f, 0f, 0.036f, 0.007f, 0.018f)
+                val n = floatArrayOf(0.028f, 0.003f, 0f); val a = floatArrayOf(0.016f, 0.0075f, 0.009f); val b = floatArrayOf(0.016f, 0.0005f, 0.009f)
+                sym(n, a, b); tri(n, a, floatArrayOf(a[0], a[1], -a[2])); tri(n, floatArrayOf(b[0], b[1], -b[2]), b)
+                box(-0.016f, 0.005f, 0.016f, 0.022f, 0.009f, 0.009f); box(-0.016f, 0.005f, -0.016f, 0.022f, 0.009f, 0.009f)
+                box(0.002f, 0.010f, 0f, 0.010f, 0.004f, 0.008f)
+            }
+            2 -> { // "Arrow": forward-swept wings with fins at the tips
+                val nose = floatArrayOf(0.034f, 0.004f, 0f); val top = floatArrayOf(0.002f, 0.012f, 0f); val side = floatArrayOf(0f, 0.004f, 0.007f)
+                val tSide = floatArrayOf(-0.022f, 0.003f, 0.007f); val tTop = floatArrayOf(-0.020f, 0.008f, 0f); val belly = floatArrayOf(0f, -0.002f, 0f); val tBelly = floatArrayOf(-0.022f, -0.001f, 0f)
+                sym(nose, top, side); sym(top, tTop, tSide); sym(top, tSide, side); sym(nose, side, belly); sym(side, tSide, tBelly); sym(side, tBelly, belly); sym(tTop, tBelly, tSide)
+                val wr = floatArrayOf(-0.018f, 0.003f, 0.007f); val wt = floatArrayOf(-0.002f, 0.002f, 0.026f); val wf = floatArrayOf(-0.008f, 0.003f, 0.007f)
+                sym(wr, wt, wf); sym(wr, wf, wt)
+                for (zz in floatArrayOf(0.026f, -0.026f)) { tri(floatArrayOf(-0.006f, 0.002f, zz), floatArrayOf(-0.012f, 0.012f, zz), floatArrayOf(0.002f, 0.002f, zz)); tri(floatArrayOf(-0.006f, 0.002f, zz), floatArrayOf(0.002f, 0.002f, zz), floatArrayOf(-0.012f, 0.012f, zz)) }
+            }
+            else -> { // "Fork": twin hulls joined by a wing, cockpit in the middle, one tall fin
+                for (zz in floatArrayOf(0.012f, -0.012f)) {
+                    box(-0.004f, 0.004f, zz, 0.040f, 0.005f, 0.006f)
+                    val n = floatArrayOf(0.026f, 0.004f, zz); tri(n, floatArrayOf(0.016f, 0.0065f, zz + 0.003f), floatArrayOf(0.016f, 0.0065f, zz - 0.003f)); tri(n, floatArrayOf(0.016f, 0.0015f, zz - 0.003f), floatArrayOf(0.016f, 0.0015f, zz + 0.003f))
+                }
+                box(-0.006f, 0.005f, 0f, 0.012f, 0.003f, 0.030f)
+                box(0.006f, 0.008f, 0f, 0.014f, 0.006f, 0.008f)
+                tri(floatArrayOf(-0.010f, 0.007f, 0f), floatArrayOf(-0.024f, 0.020f, 0f), floatArrayOf(-0.022f, 0.006f, 0f)); tri(floatArrayOf(-0.010f, 0.007f, 0f), floatArrayOf(-0.022f, 0.006f, 0f), floatArrayOf(-0.024f, 0.020f, 0f))
+            }
+        }
+    }.build()
+
     /** Engine flame: a cone pointing backwards (-x), length 1. */
     fun flame(): Solid = Builder().apply { tube(0.005f, 0f, 0f, 1f, 8) }.build()
 

@@ -9,7 +9,7 @@ import java.util.List;
  * Pickups and track hazards sit at the same spots every lap, so the ghost race is fair.
  */
 public final class Race {
-    public enum Owner { PLAYER, GHOST, TRACK }
+    public enum Owner { PLAYER, GHOST, TRACK, RIVAL }
 
     /** Input for one frame. */
     public static final class Input {
@@ -94,6 +94,242 @@ public final class Race {
     /** The planet's ground (twists); Terrain.NONE for a plain track. */
     public final Terrain terrain;
     private boolean wasGlue, wasIce; private int eclipsePhase;
+
+    // ---------- computer rivals (a race of a few laps; the ghost sits out) ----------
+    public final List<Rival> rivals = new ArrayList<>();
+    /** Laps in a race against rivals (0 = endless ghost run). */
+    public int raceLaps;
+    /** How hard the rivals push, 0 (kindest) to 1 (harshest). Later Suns raise it. Sun 1 = 0. */
+    public float rivalLevel = 0f;
+    /** When the player crossed the line on the last lap (-1 = not yet), and in which place. */
+    public float finishTime = -1; public int finishPlace;
+    private int lastPlace = -1; private float blockedSaid = -9;
+    /** How long a ship is, nose to tail: ships in the same lane can't come closer than this. */
+    public static final float SHIP_LEN = 0.040f;
+
+    /** Put `n` rivals (1 to 4) on the start grid for a race of `laps` laps. Two start ahead of the player, two behind. */
+    public void addRivals(int n, int laps, long seed) {
+        raceLaps = laps; float L = track.length();
+        float[][] grid = {{0.11f, 2}, {0.07f, 1}, {-0.05f, 2}, {-0.09f, 1}};
+        lane = 0; off = Track.laneOffset(0);
+        for (int i = 0; i < Math.min(n, Rival.ROSTER_TEMPLATE.length); i++) {
+            Rival r = Rival.ROSTER_TEMPLATE[i].copy(seed * 31L + i);
+            float gs = grid[i][0];
+            if (gs < 0) { r.s = L + gs; r.lapsDone = -1; } else r.s = gs;
+            r.lane = (int) grid[i][1]; r.off = Track.laneOffset(r.lane);
+            rivals.add(r);
+        }
+    }
+    public boolean raceDone() { return finishTime >= 0; }
+    /** How far the player has come in the race. */
+    public float progress() { return lapsDone * track.length() + s; }
+    /** 1 = in front. After the line the place is kept. */
+    public int place() {
+        if (finishTime >= 0) return finishPlace;
+        int p = 1; float me = progress();
+        for (Rival r : rivals) if ((r.finished()) || r.progress(track) > me) p++;
+        return p;
+    }
+    /** Everyone in race order: the player is null in the list, rivals are themselves. */
+    public List<Rival> order() {
+        List<Rival> all = new ArrayList<>(rivals); all.add(null);
+        all.sort((a, b) -> {
+            float fa = a == null ? finishTime : a.finishTime, fb = b == null ? finishTime : b.finishTime;
+            if (fa >= 0 && fb >= 0) return Float.compare(fa, fb);
+            if (fa >= 0) return -1; if (fb >= 0) return 1;
+            float pa = a == null ? progress() : a.progress(track), pb = b == null ? progress() : b.progress(track);
+            return Float.compare(pb, pa);
+        });
+        return all;
+    }
+
+    private void stepRivals(float dt) {
+        if (rivals.isEmpty()) return;
+        for (Rival r : rivals) stepRival(r, dt);
+        blockShips();
+        rivalHits();
+        int p = place();
+        if (p != lastPlace) { if (lastPlace > 0 && finishTime < 0 && time > 1f) ev(p < lastPlace ? "PASS" : "PASSED", String.valueOf(p)); lastPlace = p; }
+    }
+
+    private Track.Segment rampAt(float from, float within) {
+        for (Track.Segment g : track.segments) {
+            if (g.kind != Track.Kind.JUMP || g.need <= 0) continue;
+            float d = dist(from, g.s0); if (d < 0) d += track.length();
+            if (d <= within && !(from >= g.s0 && from <= g.s1)) return g;
+        }
+        return null;
+    }
+
+    private void stepRival(Rival r, float dt) {
+        r.spinT = Math.max(0, r.spinT - dt); r.slowT = Math.max(0, r.slowT - dt); r.fireWait -= dt;
+        if (r.falling > 0) {
+            r.fallT += dt; Track.Segment g = r.fallRamp;
+            if (r.falling == 1) {
+                float stopAt = g.s0 + (g.s1 - g.s0) * 0.75f;
+                if (r.s < stopAt) r.s = Math.min(stopAt, r.s + r.v * 0.7f * dt);
+                float t = Math.max(0, r.fallT - 0.12f); r.drop = 0.5f * Physics.FALL_G * t * t;
+            } else {
+                r.s = Math.min(g.s1 + 0.2f, r.s + r.v * dt); r.off += (r.off >= 0 ? 1 : -1) * 0.35f * dt;
+                float t = Math.max(0, r.fallT - 0.30f); r.drop = 0.5f * Physics.FALL_G * t * t;
+            }
+            if (r.fallT >= Physics.FALL_T) {
+                r.s = track.wrap(returnPoint(g)); r.lane = 1; r.off = Track.laneOffset(1); r.v = 0; r.drop = 0; r.falling = 0; r.fallRamp = null; r.skid = 0; r.plannedRamp = null; // a new try: it decides the step again
+            }
+            return;
+        }
+        float L = track.length();
+        Track.Segment seg = track.segmentAt(r.s);
+        boolean air = seg.kind == Track.Kind.JUMP;
+        // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
+        if (finishTime < 0) {
+            float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f : diff < -0.5f * L ? -0.05f : 0f;
+            r.catchUp += (want - r.catchUp) * Math.min(1f, dt * 0.5f);
+        } else r.catchUp = 0;
+        // speed: the highest step the corners ahead allow (now and then too bold), the ramp's step near a ramp
+        float limit = Float.MAX_VALUE;
+        for (float a = 0; a <= 0.25f; a += 0.02f) {
+            float sp = track.safeSpeed(r.s + a, r.off, r.cornerX * terrain.grip(track, r.s + a, time));
+            limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * 0.6f * a));
+        }
+        if (time > r.boldUntil + 2f && r.rnd.nextFloat() < (1 - r.skill) * 0.30f * dt) r.boldUntil = time + 1.0f;
+        float margin = time < r.boldUntil ? 1.15f : 0.96f;
+        int want = 1;
+        for (int i = 0; i < Physics.STEP_V.length; i++) if (Physics.STEP_V[i] * r.topX <= limit * margin) want = i + 1;
+        Track.Segment ramp = rampAt(r.s, 0.6f);
+        boolean rampMode = false;
+        if (ramp != null) {
+            if (r.plannedRamp != ramp) { r.plannedRamp = ramp; r.plannedStep = r.rnd.nextFloat() < r.skill + 0.06f ? ramp.need : (ramp.need == 1 ? 2 : ramp.need - 1); }
+            want = r.plannedStep; rampMode = true;
+        }
+        r.step = want;
+        float pace = 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
+        float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp));
+        if (r.slowT > 0) target *= Physics.GLUE_X;
+        if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
+        if (r.spinT > 0) target = 0;
+        if (!air) {
+            if (r.v < target) r.v = Math.min(target, r.v + Physics.ACC * dt);
+            else if (r.v > target) r.v = Math.max(target, r.v - Physics.BRAKE * dt);
+        }
+        // corners: too fast for too long and it spins, like the player
+        float safe = track.safeSpeed(r.s, r.off, r.cornerX * terrain.grip(track, r.s, time));
+        if (!air && r.spinT <= 0 && r.v > safe) { r.skid += (r.v - safe) / safe * Physics.SKID_RATE * dt; if (r.skid > 1f) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; r.skid = 0; } }
+        else r.skid = Math.max(0, r.skid - 2f * dt);
+        // lanes: away from danger ahead (seen sooner by better pilots), around a slower ship ahead
+        if (!air && r.spinT <= 0 && Math.abs(r.off - Track.laneOffset(r.lane)) < 0.004f) {
+            float look = 0.08f + 0.17f * r.skill;
+            boolean danger = laneDanger(r.lane, r.s, look), slow = shipAhead(r.lane, r.s, 0.10f, r.v, r);
+            if (danger || slow) {
+                int best = -1;
+                for (int d : new int[]{1, -1}) {
+                    int nl = r.lane + d;
+                    if (nl < 0 || nl >= Track.LANES || laneDanger(nl, r.s, look) || laneTaken(nl, r.s, r)) continue;
+                    if (best < 0 || Math.abs(nl - 1) < Math.abs(best - 1)) best = nl;
+                }
+                if (best >= 0) r.lane = best;
+            }
+        }
+        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * dt;
+        r.off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
+        // ammo: rolling over a pickup spot fills its hold (more likely when behind the player)
+        if (r.held == null) for (Pickup p : pickups) {
+            if (crossedPoint(r.s, r.s + r.v * dt, p.s) && p.lane == r.lane && r.rnd.nextFloat() < (r.progress(track) < progress() ? 0.8f : 0.45f)) {
+                r.held = r.rnd.nextFloat() < r.aggression * 0.35f ? Item.ROCKET : Item.SLICK; break;
+            }
+        }
+        // fire at the player when they are just ahead (the bolder the pilot, the sooner)
+        if (r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0) {
+            float ahead = dist(r.s, s);
+            boolean inLine = r.held != Item.ROCKET || Math.abs(off - r.off) < Physics.HIT_DOFF;
+            if (ahead > 0.06f && ahead < 0.40f && inLine && r.rnd.nextFloat() < r.aggression * 0.8f * dt) {
+                fire(r.held, Owner.RIVAL, r.s, r.off, r.v, r.held == Item.ROCKET ? 0 : (r.rnd.nextBoolean() ? 1 : -1) * Physics.SHOT_LAT * 0.5f);
+                r.held = null; r.fireWait = 7f;
+            }
+        }
+        // move, laps, the finish
+        float before = r.s;
+        r.s += r.v * dt;
+        if (r.s >= L) {
+            r.s -= L; r.lapsDone++;
+            if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = time; ev("RIVAL_FINISH", r.name); }
+        }
+        Track.Segment now = track.segmentAt(r.s);
+        if (seg.kind != Track.Kind.JUMP && now.kind == Track.Kind.JUMP && now.need > 0 && track.segmentAt(before).kind != Track.Kind.JUMP) {
+            float[] w = rampWindow(now.need);
+            if (r.v < w[0]) r.falling = 1; else if (r.v > w[1]) r.falling = 2;
+            if (r.falling > 0) { r.fallT = 0; r.drop = 0; r.fallRamp = now; r.skid = 0; ev("RIVAL_FALL", r.name); }
+        }
+    }
+
+    /** A hazard lying in this lane, or a glue pool / heat lane, within `look` ahead. */
+    private boolean laneDanger(int ln, float from, float look) {
+        float o = Track.laneOffset(ln);
+        for (Thing t : things) if (t.stopped) { float a = dist(from, t.s); if (a > 0 && a < look && Math.abs(t.off - o) < Physics.HIT_DOFF) return true; }
+        for (Terrain.Zone z : terrain.zones)
+            if ((z.kind == Cosmos.Twist.GLUE || z.kind == Cosmos.Twist.HEAT) && z.lane == ln)
+                for (float a = 0; a <= look; a += 0.03f) if (z.covers(track, from + a)) return true;
+        return false;
+    }
+    /** A slower ship ahead in this lane within `look`. */
+    private boolean shipAhead(int ln, float from, float look, float myV, Rival me) {
+        float o = Track.laneOffset(ln);
+        if (falling == 0) { float a = dist(from, s); if (a > 0 && a < look && Math.abs(off - o) < 0.02f && v < myV + 0.01f) return true; }
+        for (Rival r : rivals) { if (r == me || r.falling > 0) continue; float a = dist(from, r.s); if (a > 0 && a < look && Math.abs(r.off - o) < 0.02f && r.v < myV + 0.01f) return true; }
+        return false;
+    }
+    /** Another ship right beside, in that lane (no room to move over). */
+    private boolean laneTaken(int ln, float at, Rival me) {
+        float o = Track.laneOffset(ln);
+        if (falling == 0 && Math.abs(dist(at, s)) < SHIP_LEN * 1.3f && Math.abs(off - o) < 0.03f) return true;
+        for (Rival r : rivals) if (r != me && r.falling == 0 && Math.abs(dist(at, r.s)) < SHIP_LEN * 1.3f && Math.abs(r.off - o) < 0.03f) return true;
+        return false;
+    }
+
+    /** Ships block each other in a lane: the one behind can't drive through, it has to wait or move over. */
+    private void blockShips() {
+        int n = rivals.size();
+        for (int i = -1; i < n; i++) for (int j = -1; j < n; j++) {
+            if (i == j) continue;
+            boolean iP = i < 0, jP = j < 0;
+            float bs = iP ? s : rivals.get(i).s, bo = iP ? off : rivals.get(i).off;      // the one behind
+            float fs = jP ? s : rivals.get(j).s, fo = jP ? off : rivals.get(j).off;      // the one in front
+            boolean bAir = iP ? airborne() : rivals.get(i).airborne(track), fAir = jP ? airborne() : rivals.get(j).airborne(track);
+            if (bAir || fAir || Math.abs(bo - fo) > 0.028f) continue;
+            float gap = dist(bs, fs);
+            if (gap <= 0 || gap >= SHIP_LEN) continue;
+            float fv = jP ? v : rivals.get(j).v;
+            boolean canPush = bs >= SHIP_LEN; // never push a ship back over the start line (it would count a lap twice)
+            if (iP) { v = Math.min(v, fv * 0.95f); if (canPush) s = track.wrap(fs - SHIP_LEN); if (time - blockedSaid > 1.2f) { blockedSaid = time; ev("BLOCKED", rivals.get(j).name); } }
+            else { Rival r = rivals.get(i); r.v = Math.min(r.v, fv * 0.95f); if (canPush) r.s = track.wrap(fs - SHIP_LEN); }
+        }
+    }
+
+    /** Shots, rockets, hazards and meteorites hit the rivals too. */
+    private void rivalHits() {
+        for (Rival r : rivals) {
+            if (r.airborne(track) || r.spinT > 0) continue;
+            if (r.slowT <= 0) for (Crossing c : crossings) {
+                float[] m = meteor(c);
+                if (m != null && Math.abs(dist(r.s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(r.off - m[0]) < Physics.HIT_DOFF) {
+                    int nl = r.lane + c.dir; if (nl >= 0 && nl < Track.LANES) r.lane = nl;
+                    r.v *= 0.6f; r.slowT = 0.8f; break;
+                }
+            }
+            for (int i = things.size() - 1; i >= 0; i--) {
+                Thing t = things.get(i);
+                if (t.owner == Owner.RIVAL && !t.stopped && t.age < 0.6f) continue;
+                if (Math.abs(dist(r.s, t.s)) >= Physics.HIT_DS || Math.abs(r.off - t.off) >= Physics.HIT_DOFF) continue;
+                if (t.owner == Owner.TRACK && r.slowT > 0) continue;
+                if (t.owner != Owner.TRACK) things.remove(i);
+                if (t.kind == Item.ROCKET) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; }
+                else if (t.kind == Item.METEOR) { r.v *= 0.6f; r.slowT = 0.8f; }
+                else { r.v *= 0.8f; r.slowT = 1.4f; }
+                if (t.owner == Owner.PLAYER) ev("HIT_RIVAL", r.name);
+                break;
+            }
+        }
+    }
 
     public Race(Track track) { this(track, Terrain.NONE); }
     public Race(Track track, Terrain terrain) {
@@ -215,7 +451,7 @@ public final class Race {
 
     /** The ghost's place on the track, or null when there is no ghost yet. x = s, y = off, z = spinning. */
     public float[] ghost() {
-        if (best == null) return null;
+        if (best == null || !rivals.isEmpty()) return null;
         float gt = Math.min(lapTime() - ghostDelay, best.time);
         float[] g = best.at(Math.max(0, gt));
         return new float[]{g[1], g[2], (g[3] > 0 || ghostSpinT > 0) ? 1 : 0, gt >= best.time ? 1 : 0, g[4]};
@@ -226,7 +462,7 @@ public final class Race {
      * Compares this lap's time with the moment the ghost passed this same spot (plus its delays).
      */
     public float gapToGhost() {
-        if (best == null || best.trace.size() < 2) return Float.NaN;
+        if (best == null || best.trace.size() < 2 || !rivals.isEmpty()) return Float.NaN;
         float ghostAt = Float.NaN;
         for (float[] p : best.trace) if (p[1] >= s) { ghostAt = p[0]; break; }
         if (Float.isNaN(ghostAt)) ghostAt = best.time;
@@ -334,6 +570,7 @@ public final class Race {
         moveThings(dt);
         hits();
         meteorHits();
+        stepRivals(dt);
     }
 
     // ---------- the planet's ground ----------
@@ -445,6 +682,7 @@ public final class Race {
         record(dt);
         ghostFires();
         moveThings(dt);
+        stepRivals(dt);
     }
 
     /**
@@ -511,11 +749,11 @@ public final class Race {
         Thing t = new Thing(k, o, track.wrap(fs + 0.035f), foff, sp, k == Item.ROCKET ? 0 : latV);
         things.add(t);
         if (o == Owner.PLAYER) current.fires.add(new float[]{lapTime(), k.ordinal(), fs, foff, fv, latV});
-        ev(o == Owner.PLAYER ? "FIRE" : "GHOST_FIRE", k.name());
+        ev(o == Owner.PLAYER ? "FIRE" : o == Owner.RIVAL ? "RIVAL_FIRE" : "GHOST_FIRE", k.name());
     }
 
     private void ghostFires() {
-        if (best == null) return;
+        if (best == null || !rivals.isEmpty()) return;
         float gt = lapTime() - ghostDelay;
         while (ghostFired < best.fires.size() && best.fires.get(ghostFired)[0] <= gt) {
             float[] f = best.fires.get(ghostFired++);
@@ -630,6 +868,10 @@ public final class Race {
             ev("LAP", (beat ? "beat " : "lost ") + fmt(lt) + " vs " + fmt(best.time + ghostDelay));
             if (lt < best.time) { best = current; ev("BEST", fmt(lt)); }
         }
+        if (raceLaps > 0 && lapsDone >= raceLaps && finishTime < 0) {
+            int p = 1; for (Rival r : rivals) if (r.finished()) p++;
+            finishPlace = p; finishTime = time; ev("FINISH", String.valueOf(p));
+        }
         current = new Lap();
         lapStart = time; ghostDelay = 0; ghostSlowT = 0; ghostSpinT = 0; ghostFired = 0;
         resetLapItems();
@@ -659,6 +901,24 @@ public final class Race {
             for (float a = 0; a <= 0.3f && !bad; a += 0.03f) for (Terrain.Zone z : terrain.zones)
                 if ((z.kind == Cosmos.Twist.GLUE || z.kind == Cosmos.Twist.HEAT) && z.lane == lane && z.covers(track, s + a)) { bad = true; break; }
             if (bad) { if (lane < Track.LANES - 1) in.left = true; else in.right = true; }
+        }
+        // a hazard lying ahead in this lane (only in races with rivals: the ghost tests keep their old driver)
+        if (!rivals.isEmpty() && !airborne() && !in.left && !in.right && laneDanger(lane, s, 0.22f)) {
+            boolean l = lane < Track.LANES - 1 && !laneDanger(lane + 1, s, 0.22f) && !laneTaken(lane + 1, s, null);
+            boolean rt = lane > 0 && !laneDanger(lane - 1, s, 0.22f) && !laneTaken(lane - 1, s, null);
+            if (l) in.left = true; else if (rt) in.right = true;
+        }
+        // a slower ship ahead in this lane: move over to a free lane
+        if (!rivals.isEmpty() && !airborne() && !in.left && !in.right) {
+            float o = Track.laneOffset(lane);
+            for (Rival r : rivals) {
+                float a = dist(s, r.s);
+                if (r.falling == 0 && a > 0 && a < 0.12f && Math.abs(r.off - o) < 0.02f && r.v < v + 0.02f) {
+                    boolean l = lane < Track.LANES - 1 && !laneTaken(lane + 1, s, null), rt = lane > 0 && !laneTaken(lane - 1, s, null);
+                    if (l && (!rt || lane == 0)) in.left = true; else if (rt) in.right = true;
+                    break;
+                }
+            }
         }
         return in;
     }

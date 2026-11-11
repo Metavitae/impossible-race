@@ -96,7 +96,7 @@ class RaceActivity : Activity() {
         sizeM = if (testStep != null && testStep?.ar != true) TrackChoice.TEST_SIZE_M else TrackChoice.sizeM(this)
         val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
         if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
-        else { track = TrackChoice.track(seed, sizeM); race = Race(track, freshTerrain()) }
+        else { track = TrackChoice.track(seed, sizeM); race = makeRace() }
         ar = !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
@@ -295,6 +295,20 @@ class RaceActivity : Activity() {
     /** The game's "left"/"right" turned into the side you see on the screen right now. */
     private fun onScreen(side: String): String = if (view.gameLeftOnScreenLeft) side else when (side) { "left" -> "right"; "right" -> "left"; else -> side }
 
+    /** The race is over for the player: the order as it stands (rivals still on track are placed by where they are). */
+    private fun showFinish() {
+        if (finishShown) return
+        finishShown = true
+        val p = race.place()
+        if (p == 1) { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)) } else sounds.play("lap")
+        if (testStep != null) return
+        ui.postDelayed({
+            val lines = race.order().mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + (if (rv == null) "  " + Race.fmt(race.finishTime) + " s" else if (rv.finished()) "  " + Race.fmt(rv.finishTime) + " s" else "  (still racing)") }
+            val title = when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
+            Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
+        }, 1500)
+    }
+
     private fun steer(side: Int) {
         if (!started) return
         view.steerScreen = side; lastSteerSide = side
@@ -326,7 +340,7 @@ class RaceActivity : Activity() {
     private fun setBoardAgain() {
         view.running = false; started = false; view.cam = RaceView.Cam.TABLE; viewBtn.text = "CHASE"; pipLabel.text = "CHASE"
         view.resetBoard()
-        view.queueEvent { race = Race(track, freshTerrain()); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
+        view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("BOARD AGAIN"); say("Set the board again", 1500)
     }
 
@@ -407,7 +421,7 @@ class RaceActivity : Activity() {
 
     private fun newRace() {
         view.running = false; started = false
-        view.queueEvent { race = Race(track, freshTerrain()); view.race = race; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
+        view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("NEW RACE"); diary.save()
         startCountdown()
     }
@@ -453,12 +467,31 @@ class RaceActivity : Activity() {
         }
     }
 
+    /** Rivals in this race: the home switch, or test T18; never in the guided lap or the other tests. */
+    private val withRivals: Boolean get() = if (testStep != null) testStep?.id == "T18" else Prefs.rivals(this)
+    private var finishShown = false
+    private fun makeRace(): Race {
+        val r = Race(track, freshTerrain())
+        if (withRivals) {
+            r.addRivals(4, 3, System.nanoTime() and 0xffff)
+            // later Suns: harder rivals (Sun 1 kindest)
+            r.rivalLevel = (if (testStep != null) 0 else TrackChoice.sunNo(this)) / 5f
+        }
+        return r
+    }
+
     private fun updateHud() {
         val r = race
         lapTime.text = Race.fmt(r.lapTime())
-        bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
+        if (r.rivals.isNotEmpty()) {
+            val lap = (r.lapsDone + 1).coerceAtMost(r.raceLaps)
+            bestTime.text = if (r.raceDone()) "FINISHED" else "LAP $lap/${r.raceLaps}"
+            val p = r.place()
+            gap.text = "P$p of ${r.rivals.size + 1}"
+            gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
+        } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
         val g = r.gapToGhost()
-        if (g.isNaN()) gap.text = "" else {
+        if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {
             gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g))
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
@@ -520,7 +553,12 @@ class RaceActivity : Activity() {
                     say(if (e.detail == "short") "Too slow for the ramp! It needs step $need" else "Too fast for the ramp! It needs step $need", 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
                 "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
-                "LAP" -> {
+                "LAP" -> if (race.rivals.isNotEmpty()) {
+                    sounds.play("portal")
+                    val left = race.raceLaps - race.lapsDone
+                    if (left == 1) { sounds.play("lap"); say("Final lap! You're P${race.place()}", 2200) }
+                    else if (left > 1) say("Lap ${race.lapsDone + 1} of ${race.raceLaps} · P${race.place()}", 1800)
+                } else {
                     sounds.play("portal")
                     when {
                         e.detail.startsWith("first") -> { sounds.play("lap"); say("Lap ${Race.fmt(race.lastLapTime)} s. Now race your ghost!", 3000) }
@@ -529,7 +567,15 @@ class RaceActivity : Activity() {
                     }
                     diary.save()
                 }
-                "BEST" -> say("New best lap: ${e.detail} s — that's the new ghost", 3000)
+                "BEST" -> if (race.rivals.isEmpty()) say("New best lap: ${e.detail} s — that's the new ghost", 3000)
+                // the rivals
+                "PASS" -> { sounds.play("swish", 0.6f, 1.2f); sounds.play("beep", 0.2f, 1.3f); say(if (e.detail == "1") "P1! You lead!" else "Up to P${e.detail}!", 1100) }
+                "PASSED" -> { sounds.play("swish", 0.5f, 0.8f); say("Overtaken: P${e.detail}", 1000) }
+                "BLOCKED" -> { sounds.play("hit", 0.35f, 0.8f); say("${e.detail} is in your lane: go round", 1100) }
+                "HIT_RIVAL" -> { sounds.play("boom", 0.7f); flash(floatArrayOf(1f, 0.8f, 0.3f), 0.5f); say("Hit ${e.detail}!", 1100) }
+                "RIVAL_FIRE" -> sounds.play(if (e.detail == "ROCKET") "rocket" else "shot", 0.35f, 0.85f)
+                "RIVAL_FALL" -> say("${e.detail} missed the ramp!", 1100)
+                "FINISH" -> showFinish()
                 // the planet's twists
                 "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); say(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
                 "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say("Gust! Pushed ${if (e.detail == "rail") "into the rail" else onScreen(e.detail)}", 1100) }
@@ -704,6 +750,7 @@ class RaceActivity : Activity() {
 class Measure {
     /** On-screen steering check (from the race view): taps that moved the ship toward the tapped side, and away. */
     var rightWay = 0; var wrongWay = 0
+    private var rivalPasses = 0; private var rivalPassedBy = 0; private var rivalBlocks = 0; private var rivalFires = 0; private var rivalHitsMade = 0; private var finishPlace = 0
     private var t0 = 0L
     val events = ArrayList<String>()
     var flashes = 0
@@ -755,6 +802,8 @@ class Measure {
             "FIZZLE" -> fizzles++
             "JUMP" -> jumps++
             "LAP" -> { laps++; lapTimes.add(e.detail) }
+            "PASS" -> rivalPasses++; "PASSED" -> rivalPassedBy++; "BLOCKED" -> rivalBlocks++; "RIVAL_FIRE" -> rivalFires++; "HIT_RIVAL" -> rivalHitsMade++
+            "FINISH" -> finishPlace = e.detail.toIntOrNull() ?: 0
             "HIT_GHOST" -> ghostHits++
             "GHOST_FIRE" -> ghostFires++
             "SPIN" -> spins++
@@ -802,6 +851,8 @@ class Measure {
             "T14" -> v(lands >= 1 && falls >= 1 && backs >= 1, "ramps landed $lands, falls $falls, put back $backs, jumps $jumps")
             "T16" -> v(laps >= 1 && r.terrain.zones.isNotEmpty() && (pulled + glues) >= 1,
                 "planet ${r.terrain.planet?.title() ?: "-"}: ${r.terrain.zones.size} twist places; pulled $pulled, glue pools entered $glues, laps ${lapTimes.joinToString()}; ${fpsText()}")
+            "T18" -> v(finishPlace > 0 && fpsList.isNotEmpty() && fpsList.average() >= 24,
+                "finished ${if (finishPlace > 0) "P$finishPlace of 5" else "not yet"}; passes $rivalPasses, overtaken $rivalPassedBy, blocked $rivalBlocks, rival shots $rivalFires, rivals hit $rivalHitsMade; ${fpsText()}")
             "T17" -> { val ok = suns.size == 6 && sunsLoaded >= 6 && fpsList.isNotEmpty() && fpsList.average() >= 24
                 v(ok, "suns shown ${suns.size} of 6, pictures loaded $sunsLoaded; " + suns.joinToString { n -> n + " " + avgText(fpsBySun[n] ?: emptyList()) + " fps" }) }
             else -> F to "unknown step"

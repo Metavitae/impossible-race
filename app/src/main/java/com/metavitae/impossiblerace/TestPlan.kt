@@ -36,6 +36,7 @@ object TestPlan {
         Step("T15", "Guided lap", listOf("Do what each line says.", "The race slows down for each lesson.", "Finish the lap through the portal."), false, 120),
         Step("T16", "A planet", listOf("Sun Auren, planet Miel: glue pools.", "Green pool ahead? Change lane.", "Floor arrows push you: steer back."), false, 45),
         Step("T17", "The Six Suns", listOf("Watch the sky behind the track.", "Six Suns, one after another.", "Do nothing: just look."), false, 36),
+        Step("T18", "Rivals", listOf("A 3-lap race against 4 rivals.", "Pass them; go round a blocked lane.", "Finish and see your place."), false, 150),
     )
 
     enum class Status { NOT_RUN, PASS, FAIL, SKIPPED }

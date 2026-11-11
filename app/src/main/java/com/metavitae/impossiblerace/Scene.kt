@@ -187,6 +187,7 @@ class Scene(val track: Track) {
         for (f in 0 until track.floors()) { val want = if (here < 0 || f == here) 1f else DIM; floorGlow[f] += (want - floorGlow[f]) * k }
     }
     private val trail = ArrayList<FloatArray>(); private val ghostTrail = ArrayList<FloatArray>()
+    private val rivalTrails = Array(4) { ArrayList<FloatArray>() }
     private val mvp = FloatArray(16)
 
     fun init() {
@@ -379,6 +380,7 @@ class Scene(val track: Track) {
         solidProg = Gl.program(
             "uniform mat4 m; uniform mat4 mv; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=(mv*vec4(n,0.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
+        for (k in 0 until 4) solids["rival$k"] = Models.rivalShip(k)
         solids["ship"] = Models.ship(); solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
         solids["ring"] = Models.ring(); solids["hourglass"] = Models.hourglass(); solids["cube"] = Models.cube(); solids["rocket"] = Models.rocket()
         solids["warp"] = Models.warp(); solids["shield"] = Models.shield(); solids["tyre"] = Models.tyre(); solids["crate"] = Models.crate()
@@ -537,6 +539,7 @@ class Scene(val track: Track) {
         drawThings(m, vp, race, t)
         lastRace = race
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
+        for ((i, rv) in race.rivals.withIndex()) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 4], null, rv.drop, "rival${rv.ship}", rv.v)
         if (!hidePlayer) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
@@ -747,7 +750,7 @@ class Scene(val track: Track) {
     }
 
     private fun drawShip(m: FloatArray, vp: FloatArray, s: Float, off: Float, c: FloatArray, ghost: Boolean, spinning: Boolean, t: Float,
-                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f) {
+                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f, model: String = "ship", speed: Float = -1f) {
         val q = track.pose(s, off); q[1] -= drop
         val lift = 0.010f
         // trail: the last few places, fading out (a glowing line on the track, not an object)
@@ -774,15 +777,15 @@ class Scene(val track: Track) {
         val bodyCopy = body.clone()
         if (ghost) {
             val f = (0.55f + 0.15f * sin(t * 9f)) * fade
-            solid(solids["ship"], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
+            solid(solids[model], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
         } else {
             val danger = race != null && race.overSpeed > 0
             val em = if (danger) floatArrayOf(1f, 0.15f + 0.15f * sin(t * 20f), 0.1f) else dim(c, 0.55f)
-            solid(solids["ship"], bodyCopy, vp, dim(c, 0.75f), em)
+            solid(solids[model], bodyCopy, vp, dim(c, 0.75f), em)
         }
         // engine flame: a cone out of the back, longer with speed, long and white-blue in warp
         val warp = race != null && race.warpT > 0
-        val len = 0.006f + (race?.v ?: 0.3f) * 0.03f + if (warp) 0.03f else 0f
+        val len = 0.006f + (race?.v ?: if (speed >= 0f) speed else 0.3f) * 0.03f + if (warp) 0.03f else 0f
         val fl = bodyCopy.clone(); Matrix.translateM(fl, 0, -0.024f, 0.003f, 0f); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f); Matrix.scaleM(fl, 0, 1f, len, 1f)
         val flc = if (warp) floatArrayOf(0.6f, 0.8f, 1f) else floatArrayOf(1f, 0.55f, 0.2f)
         solid(solids["flame"], fl, vp, dim(flc, 0.5f), flc, if (ghost) 0.4f else 1f, true)

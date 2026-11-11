@@ -1,0 +1,44 @@
+package com.metavitae.impossiblerace.engine;
+
+/**
+ * A computer rival: a pilot with a name, a team colour, its own ship and a few strengths of its own.
+ * It races by the same rules as the player (speed steps, corners, ramps with a speed window, lanes),
+ * but makes human mistakes now and then, so a good player can always win.
+ */
+public final class Rival {
+    /** The four pilots of the Grand Prix: name, team colour (r, g, b), ship shape 0..3, and how they differ. */
+    public static final Rival[] ROSTER_TEMPLATE = {
+        //                 name            colour                       ship top    corner  skill  aggression
+        new Rival("Kessa Vane",   new float[]{0.20f, 0.85f, 0.95f}, 0, 0.97f, 1.03f, 0.88f, 0.35f), // smooth in corners
+        new Rival("Bram Okoro",   new float[]{1.00f, 0.62f, 0.15f}, 1, 1.00f, 0.94f, 0.82f, 0.55f), // fast on straights, wide in corners
+        new Rival("Ilse Maru",    new float[]{0.62f, 0.45f, 1.00f}, 2, 0.96f, 0.99f, 0.92f, 0.20f), // steady, rarely wrong
+        new Rival("Tavo Rennick", new float[]{0.55f, 0.95f, 0.30f}, 3, 0.98f, 0.97f, 0.78f, 0.80f), // takes risks, fires a lot
+    };
+
+    public final String name; public final float[] color; public final int ship;
+    /** Top speed (never above the player's ship, 1) and corner grip, near 1. Skill = chance of getting a ramp or a corner right. */
+    public final float topX, cornerX, skill, aggression;
+
+    // where it is
+    public float s, v, off, drop; public int lane = 1, step = 1, lapsDone;
+    public float spinT, slowT, skid, fallT, finishTime = -1, catchUp;
+    public int falling; Track.Segment fallRamp;
+    /** The ammo it carries (a slick shot or a rocket), or null. */
+    public Item held;
+    // decisions it has made (once per ramp / corner, so it doesn't change its mind every frame)
+    Track.Segment plannedRamp; int plannedStep; float boldUntil; float fireWait = 3f;
+    java.util.Random rnd;
+
+    Rival(String name, float[] color, int ship, float topX, float cornerX, float skill, float aggression) {
+        this.name = name; this.color = color; this.ship = ship; this.topX = topX; this.cornerX = cornerX; this.skill = skill; this.aggression = aggression;
+    }
+    Rival copy(long seed) {
+        Rival r = new Rival(name, color, ship, topX, cornerX, skill, aggression);
+        r.rnd = new java.util.Random(seed); return r;
+    }
+
+    public boolean finished() { return finishTime >= 0; }
+    public boolean airborne(Track t) { return falling > 0 || t.segmentAt(s).kind == Track.Kind.JUMP; }
+    /** How far it has come in the race (laps x lap length + distance this lap). */
+    public float progress(Track t) { return lapsDone * t.length() + s; }
+}

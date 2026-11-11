@@ -29,6 +29,9 @@ object Prefs {
     fun setSeenHowTo(c: Context) = p(c).edit().putBoolean("howto", true).apply()
     fun tutorialDone(c: Context) = p(c).getBoolean("tutorial", false)
     fun setTutorialDone(c: Context) = p(c).edit().putBoolean("tutorial", true).apply()
+    /** Race against the 4 computer rivals (3 laps), or a ghost run against your own best lap. */
+    fun rivals(c: Context) = p(c).getBoolean("rivals", true)
+    fun setRivals(c: Context, on: Boolean) = p(c).edit().putBoolean("rivals", on).apply()
 }
 
 /** Shared look for the menus: dark glass, rounded, bright edges. */
@@ -99,6 +102,12 @@ class HomeActivity : Activity() {
         col.addView(row)
         col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
         col.addView(small("GUIDED LAP · learn every piece") { startTutorial() }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+        // who you race: the rivals (3 laps) or your own ghost (endless laps)
+        fun modeText() = if (Prefs.rivals(this)) "VS 4 RIVALS · 3 laps  ⇄" else "GHOST RUN · beat your best lap  ⇄"
+        var modeBtn: TextView? = null
+        modeBtn = small(modeText()) { Prefs.setRivals(this, !Prefs.rivals(this)); modeBtn?.text = modeText(); bump(modeBtn!!) }
+        col.addView(modeBtn, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
         cols.addView(col)

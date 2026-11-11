@@ -70,12 +70,7 @@ class GpActivity : Activity() {
         stage.addView(next, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         // measure at its natural size first, then shrink the whole panel to fit (a squeezed panel cut its last button)
         stage.post {
-            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            next.measure(free, free)
-            val nw = next.measuredWidth; val nh = next.measuredHeight
-            val aw = stage.width - 24 * dp; val ah = stage.height - 60 * dp
-            val k = if (nw > 0 && nh > 0) minOf(1f, aw / nw, ah / nh) else 1f
-            next.layoutParams = FrameLayout.LayoutParams(nw, nh, Gravity.CENTER).apply { topMargin = (16 * dp).toInt() }
+            val k = measureFit(next)
             next.scaleX = 1.10f * k; next.scaleY = 1.10f * k
             next.animate().alpha(1f).scaleX(k).scaleY(k).setStartDelay(60).setDuration(420).setInterpolator(easeOut).start()
         }
@@ -87,6 +82,18 @@ class GpActivity : Activity() {
         }
         tintColor = color
     }
+    /** Size a panel to its natural size and return the scale that fits it on the screen. */
+    private fun measureFit(v: View): Float {
+        val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        v.measure(free, free)
+        val nw = v.measuredWidth; val nh = v.measuredHeight
+        val aw = stage.width - 24 * dp; val ah = stage.height - 60 * dp
+        v.layoutParams = FrameLayout.LayoutParams(nw, nh, Gravity.CENTER).apply { topMargin = (16 * dp).toInt() }
+        return if (nw > 0 && nh > 0) minOf(1f, aw / nw, ah / nh) else 1f
+    }
+    /** A panel whose text changed after it arrived: measure again (no animation). */
+    private fun refit(v: View) { if (v.parent == null) return; v.animate().cancel(); val k = measureFit(v); v.alpha = 1f; v.scaleX = k; v.scaleY = k }
+
     private fun dropSuns(g: ViewGroup) { for (i in 0 until g.childCount) { val c = g.getChildAt(i); if (c is SunCardView) { c.onPause(); sunViews.remove(c) } else if (c is ViewGroup) dropSuns(c) } }
     private fun paintTint(c: Int) {
         tint.background = GradientDrawable().apply {
@@ -162,7 +169,7 @@ class GpActivity : Activity() {
         val pv = TrackPreview(this); p.add(pv, 300, 120)
         val info = body("Making the track..."); p.add(info)
         val m = TrackChoice.sizeM(this)
-        Thread { val t = TrackChoice.track(pl.seed, m); ui.post { if (!isFinishing) { pv.track = t; info.text = TrackChoice.describe(t, m) + "\n3 laps · 6 pilots" } } }.start()
+        Thread { val t = TrackChoice.track(pl.seed, m); ui.post { if (!isFinishing) { pv.track = t; info.text = TrackChoice.describe(t, m) + "\n3 laps · 6 pilots"; refit(p) } } }.start()
         p.add(gap(8))
         val st = Gp.standings(this); val me = st.indexOfFirst { it.first == 0 } + 1
         p.add(body(if (Gp.race(this) == 0) "The Grand Prix starts here. Points for the first six, prize money for you." else "You are P$me in the Grand Prix with ${Gp.points(this)[0]} points · ${Gp.money(this)} credits").apply { textSize = 12f })

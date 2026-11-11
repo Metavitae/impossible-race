@@ -114,6 +114,26 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
         }
     }
 
+    /**
+     * The speed a ramp or a Moon pass needs (founder): a warning when its sign appears, said by whoever is free first,
+     * then a word when you get onto the right step. Moon passes are the dangerous ones: too slow falls into the Moon,
+     * too fast floats away.
+     */
+    private var warnedOnStep = false
+    fun warnRamp(need: Int, moon: Boolean, step: Int) {
+        warnedOnStep = step == need
+        val lines = when {
+            moon && step < need -> MOON_SLOW; moon && step > need -> MOON_FAST; moon -> MOON_OK
+            step < need -> RAMP_SLOW; step > need -> RAMP_FAST; else -> RAMP_OK }
+        call(lines, "n" to "$need", urgent = true, reply = 0f)
+    }
+    /** Called while the sign is up: when you reach the asked step, they say so once. */
+    fun rampStep(need: Int, moon: Boolean, step: Int) {
+        if (warnedOnStep || step != need) return
+        warnedOnStep = true
+        call(if (moon) MOON_LOCKED else RAMP_LOCKED, "n" to "$need", reply = 0f)
+    }
+
     /** The venue's specials, at most once a lap and never more than every 40 s. */
     private fun promo() {
         if (venue.isEmpty() || specials.isEmpty()) return
@@ -159,6 +179,14 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
             "Pit stop thought from {venue}: {special}.",
             "Big lap coming! And over at {venue}, {special}.",
             "{venue} wants you to know: {special}.")
+        val RAMP_SLOW = arrayOf("Ramp ahead! It needs step {n}, speed up!", "Ramp coming, step {n}! You're too slow for it!", "Step {n} for that ramp! More speed!")
+        val RAMP_FAST = arrayOf("Ramp ahead, step {n}! Ease off a little!", "Too fast for that ramp, it wants step {n}!", "Step {n} on the ramp, brake down!")
+        val RAMP_OK = arrayOf("Ramp ahead, step {n}, and you're right on it.", "Step {n} ramp, perfect speed, hold it!", "There's the ramp. Step {n}, you're good.")
+        val MOON_SLOW = arrayOf("Moon pass! Step {n} or you fall into the Moon! Faster!", "Moon ahead! Too slow and it pulls you in! Step {n}!", "Careful, Moon pass needs step {n}! Speed up!")
+        val MOON_FAST = arrayOf("Moon pass, step {n}! Too fast and you float off into space! Brake!", "Easy! The Moon wants step {n}, you're too quick!", "Step {n} for the Moon! Slow down or you'll drift away!")
+        val MOON_OK = arrayOf("Moon pass coming, step {n}, perfect! Hold it there!", "There's the Moon. Step {n}, you're set, don't touch anything!", "Step {n} for the Moon, and that's exactly where you are.")
+        val RAMP_LOCKED = arrayOf("That's the step!", "Right speed now!", "Locked in for the ramp!")
+        val MOON_LOCKED = arrayOf("Step {n}, that's it! Now ride the orbit!", "Perfect, you'll make the Moon pass!", "Locked in! Around the Moon you go!")
         val LYRA_REPLY = arrayOf("Unbelievable!", "I did not see that coming.", "Oh, come on!", "That's racing!", "Love it!", "Brave. Very brave.")
         val DEX_REPLY = arrayOf("Steady now.", "I've seen that before. Not often.", "That'll leave a mark.", "Classic.", "Don't mind if I do.", "Mm. Bold.")
     }

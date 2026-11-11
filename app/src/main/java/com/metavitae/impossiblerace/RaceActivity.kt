@@ -774,7 +774,8 @@ class RaceActivity : Activity() {
                 else "RAMP · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
             rampChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) }
             if (moon) moonWarning(need, ramp[0])
-            if (!rampShown) { rampShown = true; gustIn(rampChip) }
+            if (!rampShown) { rampShown = true; gustIn(rampChip); commentary?.warnRamp(need, moon, lvl) }
+            else commentary?.rampStep(need, moon, lvl)
         } else if (rampShown) { rampShown = false; gustOut(rampChip) }
         for (i in 0 until 4) {
             val on = i < lvl

@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The name (founder, Nov 10 2026). It lives here and in Names (HomeActivity.kt) only. -->
-    <string name="app_name">Six Suns GP</string>
+    <!-- The name (founder, Nov 10 2026): app_name is set per edition in app/build.gradle.kts ("Six Suns GP" / "Six Suns GP Lab"). -->
 </resources>

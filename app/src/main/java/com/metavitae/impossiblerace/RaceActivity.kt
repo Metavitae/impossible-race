@@ -324,9 +324,34 @@ class RaceActivity : Activity() {
         }
     }
 
+    /**
+     * The race record (founder: whatever happens tonight must be registered): a readable summary at the end of the
+     * race diary, once per race, when it finishes or when the player leaves it. The full event list is above it.
+     */
+    private var recorded = false
+    private fun recordResult(how: String) {
+        if (recorded || !::race.isInitialized || testStep != null) return
+        recorded = true
+        val r = race
+        val mode = if (watching) "watched a race" else if (r.rivals.isNotEmpty()) "vs ${r.rivals.size} rivals, ${r.raceLaps} laps" else "ghost run"
+        diary.line("")
+        diary.line("===== RESULT ($how) =====")
+        diary.line("edition ${if (BuildConfig.LAB) "Lab" else "beta"} ${BuildConfig.VERSION_NAME}, ${android.os.Build.MODEL}, ${if (ar) "room (AR)" else "space view"}")
+        diary.line("mode: $mode; Sun ${view.sky.sun?.name ?: "-"}; planet ${view.sky.planet?.title() ?: "none"}; track ${track.seed}")
+        diary.line(String.format(Locale.US, "race time %.1f s, laps done %d, last lap %s s, best lap %s s", r.time, r.lapsDone, Race.fmt(r.lastLapTime), r.best?.let { Race.fmt(it.time) } ?: "-"))
+        if (r.rivals.isNotEmpty()) {
+            if (!watching) diary.line("place: " + (if (r.out) "OUT (damage)" else if (r.finishTime >= 0) "P${r.place()} finished in ${Race.fmt(r.finishTime)} s" else "P${r.place()} when leaving"))
+            r.order().filter { it != null || !watching }.forEachIndexed { i, rv -> diary.line("  ${i + 1}. " + (rv?.name ?: "PLAYER") + when {
+                rv == null && r.out -> " OUT"; rv == null -> if (r.finishTime >= 0) " " + Race.fmt(r.finishTime) + " s" else ""; rv.out -> " OUT"; rv.finished() -> " " + Race.fmt(rv.finishTime) + " s"; else -> " (still racing)" }) }
+        }
+        if (r.damageOn()) diary.line(String.format(Locale.US, "damage: hull %.2f, parts %.2f %.2f %.2f %.2f", r.hull(), r.dmg[0], r.dmg[1], r.dmg[2], r.dmg[3]))
+        diary.save()
+    }
+
     private fun showFinish() {
         if (finishShown) return
         finishShown = true
+        recordResult("finished")
         val p = race.place()
         if (p == 1) { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)) } else sounds.play("lap")
         if (testStep != null) return
@@ -488,6 +513,7 @@ class RaceActivity : Activity() {
     }
 
     private fun newRace() {
+        recordResult("started again"); recorded = false   // before the old race is replaced
         view.running = false; started = false
         view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("NEW RACE"); diary.save()
@@ -861,6 +887,7 @@ class RaceActivity : Activity() {
     override fun onPause() {
         super.onPause()
         if (!::view.isInitialized) return
+        if (isFinishing) recordResult("left the race")
         view.pauseAr(); sounds.keepOnly(emptySet()); diary.save()
     }
 

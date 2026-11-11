@@ -28,7 +28,7 @@ class Diary(private val ctx: Context, private val folder: String, name: String) 
                 val v = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                     put(MediaStore.MediaColumns.MIME_TYPE, "text/plain")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/ImpossibleRace/$folder")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/${BuildConfig.FILES}/$folder")
                 }
                 uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)
             }

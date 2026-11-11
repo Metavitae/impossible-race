@@ -94,7 +94,7 @@ class HomeActivity : Activity() {
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams((84 * dp).toInt(), (84 * dp).toInt()))
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * dp).toInt(), 0, 0, 0) }
-        names.addView(Look.text(this, 24f, bold = true).apply { text = Names.APP; letterSpacing = 0.06f; maxLines = 1; isSingleLine = true; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
+        names.addView(Look.text(this, 24f, bold = true).apply { text = Names.APP + if (BuildConfig.LAB) " · LAB" else ""; letterSpacing = 0.06f; maxLines = 1; isSingleLine = true; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
         names.addView(Look.text(this, 13f, Color.rgb(214, 190, 128), true).apply { text = Names.NOTE; letterSpacing = 0.3f })
         head.addView(names)
         col.addView(head)
@@ -103,11 +103,13 @@ class HomeActivity : Activity() {
         col.addView(race, LinearLayout.LayoutParams((280 * dp).toInt(), (56 * dp).toInt()))
         col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        row.addView(small("Race in space") { startRace(true) }, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
-        row.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1))
         testBtn = small("TEST") {}
-        holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
-        row.addView(testBtn, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
+        if (BuildConfig.LAB) {
+            row.addView(small("Race in space") { startRace(true) }, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
+            row.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1))
+            holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
+            row.addView(testBtn, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
+        } else row.addView(small("Race in space") { startRace(true) }, LinearLayout.LayoutParams((280 * dp).toInt(), (48 * dp).toInt()))   // the clean edition: no tests
         col.addView(row)
         col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
         col.addView(small("GUIDED LAP · learn every piece") { startTutorial() }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
@@ -121,7 +123,7 @@ class HomeActivity : Activity() {
         // just watch: the four rivals race on their own (founder: "if you have the app you could just watch the races")
         col.addView(small("WATCH A RACE") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)) }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-        col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
+        if (BuildConfig.LAB) col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
         cols.addView(col)
         cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
 

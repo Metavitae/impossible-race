@@ -11,10 +11,30 @@ android {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
         targetSdk = 34
-        versionCode = 35
-        versionName = "0.17"
+        versionCode = 36
+        versionName = "0.18"
     }
-    buildFeatures { buildConfig = true }
+    buildFeatures { buildConfig = true; resValues = true }
+
+    // Two editions side by side on the same phone (founder 2026-11-11):
+    //  lab  = ours, with the tests and building tools (the same app id as every build before)
+    //  beta = the clean one for players, before the beauty pass; every race is still recorded on the phone
+    flavorDimensions += "edition"
+    productFlavors {
+        create("lab") {
+            dimension = "edition"
+            resValue("string", "app_name", "Six Suns GP Lab")
+            buildConfigField("boolean", "LAB", "true")
+            buildConfigField("String", "FILES", "\"ImpossibleRace\"")
+        }
+        create("beta") {
+            dimension = "edition"
+            applicationIdSuffix = ".beta"
+            resValue("string", "app_name", "Six Suns GP")
+            buildConfigField("boolean", "LAB", "false")
+            buildConfigField("String", "FILES", "\"SixSunsGP\"")
+        }
+    }
 
     // Test-only key (not a release key) kept in the repo so every CI build installs over the last one on the test phones.
     signingConfigs {

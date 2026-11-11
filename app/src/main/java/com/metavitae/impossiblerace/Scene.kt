@@ -602,7 +602,7 @@ class Scene(val track: Track) {
         Item.ROCKET -> "rocket"; Item.SLICK -> "drop"; Item.ICE -> "crystal"; Item.GLUE -> "goo"; Item.METEOR -> "meteor"
     }
 
-    private val DANGER = floatArrayOf(1f, 0.25f, 0.15f); private val ROCKET_FLAME = floatArrayOf(1f, 0.7f, 0.3f)
+    private val DANGER = floatArrayOf(1f, 0.25f, 0.15f); private val ROCKET_FLAME = floatArrayOf(1f, 0.7f, 0.3f); private val BLAST_HOT = floatArrayOf(1f, 0.95f, 0.75f)
     private val circle = Array(20) { i -> val a = 2 * PI.toFloat() * i / 19; floatArrayOf(cos(a), sin(a)) }
     /** A glowing ring lying on the floor around a spot (pickup pads, danger rings). */
     private fun floorRing(m: FloatArray, vp: FloatArray, q: FloatArray, r: Float, w: Float, c: FloatArray, a: Float) {
@@ -722,6 +722,12 @@ class Scene(val track: Track) {
                 solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt, PK), vp, dim(c, 0.6f), dim(c, 0.9f))
             }
         }
+        // rocket blasts: a hot core and an orange shell that swell and fade in 0.6 s
+        for (b in race.blasts.toTypedArray()) {
+            val q = track.pose(b[0], b[1]); val k = (b[2] / Race.BLAST_T).coerceIn(0f, 1f); val fade = (1f - k) * (1f - k)
+            solid(solids["ball"], place(m, q[0], q[1] + 0.01f, q[2], 0f, 0f, 1.5f + 5f * k), vp, dim(BLAST_HOT, 0.02f), dim(BLAST_HOT, 0.9f * fade), 1f, true)
+            solid(solids["ball"], place(m, q[0], q[1] + 0.01f, q[2], k * 90f, 0f, 2.5f + 9f * k), vp, dim(ROCKET_FLAME, 0.02f), dim(ROCKET_FLAME, 0.5f * fade), 1f, true)
+        }
         for (th in race.things.toTypedArray()) {
             val q = track.pose(th.s, th.off); val c = Palette.item(th.kind); val yaw = Math.toDegrees(-q[3].toDouble()).toFloat()
             val slope = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
@@ -729,7 +735,7 @@ class Scene(val track: Track) {
                 th.isRocket() -> {
                     solid(solids["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), vp, dim(c, 0.6f), c)
                     val fl = place(m, q[0], q[1] + 0.008f, q[2], yaw, slope); Matrix.translateM(fl, 0, -0.016f, 0f, 0f); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f)
-                    Matrix.scaleM(fl, 0, 0.8f, 0.03f + 0.01f * sin(t * 40f), 0.8f)
+                    Matrix.scaleM(fl, 0, 0.9f, 0.05f + 0.015f * sin(t * 40f), 0.9f)
                     solid(solids["flame"], fl, vp, dim(ROCKET_FLAME, 0.5f), ROCKET_FLAME, 1f, true)
                     solid(solids["ball"], place(m, q[0], q[1] + 0.008f, q[2], 0f, 0f, 1.6f), vp, dim(c, 0.05f), dim(c, 0.35f), 1f, true)
                 }

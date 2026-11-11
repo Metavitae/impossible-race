@@ -86,6 +86,12 @@ public final class Race {
     public float lastLapTime = -1, ghostDelay, ghostSlowT, ghostSpinT; private int ghostFired;
     public Boolean lastBeatGhost; // null on the first lap
     public final List<Thing> things = new ArrayList<>();
+    /** Rocket blasts for the drawing: {s, off, age}; they last BLAST_T seconds. */
+    public final List<float[]> blasts = new ArrayList<>();
+    public static final float BLAST_T = 0.6f;
+    private void blast(float bs, float boff) { blasts.add(new float[]{bs, boff, 0f}); ev("BLAST", "rocket"); }
+    /** Pickups that come back every lap (founder): Warp and Rockets reload; everything else is gone once taken. */
+    public static boolean reloads(Item k) { return k == Item.WARP || k == Item.ROCKET; }
     public final List<Pickup> pickups = new ArrayList<>();
     public final List<Crossing> crossings = new ArrayList<>();
     private final List<Thing> placedHazards = new ArrayList<>();
@@ -305,9 +311,10 @@ public final class Race {
         }
         // fire at the player when they are just ahead (the bolder the pilot, the sooner)
         if (r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0 && !out) {
-            float ahead = dist(r.s, s);
-            boolean inLine = r.held != Item.ROCKET || Math.abs(off - r.off) < Physics.HIT_DOFF;
-            if (ahead > 0.06f && ahead < 0.40f && inLine && r.rnd.nextFloat() < r.aggression * 0.8f * dt) {
+            boolean drop = dropsBehind(r.held);
+            float ahead = drop ? dist(s, r.s) : dist(r.s, s);   // a pool: the player must be just behind
+            boolean inLine = (r.held != Item.ROCKET && !drop) || Math.abs(off - r.off) < Physics.HIT_DOFF * (drop ? 1.5f : 1f);
+            if (ahead > (drop ? 0.08f : 0.06f) && ahead < (drop ? 0.30f : 0.40f) && inLine && r.rnd.nextFloat() < r.aggression * 0.8f * dt) {
                 fire(r.held, Owner.RIVAL, r.s, r.off, r.v, r.held == Item.ROCKET ? 0 : (r.rnd.nextBoolean() ? 1 : -1) * Physics.SHOT_LAT * 0.5f);
                 r.held = null; r.fireWait = 7f;
             }
@@ -389,9 +396,9 @@ public final class Race {
                 if (t.owner == Owner.RIVAL && !t.stopped && t.age < 0.6f) continue;
                 if (Math.abs(dist(r.s, t.s)) >= Physics.HIT_DS || Math.abs(r.off - t.off) >= Physics.HIT_DOFF) continue;
                 if (t.owner == Owner.TRACK && r.slowT > 0) continue;
-                if (t.owner != Owner.TRACK) things.remove(i);
+                things.remove(i);
                 boolean byP = t.owner == Owner.PLAYER;
-                if (t.kind == Item.ROCKET) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; damageRival(r, 0, 0.25f, byP); damageRival(r, 2, 0.08f, byP); }
+                if (t.kind == Item.ROCKET) { blast(r.s, r.off); r.spinT = Physics.SPIN_T; r.v *= 0.25f; damageRival(r, 0, 0.25f, byP); damageRival(r, 2, 0.08f, byP); }
                 else if (t.kind == Item.METEOR) { r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
                 else { r.v *= 0.8f; r.slowT = 1.4f; damageRival(r, t.kind == Item.GLUE ? 0 : 1, 0.12f, byP); }
                 if (t.owner == Owner.PLAYER) ev("HIT_RIVAL", r.name);
@@ -405,7 +412,8 @@ public final class Race {
         this.track = track; this.terrain = terrain == null ? Terrain.NONE : terrain;
         off = Track.laneOffset(lane);
         placeItems();
-        resetLapItems();
+        for (Pickup p : pickups) p.taken = false;
+        placeHazards();
     }
 
     // ---------- the fixed spots (same every lap) ----------
@@ -488,9 +496,13 @@ public final class Race {
         }
     }
 
+    /** A new lap: only Warp and Rocket pickups come back; the track's perils stay as they are (once a ship goes through one, it is gone). */
     private void resetLapItems() {
-        for (Pickup p : pickups) p.taken = false;
-        things.removeIf(t -> t.owner == Owner.TRACK || t.owner == Owner.GHOST);
+        for (Pickup p : pickups) if (reloads(p.kind)) p.taken = false;
+        things.removeIf(t -> t.owner == Owner.GHOST);
+    }
+    private void placeHazards() {
+        things.removeIf(t -> t.owner == Owner.TRACK);
         for (Thing h : placedHazards) { Thing c = new Thing(h.kind, Owner.TRACK, h.s, h.off, 0, 0); c.stopped = true; things.add(c); }
     }
 
@@ -851,11 +863,18 @@ public final class Race {
     private void fire(Item k, Owner o, float fs, float foff, float fv, float latV) {
         float wx = (o == Owner.PLAYER && damageOn()) ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f;
         float sp = k == Item.ROCKET ? fv + Physics.ROCKET_SPEED * wx : fv + Physics.SHOT_SPEED * wx;
-        Thing t = new Thing(k, o, track.wrap(fs + 0.035f), foff, sp, k == Item.ROCKET ? 0 : latV);
+        Thing t;
+        if (dropsBehind(k)) {
+            // oil plasma, ice and glue are dropped on the track behind the ship, for the ones following (founder)
+            t = new Thing(k, o, track.wrap(fs - 0.05f), foff, 0, 0); t.stopped = true;
+        } else t = new Thing(k, o, track.wrap(fs + 0.035f), foff, sp, k == Item.ROCKET ? 0 : latV);
         things.add(t);
         if (o == Owner.PLAYER) current.fires.add(new float[]{lapTime(), k.ordinal(), fs, foff, fv, latV});
         ev(o == Owner.PLAYER ? "FIRE" : o == Owner.RIVAL ? "RIVAL_FIRE" : "GHOST_FIRE", k.name());
+        if (t.stopped) { ev("STOP", k.name()); if (o == Owner.PLAYER) capPlayerHazards(); }
     }
+    /** Pools are dropped behind; the meteor rock and rockets are thrown ahead. */
+    public static boolean dropsBehind(Item k) { return k == Item.SLICK || k == Item.ICE || k == Item.GLUE; }
 
     private void ghostFires() {
         if (best == null || !rivals.isEmpty()) return;
@@ -879,6 +898,7 @@ public final class Race {
     }
 
     private void moveThings(float dt) {
+        for (int i = blasts.size() - 1; i >= 0; i--) { float[] b = blasts.get(i); b[2] += dt; if (b[2] > BLAST_T) blasts.remove(i); }
         for (int i = things.size() - 1; i >= 0; i--) {
             Thing t = things.get(i);
             t.age += dt;
@@ -886,10 +906,10 @@ public final class Race {
             float step = t.v * dt;
             t.s = track.wrap(t.s + step); t.travelled += step;
             if (track.segmentAt(t.s).air()) {
-                things.remove(i); ev(t.isRocket() ? "FIZZLE" : "DROP", t.kind.name()); continue; // DROP = a shot sliding off at a ramp (not the ship falling)
+                things.remove(i); if (t.isRocket()) blast(t.s, t.off); else ev("DROP", t.kind.name()); continue; // DROP = a shot sliding off at a ramp (not the ship falling)
             }
             if (t.isRocket()) {
-                if (t.travelled > Physics.ROCKET_RANGE) { things.remove(i); ev("FIZZLE", "rocket"); }
+                if (t.travelled > Physics.ROCKET_RANGE) { things.remove(i); blast(t.s, t.off); }
                 continue;
             }
             // a shot: slides, is thrown outwards in corners, bumps the side rails, slows and stops
@@ -926,7 +946,7 @@ public final class Race {
             // the player's rockets can hit the ghost
             if (t.owner == Owner.PLAYER && t.isRocket() && g != null && g[3] == 0
                 && Math.abs(dist(g[0], t.s)) < Physics.HIT_DS * 1.3f && Math.abs(g[1] - t.off) < Physics.HIT_DOFF * 1.1f) {
-                things.remove(i); ghostDelay += Physics.GHOST_HIT_DELAY; ghostSpinT = 0.9f; ev("HIT_GHOST", "rocket"); continue;
+                things.remove(i); blast(t.s, t.off); ghostDelay += Physics.GHOST_HIT_DELAY; ghostSpinT = 0.9f; ev("HIT_GHOST", "rocket"); continue;
             }
             // a player's own shot can't hit them in the first moment after firing
             if (t.owner == Owner.PLAYER && !t.stopped && t.age < 0.6f) continue;
@@ -956,7 +976,7 @@ public final class Race {
                 ev("HIT", "ICE"); damage(1, 0.12f); break;
             case GLUE: glueT = Physics.GLUE_T; ev("HIT", "GLUE"); damage(0, 0.10f); break;
             case METEOR: knock(t.off > off ? -1 : 1, "METEOR"); damage(3, 0.15f); damage(0, 0.08f); break;
-            case ROCKET: spin("rocket"); damage(0, 0.25f); damage(2, 0.08f); break;
+            case ROCKET: blast(t.s, t.off); spin("rocket"); damage(0, 0.25f); damage(2, 0.08f); break;
             default: break;
         }
     }

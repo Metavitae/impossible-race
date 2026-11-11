@@ -25,7 +25,7 @@ object TestPlan {
         Step("T4", "Speed steps", listOf("Tap ▲ until step 3.", "Then tap ▼ until step 1.", "Slowly: one tap a second."), false, 15, focus = "UPDOWN"),
         Step("T5", "Steering", listOf("Tap left side, then right side.", "Do it 4 times each.", "Tap ▲ and do it again."), false, 25, focus = "STEER"),
         Step("T6", "Warp", listOf("Tap FIRE now (it pulses).", "That is your Warp.", "Keep driving."), false, 12, "WARP", "FIRE"),
-        Step("T7", "Shot and empty", listOf("Tap FIRE now. Twice.", "The 2nd tap is empty: fine.", "Watch the shot slide and stop."), false, 15, "SLICK", "FIRE"),
+        Step("T7", "Shot and empty", listOf("Tap FIRE now. Twice.", "The 2nd tap is empty: fine.", "The oil drops behind your ship."), false, 15, "SLICK", "FIRE"),
         Step("T8", "Rocket", listOf("Tap FIRE now (it pulses).", "A rocket flies off.", "Watch it fizzle out."), false, 10, "ROCKET", "FIRE"),
         Step("T9", "One full lap", listOf("Drive one full lap.", "Ramps: be on the step the arrows show.", "Through the portal at the end."), false, 70),
         Step("T10", "Ghost race", listOf("Drive two more laps.", "Race the ghost of your best lap.", "Fire at it if you get a rocket."), false, 90),

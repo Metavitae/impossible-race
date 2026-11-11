@@ -656,6 +656,7 @@ class RaceActivity : Activity() {
                 "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); say("Ghost hit! It lost 1.2 s", 1600) }
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
+                "BLAST" -> sounds.play("boom", 0.55f, 1.15f)
                 "JUMP" -> sounds.play("jump")
                 "MOON" -> { sounds.play("jump"); sounds.play("swish", 0.7f, 0.6f) }
                 "CRASH" -> { sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.5f, 0.3f), 0.6f) }
@@ -925,7 +926,7 @@ class Measure {
             "BUMP" -> bumps++
             "STOP" -> { val t = r.things.lastOrNull { it.stopped && it.owner == Race.Owner.PLAYER }; if (t != null && !shotStart.isNaN()) stopAt = r.dist(shotStart, t.s) }
             "EMPTY" -> empty++
-            "FIZZLE" -> fizzles++
+            "FIZZLE", "BLAST" -> fizzles++
             "JUMP" -> jumps++
             "LAP" -> { laps++; lapTimes.add(e.detail) }
             "MOON" -> moonLaunches++
@@ -967,8 +968,8 @@ class Measure {
                     "taps $taps: lane changes $lanes, rail bumps $rails, slipping $slips, dropped $lostSteer; taps at step 1: ${steersAt[1]}, step 2: ${steersAt[2]}, step 3: ${steersAt[3]}; spins $spins; moved toward the tapped side ${rightWay}, the wrong way ${wrongWay}, too curved to judge ${skippedChecks}" + (if (wrongNotes.isNotEmpty()) "; WRONG: $wrongNotes" else "")) }
             "T6" -> v(peakLevel == 4 && peak > Physics.STEP_V[2] && afterWarp >= 0 && r.speedStep == chosenAtWarp,
                 "warp peak speed ${Race.fmt(peak)} (step 3 is ${Race.fmt(Physics.STEP_V[2])}), level 4 reached: ${peakLevel == 4}, back to step ${r.speedStep} (chosen $chosenAtWarp)")
-            "T7" -> v(shots >= 1 && empty >= 1 && !stopAt.isNaN(), "shots $shots, empty taps $empty, rail bumps $bumps, stopped " + (if (stopAt.isNaN()) "not yet" else Race.fmt(stopAt) + " ahead of where it left") + ", still on track: ${r.things.any { it.stopped && it.owner == Race.Owner.PLAYER }}")
-            "T8" -> v(rocketFired && fizzles >= 1, "rocket fired: $rocketFired, fizzled: $fizzles")
+            "T7" -> v(shots >= 1 && empty >= 1 && !stopAt.isNaN(), "shots $shots, empty taps $empty, rail bumps $bumps, stopped " + (if (stopAt.isNaN()) "not yet" else Race.fmt(stopAt) + " from where it left (minus = behind)") + ", still on track: ${r.things.any { it.stopped && it.owner == Race.Owner.PLAYER }}")
+            "T8" -> v(rocketFired && fizzles >= 1, "rocket fired: $rocketFired, blew up: $fizzles")
             "T9" -> v(laps >= 1 && jumps >= 1, "laps ${lapTimes.joinToString()}, jumps $jumps, spins $spins")
             "T10" -> v(laps >= 2 && r.best != null, "laps ${lapTimes.joinToString()}, best gap to ghost ${if (bestGap.isNaN()) "-" else Race.fmt(bestGap)} s, ghost hits $ghostHits, ghost shots replayed $ghostFires")
             "T11" -> { val ok = fpsList.isNotEmpty() && fpsList.average() >= 24; v(ok, fpsText()) }

@@ -73,7 +73,7 @@ public final class Tests {
         check("rocket fired", has(p, "FIRE", "ROCKET"), "");
         for (int i = 0; i < 60 * 6; i++) { p.autopilot(in); in.use = false; p.step(DT, in); }
         boolean rocketLeft = false; for (Race.Thing th : p.things) rocketLeft |= th.isRocket();
-        check("rocket fizzles out after its range", has(p, "FIZZLE", null) && !rocketLeft, "");
+        check("rocket blows up at the end of its range (a blast, then gone)", has(p, "BLAST", null) && !rocketLeft, "");
 
         // ---- a shot slides, bumps, stops and stays ----
         Race s = new Race(t);
@@ -87,7 +87,7 @@ public final class Tests {
         for (int i = 0; i < 60 * 5; i++) s.step(DT, coast);
         Race.Thing slick = null; for (Race.Thing th : s.things) if (th.owner == Race.Owner.PLAYER) slick = th;
         check("slick shot stops and stays on the track", slick != null && slick.stopped, slick == null ? "gone" : "at " + Race.fmt(slick.s));
-        check("slick shot travelled forward first", slick != null && s.dist(firedAt, slick.s) > 0.1f, slick == null ? "" : Race.fmt(s.dist(firedAt, slick.s)));
+        check("oil plasma is dropped behind the ship, not shot ahead", slick != null && s.dist(firedAt, slick.s) < -0.03f, slick == null ? "" : Race.fmt(s.dist(firedAt, slick.s)));
 
         // ---- hazard effects ----
         Race h = new Race(t);
@@ -148,10 +148,18 @@ public final class Tests {
         check("slow the ghost holds it back", slow.ghostDelay > 1f, Race.fmt(slow.ghostDelay));
 
         Race fx = new Race(t);
-        drive(fx, 1, false);
+        drive(fx, 1, true);   // uses what it picks up, so it can take more than one
         int placed = 0; for (Race.Thing th : fx.things) if (th.owner == Race.Owner.TRACK) placed++;
-        boolean allBack = true; for (Race.Pickup pk : fx.pickups) allBack &= !pk.taken;
-        check("pickups and track hazards are back at the same spots each lap", placed == 3 && allBack, "hazards " + placed);
+        boolean reloaded = true, othersGone = false;
+        for (Race.Pickup pk : fx.pickups) { if (Race.reloads(pk.kind)) reloaded &= !pk.taken; else othersGone |= pk.taken; }
+        check("after a lap only Warp and Rocket pickups are back; the rest stay taken; perils don't come back", reloaded && othersGone && placed <= 3, "perils " + placed + ", reloaded " + reloaded + ", others taken " + othersGone);
+        {   // a rival going through a peril clears it
+            Race rc = new Race(t); rc.addRivals(1, 1, 3);
+            Race.Thing hz = null; for (Race.Thing th : rc.things) if (th.owner == Race.Owner.TRACK) { hz = th; break; }
+            Rival rv = rc.rivals.get(0); rv.s = hz.s - 0.005f; rv.off = hz.off; rv.v = 0.1f;
+            rc.s = hz.s + 0.5f; rc.step(DT, new Race.Input());
+            check("a peril a rival goes through is gone", !rc.things.contains(hz), "");
+        }
 
 
         // ---- one-tap controls: three steps, warp is the fourth level ----
@@ -189,10 +197,10 @@ public final class Tests {
         // ---- a shot fired into a corner is thrown outwards and bumps the side rail ----
         Race bc = new Race(t);
         bc.s = t.segment("Turn 1").s0 - 0.05f; bc.speedStep = 3; bc.v = Physics.STEP_V[2];
-        bc.held = Item.ICE; bc.step(DT, use);
+        bc.held = Item.METEOR; bc.step(DT, use);
         bc.lane = 2; // steer away so the ship does not run into its own shot
         for (int k = 0; k < 60 * 4; k++) { bc.step(DT, none); bc.speedStep = 1; }
-        check("a shot in a corner bumps the side rail", has(bc, "BUMP", "ICE"), "");
+        check("a thrown meteor rock in a corner bumps the side rail", has(bc, "BUMP", "METEOR"), "");
 
         // ---- meteorites crossing the track ----
         Race mt = new Race(t);

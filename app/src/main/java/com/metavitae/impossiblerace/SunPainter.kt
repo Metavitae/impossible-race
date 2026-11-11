@@ -166,6 +166,7 @@ class SunPainter {
             float mt=fract(t*0.045); vec2 mc=vec2(-2.4+mt*4.8, 0.25); float md=length(p-mc);
             col*=mix(0.04,1.0,smoothstep(0.24,0.27,md));
           }
+          col*=smoothstep(2.6,2.05,length(p));                            // fade out before the square's edge (no visible box)
           gl_FragColor=vec4(col*a,1.0);
         }
     """

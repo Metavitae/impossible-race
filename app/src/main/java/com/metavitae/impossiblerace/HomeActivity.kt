@@ -227,13 +227,13 @@ class HomeActivity : Activity() {
     private fun buildSettings(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(this@HomeActivity, 20f)
             setPadding((22 * dp).toInt(), (14 * dp).toInt(), (22 * dp).toInt(), (16 * dp).toInt()) }
-        col.addView(Look.text(this, 20f, bold = true).apply { text = "SETTINGS"; letterSpacing = 0.12f; gravity = Gravity.CENTER })
+        col.addView(Look.text(this, 20f, bold = true).apply { text = "SETTINGS"; letterSpacing = 0.12f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2))
         col.addView(View(this), LinearLayout.LayoutParams(1, (8 * dp).toInt()))
         fun row(label: String, control: View) {
             val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt()) }
             r.addView(Look.text(this, 14f, bold = true).apply { text = label }, LinearLayout.LayoutParams((190 * dp).toInt(), -2))
             r.addView(control, LinearLayout.LayoutParams((220 * dp).toInt(), (40 * dp).toInt()))
-            col.addView(r)
+            col.addView(r, LinearLayout.LayoutParams(-2, -2))   // wrap: a fill-width row gave the panel no width at all
         }
         fun slider(key: String, now: Float) = android.widget.SeekBar(this).apply {
             max = 100; progress = (now * 100).toInt()

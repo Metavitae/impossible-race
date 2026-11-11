@@ -22,7 +22,7 @@ object TrackChoice {
     const val MIN_M = 0.5f
     const val MAX_M = 20f
     /** Tests always race the same track, so results can be compared between runs and phones. */
-    const val TEST_SEED = 6L   // a loop, 2 ramps (the first far from the start), an asteroid field
+    const val TEST_SEED = 8L   // a loop, 1 ramp far from the start, an asteroid field (re-picked after the Moon pass changed the tracks)
     const val TEST_SIZE_M = 2f
     /** The test track with a Moon pass (step 3, a short loop lap). */
     const val MOON_TEST_SEED = 44L

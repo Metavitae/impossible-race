@@ -86,10 +86,12 @@ object TrackChoice {
 
     /** "2.4 × 1.2 m, 3 floors, 2 ramps" */
     fun describe(t: Track, sizeM: Float): String {
-        val w = sizeM / t.sizeX
+        // the slider sets one screenful (today's board); a long lap's board is CANVAS times bigger each way
+        val k = t.width.coerceAtLeast(1f); val perUnit = sizeM / (t.sizeX / k)
+        val w = t.width * perUnit
         val ramps = t.segments.count { it.kind == Track.Kind.JUMP }
-        val lapM = t.length() * w
-        return String.format(Locale.US, "%s × %s, %d floors, %s, lap %s", label(sizeM), label(w), t.floors(), if (ramps == 0) "no ramps" else if (ramps == 1) "1 ramp" else "$ramps ramps",
+        val lapM = t.length() * perUnit
+        return String.format(Locale.US, "%s × %s, %d floors, %s, lap %s", label(t.sizeX * perUnit), label(w), t.floors(), if (ramps == 0) "no ramps" else if (ramps == 1) "1 ramp" else "$ramps ramps",
             if (lapM < 10) String.format(Locale.US, "%.1f m", lapM) else String.format(Locale.US, "%.0f m", lapM)) +
             (if (t.segments.any { it.kind == Track.Kind.ORBIT }) ", a Moon pass" else "") + (if (t.closed) ", a loop (no portal)" else "") + (if (t.fieldS0 >= 0) ", asteroid field" else "")
     }

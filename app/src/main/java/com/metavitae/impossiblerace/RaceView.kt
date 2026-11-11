@@ -251,7 +251,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                     Matrix.setIdentityM(model, 0); Matrix.translateM(model, 0, p[0], p[1], p[2])
                     scene.drawReticle(model, view, vp, t, c)
                     // the outline of the track's board, the size from the slider, turned to face away from you
-                    trackModel(p[0], p[1], p[2], phiFromCamera(), sizeM / track.sizeX)
+                    trackModel(p[0], p[1], p[2], phiFromCamera(), sizeM / (track.sizeX / track.width.coerceAtLeast(1f)))
                     scene.drawOutline(model, vp, c)
                 }
             }
@@ -392,7 +392,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private fun placeCorner(hit: com.google.ar.core.HitResult) {
         if (phase != Phase.CORNER_A && phase != Phase.CORNER_B) return
         anchor?.detach(); anchor = hit.createAnchor()
-        phi = phiFromCamera(); scale = sizeM / track.sizeX
+        phi = phiFromCamera(); scale = sizeM / (track.sizeX / track.width.coerceAtLeast(1f))
         boardSizeM = sizeM
         placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
     }
@@ -606,6 +606,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     // ---------- the radar globes (founder): the track is seen only inside the ships' globes ----------
     /** Radar level 1 (every ship for now; upgrades come with the spaceport): how much track round a ship its globe reveals. */
     private val radarR = 0.375f
+    /** The radar globes are OFF in Six Suns GP (founder, Nov 11: "too crazy to watch"; kept for Admiralty of the Suns). */
+    private val GLOBES = false
     /** How much a globe magnifies the miniature track in the board views (the canvas was shrunk this much to fit the board). */
     private val globeZoom = Track.CANVAS
     private val mm = FloatArray(16); private val gc4 = FloatArray(4); private val gw4 = FloatArray(4)
@@ -638,7 +640,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
      * Spectators (out or watching) also get a faint outline of the whole track.
      */
     private fun drawWorld(r: Race?, t: Float, rise: Float, hidePlayer: Boolean, pip: Boolean, beacon: Boolean, chase: Boolean, close: Boolean) {
-        if (r == null || rise < 0.98f) { scene.globe[3] = 0f; scene.draw(model, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip, beacon = beacon, drift = true, chase = chase); return }
+        if (!GLOBES || r == null || rise < 0.98f) { scene.globe[3] = 0f; scene.draw(model, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip, beacon = beacon, drift = true, chase = chase); return }
         val scl = sqrt(model[0] * model[0] + model[1] * model[1] + model[2] * model[2])
         scene.drawSpace(model, view, vp, t)
         if (r.out) scene.drawOutline(model, vp)
@@ -665,13 +667,26 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         }
     }
 
+    private val glide = FloatArray(2); private var glideInit = false
     private fun spaceCamera(aspect: Float = w / h.toFloat()) {
         Matrix.perspectiveM(proj, 0, 52f, aspect, 0.004f, 60f)
-        val widthM = sizeM / track.sizeX
-        val eyeH = ((1.5f / widthM).coerceIn(0.05f, 1.4f) * (pitch / 52f)).coerceIn(0.03f, 2f)
-        val reach = (kotlin.math.max(track.sizeX, 1f) * 0.5f + 0.45f) * zoom
+        // a long lap's board is CANVAS times bigger; the view keeps today's size and glides along with the ship
+        val k = track.width.coerceAtLeast(1f); val sxOld = track.sizeX / k
+        val widthM = sizeM / sxOld
+        val eyeH = ((1.5f / widthM).coerceIn(0.05f, 1.4f) * (pitch / 52f)).coerceIn(0.03f, 2f) * kotlin.math.max(1f, zoom / 1.6f)
+        val reach = (kotlin.math.max(sxOld, 1f) * 0.5f + 0.45f) * zoom
         val yw = Math.toRadians(yaw.toDouble())
-        val cx = track.sizeX / 2f; val cz = track.width / 2f
+        var cx = track.sizeX / 2f; var cz = track.width / 2f
+        val r0 = race
+        if (k > 1.01f && r0 != null) {
+            // follow your ship (or the one you watch); zoomed far out, ease back to the whole board
+            val fo = follow(r0); val q = track.pose(fo[0], fo[1])
+            val wide = ((zoom - 1.6f) / (2.2f * k - 1.6f)).coerceIn(0f, 1f)
+            val tx = q[0] + (cx - q[0]) * wide; val tz = q[2] + (cz - q[2]) * wide
+            if (!glideInit) { glide[0] = tx; glide[1] = tz; glideInit = true }
+            glide[0] += (tx - glide[0]) * 0.08f; glide[1] += (tz - glide[1]) * 0.08f
+            cx = glide[0]; cz = glide[1]
+        }
         val ex = cx + (reach * sin(yw)).toFloat(); val ez = cz + (reach * cos(yw)).toFloat()
         val j = jolt(elapsed, 0.012f * reach)
         Matrix.setLookAtM(view, 0, ex + j[0], eyeH + j[1], ez + j[2], cx, kotlin.math.min(eyeH * 0.35f, 0.12f), cz, 0f, 1f, 0f)

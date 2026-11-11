@@ -296,7 +296,7 @@ class RaceActivity : Activity() {
             if (e.actionMasked == MotionEvent.ACTION_MOVE && e.historySize > 0) {
                 view.yaw -= (e.x - e.getHistoricalX(0)) * 0.25f
                 view.pitch = (view.pitch + (e.y - e.getHistoricalY(0)) * 0.15f).coerceIn(15f, 85f)
-                if (pinchDist > 0) { view.zoom = (view.zoom * pinchDist / d).coerceIn(0.5f, 2.2f); pinchDist = d }
+                if (pinchDist > 0) { view.zoom = (view.zoom * pinchDist / d).coerceIn(0.5f, 2.2f * track.width.coerceAtLeast(1f)); pinchDist = d }
             }
             return
         }

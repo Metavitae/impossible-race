@@ -42,7 +42,7 @@ public final class Track {
     public float width = 1f;
     /** Generated tracks are designed on a canvas this many times bigger than the old board, then shown shrunk to fit
      *  the board (in miniature) and seen magnified through each ship's radar globe. Founder: laps of at least 45 s. */
-    public static final float CANVAS = 2.4f;
+    public static final float CANVAS = 2.4f;   // the big canvas for 45 s+ laps (shown at full size; the board view glides along with the ship)
     /** The shortest lap a generated track may have (track units): about 45 s at today's speeds. */
     public static final float MIN_LAP = 14.5f;
     /** The number this track was made from (0 = the hand-made first track). */

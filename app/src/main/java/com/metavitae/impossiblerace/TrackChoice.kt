@@ -22,7 +22,7 @@ object TrackChoice {
     const val MIN_M = 0.5f
     const val MAX_M = 20f
     /** Tests always race the same track, so results can be compared between runs and phones. */
-    const val TEST_SEED = 7L
+    const val TEST_SEED = 6L   // a loop, 2 ramps (the first far from the start), an asteroid field
     const val TEST_SIZE_M = 2f
 
     private fun p(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)

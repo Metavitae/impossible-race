@@ -198,6 +198,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             stepRace(dt, ignoreTracking = true)
             povCamera(race!!, t, dt, chase = cam == Cam.CHASE)
             Matrix.setIdentityM(model, 0)
+            noteMainCamera()
             skyState(); sky.draw(model, view, vp, t)
             scene.draw(model, view, vp, race, t, 1f, hidePlayer = cam == Cam.POV, drift = true, chase = cam == Cam.CHASE)
             speedLines(race!!, t, w / h.toFloat())
@@ -213,6 +214,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         when (phase) {
             Phase.PLACED -> {
                 boardModel()
+                noteMainCamera()
                 stepRace(dt)
                 val rise = if (ar) ((t - placedAt) / 1.2f).coerceIn(0f, 1f) else 1f
                 if (!ar) scene.drawGround(model, view, vp)
@@ -249,19 +251,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         if (tapLeft) { input.left = true; tapLeft = false }
         if (tapRight) { input.right = true; tapRight = false }
         if (tapUse) { input.use = true; tapUse = false }
-        if (steerScreen != 0 && pov) {
-            // chase and 1st person: the camera is always behind the ship, so the screen's left IS the ship's left.
-            // (Fable review: the screen test used the small window's table camera here and reversed steering on half the track.)
-            if (steerScreen < 0) input.left = true else input.right = true
-            steerScreen = 0
-        }
         if (steerScreen != 0) {
-            // the ship's own left, as seen on the screen right now
-            val q = track.pose(r.s, r.off)
-            val th = q[3]
-            val leftOnScreenIsLeft = screenX(q[0] - sin(th) * 0.05f, q[1], q[2] + cos(th) * 0.05f) < screenX(q[0], q[1], q[2])
-            val wantScreenLeft = steerScreen < 0
-            if (wantScreenLeft == leftOnScreenIsLeft) input.left = true else input.right = true
+            // ONE rule in every view: the ship moves toward the side of the screen you tapped.
+            // Measured with the main view's own camera (kept from the last drawn frame), never the small window's,
+            // and never assumed: the game's "left" is not always the screen's left (in chase it is the screen's right).
+            if (steerScreen < 0 == gameLeftOnScreenLeft) input.left = true else input.right = true
+            checkSide = steerScreen; checkFrom = shipAcross(); checkT = 0.45f
             steerScreen = 0
         }
         r.step(dt * (tu?.timeScale() ?: 1f), input)
@@ -271,6 +266,35 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     }
 
     private val pv = FloatArray(4); private val pw = FloatArray(4); private val mvpTmp = FloatArray(16)
+    /** True when the game's "left" side of the ship shows on the left of the screen in the main view right now. */
+    @Volatile var gameLeftOnScreenLeft = true
+    /** Call right after the main view's camera and board are set (before the small window is drawn). */
+    private fun noteMainCamera() {
+        val r = race ?: return
+        val q = track.pose(r.s, r.off); val th = q[3]
+        val a = screenX(q[0] - sin(th) * 0.05f, q[1], q[2] + cos(th) * 0.05f)
+        val b = screenX(q[0] + sin(th) * 0.05f, q[1], q[2] - cos(th) * 0.05f)
+        // only when the two sides are clearly apart on screen (a ship seen nose-on keeps the last answer)
+        if (kotlin.math.abs(a - b) > 0.004f) gameLeftOnScreenLeft = a < b
+        // the check: a short moment after a tap, did the ship really move toward the tapped side of the screen?
+        if (checkSide != 0 && !checkFrom.isNaN()) {
+            checkT -= 1f / 60f
+            if (checkT <= 0f) {
+                val moved = shipAcross() - checkFrom
+                if (kotlin.math.abs(moved) > 0.004f) { if ((moved < 0) == (checkSide < 0)) steerRightWay++ else steerWrongWay++ }
+                checkSide = 0
+            }
+        }
+    }
+    /** Taps that moved the ship toward the tapped side of the screen, and taps that moved it away (must stay 0). */
+    @Volatile var steerRightWay = 0; @Volatile var steerWrongWay = 0
+    private var checkSide = 0; private var checkFrom = Float.NaN; private var checkT = 0f
+    /** Where the ship sits across the screen, measured from the middle of the track under it (the camera may follow it). */
+    private fun shipAcross(): Float {
+        val r = race ?: return Float.NaN
+        val q = track.pose(r.s, r.off); val c = track.pose(r.s, 0f)
+        return screenX(q[0], q[1], q[2]) - screenX(c[0], c[1], c[2])
+    }
     /** Where a board point lands across the screen (-1 left edge .. +1 right edge). */
     private fun screenX(x: Float, y: Float, z: Float): Float {
         Matrix.multiplyMM(mvpTmp, 0, vp, 0, model, 0)

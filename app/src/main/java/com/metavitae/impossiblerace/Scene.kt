@@ -187,7 +187,7 @@ class Scene(val track: Track) {
         for (f in 0 until track.floors()) { val want = if (here < 0 || f == here) 1f else DIM; floorGlow[f] += (want - floorGlow[f]) * k }
     }
     private val trail = ArrayList<FloatArray>(); private val ghostTrail = ArrayList<FloatArray>()
-    private val rivalTrails = Array(4) { ArrayList<FloatArray>() }
+    private val rivalTrails = Array(5) { ArrayList<FloatArray>() }
     private val mvp = FloatArray(16)
 
     fun init() {
@@ -383,7 +383,7 @@ class Scene(val track: Track) {
         solidProg = Gl.program(
             "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 gc; varying vec3 wp; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
-        for (k in 0 until 4) solids["rival$k"] = Models.rivalShip(k)
+        for (k in 0 until 5) solids["rival$k"] = Models.rivalShip(k)
         solids["moon"] = Models.moon()
         solids["ship"] = Models.ship(); solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
         solids["ring"] = Models.ring(); solids["hourglass"] = Models.hourglass(); solids["cube"] = Models.cube(); solids["rocket"] = Models.rocket()
@@ -585,7 +585,7 @@ class Scene(val track: Track) {
         drawThings(m, vp, race, t)
         lastRace = race
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
-        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 4], null, rv.drop, "rival${rv.ship}", rv.v)
+        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v)
         if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop) else if (!frozenTrails) trail.clear()
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track

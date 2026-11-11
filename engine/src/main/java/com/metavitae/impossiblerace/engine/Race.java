@@ -152,10 +152,10 @@ public final class Race {
     /** How long a ship is, nose to tail: ships in the same lane can't come closer than this. */
     public static final float SHIP_LEN = 0.040f;
 
-    /** Put `n` rivals (1 to 4) on the start grid for a race of `laps` laps. Two start ahead of the player, two behind. */
+    /** Put `n` rivals (1 to 5) on the start grid for a race of `laps` laps. Two start ahead of the player, two behind. */
     public void addRivals(int n, int laps, long seed) {
         raceLaps = laps; float L = track.length();
-        float[][] grid = {{0.11f, 2}, {0.07f, 1}, {-0.05f, 2}, {-0.09f, 1}};
+        float[][] grid = {{0.11f, 2}, {0.07f, 1}, {-0.05f, 2}, {-0.09f, 1}, {-0.13f, 0}};   // six pilots: two ahead, three behind
         lane = 0; off = Track.laneOffset(0);
         for (int i = 0; i < Math.min(n, Rival.ROSTER_TEMPLATE.length); i++) {
             Rival r = Rival.ROSTER_TEMPLATE[i].copy(seed * 31L + i);

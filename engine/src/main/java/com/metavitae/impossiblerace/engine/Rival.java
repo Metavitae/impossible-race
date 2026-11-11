@@ -13,6 +13,7 @@ public final class Rival {
         new Rival("Bram Okoro",   new float[]{1.00f, 0.62f, 0.15f}, 1, 1.00f, 0.94f, 0.82f, 0.55f), // fast on straights, wide in corners
         new Rival("Ilse Maru",    new float[]{0.62f, 0.45f, 1.00f}, 2, 0.96f, 0.99f, 0.92f, 0.20f), // steady, rarely wrong
         new Rival("Tavo Rennick", new float[]{0.55f, 0.95f, 0.30f}, 3, 0.98f, 0.97f, 0.78f, 0.80f), // takes risks, fires a lot
+        new Rival("Mira Doshan",  new float[]{1.00f, 0.32f, 0.30f}, 4, 0.99f, 1.00f, 0.85f, 0.45f), // all-rounder, brakes late
     };
 
     public final String name; public final float[] color; public final int ship;

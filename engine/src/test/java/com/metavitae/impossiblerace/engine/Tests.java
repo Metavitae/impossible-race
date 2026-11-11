@@ -229,9 +229,9 @@ public final class Tests {
         if (fail > 0) System.exit(1);
     }
 
-    /** One race against the 4 rivals; mode 0 = the autopilot, 1 = lazy (never step 3, never steers). {place, rivals finished, overlaps, rival fires, rival falls}. */
+    /** One race against the 5 rivals; mode 0 = the autopilot, 1 = lazy (never step 3, never steers). {place, rivals finished, overlaps, rival fires, rival falls}. */
     static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level) {
-        Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(4, 3, seed); r.rivalLevel = level;
+        Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(5, 3, seed); r.rivalLevel = level;
         Race.Input in = new Race.Input(); int overlaps = 0, fires = 0, falls = 0;
         for (int i = 0; i < 60 * 600; i++) {   // 3 long laps (about 45-60 s each) and the last rival home
             boolean all = r.raceDone(); for (Rival x : r.rivals) all &= x.finished(); if (all) break;
@@ -250,7 +250,7 @@ public final class Tests {
         int wins = 0, top2 = 0, lazyLast = 0, finishedAll = 0, overlaps = 0, fires = 0, falls = 0, n = 30;
         for (long seed = 1; seed <= n; seed++) {
             int[] a = rivalRace(Track.generate(seed, 2f, 0.11f), null, seed, 0, 0f);
-            if (a[0] == 1) wins++; if (a[0] <= 2) top2++; if (a[1] == 4) finishedAll++; overlaps += a[2]; fires += a[3]; falls += a[4];
+            if (a[0] == 1) wins++; if (a[0] <= 2) top2++; if (a[1] == 5) finishedAll++; overlaps += a[2]; fires += a[3]; falls += a[4];
             int[] b = rivalRace(Track.generate(seed, 2f, 0.11f), null, seed, 1, 0f);
             if (b[0] >= 5 || b[0] == 9) lazyLast++;
         }
@@ -263,19 +263,19 @@ public final class Tests {
         for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) {
             Track t = Track.generate(p.seed, 2f, 0.11f);
             int[] a = rivalRace(t, Terrain.make(t, p), p.seed, 0, sun.index / 5f);
-            if (a[1] == 4 && a[0] != 9) planetsOk++;
+            if (a[1] == 5 && a[0] != 9) planetsOk++;
         }
         check("rivals: a full race finishes on every planet (rivals harder Sun by Sun)", planetsOk == 30, planetsOk + "/30");
         {   // the ghost sits out, places add up, the finish order has everyone
-            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(4, 3, 5);
-            check("rivals: start grid, the player is 3rd of 5, no ghost", r.place() == 3 && r.ghost() == null && r.order().size() == 5, "place " + r.place());
+            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5);
+            check("rivals: start grid, six pilots, the player is 3rd of 6, no ghost", r.place() == 3 && r.ghost() == null && r.order().size() == 6, "place " + r.place());
             Rival a = r.neighbour(1), b = r.neighbour(-1);
             check("rivals: the ship just ahead and just behind on the grid, gaps in seconds", a == r.rivals.get(1) && b == r.rivals.get(2)
                 && Math.abs(r.gapSeconds(a) - 0.07f / Physics.STEP_V[0]) < 0.01f && Math.abs(r.gapSeconds(b) - 0.05f / Physics.STEP_V[0]) < 0.01f,
                 (a == null ? "-" : a.name) + " / " + (b == null ? "-" : b.name));
         }
         {   // the player's rocket hits a rival in its lane
-            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(4, 3, 5);
+            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5);
             Rival k = r.rivals.get(1); r.lane = k.lane; r.off = k.off; r.held = Item.ROCKET;
             Race.Input in = new Race.Input(); boolean hit = false;
             in.use = true; r.step(DT, in); in.use = false;
@@ -333,7 +333,7 @@ public final class Tests {
             check("damage: none in a ghost run", !g.damageOn() && g.hull() == 0f, "");
         }
         {   // a rocket hurts the engine; the engine's damage lowers the top speed (not on a ramp's run-up)
-            Race r = new Race(t); r.addRivals(4, 3, 5); r.rivalLevel = 1f;
+            Race r = new Race(t); r.addRivals(5, 3, 5); r.rivalLevel = 1f;
             float s0 = 0.5f; while (r.track.segmentAt(s0).air() || r.rampAhead(Physics.RAMP_ASK) != null) s0 += 0.05f;
             r.s = s0; r.speedStep = 3; float before = r.targetSpeed();
             Race.Thing rk = null;
@@ -346,13 +346,13 @@ public final class Tests {
             check("damage: full power on a ramp's run-up (the pass stays possible)", Math.abs(r.targetSpeed() - Physics.STEP_V[2]) < 1e-4f, "");
         }
         {   // the repair strip: a lap repairs part of the damage
-            Race r = new Race(t); r.addRivals(4, 3, 5); r.dmg[0] = 0.5f; r.dmg[1] = 0.4f; r.s = t.length() - 0.25f;   // just before the line
+            Race r = new Race(t); r.addRivals(5, 3, 5); r.dmg[0] = 0.5f; r.dmg[1] = 0.4f; r.s = t.length() - 0.25f;   // just before the line
             Race.Input in = new Race.Input(); float h0 = r.hull(); boolean rep = false;
             for (int i = 0; i < 60 * 60 && !rep; i++) { r.events.clear(); r.autopilot(in); r.step(DT, in); rep = has(r, "REPAIR", null); }
             check("damage: crossing the start line repairs every part", rep && r.hull() < h0 * 0.8f, Race.fmt(h0) + " -> " + Race.fmt(r.hull()));
         }
         {   // too much damage: out; the race goes on without the player and finishes
-            Race r = new Race(t); r.addRivals(4, 3, 5); r.rivalLevel = 1f;
+            Race r = new Race(t); r.addRivals(5, 3, 5); r.rivalLevel = 1f;
             Race.Input in = new Race.Input(); boolean outEv = false;
             for (int i = 0; i < 12 && !r.out; i++) { r.things.add(new Race.Thing(Item.ROCKET, Race.Owner.RIVAL, r.s, r.off, 0, 0)); r.things.get(r.things.size() - 1).age = 1f; r.events.clear(); r.step(DT, in); outEv |= has(r, "OUT", null); r.spinT = 0; }
             check("damage: too much and the ship is out (eliminated)", r.out && outEv && r.raceDone(), "hull " + Race.fmt(r.hull()));
@@ -360,19 +360,19 @@ public final class Tests {
             check("damage: after the player is out, the race goes on to the end (spectator)", r.allDone() && r.order().get(r.order().size() - 1) == null, "");
         }
         {   // watch a race: only the rivals race
-            Race r = new Race(t); r.addRivals(4, 3, 7); r.watchOnly(); Race.Input in = new Race.Input();
+            Race r = new Race(t); r.addRivals(5, 3, 7); r.watchOnly(); Race.Input in = new Race.Input();
             for (int i = 0; i < 60 * 300 && !r.allDone(); i++) { r.events.clear(); r.step(DT, in); }
             int fin = 0; for (Rival x : r.rivals) if (x.finished()) fin++;
             check("watch a race: the four rivals race on their own to the end", r.allDone() && fin >= 3, fin + " finished");
         }
         {   // the player's rockets can knock a rival out
-            Race r = new Race(t); r.addRivals(4, 3, 5); r.rivalLevel = 1f; Rival k = r.rivals.get(0); boolean outEv = false;
+            Race r = new Race(t); r.addRivals(5, 3, 5); r.rivalLevel = 1f; Rival k = r.rivals.get(0); boolean outEv = false;
             for (int i = 0; i < 12 && !k.out; i++) { r.things.add(new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, k.s, k.off, 0, 0)); r.things.get(r.things.size() - 1).age = 1f; r.events.clear(); r.step(DT, new Race.Input()); k.spinT = 0; outEv |= has(r, "RIVAL_OUT", null); }
             check("damage: rivals can be knocked out too", k.out && outEv, "");
         }
         {   // a normal race on the kindest Sun rarely knocks the good driver out
             int outs = 0;
-            for (long seed = 1; seed <= 20; seed++) { Race r = new Race(Track.generate(seed, 2f, 0.11f)); r.addRivals(4, 3, seed); Race.Input in = new Race.Input();
+            for (long seed = 1; seed <= 20; seed++) { Race r = new Race(Track.generate(seed, 2f, 0.11f)); r.addRivals(5, 3, seed); Race.Input in = new Race.Input();
                 for (int i = 0; i < 60 * 300 && !r.raceDone(); i++) { r.events.clear(); r.autopilot(in); r.step(DT, in); } if (r.out) outs++; }
             check("damage: on the kindest Sun a good driver is (almost) never knocked out", outs <= 1, outs + "/20");
         }

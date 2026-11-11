@@ -198,6 +198,13 @@ object Models {
                 sym(wr, wt, wf); sym(wr, wf, wt)
                 for (zz in floatArrayOf(0.026f, -0.026f)) { tri(floatArrayOf(-0.006f, 0.002f, zz), floatArrayOf(-0.012f, 0.012f, zz), floatArrayOf(0.002f, 0.002f, zz)); tri(floatArrayOf(-0.006f, 0.002f, zz), floatArrayOf(0.002f, 0.002f, zz), floatArrayOf(-0.012f, 0.012f, zz)) }
             }
+            4 -> { // "Manta": a wide flat delta wing, a raised cockpit, two small tail fins
+                val nose = floatArrayOf(0.034f, 0.004f, 0f); val tip = floatArrayOf(-0.020f, 0.002f, 0.028f); val back = floatArrayOf(-0.016f, 0.004f, 0f)
+                val up = floatArrayOf(-0.004f, 0.008f, 0f); val dn = floatArrayOf(-0.004f, 0.000f, 0f)
+                sym(nose, up, tip); sym(up, back, tip); sym(nose, tip, dn); sym(dn, tip, back)
+                box(0.004f, 0.008f, 0f, 0.014f, 0.004f, 0.007f)
+                for (zz in floatArrayOf(0.010f, -0.010f)) { tri(floatArrayOf(-0.016f, 0.004f, zz), floatArrayOf(-0.022f, 0.013f, zz), floatArrayOf(-0.008f, 0.004f, zz)); tri(floatArrayOf(-0.016f, 0.004f, zz), floatArrayOf(-0.008f, 0.004f, zz), floatArrayOf(-0.022f, 0.013f, zz)) }
+            }
             else -> { // "Fork": twin hulls joined by a wing, cockpit in the middle, one tall fin
                 for (zz in floatArrayOf(0.012f, -0.012f)) {
                     box(-0.004f, 0.004f, zz, 0.040f, 0.005f, 0.006f)

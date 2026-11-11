@@ -75,10 +75,13 @@ class RaceActivity : Activity() {
     private var howTo: View? = null
 
     private var testPlanet: Cosmos.Planet? = null
+    /** A Grand Prix race: the planet (0..29) comes from the GP, not from the practice choices. */
+    private val gpPlanet: Cosmos.Planet? by lazy { intent.getIntExtra("gp", -1).takeIf { it >= 0 }?.let { Cosmos.planet(it) } }
     /** Each race gets its own ground (the zones keep their timing). Tests and the guided lap: plain, except T16. */
     private fun freshTerrain(): Terrain = when {
         testPlanet != null -> Terrain.make(track, testPlanet!!)
         testStep != null || tutorial != null || intent.getBooleanExtra("tutorial", false) -> Terrain.NONE
+        gpPlanet != null -> Terrain.make(track, gpPlanet!!)
         else -> TrackChoice.terrain(this, track)
     }
     private var started = false
@@ -93,7 +96,7 @@ class RaceActivity : Activity() {
         // tests always race the same track (camera steps at the slider's size, the rest at 2 m)
         // T16 races a planet (Auren 2, Miel: glue pools + the Sun's pull); other tests a plain track
         testPlanet = if (testStep?.id == "T16") Cosmos.SUNS[0].planets[1] else null
-        val seed = testPlanet?.seed ?: if (testStep?.id == "T19") TrackChoice.MOON_TEST_SEED else if (testStep != null) TrackChoice.TEST_SEED else TrackChoice.raceSeed(this)
+        val seed = testPlanet?.seed ?: if (testStep?.id == "T19") TrackChoice.MOON_TEST_SEED else if (testStep != null) TrackChoice.TEST_SEED else gpPlanet?.seed ?: TrackChoice.raceSeed(this)
         sizeM = if (testStep != null && testStep?.ar != true) TrackChoice.TEST_SIZE_M else TrackChoice.sizeM(this)
         val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
         if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
@@ -110,8 +113,8 @@ class RaceActivity : Activity() {
         diary.line("Impossible Race (working name) ${BuildConfig.VERSION_NAME}, ${if (ar) "AR" else "space view"}, ${android.os.Build.MODEL}, track ${track.seed}, " + TrackChoice.describe(track, sizeM))
         view = RaceView(this, ar, track)
         // the sky: the chosen Sun (tests: Auren), the planet when racing one
-        view.sky.sun = testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else TrackChoice.sun(this)
-        view.sky.planet = testPlanet ?: if (testStep != null || guided) null else TrackChoice.planet(this)
+        view.sky.sun = testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else gpPlanet?.sun ?: TrackChoice.sun(this)
+        view.sky.planet = testPlanet ?: if (testStep != null || guided) null else gpPlanet ?: TrackChoice.planet(this)
         view.sizeM = sizeM
         view.tutorial = tutorial
         view.race = race
@@ -563,15 +566,15 @@ class RaceActivity : Activity() {
 
     /** Rivals in this race: the home switch, or test T18; never in the guided lap or the other tests. */
     private val watching: Boolean get() = intent.getBooleanExtra("watch", false)
-    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || Prefs.rivals(this)
+    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || gpPlanet != null || Prefs.rivals(this)
     private var finishShown = false
     private lateinit var dmgRow: LinearLayout; private val dmgBars = arrayOfNulls<View>(4); private val dmgSaid = BooleanArray(4)
     private fun makeRace(): Race {
         val r = Race(track, freshTerrain())
         if (withRivals) {
-            r.addRivals(4, 3, System.nanoTime() and 0xffff)
+            r.addRivals(5, 3, System.nanoTime() and 0xffff)
             // later Suns: harder rivals (Sun 1 kindest)
-            r.rivalLevel = (if (testStep != null) 0 else TrackChoice.sunNo(this)) / 5f
+            r.rivalLevel = (if (testStep != null) 0 else gpPlanet?.sun?.index ?: TrackChoice.sunNo(this)) / 5f
             if (watching) r.watchOnly()
         }
         return r

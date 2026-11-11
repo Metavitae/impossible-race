@@ -83,14 +83,57 @@ class HomeActivity : Activity() {
     private lateinit var trackInfo: TextView; private lateinit var sizeValue: TextView; private lateinit var sizeWhere: TextView
     private var making = 0
 
+    // ---------- two panels that swap in depth (founder: "mistral", the mistral.ai depth-swap) ----------
+    // the one you leave sinks back (shrinks, fades), the next comes forward; each panel has its own colour,
+    // and the marker at the top lights where you are
+    private val panels = ArrayList<View>(); private val fit = FloatArray(2) { 1f }; private var current = 0
+    private lateinit var tint: View; private var tintColor = 0
+    private val crumbs = ArrayList<TextView>()
+    private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
+    private var pendingGp = -1
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val root = FrameLayout(this).apply { background = Look.space() }
-        val cols = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
+        val stage = FrameLayout(this)
+        root.addView(stage, FrameLayout.LayoutParams(-1, -1))
+        val menu = buildMenu(); val practice = buildPractice()
+        stage.addView(menu, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); stage.addView(practice, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        panels.add(menu); panels.add(practice); practice.visibility = View.INVISIBLE
+        // where you are: HOME › PRACTICE, the current one lit
+        val marker = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        for ((i, name) in listOf("HOME", "PRACTICE").withIndex()) {
+            if (i > 0) marker.addView(Look.text(this, 12f, Color.argb(0x66, 255, 255, 255)).apply { text = "  ›  " })
+            val c = Look.text(this, 12f, bold = true).apply { text = name; letterSpacing = 0.15f; setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
+                setOnClickListener { swap(i) } }
+            crumbs.add(c); marker.addView(c)
+        }
+        root.addView(marker, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (16 * dp).toInt(); topMargin = (12 * dp).toInt() })
+        setContentView(root)
+        // each panel shrinks to fit a narrower screen (never cut off)
+        root.post {
+            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            for ((i, pnl) in panels.withIndex()) {
+                pnl.measure(free, free)
+                val needW = pnl.measuredWidth.toFloat(); val needH = pnl.measuredHeight.toFloat()
+                val availW = root.width - 24 * dp; val availH = root.height - 56 * dp
+                if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
+                    fit[i] = minOf(availW / needW, availH / needH)
+                    pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { topMargin = (20 * dp).toInt() }
+                }
+                pnl.scaleX = fit[i]; pnl.scaleY = fit[i]
+            }
+            paintTint(panelColor(0)); lightCrumb(0)
+            staggerIn(menuButtons)
+        }
+        showSize(TrackChoice.sizeM(this), true)
+    }
 
-        // left: the name and the ways in
+    private val menuButtons = ArrayList<View>()
+    /** HOME: the three ways in, in the founder's order: the guided lap, watching, the Grand Prix; then practice. */
+    private fun buildMenu(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        // the logo: six Suns on a ring-shaped track around an eclipse, then the name
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         head.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams((84 * dp).toInt(), (84 * dp).toInt()))
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * dp).toInt(), 0, 0, 0) }
@@ -98,36 +141,46 @@ class HomeActivity : Activity() {
         names.addView(Look.text(this, 13f, Color.rgb(214, 190, 128), true).apply { text = Names.NOTE; letterSpacing = 0.3f })
         head.addView(names)
         col.addView(head)
-        col.addView(View(this), LinearLayout.LayoutParams(1, (24 * dp).toInt()))
-        val race = big("RACE", Palette.player) { startRace(false) }
-        col.addView(race, LinearLayout.LayoutParams((280 * dp).toInt(), (56 * dp).toInt()))
-        col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        col.addView(View(this), LinearLayout.LayoutParams(1, (22 * dp).toInt()))
+        val w = (300 * dp).toInt()
+        fun add(v: View, h: Int, gap: Int = 10) { col.addView(v, LinearLayout.LayoutParams(w, (h * dp).toInt())); col.addView(View(this), LinearLayout.LayoutParams(1, (gap * dp).toInt())); menuButtons.add(v) }
+        add(small("GUIDED LAP · learn every piece") { startTutorial() }, 46)
+        // just watch: the five rivals race on their own (founder: "if you have the app you could just watch the races")
+        add(small("WATCH A RACE") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)) }, 46)
+        add(big("RACE · GRAND PRIX", Palette.player) { startGp(0) }, 60, 4)
+        add(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = "6 pilots · Sun 1, planet 1 · ${com.metavitae.impossiblerace.engine.Cosmos.planet(0).name}"; gravity = Gravity.CENTER }, 18, 12)
+        add(small("PRACTICE · any track, any Sun") { swap(1) }, 46)
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) {
-            row.addView(small("Race in space") { startRace(true) }, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
-            row.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1))
             holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
-            row.addView(testBtn, LinearLayout.LayoutParams((134 * dp).toInt(), (48 * dp).toInt()))
-        } else row.addView(small("Race in space") { startRace(true) }, LinearLayout.LayoutParams((280 * dp).toInt(), (48 * dp).toInt()))   // the clean edition: no tests
-        col.addView(row)
-        col.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
-        col.addView(small("GUIDED LAP · learn every piece") { startTutorial() }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
-        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-        // who you race: the rivals (3 laps) or your own ghost (endless laps)
-        fun modeText() = if (Prefs.rivals(this)) "VS 4 RIVALS · 3 laps  ⇄" else "GHOST RUN · beat your best lap  ⇄"
+            add(testBtn, 40, 4)
+            add(Look.text(this, 11f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER }, 18, 0)
+        }
+        return col
+    }
+
+    /** PRACTICE: race any track under any Sun, no Grand Prix: the ghost or the five rivals, in the room or on the screen. */
+    private fun buildPractice(): View {
+        val cols = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val ctl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val w = (200 * dp).toInt()
+        ctl.addView(Look.text(this, 22f, bold = true).apply { text = "PRACTICE"; letterSpacing = 0.1f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(w, -2))
+        ctl.addView(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = "No Grand Prix, no points"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(w, -2))
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
+        fun modeText() = if (Prefs.rivals(this)) "VS 5 RIVALS · 3 laps  ⇄" else "GHOST RUN · your best lap  ⇄"
         var modeBtn: TextView? = null
-        modeBtn = small(modeText()) { Prefs.setRivals(this, !Prefs.rivals(this)); modeBtn?.text = modeText(); bump(modeBtn!!) }
-        col.addView(modeBtn, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
-        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-        // just watch: the four rivals race on their own (founder: "if you have the app you could just watch the races")
-        col.addView(small("WATCH A RACE") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)) }, LinearLayout.LayoutParams((280 * dp).toInt(), (44 * dp).toInt()))
-        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-        if (BuildConfig.LAB) col.addView(Look.text(this, 12f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER })
-        cols.addView(col)
+        modeBtn = small(modeText()) { Prefs.setRivals(this, !Prefs.rivals(this)); modeBtn?.text = modeText(); bump(modeBtn!!) }.apply { textSize = 12f }
+        ctl.addView(modeBtn, LinearLayout.LayoutParams(w, (44 * dp).toInt()))
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
+        ctl.addView(big("IN THE ROOM", Palette.player) { startRace(false) }, LinearLayout.LayoutParams(w, (52 * dp).toInt()))
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+        ctl.addView(small("ON THE SCREEN") { startRace(true) }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
+        ctl.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
+        cols.addView(ctl)
         cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
 
-        // middle: the track card (picture, size slider, new track)
+        // the track card (picture, size slider, new track)
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt()) }
         card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "TRACK"; letterSpacing = 0.15f })
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
@@ -160,24 +213,49 @@ class HomeActivity : Activity() {
         cols.addView(card)
         cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
         cols.addView(buildCosmosCard())
-
-        root.addView(cols, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        setContentView(root)
-        // three cards side by side: on a narrower screen, shrink the whole row to fit (never cut a card off)
-        root.post {
-            // the frame squeezes a too-wide row to the screen (cutting the last card), so measure its natural size
-            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            cols.measure(free, free)
-            val needW = cols.measuredWidth.toFloat(); val needH = cols.measuredHeight.toFloat()
-            val availW = root.width - 24 * dp; val availH = root.height - 16 * dp
-            if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
-                val k = minOf(availW / needW, availH / needH)
-                cols.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER)
-                cols.scaleX = k; cols.scaleY = k
-            }
-        }
-        showSize(TrackChoice.sizeM(this), true)
+        return cols
     }
+
+    /** Each panel's own colour: HOME the player's pink, PRACTICE the chosen Sun's. */
+    private fun panelColor(i: Int): Int = if (i == 0) Palette.argb(Palette.player, 1f) else Palette.argb(TrackChoice.sun(this).color, 1f)
+    private fun paintTint(c: Int) {
+        tintColor = c
+        tint.background = android.graphics.drawable.GradientDrawable().apply {
+            gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT; gradientRadius = resources.displayMetrics.widthPixels * 0.7f
+            colors = intArrayOf(Color.argb(0x38, Color.red(c), Color.green(c), Color.blue(c)), Color.TRANSPARENT)
+        }
+    }
+    private fun lightCrumb(i: Int) {
+        for ((k, c) in crumbs.withIndex()) {
+            val on = k == i; val col = panelColor(k)
+            c.setTextColor(if (on) Color.WHITE else Color.argb(0x77, 255, 255, 255))
+            c.background = if (on) Look.glass(this, 12f, Color.argb(0x55, Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0xCC, Color.red(col), Color.green(col), Color.blue(col))) else null
+        }
+    }
+    /** The depth-swap: the panel you leave sinks back, the next comes forward (going back reverses it). */
+    private fun swap(to: Int) {
+        if (to == current || to !in panels.indices) return
+        val out = panels[current]; val inn = panels[to]; val forward = to > current
+        val fo = fit[current]; val fi = fit[to]
+        out.animate().cancel(); inn.animate().cancel()
+        if (inn.visibility != View.VISIBLE) { inn.alpha = 0f; val s0 = (if (forward) 1.10f else 0.86f) * fi; inn.scaleX = s0; inn.scaleY = s0; inn.visibility = View.VISIBLE }
+        val so = (if (forward) 0.86f else 1.10f) * fo
+        out.animate().alpha(0f).scaleX(so).scaleY(so).setStartDelay(0).setDuration(420).setInterpolator(easeOut).withEndAction { out.visibility = View.INVISIBLE }.start()
+        inn.animate().alpha(1f).scaleX(fi).scaleY(fi).setStartDelay(60).setDuration(420).setInterpolator(easeOut).start()
+        // the colour of the new panel washes in behind it
+        val from = tintColor; val target = panelColor(to)
+        android.animation.ValueAnimator.ofArgb(from, target).apply { duration = 420; interpolator = easeOut; addUpdateListener { paintTint(it.animatedValue as Int) } }.start()
+        current = to; lightCrumb(to)
+    }
+    /** The first time HOME opens: its buttons rise in one after another (40 ms apart). */
+    private fun staggerIn(vs: List<View>) {
+        for ((i, v) in vs.withIndex()) {
+            v.alpha = 0f; v.translationY = 16 * dp
+            v.animate().alpha(1f).translationY(0f).setStartDelay((120 + i * 40).toLong()).setDuration(320).setInterpolator(easeOut).start()
+        }
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() { if (current != 0) swap(0) else @Suppress("DEPRECATION") super.onBackPressed() }
 
     /** Show a size; when `save`, keep it and make the track for it. */
     private fun showSize(m: Float, save: Boolean) {
@@ -243,6 +321,7 @@ class HomeActivity : Activity() {
     private fun showCosmos() {
         val sn = TrackChoice.sun(this); val pi = TrackChoice.planetIdx(this)
         sunPic.kind = sn.index
+        if (::tint.isInitialized && current == 1) { paintTint(panelColor(1)); lightCrumb(1) }
         sunName.text = sn.name; sunName.setShadowLayer(16f, 0f, 0f, Palette.argb(sn.color, 0.9f))
         sunLine.text = "Sun ${sn.index + 1} of 6 · ${arrayOf("", "kind", "fierce", "harsh")[sn.harshness]} · its force: ${sn.signature.label}"
         planetRow.removeAllViews()
@@ -304,8 +383,18 @@ class HomeActivity : Activity() {
         startActivity(Intent(this, RaceActivity::class.java).putExtra("space", space))
     }
 
+    /** A Grand Prix race on planet `n` (0..29): in the room when the phone can, otherwise on the screen. */
+    private fun startGp(n: Int) {
+        if (!Prefs.tutorialDone(this)) { Prefs.setTutorialDone(this); startTutorial(); return }
+        val ar = RaceView.arAvailable(this)
+        if (ar && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { pendingGp = n; requestPermissions(arrayOf(Manifest.permission.CAMERA), 1); return }
+        startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !ar).putExtra("gp", n))
+    }
+
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
-        startActivity(Intent(this, RaceActivity::class.java).putExtra("space", res.firstOrNull() != PackageManager.PERMISSION_GRANTED))
+        val i = Intent(this, RaceActivity::class.java).putExtra("space", res.firstOrNull() != PackageManager.PERMISSION_GRANTED)
+        if (pendingGp >= 0) { i.putExtra("gp", pendingGp); pendingGp = -1 }
+        startActivity(i)
     }
 
     companion object {

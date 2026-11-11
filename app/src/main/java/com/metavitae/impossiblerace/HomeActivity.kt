@@ -21,7 +21,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /** The single place the working name lives, so renaming later is cheap. */
-object Names { const val APP = "Impossible Race"; const val NOTE = "working name" }
+object Names { const val APP = "SIX SUNS GP"; const val NOTE = "501 AGP" }
 
 object Prefs {
     private fun p(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)
@@ -87,8 +87,14 @@ class HomeActivity : Activity() {
 
         // left: the name and the ways in
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        col.addView(Look.text(this, 34f, bold = true).apply { text = Names.APP; setShadowLayer(18f, 0f, 0f, Palette.argb(Palette.floors[0], 0.9f)) })
-        col.addView(Look.text(this, 13f, Color.argb(0x99, 255, 255, 255)).apply { text = "(${Names.NOTE})" })
+        // the logo: six Suns on a ring-shaped track around an eclipse, then the name
+        val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        head.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams((84 * dp).toInt(), (84 * dp).toInt()))
+        val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * dp).toInt(), 0, 0, 0) }
+        names.addView(Look.text(this, 28f, bold = true).apply { text = Names.APP; letterSpacing = 0.08f; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
+        names.addView(Look.text(this, 13f, Color.rgb(214, 190, 128), true).apply { text = Names.NOTE; letterSpacing = 0.3f })
+        head.addView(names)
+        col.addView(head)
         col.addView(View(this), LinearLayout.LayoutParams(1, (24 * dp).toInt()))
         val race = big("RACE", Palette.player) { startRace(false) }
         col.addView(race, LinearLayout.LayoutParams((280 * dp).toInt(), (56 * dp).toInt()))

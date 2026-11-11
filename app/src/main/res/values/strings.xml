@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Working name, not final. The name lives here and in Names (HomeActivity.kt) only. -->
-    <string name="app_name">Impossible Race (working name)</string>
+    <!-- The name (founder, Nov 10 2026). It lives here and in Names (HomeActivity.kt) only. -->
+    <string name="app_name">Six Suns GP</string>
 </resources>

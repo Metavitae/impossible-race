@@ -114,7 +114,7 @@ class RaceActivity : Activity() {
         view.sizeM = sizeM
         view.tutorial = tutorial
         view.race = race
-        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", null)
+        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", null)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())

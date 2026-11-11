@@ -98,7 +98,7 @@ class RaceActivity : Activity() {
             row.setTextColor(when { out -> Color.argb(0x66, 255, 255, 255); !me && rv === behind && closing -> Color.rgb(255, 120, 110); else -> Color.WHITE })
             row.background = if (me) glass(8f, 0x66) else null
         }
-    }    }
+    }
     /** 30 times a second: the gap labels follow their spheres; SNAP shows while watching. */
     private val tagTick = object : Runnable {
         override fun run() {

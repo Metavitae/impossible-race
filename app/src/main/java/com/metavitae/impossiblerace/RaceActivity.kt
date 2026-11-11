@@ -646,7 +646,7 @@ class RaceActivity : Activity() {
         val tu = tutorial
         val (st, line) = if (s.id == "T15") ((if (tu != null && tu.finished && tu.doneCount() == tu.lessons.size) TestPlan.Status.PASS else TestPlan.Status.FAIL) to
             (if (tu == null) "no guided lap" else "lessons ${tu.doneCount()} of ${tu.lessons.size}, tried again ${tu.retries} times, finished ${tu.finished}"))
-            else { measure.sunsLoaded = view.sky.loaded; measure.verdict(s.id, race) }
+            else { measure.sunsLoaded = view.sky.loaded; measure.rightWay = view.steerRightWay; measure.wrongWay = view.steerWrongWay; measure.verdict(s.id, race) }
         finishTest(st, line)
     }
 
@@ -702,6 +702,8 @@ class RaceActivity : Activity() {
 
 /** Measures a test step: everything is counted by the app, not judged by eye. */
 class Measure {
+    /** On-screen steering check (from the race view): taps that moved the ship toward the tapped side, and away. */
+    var rightWay = 0; var wrongWay = 0
     private var t0 = 0L
     val events = ArrayList<String>()
     var flashes = 0
@@ -783,8 +785,8 @@ class Measure {
             "T3" -> v(lostS < 2f && placedS >= 0, String.format(Locale.US, "tracking lost for %.1f s while walking; %s", lostS, fpsText()))
             "T4" -> v(reachedTop && backDown, "up to step 3: $reachedTop, back down to step 1: $backDown; highest $maxStep, lowest $minStep; extra taps refused above 3: $top, below 1: $bottom (information only); speed now ${Race.fmt(r.v)}")
             "T5" -> { val taps = steersAt.sum(); val answered = lanes + rails + slips + lostSteer
-                v(taps >= 6 && lanes >= 4 && answered >= taps - 1 && lostSteer <= 1 && view.steerWrongWay == 0 && view.steerRightWay >= 3,
-                    "taps $taps: lane changes $lanes, rail bumps $rails, slipping $slips, dropped $lostSteer; taps at step 1: ${steersAt[1]}, step 2: ${steersAt[2]}, step 3: ${steersAt[3]}; spins $spins; moved toward the tapped side ${view.steerRightWay}, the wrong way ${view.steerWrongWay}") }
+                v(taps >= 6 && lanes >= 4 && answered >= taps - 1 && lostSteer <= 1 && wrongWay == 0 && rightWay >= 3,
+                    "taps $taps: lane changes $lanes, rail bumps $rails, slipping $slips, dropped $lostSteer; taps at step 1: ${steersAt[1]}, step 2: ${steersAt[2]}, step 3: ${steersAt[3]}; spins $spins; moved toward the tapped side ${rightWay}, the wrong way ${wrongWay}") }
             "T6" -> v(peakLevel == 4 && peak > Physics.STEP_V[2] && afterWarp >= 0 && r.speedStep == chosenAtWarp,
                 "warp peak speed ${Race.fmt(peak)} (step 3 is ${Race.fmt(Physics.STEP_V[2])}), level 4 reached: ${peakLevel == 4}, back to step ${r.speedStep} (chosen $chosenAtWarp)")
             "T7" -> v(shots >= 1 && empty >= 1 && !stopAt.isNaN(), "shots $shots, empty taps $empty, rail bumps $bumps, stopped " + (if (stopAt.isNaN()) "not yet" else Race.fmt(stopAt) + " ahead of where it left") + ", still on track: ${r.things.any { it.stopped && it.owner == Race.Owner.PLAYER }}")
@@ -794,8 +796,8 @@ class Measure {
             "T11" -> { val ok = fpsList.isNotEmpty() && fpsList.average() >= 24; v(ok, fpsText()) }
             "T12" -> v(events.isNotEmpty() && flashes > 0, "events with a sound ${events.size}, colour flashes $flashes, vibration used: no (the app has no vibration permission)")
             "T13" -> {
-                val ok = seenCams.size >= 3 && fpsPov.isNotEmpty() && fpsTable.isNotEmpty() && fpsPov.average() >= 24 && view.steerWrongWay == 0
-                v(ok, "view switches $switches (seen: ${seenCams.joinToString()}); fps chase/1st person ${avgText(fpsPov)}, track view ${avgText(fpsTable)}; steering taps ${steersAt.sum()}, spins $spins, moved toward the tapped side ${view.steerRightWay}, the wrong way ${view.steerWrongWay}")
+                val ok = seenCams.size >= 3 && fpsPov.isNotEmpty() && fpsTable.isNotEmpty() && fpsPov.average() >= 24 && wrongWay == 0
+                v(ok, "view switches $switches (seen: ${seenCams.joinToString()}); fps chase/1st person ${avgText(fpsPov)}, track view ${avgText(fpsTable)}; steering taps ${steersAt.sum()}, spins $spins, moved toward the tapped side ${rightWay}, the wrong way ${wrongWay}")
             }
             "T14" -> v(lands >= 1 && falls >= 1 && backs >= 1, "ramps landed $lands, falls $falls, put back $backs, jumps $jumps")
             "T16" -> v(laps >= 1 && r.terrain.zones.isNotEmpty() && (pulled + glues) >= 1,

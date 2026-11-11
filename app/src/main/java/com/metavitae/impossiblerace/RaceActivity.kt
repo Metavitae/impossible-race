@@ -69,6 +69,40 @@ class RaceActivity : Activity() {
     private lateinit var setup: View; private lateinit var setBtn: TextView; private lateinit var setInfo: TextView; private lateinit var cross: TextView
     private val raceOnly = ArrayList<View>()
     private lateinit var timesPanel: View
+    private val tagViews = ArrayList<TextView>(); private lateinit var snapBtn: TextView
+    /** 30 times a second: the gap labels follow their spheres; SNAP shows while watching. */
+    private val tagTick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            val tg = view.tags
+            for ((i, tv) in tagViews.withIndex()) {
+                val g = tg.getOrNull(i)
+                if (g == null) { tv.visibility = View.GONE; continue }
+                tv.text = String.format(Locale.US, "+%.1f s", g[2])
+                val c = if (g[3] < 0) Palette.player else race.rivals.getOrNull(g[3].toInt())?.color ?: Palette.ghost
+                tv.setTextColor(Palette.argb(c))
+                tv.visibility = View.VISIBLE
+                tv.translationX = g[0] - tv.width / 2f; tv.translationY = g[1] - tv.height - 4 * dp
+            }
+            if (::snapBtn.isInitialized) snapBtn.visibility = if (::race.isInitialized && race.out && started) View.VISIBLE else View.GONE
+            ui.postDelayed(this, 33)
+        }
+    }
+    /** A spectator's snap goes to the phone's pictures: Pictures/Six Suns GP. */
+    private fun saveSnap(bmp: android.graphics.Bitmap) {
+        try {
+            val name = "SixSunsGP_" + java.text.SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(java.util.Date()) + ".png"
+            val v = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name); put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/png")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/Six Suns GP")
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+            if (uri != null) contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            bmp.recycle()
+            ui.post { sounds.play("beep", 0.5f, 1.4f); say("Snap saved in your photos", 1400) }
+            if (::diary.isInitialized) diary.line("SNAP $name")
+        } catch (e: Exception) { ui.post { say("The snap could not be saved", 1600) } }
+    }
     private lateinit var pipFrame: FrameLayout; private lateinit var pipLabel: TextView
     private var pipH = 0
     private var cardAtTop: Boolean? = null
@@ -186,6 +220,14 @@ class RaceActivity : Activity() {
         times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
         root.addView(times, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(times)
         timesPanel = times
+        // the radar spheres' gap labels ("+12.4 s"), and the spectators' SNAP button
+        for (i in 0 until 6) { val tv = text(11f, Color.WHITE, true).apply { visibility = View.GONE; background = glass(10f); setPadding((7 * dp).toInt(), (2 * dp).toInt(), (7 * dp).toInt(), (2 * dp).toInt()) }
+            root.addView(tv, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START)); tagViews.add(tv) }
+        snapBtn = text(13f, Color.WHITE, true).apply { text = "SNAP"; gravity = Gravity.CENTER; background = glass(22f); visibility = View.GONE
+            setOnClickListener { view.snapWanted = true; scaleX = 0.85f; scaleY = 0.85f; animate().scaleX(1f).scaleY(1f).setDuration(160).start() } }
+        root.addView(snapBtn, lp(84, 44, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 76))   // the small window has the bottom centre
+        view.onSnap = { bmp -> saveSnap(bmp) }
+        ui.post(tagTick)
 
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }

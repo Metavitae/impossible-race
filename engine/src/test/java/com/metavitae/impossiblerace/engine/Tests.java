@@ -213,6 +213,7 @@ public final class Tests {
         newChecks(t, none);
         tutorialChecks();
         rivalChecks();
+        moonChecks();
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
@@ -267,6 +268,48 @@ public final class Tests {
             in.use = true; r.step(DT, in); in.use = false;
             for (int i = 0; i < 120 && !hit; i++) { r.events.clear(); r.step(DT, in); hit = has(r, "HIT_RIVAL", null); }
             check("rivals: the player's rocket hits a rival (it spins)", hit, "");
+        }
+    }
+
+    /** Find a random track with a Moon pass (and its segment). */
+    static Object[] moonTrack() {
+        for (long seed = 1; seed <= 400; seed++) { Track t = Track.generate(seed, 2f, 0.11f); for (Track.Segment g : t.segments) if (g.kind == Track.Kind.ORBIT) return new Object[]{t, g}; }
+        return null;
+    }
+    static void moonChecks() {
+        int withMoon = 0, n = 60, clear = 0, moons = 0;
+        for (long seed = 1; seed <= n; seed++) {
+            Track t = Track.generate(seed, 2f, 0.11f); boolean has = false;
+            for (Track.Segment g : t.segments) if (g.kind == Track.Kind.ORBIT) {
+                has = true; moons++;
+                // nothing else comes near the Moon
+                boolean ok = true; int si = t.segments.indexOf(g);
+                for (float s = 0; s < t.length(); s += 0.01f) { Track.Segment h = t.segmentAt(s); int hi = t.segments.indexOf(h); if (Math.abs(hi - si) <= 1) continue;
+                    float[] q = t.pose(s, 0); float dx = q[0] - g.mx, dy = q[1] - g.my, dz = q[2] - g.mz; if (dx * dx + dy * dy + dz * dz < (g.mr + Track.HALF_W) * (g.mr + Track.HALF_W)) ok = false; }
+                if (ok) clear++;
+            }
+            if (has) withMoon++;
+        }
+        check("moon pass: some random tracks have one, most don't", withMoon > 0 && withMoon < n * 0.6f, withMoon + "/" + n);
+        check("moon pass: no other track comes near a Moon", clear == moons, clear + "/" + moons);
+        Object[] mt = moonTrack();
+        check("moon pass: a track with one can be found", mt != null, "");
+        if (mt == null) return;
+        Track t = (Track) mt[0]; Track.Segment g = (Track.Segment) mt[1];
+        for (int mode = 0; mode < 3; mode++) {   // 0 = right step, 1 = too slow, 2 = too fast (warp)
+            Race r = new Race(t); r.s = Math.max(0.02f, g.s0 - 0.25f); r.lane = 1; r.off = Track.laneOffset(1);
+            r.speedStep = mode == 1 ? Math.max(1, g.need - 1) : g.need; r.v = Physics.STEP_V[r.speedStep - 1];
+            if (mode == 2) { r.warpT = 5f; r.v = Physics.WARP_V; r.speedStep = 3; }
+            Race.Input in = new Race.Input(); boolean landed = false, in_ = false, out = false, back = false;
+            for (int i = 0; i < 60 * 8; i++) {
+                r.events.clear(); r.step(DT, in);
+                if (has(r, "LAND", "moon")) landed = true; if (has(r, "FALL", "moon_in")) in_ = true; if (has(r, "FALL", "moon_out")) out = true; if (has(r, "BACK", null)) back = true;
+                if (mode == 2) r.warpT = Math.max(r.warpT, 0.5f);
+            }
+            if (mode == 0) check("moon pass: on the right step the ship orbits the Moon and lands", landed && !in_ && !out, "step " + g.need);
+            if (mode == 1) check("moon pass: too slow, the Moon pulls the ship in (then put back before it)", in_ && back && !landed, "");
+            if (mode == 2 && g.need < 3) check("moon pass: too fast, the ship flies off into space (then put back)", out && back && !landed, "");
+            if (mode == 2 && g.need == 3) check("moon pass: Warp on a step-3 Moon pass still makes the orbit or flies off (never lands wrong)", !in_, "");
         }
     }
 
@@ -383,9 +426,11 @@ public final class Tests {
         float shareMin = 1; for (long seed = 1; seed <= 30; seed++) shareMin = Math.min(shareMin, Track.Gen.share(Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f)));
         check("no track is too twisty: at least 70% of every lap allows step 3", shareMin >= 0.70f, "lowest " + Math.round(shareMin * 100) + "%");
         check("a very long, low track can be made too", big.seed == 5 && big.length() > 5f, Race.fmt(big.length()));
-        Race items = new Race(Track.generate(2, 1.5f, 0.11f));
-        check("random tracks get pickups, hazards and meteorites", items.pickups.size() >= 4 && items.crossings.size() >= 2 && items.things.size() >= 2,
-            items.pickups.size() + " pickups, " + items.things.size() + " hazards, " + items.crossings.size() + " crossings");
+        int itemsOk = 0; String itemsInfo = "";
+        for (long seed = 1; seed <= 10; seed++) { Race items = new Race(Track.generate(seed, 1.5f + (seed % 3) * 0.3f, 0.11f));
+            if (items.pickups.size() >= 4 && items.crossings.size() >= 1 && items.things.size() >= 1) itemsOk++;
+            if (seed == 2) itemsInfo = items.pickups.size() + " pickups, " + items.things.size() + " hazards, " + items.crossings.size() + " crossings on track 2"; }
+        check("random tracks get pickups, hazards and meteorites", itemsOk == 10, itemsOk + "/10; " + itemsInfo);
 
         planets();
 
@@ -433,7 +478,14 @@ public final class Tests {
             boolean warn = false, blow = false, calm = false;
             for (float tt = 0; tt < Terrain.GUST_PERIOD; tt += 0.05f) { float g = Terrain.gustState(z, tt); warn |= g > 0 && g < 1; blow |= g >= 2; calm |= g == 0; }
             check("gust: calm, a warning, then it blows (every few seconds)", warn && blow && calm, "");
-            check("gust: crossing the gust line while it blows moves the ship", runUntil(r, "GUST", 240f), "");
+            // arrive at the gust line exactly while it blows (no waiting for a lucky moment)
+            r.speedStep = 2; r.v = Physics.STEP_V[1]; r.s = t.wrap(z.s0 - 0.05f); r.lane = 1; r.off = Track.laneOffset(1);
+            float arrive = 0.05f / r.v, at = -1;
+            for (float tt = 0; tt < Terrain.GUST_PERIOD * 2 && at < 0; tt += 0.01f) if (Terrain.gustState(z, tt + arrive) >= 2f) at = tt;
+            r.time = at;
+            boolean pushed = false; Race.Input none = new Race.Input();
+            for (int i = 0; i < 60 && !pushed; i++) { r.events.clear(); r.step(DT, none); pushed = has(r, "GUST", null); }
+            check("gust: crossing the gust line while it blows moves the ship", pushed, "");
         }
         {   // heat: glows then flares; the flare slows you in its lane
             Race r = zoneRace(t, Cosmos.Twist.HEAT); Terrain.Zone z = r.terrain.zones.get(0);

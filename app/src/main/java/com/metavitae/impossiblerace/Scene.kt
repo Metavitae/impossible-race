@@ -215,7 +215,7 @@ class Scene(val track: Track) {
         }
         val glow = Array(3) { Strip() }; val core = Array(3) { Strip() }; val surf = Array(3) { Strip() }; val div = Array(3) { Strip() }
         for (g in track.segments) {
-            if (g.kind == Track.Kind.JUMP) continue
+            if (g.air()) continue
             val f = track.drawFloorAt((g.s0 + g.s1) / 2)
             val pts = track.points(g.s0, g.s1, 2)
             // a spiral between floors gets its own meshes: it glows as bright as the floors it joins
@@ -263,7 +263,7 @@ class Scene(val track: Track) {
 
         // ramps: as many chevrons as the step the ramp needs (1, 2 or 3), and a dotted flight line
         val jm = Strip()
-        for (jg in track.segments.filter { it.kind == Track.Kind.JUMP }) {
+        for (jg in track.segments.filter { it.air() }) {
             val n = jg.need.coerceIn(1, 3)
             for (k in 0 until n) {
                 val p = track.pose(jg.s0 - 0.10f + k * 0.03f, 0f); val nn = side(p[3]); val fw = floatArrayOf(cos(p[3]), 0f, sin(p[3]))
@@ -381,12 +381,13 @@ class Scene(val track: Track) {
             "uniform mat4 m; uniform mat4 mv; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=(mv*vec4(n,0.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
         for (k in 0 until 4) solids["rival$k"] = Models.rivalShip(k)
+        solids["moon"] = Models.moon()
         solids["ship"] = Models.ship(); solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
         solids["ring"] = Models.ring(); solids["hourglass"] = Models.hourglass(); solids["cube"] = Models.cube(); solids["rocket"] = Models.rocket()
         solids["warp"] = Models.warp(); solids["shield"] = Models.shield(); solids["tyre"] = Models.tyre(); solids["crate"] = Models.crate()
         solids["drop"] = Models.drop(); solids["goo"] = Models.goo(); solids["meteor"] = Models.meteor(); solids["meteorBig"] = Models.meteor(2.6f, 0.013f)
         solids["slick"] = Models.slick(); solids["icePatch"] = Models.icePatch(); solids["glue"] = Models.glue(); solids["meteorRock"] = Models.meteorRock()
-        for (jg in track.segments.filter { it.kind == Track.Kind.JUMP }) jumpWedges.add(Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f))
+        for (jg in track.segments.filter { it.air() }) jumpWedges.add(Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f))
         val r = Track.HALF_W + 0.012f
         if (!track.closed) { portals.add(Models.portal(track.pose(track.length() - 0.01f, 0f), r)); portals.add(Models.portal(track.pose(0.005f, 0f), r)) }
         // the asteroid field (scenery: rocks drift beside and above the track, never in the lanes)
@@ -444,6 +445,7 @@ class Scene(val track: Track) {
             solid(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3]), vp, ROCK, ROCK_EM)
         }
     }
+    private val MOON = floatArrayOf(0.46f, 0.47f, 0.52f); private val MOON_EM = floatArrayOf(0.10f, 0.10f, 0.13f); private val MOON_HALO = floatArrayOf(0.55f, 0.7f, 1f)
     private val ROCK = floatArrayOf(0.30f, 0.24f, 0.20f); private val ROCK_EM = floatArrayOf(0.20f, 0.13f, 0.08f)
 
     private fun place(base: FloatArray, x: Float, y: Float, z: Float, yawDeg: Float = 0f, pitchDeg: Float = 0f, sx: Float = 1f, sy: Float = sx, sz: Float = sx): FloatArray {
@@ -532,6 +534,12 @@ class Scene(val track: Track) {
         if (fa < 0.98f) return
         // 2. solid things: links, pickups, shots, hazards, rockets, ships
         for (wg in jumpWedges) solid(wg, m, vp, dim(Palette.floors[2], 0.5f), dim(Palette.floors[2], 0.8f))
+        // the Moons of the Moon passes: a cratered grey ball, slowly turning, with a faint ring of its gravity
+        for (mg in track.segments) if (mg.kind == Track.Kind.ORBIT) {
+            solid(solids["moon"], place(m, mg.mx, mg.my, mg.mz, t * 6f, 8f, mg.mr), vp, MOON, MOON_EM)
+            val pulse = 0.75f + 0.25f * sin(t * 1.8f)
+            solid(solids["ball"], place(m, mg.mx, mg.my, mg.mz, 0f, 0f, mg.mr * 1.9f / 0.011f), vp, dim(MOON_HALO, 0.02f), dim(MOON_HALO, 0.16f * pulse), 1f, true)
+        }
         val pulse = 0.7f + 0.3f * sin(t * 3f)
         for (p in portals) solid(p, m, vp, floatArrayOf(0.5f, 0.3f, 0.7f), floatArrayOf(0.9f * pulse, 0.5f * pulse, 1f * pulse))
         drawAsteroids(m, vp, t)

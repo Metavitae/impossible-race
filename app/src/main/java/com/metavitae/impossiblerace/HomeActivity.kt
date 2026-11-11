@@ -31,6 +31,9 @@ object Prefs {
     fun setTutorialDone(c: Context) = p(c).edit().putBoolean("tutorial", true).apply()
     /** Race against the 4 computer rivals (3 laps), or a ghost run against your own best lap. */
     fun rivals(c: Context) = p(c).getBoolean("rivals", true)
+    /** The first Moon pass ever is explained in slow motion, once. */
+    fun seenMoon(c: Context) = p(c).getBoolean("moonSeen", false)
+    fun setSeenMoon(c: Context) = p(c).edit().putBoolean("moonSeen", true).apply()
     fun setRivals(c: Context, on: Boolean) = p(c).edit().putBoolean("rivals", on).apply()
 }
 

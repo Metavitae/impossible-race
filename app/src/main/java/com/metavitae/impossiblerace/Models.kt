@@ -264,6 +264,8 @@ object Models {
         while (i < fb.size) { tri(floatArrayOf(-fb[i + 1], fb[i], fb[i + 2]), floatArrayOf(-fb[i + 7], fb[i + 6], fb[i + 8]), floatArrayOf(-fb[i + 13], fb[i + 12], fb[i + 14])); i += 18 }
     }.build()
     fun goo(): Solid = Builder().apply { rock(0.008f, 2.1f, 0.35f) }.build()
+    /** A Moon (radius 1): a nearly round, slightly lumpy ball (the craters are in its lumps). */
+    fun moon(): Solid = Builder().apply { rock(1f, 5.3f, 0.09f) }.build()
     fun meteor(seed: Float = 1.3f, r: Float = 0.010f): Solid = Builder().apply { rock(r, seed, 0.32f) }.build()
 
     // ---------- perils floating in the lanes (space: no puddles, they hang in the way as blobs) ----------

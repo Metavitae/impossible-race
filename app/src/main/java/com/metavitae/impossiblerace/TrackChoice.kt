@@ -24,6 +24,8 @@ object TrackChoice {
     /** Tests always race the same track, so results can be compared between runs and phones. */
     const val TEST_SEED = 6L   // a loop, 2 ramps (the first far from the start), an asteroid field
     const val TEST_SIZE_M = 2f
+    /** The test track with a Moon pass (step 3, a short loop lap). */
+    const val MOON_TEST_SEED = 44L
 
     private fun p(c: Context) = c.getSharedPreferences("app", Context.MODE_PRIVATE)
     fun seed(c: Context): Long = p(c).getLong("seed", 0L).let { if (it != 0L) it else newSeed(c) }
@@ -89,7 +91,7 @@ object TrackChoice {
         val lapM = t.length() * w
         return String.format(Locale.US, "%s × %s, %d floors, %s, lap %s", label(sizeM), label(w), t.floors(), if (ramps == 0) "no ramps" else if (ramps == 1) "1 ramp" else "$ramps ramps",
             if (lapM < 10) String.format(Locale.US, "%.1f m", lapM) else String.format(Locale.US, "%.0f m", lapM)) +
-            (if (t.closed) ", a loop (no portal)" else "") + (if (t.fieldS0 >= 0) ", asteroid field" else "")
+            (if (t.segments.any { it.kind == Track.Kind.ORBIT }) ", a Moon pass" else "") + (if (t.closed) ", a loop (no portal)" else "") + (if (t.fieldS0 >= 0) ", asteroid field" else "")
     }
 }
 
@@ -110,7 +112,7 @@ class TrackPreview(c: Context) : View(c) {
         for (f in 0 until t.floors()) {
             val c = Palette.floors[f]
             for (g in t.segments) {
-                val jump = g.kind == Track.Kind.JUMP
+                val jump = g.air()
                 if (!jump && t.drawFloorAt((g.s0 + g.s1) / 2) != f) continue
                 if (jump && f != t.floors() - 1) continue
                 val path = Path(); var first = true

@@ -76,6 +76,8 @@ public final class Race {
     private Track.Segment fallRamp;
     /** Tests only: the autopilot takes the next ramp on the wrong step (to see a fall). Cleared by the fall. */
     public boolean autoMissRamp;
+    /** Tests only: the autopilot takes the next MOON PASS on the wrong step (ramps unaffected). Cleared by the fall. */
+    public boolean autoMissMoon;
     /** A steering tap waiting for the ship to be able to steer: +1 left, -1 right, 0 none. */
     private int steerWant; private float steerAge;
     // the race
@@ -154,7 +156,8 @@ public final class Race {
 
     private Track.Segment rampAt(float from, float within) {
         for (Track.Segment g : track.segments) {
-            if (g.kind != Track.Kind.JUMP || g.need <= 0) continue;
+            if (!g.air() || g.need <= 0) continue;
+            if (from >= g.s0 - 1e-4f && from <= g.s1) return g;   // in it (or at its launch line): keep the plan
             float d = dist(from, g.s0); if (d < 0) d += track.length();
             if (d <= within && !(from >= g.s0 && from <= g.s1)) return g;
         }
@@ -174,13 +177,16 @@ public final class Race {
                 float t = Math.max(0, r.fallT - 0.30f); r.drop = 0.5f * Physics.FALL_G * t * t;
             }
             if (r.fallT >= Physics.FALL_T) {
-                r.s = track.wrap(returnPoint(g)); r.lane = 1; r.off = Track.laneOffset(1); r.v = 0; r.drop = 0; r.falling = 0; r.fallRamp = null; r.skid = 0; r.plannedRamp = null; // a new try: it decides the step again
+                r.s = track.wrap(returnPoint(g)); r.v = 0;
+                // put back in a free lane (two ships that failed together must not land on the same spot)
+                r.lane = 1; for (int ln : new int[]{1, 0, 2}) if (!laneTaken(ln, r.s, r)) { r.lane = ln; break; }
+                r.off = Track.laneOffset(r.lane); r.drop = 0; r.falling = 0; r.fallRamp = null; r.skid = 0; r.plannedRamp = null; // a new try: it decides the step again
             }
             return;
         }
         float L = track.length();
         Track.Segment seg = track.segmentAt(r.s);
-        boolean air = seg.kind == Track.Kind.JUMP;
+        boolean air = seg.air();
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
         if (finishTime < 0) {
             float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f : diff < -0.5f * L ? -0.05f : 0f;
@@ -255,8 +261,8 @@ public final class Race {
             if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = time; ev("RIVAL_FINISH", r.name); }
         }
         Track.Segment now = track.segmentAt(r.s);
-        if (seg.kind != Track.Kind.JUMP && now.kind == Track.Kind.JUMP && now.need > 0 && track.segmentAt(before).kind != Track.Kind.JUMP) {
-            float[] w = rampWindow(now.need);
+        if (!seg.air() && now.air() && now.need > 0 && !track.segmentAt(before).air()) {
+            float[] w = now.kind == Track.Kind.ORBIT ? moonWindow(now.need) : rampWindow(now.need);
             if (r.v < w[0]) r.falling = 1; else if (r.v > w[1]) r.falling = 2;
             if (r.falling > 0) { r.fallT = 0; r.drop = 0; r.fallRamp = now; r.skid = 0; ev("RIVAL_FALL", r.name); }
         }
@@ -378,6 +384,11 @@ public final class Race {
             if (g.kind != Track.Kind.FLOOR || g.s1 - g.s0 < 0.12f) continue;
             if (g.name.startsWith("Run-up") || g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
             float a = Math.max(g.s0 + 0.04f, 0.30f), b = g.s1 - 0.04f;
+            // a Moon pass needs a clean run from where a fallen ship is put back to the launch: nothing lies there
+            for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT) {
+                float c0 = j.s0 - Physics.MOON_CLEAN, c1 = j.s0;
+                if (b > c0 && a < c1) { if (a < c0) b = Math.min(b, c0); else a = Math.max(a, c1); }
+            }
             if (b > a) spots.add(new float[]{a, b});
         }
         if (spots.isEmpty()) return;
@@ -388,12 +399,17 @@ public final class Race {
         java.util.List<Integer> kinds = new ArrayList<>();
         for (int k = 0; k < nPick; k++) kinds.add(0); for (int k = 0; k < nHaz; k++) kinds.add(1); for (int k = 0; k < nCross; k++) kinds.add(2);
         java.util.Collections.shuffle(kinds, r);
+        // every track gets at least a crossing, a hazard and four pickups first (short laps have little room)
+        java.util.List<Integer> first = java.util.Arrays.asList(2, 1, 0, 0, 0, 0);
+        for (int k : first) kinds.remove(Integer.valueOf(k));
+        kinds.addAll(0, first);
         for (int kind : kinds) {
             float s = -1;
-            for (int tries = 0; tries < 20 && s < 0; tries++) {
+            for (int tries = 0; tries < 40 && s < 0; tries++) {
                 float u = r.nextFloat() * total, c = 0;
                 for (float[] sp : spots) { float len = sp[1] - sp[0]; if (u <= c + len) { s = sp[0] + (u - c); break; } c += len; }
-                for (float o : used) if (Math.abs(dist(o, s)) < 0.18f) { s = -1; break; }
+                float gap = tries < 20 ? 0.18f : 0.12f;   // crowded: a little closer together
+                for (float o : used) if (Math.abs(dist(o, s)) < gap) { s = -1; break; }
             }
             if (s < 0) continue;
             used.add(s);
@@ -436,15 +452,17 @@ public final class Race {
 
     /** 1 to 3, or 4 while warp runs. */
     public int speedLevel() { return warpT > 0 ? 4 : speedStep; }
-    public boolean airborne() { return falling > 0 || track.segmentAt(s).kind == Track.Kind.JUMP; }
+    public boolean airborne() { return falling > 0 || track.segmentAt(s).air(); }
 
     /** The next ramp ahead within `within` board units: {distance to it, the step it needs}, or null. */
     public float[] rampAhead(float within) {
         for (Track.Segment g : track.segments) {
-            if (g.kind != Track.Kind.JUMP) continue;
+            if (!g.air()) continue;
+            // right at the launch line (or just past it) it still counts as ahead: no last-moment change of step
+            if (s >= g.s0 - 1e-4f && s <= g.s0 + 0.03f) return new float[]{0f, g.need, g.kind == Track.Kind.ORBIT ? 1 : 0};
             float d = dist(s, g.s0);
             if (d < 0) d += track.length();
-            if (d <= within && !(s >= g.s0 && s <= g.s1)) return new float[]{d, g.need};
+            if (d <= within && !(s >= g.s0 && s <= g.s1)) return new float[]{d, g.need, g.kind == Track.Kind.ORBIT ? 1 : 0};
         }
         return null;
     }
@@ -508,7 +526,7 @@ public final class Race {
         time += dt;
         if (falling > 0) { stepFalling(dt, in); return; }
         Track.Segment seg = track.segmentAt(s);
-        boolean air = seg.kind == Track.Kind.JUMP;
+        boolean air = seg.air();
         boolean control = spinT <= 0 && !air;
         float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * terrain.grip(track, s, time);
         boolean ice = terrain.onIce(track, s);
@@ -559,8 +577,8 @@ public final class Race {
         s += v * dt;
         if (s >= track.length()) { s -= track.length(); finishLap(); }
         Track.Segment now = track.segmentAt(s);
-        if (seg.kind != Track.Kind.JUMP && now.kind == Track.Kind.JUMP) takeOff(now);
-        if (falling == 0 && track.segmentAt(before).kind == Track.Kind.JUMP && now.kind != Track.Kind.JUMP) ev("LAND", "");
+        if (!seg.air() && now.air()) takeOff(now);
+        if (falling == 0 && track.segmentAt(before).air() && !now.air()) ev("LAND", track.segmentAt(before).kind == Track.Kind.ORBIT ? "moon" : "");
 
         ground(dt, before, control);
         timers(dt);
@@ -647,13 +665,21 @@ public final class Race {
         return new float[]{lo, hi};
     }
 
+    /** A Moon pass is stricter than a ramp: a narrower speed window round the step's own speed. */
+    public static float[] moonWindow(int need) {
+        float lo = Physics.STEP_V[need - 1] - Physics.MOON_LOW;
+        float hi = (need < Physics.STEP_V.length ? Physics.STEP_V[need] : Physics.WARP_V) - Physics.MOON_HIGH;
+        return new float[]{lo, hi};
+    }
+
     private void takeOff(Track.Segment ramp) {
-        ev("JUMP", ramp.need > 0 ? "step " + ramp.need : "");
+        boolean moon = ramp.kind == Track.Kind.ORBIT;
+        ev(moon ? "MOON" : "JUMP", ramp.need > 0 ? "step " + ramp.need : "");
         if (ramp.need <= 0) return;
-        float[] w = rampWindow(ramp.need);
-        if (v < w[0]) { falling = 1; ev("FALL", "short"); }
-        else if (v > w[1]) { falling = 2; ev("FALL", "long"); }
-        if (falling > 0) { fallT = 0; drop = 0; fallRamp = ramp; steerWant = 0; skid = 0; autoMissRamp = false; }
+        float[] w = moon ? moonWindow(ramp.need) : rampWindow(ramp.need);
+        if (v < w[0]) { falling = moon ? 3 : 1; ev("FALL", moon ? "moon_in" : "short"); }
+        else if (v > w[1]) { falling = moon ? 4 : 2; ev("FALL", moon ? "moon_out" : "long"); }
+        if (falling > 0) { fallT = 0; drop = 0; fallRamp = ramp; steerWant = 0; skid = 0; autoMissRamp = false; if (moon) autoMissMoon = false; }
     }
 
     /** Off the ramp: too slow drops short of the landing, too fast flies past it and off the side. Then put back. */
@@ -662,7 +688,21 @@ public final class Race {
         if (in.down) { if (speedStep > 1) { speedStep--; ev("STEP", "down " + speedStep); } else ev("STEP", "bottom " + speedStep); }
         fallT += dt;
         Track.Segment g = fallRamp;
-        if (falling == 1) {
+        if (falling >= 3) {
+            // a Moon pass gone wrong. The Moon is on the inside of the turn (+off = the game's left)
+            float inward = track.kappa(g.s0 + 0.01f) >= 0 ? 1f : -1f;
+            if (falling == 3) {
+                // too slow: the orbit shrinks, the ship spirals into the Moon
+                float stopAt = g.s0 + (g.s1 - g.s0) * 0.45f;
+                if (s < stopAt) s = Math.min(stopAt, s + v * 0.8f * dt);
+                off += inward * 0.12f * dt * (1f + fallT);
+                if (fallT > 0.9f && fallT - dt <= 0.9f) ev("CRASH", "moon");
+            } else {
+                // too fast: it breaks out of the orbit and drifts off into space
+                s = Math.min(g.s1 + 0.15f, s + v * dt);
+                off -= inward * 0.30f * dt; drop = -0.05f * fallT;
+            }
+        } else if (falling == 1) {
             // carries on along the flight, slower, then can't reach the landing
             float stopAt = g.s0 + (g.s1 - g.s0) * 0.75f;
             if (s < stopAt) s = Math.min(stopAt, s + v * 0.7f * dt);
@@ -693,7 +733,7 @@ public final class Race {
     public float returnPoint(Track.Segment ramp) {
         float r = ramp.s0 - Physics.RAMP_ASK - 0.12f;
         if (r < 0.06f) r = Math.min(0.06f, Math.max(0.02f, ramp.s0 - 0.3f));
-        while (r > 0.02f && track.segmentAt(r).kind == Track.Kind.JUMP) r -= 0.04f;
+        while (r > 0.02f && track.segmentAt(r).air()) r -= 0.04f;
         return Math.max(0.02f, r);
     }
 
@@ -780,7 +820,7 @@ public final class Race {
             if (t.stopped) continue;
             float step = t.v * dt;
             t.s = track.wrap(t.s + step); t.travelled += step;
-            if (track.segmentAt(t.s).kind == Track.Kind.JUMP) {
+            if (track.segmentAt(t.s).air()) {
                 things.remove(i); ev(t.isRocket() ? "FIZZLE" : "DROP", t.kind.name()); continue; // DROP = a shot sliding off at a ramp (not the ship falling)
             }
             if (t.isRocket()) {
@@ -892,7 +932,8 @@ public final class Race {
         for (int i = 0; i < Physics.STEP_V.length; i++) if (Physics.STEP_V[i] <= limit * 0.97f) want = i + 1;
         // a ramp coming: be on its step in time
         float[] ramp = rampAhead(0.45f);
-        if (ramp != null) { int need = (int) ramp[1]; want = autoMissRamp ? (need == 1 ? 2 : need - 1) : need; }
+        if (ramp != null) { int need = (int) ramp[1]; boolean miss = autoMissRamp || (autoMissMoon && ramp.length > 2 && ramp[2] > 0.5f); want = miss ? (need == 1 ? 2 : need - 1) : need; }
+        if (track.segmentAt(s).air()) want = speedStep;   // in the air the step can't help; don't touch it
         if (want > speedStep) in.up = true; else if (want < speedStep) in.down = true;
         in.use = held != null && !(held == Item.WARP && rampAhead(0.9f) != null);
         // glue pools and heat lanes ahead on this lane: move over (the outer lanes first)

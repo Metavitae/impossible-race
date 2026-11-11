@@ -88,7 +88,10 @@ public final class Terrain {
             if (g.kind != Track.Kind.FLOOR) continue;
             float a = Math.max(g.s0, CLEAN_START), b = g.s1;
             // keep the ramp's own run-up clean (the speed window needs a clear head)
-            for (Track.Segment j : t.segments) if (j.kind == Track.Kind.JUMP && j.s0 > a && j.s0 - Physics.RAMP_ASK < b) b = Math.min(b, j.s0 - Physics.RAMP_ASK);
+            for (Track.Segment j : t.segments) if (j.air() && j.s0 > a) {
+                float m = j.kind == Track.Kind.ORBIT ? Physics.MOON_CLEAN : Physics.RAMP_ASK;
+                if (j.s0 - m < b) b = Math.min(b, j.s0 - m);
+            }
             if (b > t.length() - 0.12f) b = t.length() - 0.12f;
             if (b - a < 0.12f) continue;
             boolean straight = Math.abs(t.kappa((a + b) / 2)) < 1e-3f;

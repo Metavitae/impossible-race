@@ -50,6 +50,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var tapLeft = false; @Volatile var tapRight = false; @Volatile var tapUse = false
     /** A steering tap by screen side: -1 = left half, +1 = right half (turned into the ship's own left or right). */
     @Volatile var steerScreen = 0
+    /** 1 = normal; lower = slow motion (the first Moon pass ever slows the race to explain it). */
+    @Volatile var slowMo = 1f
     /** Frames per second, measured over the last second. */
     @Volatile var fps = 0f
     private var fpsFrames = 0; private var fpsT0 = 0L
@@ -259,7 +261,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             checkSide = steerScreen; checkFrom = shipAcross(); checkT = 0.45f
             steerScreen = 0
         }
-        r.step(dt * (tu?.timeScale() ?: 1f), input)
+        r.step(dt * (tu?.timeScale() ?: 1f) * slowMo, input)
         tu?.after(r, ArrayList(r.events), dt)
         feel(r, dt); onFeelEvents(r, r.events)
         if (r.events.isNotEmpty()) { val ev = ArrayList(r.events); r.events.clear(); onEvents?.invoke(ev) }

@@ -16,6 +16,10 @@ public final class Physics {
     public static final float STEER_WAIT = 0.6f;
     /** Ramps: how far below / above the step's own speed still counts as the right speed. */
     public static final float RAMP_LOW = 0.025f, RAMP_HIGH = 0.025f;
+    /** A Moon pass is stricter: how far below / above the step's speed still makes the orbit. */
+    public static final float MOON_LOW = 0.02f, MOON_HIGH = 0.04f;
+    /** Nothing lies on the last stretch before a Moon pass (from where a fallen ship is put back to the launch). */
+    public static final float MOON_CLEAN = 0.90f;
     /** How far before a ramp the game starts asking for its step (the RAMP sign). After a fall the ship comes back behind this. */
     public static final float RAMP_ASK = 0.60f;
     /** Falling off a ramp: how fast the ship drops (board units/s^2) and how long until it is put back. */

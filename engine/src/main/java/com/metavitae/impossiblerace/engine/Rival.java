@@ -38,7 +38,7 @@ public final class Rival {
     }
 
     public boolean finished() { return finishTime >= 0; }
-    public boolean airborne(Track t) { return falling > 0 || t.segmentAt(s).kind == Track.Kind.JUMP; }
+    public boolean airborne(Track t) { return falling > 0 || t.segmentAt(s).air(); }
     /** How far it has come in the race (laps x lap length + distance this lap). */
     public float progress(Track t) { return lapsDone * t.length() + s; }
 }

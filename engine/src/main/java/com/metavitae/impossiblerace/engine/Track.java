@@ -16,14 +16,18 @@ public final class Track {
     public static final float HALF_W = LANE_W * 1.5f + 0.008f;
     public static final float DS = 0.004f;
 
-    public enum Kind { FLOOR, SPIRAL, JUMP }
+    public enum Kind { FLOOR, SPIRAL, JUMP, ORBIT }
 
     public static final class Segment {
         public final String name; public final Kind kind; public final int floor; // floor -1 = link between floors
         public float s0, s1;
         /** A ramp's speed window: the step (1 to 3) the ship must be on when it takes off. 0 = not a ramp. */
         public int need;
+        /** A Moon pass (ORBIT): where its Moon floats and how big it is (board units). */
+        public float mx, my, mz, mr;
         Segment(String name, Kind kind, int floor) { this.name = name; this.kind = kind; this.floor = floor; }
+        /** No track under the ship here: a ramp's flight or a Moon pass. */
+        public boolean air() { return kind == Kind.JUMP || kind == Kind.ORBIT; }
         public float at(float f) { return s0 + (s1 - s0) * f; }
     }
 
@@ -102,6 +106,27 @@ public final class Track {
         s.s1 = length(); return this;
     }
 
+    /**
+     * A Moon pass (founder's idea): off a launch ramp, the ship flies free round a Moon, held in an orbit by its
+     * gravity, and lands on the far side (maybe on another floor). `deg` of turn (sign = which way round), radius r.
+     * Too slow and the Moon pulls it in; too fast and it flies off into space. `need` = the step to launch at.
+     */
+    private Track orbit(String name, int to, float r, float deg, int need) {
+        Segment s = seg(name, Kind.ORBIT, -1); s.need = need;
+        float a = (float) Math.toRadians(deg), k = Math.signum(a) / r, sg = Math.signum(a);
+        // the Moon sits at the centre of the turn, a little above the flight, half the orbit's size
+        s.mx = x - (float) Math.sin(th) * r * sg; s.mz = z + (float) Math.cos(th) * r * sg;
+        float y0 = y, y1 = floorY[to], peak = 0.025f;
+        s.my = (y0 + y1) / 2 + peak * 0.5f; s.mr = r * 0.48f;
+        int n = Math.round(Math.abs(a) * r / DS);
+        for (int i = 1; i <= n; i++) {
+            float u = i / (float) n, e = u * u * (3 - 2 * u);
+            float ny = y0 + (y1 - y0) * e + 4f * peak * u * (1 - u);
+            step(k, ny - y);
+        }
+        y = y1; s.s1 = length(); return this;
+    }
+
     /** A jump pad: a straight flight up (or down) to floor `to`, over a gap with no rails. `need` = the step to take it at. */
     private Track jump(String name, int to, float len, float peak, int need) {
         Segment s = seg(name, Kind.JUMP, -1); s.need = need;
@@ -178,8 +203,13 @@ public final class Track {
         // make up to 3 tracks and keep the one whose end portal is closest to the start line
         // (AR: the player should not have to swing round to the far side); stop early when one ends close
         Track best = null; float bestD = 99; int found = 0;
+        // whether this track has ramps is decided once for its number, before the tries
+        // (otherwise the pick below favours no-ramp tracks, which fit more easily)
+        long z = seed * 0x9E3779B97F4A7C15L + 0x632BE59BD9B4E019L;   // mixed: neighbouring numbers must not all agree
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L; z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL; z ^= z >>> 31;
+        boolean noRamp = ((z >>> 40) / (float) (1L << 24)) < 0.22f;
         for (int attempt = 0; attempt < 240 && found < 3; attempt++) {
-            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX, floorGap);
+            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX, floorGap, noRamp);
             if (t == null) continue;
             found++;
             float d = t.portalGap();
@@ -201,13 +231,13 @@ public final class Track {
         static final int NEAR = Math.round(0.30f / DS);      // samples this close along the track never count as touching
         final Track t; final java.util.Random r; final float gap;
         final java.util.HashMap<Long, java.util.ArrayList<Integer>> grid = new java.util.HashMap<>();
-        int floor = 0, ramps = 0, spirals = 0, pieceN = 0;
+        int floor = 0, ramps = 0, spirals = 0, pieceN = 0, moons = 0;
         boolean loop, noRamp;
         public static float share(Track t) { return fastShare(t); }
 
         Gen(Track t, java.util.Random r, float gap) { this.t = t; this.r = r; this.gap = gap; }
 
-        static Track make(java.util.Random r, long seed, float sizeX, float gap) {
+        static Track make(java.util.Random r, long seed, float sizeX, float gap, boolean noRamp) {
             int floors = r.nextFloat() < 0.7f ? 3 : 2;
             float[] fy = new float[floors];
             for (int i = 0; i < floors; i++) fy[i] = 0.05f + i * gap;
@@ -217,7 +247,7 @@ public final class Track {
             Gen g = new Gen(t, r, gap);
             // kinds of track: some close into a loop (no portal), some have no ramp, some cross an asteroid field
             g.loop = r.nextFloat() < 0.45f;
-            g.noRamp = r.nextFloat() < 0.30f;
+            g.noRamp = noRamp; r.nextFloat(); // (the draw that used to decide it stays, so the rest of the track is unchanged)
             boolean field = r.nextFloat() < 0.45f;
             // small boards get a shorter lap (there is only so much room on them)
             float roomy = Math.min(1f, 0.72f + (sizeX - 1.25f) * 0.5f);
@@ -260,7 +290,7 @@ public final class Track {
             while (t.pts.size() > mark) t.pts.remove(t.pts.size() - 1);
             while (t.segments.size() > segMark) t.segments.remove(t.segments.size() - 1);
             t.x = pose[0]; t.y = pose[1]; t.z = pose[2]; t.th = pose[3];
-            floor = (int) pose[4]; ramps = (int) pose[5]; spirals = (int) pose[6]; tightLen = pose[7]; tight = pose[8] > 0;
+            floor = (int) pose[4]; ramps = (int) pose[5]; spirals = (int) pose[6]; moons = 0; for (Segment g : t.segments) if (g.kind == Kind.ORBIT) moons++; tightLen = pose[7]; tight = pose[8] > 0;
             if (!t.segments.isEmpty()) t.segments.get(t.segments.size() - 1).s1 = t.length();
         }
 
@@ -304,6 +334,16 @@ public final class Track {
             if (noTight && u >= 0.80f && u < 0.90f) u = 0.95f; // a ramp (or a wide climb) instead of a spiral
             tight = false;
             float len0 = t.length();
+            // now and then a Moon pass: the most dangerous piece (never two on one lap, not on small boards)
+            if (moons == 0 && !noRamp && t.sizeX >= 1.3f && r.nextFloat() < 0.05f) {
+                int to = canLink && r.nextFloat() < 0.5f ? otherFloor() : floor;
+                int need = r.nextFloat() < 0.6f ? 3 : 2;
+                t.straight(nm("Moon run-up"), floor, rnd(0.30f, 0.38f));
+                t.orbit(nm("Moon pass"), to, rnd(0.13f, 0.17f), sgn() * rnd(170f, 200f), need);
+                floor = to; moons++;
+                t.straight(nm("Landing"), floor, 0.12f);
+                return;
+            }
             if (u < 0.25f) t.straight(nm("Straight"), floor, rnd(0.15f, 0.55f * k + 0.05f));
             else if (u < 0.55f) t.arc(nm("Sweeper"), floor, rnd(0.22f, Math.max(0.24f, 0.45f * k)), sgn() * rnd(30f, 110f));
             else if (u < 0.68f) { t.arc(nm("Turn"), floor, rnd(0.11f, 0.16f), sgn() * rnd(60f, 110f)); tight = true; }
@@ -463,7 +503,15 @@ public final class Track {
             for (int i = from; i < t.pts.size(); i += (i + EVERY < t.pts.size() ? EVERY : 1)) {
                 float[] p = t.pts.get(i);
                 if (p[0] < m || p[0] > t.sizeX - m || p[2] < m || p[2] > 1 - m) return false;
-                boolean air = t.segments.get((int) p[5]).kind == Kind.JUMP;
+                boolean air = t.segments.get((int) p[5]).air();
+                // a Moon must keep clear of every other piece of track (and every new piece clear of a Moon)
+                for (Segment mg : t.segments) {
+                    if (mg.kind != Kind.ORBIT) continue;
+                    int si = t.segments.indexOf(mg), pi = (int) p[5];
+                    if (Math.abs(pi - si) <= 1) continue;
+                    float ddx = p[0] - mg.mx, ddy = p[1] - mg.my, ddz = p[2] - mg.mz, lim = mg.mr + HALF_W + 0.02f;
+                    if (ddx * ddx + ddy * ddy + ddz * ddz < lim * lim) return false;
+                }
                 int cx = (int) Math.floor(p[0] / CLEAR), cz = (int) Math.floor(p[2] / CLEAR);
                 for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) {
                     java.util.ArrayList<Integer> l = grid.get(key(cx + a, cz + b));

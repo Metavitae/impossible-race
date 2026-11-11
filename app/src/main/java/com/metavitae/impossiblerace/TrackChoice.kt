@@ -87,8 +87,9 @@ object TrackChoice {
         val w = sizeM / t.sizeX
         val ramps = t.segments.count { it.kind == Track.Kind.JUMP }
         val lapM = t.length() * w
-        return String.format(Locale.US, "%s × %s, %d floors, %d ramp%s, lap %s", label(sizeM), label(w), t.floors(), ramps, if (ramps == 1) "" else "s",
-            if (lapM < 10) String.format(Locale.US, "%.1f m", lapM) else String.format(Locale.US, "%.0f m", lapM))
+        return String.format(Locale.US, "%s × %s, %d floors, %s, lap %s", label(sizeM), label(w), t.floors(), if (ramps == 0) "no ramps" else if (ramps == 1) "1 ramp" else "$ramps ramps",
+            if (lapM < 10) String.format(Locale.US, "%.1f m", lapM) else String.format(Locale.US, "%.0f m", lapM)) +
+            (if (t.closed) ", a loop (no portal)" else "") + (if (t.fieldS0 >= 0) ", asteroid field" else "")
     }
 }
 

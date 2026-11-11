@@ -37,6 +37,10 @@ public final class Track {
     /** The number this track was made from (0 = the hand-made first track). */
     public final long seed;
     private float x, y, z, th;
+    /** True: the lap closes on itself (the end runs back into the start line), no portal. */
+    public boolean closed;
+    /** An asteroid field the track runs through (scenery only, nothing to hit): from s, to s. -1 = none. */
+    public float fieldS0 = -1, fieldS1 = -1;
 
     private Track(String name, float[] floorY, float x0, float z0, float th0) { this(name, floorY, x0, z0, th0, 1f, 0); }
 
@@ -79,6 +83,23 @@ public final class Track {
         int n = Math.round(Math.abs(a) * r / DS); float dy = (floorY[to] - y) / n;
         for (int i = 0; i < n; i++) step(k, dy);
         y = floorY[to]; s.s1 = length(); return this;
+    }
+
+    /** A climb (or dive): a wide rising (or falling) sweeper to floor `to`, not a tight helix. */
+    private Track climb(String name, int to, float r, float deg) {
+        Segment s = seg(name, Kind.SPIRAL, -1);
+        float a = (float) Math.toRadians(deg), k = Math.signum(a) / r;
+        int n = Math.round(Math.abs(a) * r / DS); float dy = (floorY[to] - y) / n;
+        for (int i = 0; i < n; i++) step(k, dy);
+        y = floorY[to]; s.s1 = length(); return this;
+    }
+
+    /** An arc that ends where it is told: `deg` of turn over `len`. */
+    private Track bend(String name, int floor, float len, float rad) {
+        Segment s = seg(name, Kind.FLOOR, floor);
+        int n = Math.max(1, Math.round(len / DS)); float k = rad / (n * DS);
+        for (int i = 0; i < n; i++) step(k, 0);
+        s.s1 = length(); return this;
     }
 
     /** A jump pad: a straight flight up (or down) to floor `to`, over a gap with no rails. `need` = the step to take it at. */
@@ -181,6 +202,7 @@ public final class Track {
         final Track t; final java.util.Random r; final float gap;
         final java.util.HashMap<Long, java.util.ArrayList<Integer>> grid = new java.util.HashMap<>();
         int floor = 0, ramps = 0, spirals = 0, pieceN = 0;
+        boolean loop, noRamp;
         public static float share(Track t) { return fastShare(t); }
 
         Gen(Track t, java.util.Random r, float gap) { this.t = t; this.r = r; this.gap = gap; }
@@ -193,16 +215,21 @@ public final class Track {
             // the start line sits in the middle of the board: wherever the lap ends, the start portal is never far (AR: no swinging round)
             Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? 0.5f - Track.HALF_W - 0.06f : 0.5f + Track.HALF_W + 0.06f, 0f, sizeX, seed);
             Gen g = new Gen(t, r, gap);
+            // kinds of track: some close into a loop (no portal), some have no ramp, some cross an asteroid field
+            g.loop = r.nextFloat() < 0.45f;
+            g.noRamp = r.nextFloat() < 0.30f;
+            boolean field = r.nextFloat() < 0.45f;
             // small boards get a shorter lap (there is only so much room on them)
             float roomy = Math.min(1f, 0.72f + (sizeX - 1.25f) * 0.5f);
             float target = sizeX * (2.3f + r.nextFloat() * 1.5f) * (floors == 3 ? 1f : 0.85f) * roomy; g.target = target;
+            if (g.loop) { target *= 0.7f; g.target = target; } // leave room on the board for the way back to the start
             t.straight("Start straight", 0, 0.30f + r.nextFloat() * 0.25f);
             g.addGrid(0);
             if (!g.ok(0)) return null;
             java.util.ArrayList<int[]> marks = new java.util.ArrayList<>(); // pts size, segments size
             java.util.ArrayList<float[]> poses = new java.util.ArrayList<>(); // x, y, z, th, floor, ramps, spirals
             int fails = 0, pops = 0;
-            while (t.length() < target || g.ramps == 0 || (floors > 1 && g.spirals == 0)) {
+            while (t.length() < target || (!g.noRamp && g.ramps == 0) || (floors > 1 && g.spirals == 0) || (g.loop && g.floor != 0)) {
                 if (t.length() > target * 1.6f) return null;
                 int mark = t.pts.size(), segMark = t.segments.size();
                 float[] pose = {t.x, t.y, t.z, t.th, g.floor, g.ramps, g.spirals, g.tightLen, g.tight ? 1 : 0};
@@ -215,9 +242,15 @@ public final class Track {
                     g.undo(mk[0], mk[1], ps); fails = 0;
                 }
             }
-            int mark = t.pts.size();
-            t.straight("To the portal", g.floor, 0.06f);
-            if (!g.ok(mark)) return null;
+            if (g.loop) {
+                if (!g.closeLoop()) return null;
+                t.closed = true;
+            } else {
+                int mark = t.pts.size();
+                t.straight("To the portal", g.floor, 0.06f);
+                if (!g.ok(mark)) return null;
+            }
+            if (field) g.placeField();
             // not too twisty: most of the lap must be fast
             if (fastShare(t) < 0.70f) return null;
             return t;
@@ -244,7 +277,9 @@ public final class Track {
             float toward = left >= 0 ? 1f : -1f;
             return r.nextFloat() < 0.75f ? toward : -toward;
         }
-        int otherFloor() { int n = t.floors(); int f = r.nextInt(n - 1); return f >= floor ? f + 1 : f; }
+        int otherFloor() {
+            if (loop && floor != 0 && t.length() > target * 0.75f) return r.nextFloat() < 0.7f ? 0 : floor - 1;
+            int n = t.floors(); int f = r.nextInt(n - 1); return f >= floor ? f + 1 : f; }
         String nm(String k) { return k + " " + (++pieceN); }
 
         /** True after a tight piece: the next one is a straight or a sweeper, so there is room to speed up again. */
@@ -260,10 +295,13 @@ public final class Track {
         void piece() {
             float u = r.nextFloat();
             boolean canLink = t.floors() > 1;
+            // a loop must end on floor 1: late in the lap, head down (a dive, a spiral down, or a ramp down)
+            boolean goDown = loop && floor != 0 && t.length() > target * 0.75f;
+            if (goDown && r.nextFloat() < 0.6f) u = 0.80f + r.nextFloat() * (noRamp ? 0.10f : 0.20f);
             float k = Math.min(1f, 0.65f + (t.sizeX - 1f) * 0.6f);
             boolean noTight = tight || tightLen > target * 0.18f;
             if (noTight && u >= 0.55f && u < 0.73f) u = r.nextFloat() * 0.55f;
-            if (noTight && u >= 0.80f && u < 0.90f) u = 0.95f; // a ramp instead of a spiral
+            if (noTight && u >= 0.80f && u < 0.90f) u = 0.95f; // a ramp (or a wide climb) instead of a spiral
             tight = false;
             float len0 = t.length();
             if (u < 0.25f) t.straight(nm("Straight"), floor, rnd(0.15f, 0.55f * k + 0.05f));
@@ -273,10 +311,15 @@ public final class Track {
             else if (u < 0.80f) { float a = sgn() * rnd(20f, 40f), rr = rnd(0.22f, 0.28f); t.arc(nm("Chicane"), floor, rr, a); t.arc(nm("Chicane"), floor, rr, -a); }
             else if (u < 0.90f && canLink) {
                 int to = otherFloor();
+                if (r.nextFloat() < 0.45f) { link(to); return; }
                 t.straight(nm("Into the spiral"), floor, 0.06f);
                 t.spiral(nm(to > floor ? "Spiral up" : "Spiral down"), to, rnd(0.11f, 0.14f), sgn() * (Math.abs(to - floor) > 1 ? 540f : 360f));
                 floor = to; spirals++; tight = true;
                 t.straight(nm("Floor " + (to + 1) + " entry"), floor, 0.08f);
+            } else if (noRamp) {
+                // no ramps on this track: a wide climb or dive instead (or a sweeper on a one-floor stretch)
+                if (canLink) link(otherFloor());
+                else t.arc(nm("Sweeper"), floor, rnd(0.22f, Math.max(0.24f, 0.45f * k)), sgn() * rnd(30f, 110f));
             } else {
                 // a ramp: a straight run-up, the flight (to another floor or over a gap on this one), a landing straight.
                 // Mostly step 3 (fly fast), sometimes step 2, rarely the slow step 1.
@@ -289,6 +332,112 @@ public final class Track {
                 t.straight(nm("Landing"), floor, 0.11f);
             }
             if (tight) tightLen += t.length() - len0;
+        }
+
+        /** A wide climb or dive to floor `to` (a sweeper that rises or falls, not a tight helix). */
+        void link(int to) {
+            int n = Math.abs(to - floor);
+            t.climb(nm(to > floor ? "Climb" : "Dive"), to, rnd(0.24f, 0.34f), sgn() * rnd(110f, 160f) * (n > 1 ? 1.6f : 1f));
+            floor = to; spirals++;
+            t.straight(nm("Floor " + (to + 1) + " entry"), floor, 0.06f);
+        }
+
+        /**
+         * Close the lap: come down to floor 1 (a dive or a spiral down), head home,
+         * then two arcs that run exactly into the start line (heading and all). Tries a few pieces in between.
+         */
+        boolean closeLoop() {
+            int fails = 0;
+            while (floor != 0) {
+                int mark = t.pts.size(), segMark = t.segments.size();
+                float[] pose = {t.x, t.y, t.z, t.th, floor, ramps, spirals, tightLen, tight ? 1 : 0};
+                if (r.nextBoolean()) link(0);
+                else { t.straight(nm("Into the spiral"), floor, 0.06f);
+                    t.spiral(nm("Spiral down"), 0, rnd(0.11f, 0.14f), sgn() * (floor > 1 ? 540f : 360f)); floor = 0; spirals++;
+                    t.straight(nm("Floor 1 entry"), 0, 0.08f); }
+                if (ok(mark)) { addGrid(mark); break; }
+                undo(mark, segMark, pose);
+                if (++fails > 30) return false;
+                if (fails % 5 == 0) floorPiece(); // no room to come down here: move on a bit and try again
+            }
+            homing = true; float[] p0 = t.pts.get(0); homeX = p0[0] - 0.30f; homeZ = p0[2];
+            closing = true;
+            for (int tries = 0; tries < 24; tries++) {
+                int mark = t.pts.size(), segMark = t.segments.size();
+                float[] pose = {t.x, t.y, t.z, t.th, floor, ramps, spirals, tightLen, tight ? 1 : 0};
+                if (join(p0, mark, segMark, pose)) return true;
+                undo(mark, segMark, pose);
+                // not reachable from here: one more homeward piece on this floor, then try again
+                floorPiece();
+            }
+            return false;
+        }
+        /** One more straight or sweeper on this floor (turning mostly toward home), kept only if it fits. */
+        void floorPiece() {
+            for (int f = 0; f < 12; f++) {
+                int m2 = t.pts.size(), s2 = t.segments.size();
+                float[] p2 = {t.x, t.y, t.z, t.th, floor, ramps, spirals, tightLen, tight ? 1 : 0};
+                if (r.nextFloat() < 0.4f) t.straight(nm("Straight"), floor, rnd(0.10f, 0.30f));
+                else t.arc(nm("Sweeper"), floor, rnd(0.16f, 0.30f), sgn() * rnd(30f, 120f));
+                if (ok(m2)) { addGrid(m2); return; }
+                undo(m2, s2, p2);
+            }
+        }
+        boolean closing;
+
+        /**
+         * Turn, straight, turn (the shortest such route that fits) from here into point p0 at heading 0, the start line.
+         * Tries a few bend sizes, both ways round each bend. Keeps it (true) or leaves the track as it was (false).
+         */
+        boolean join(float[] p0, int mark, int segMark, float[] pose) {
+            java.util.ArrayList<double[]> c = new java.util.ArrayList<>(); // turn1, straight, turn2, radius, total
+            for (double R : new double[]{0.16, 0.20, 0.26}) for (int s1 = -1; s1 <= 1; s1 += 2) for (int s2 = -1; s2 <= 1; s2 += 2) {
+                double c1x = t.x - s1 * R * Math.sin(t.th), c1z = t.z + s1 * R * Math.cos(t.th);
+                double c2x = p0[0] - s2 * R * Math.sin(0), c2z = p0[2] + s2 * R * Math.cos(0);
+                double vx = c2x - c1x, vz = c2z - c1z, D = Math.hypot(vx, vz), psi = Math.atan2(vz, vx), phi, L;
+                if (s1 == s2) { phi = psi; L = D; }
+                else { if (D < 2 * R + 1e-6) continue; phi = psi + Math.asin(2 * s1 * R / D); L = Math.sqrt(D * D - 4 * R * R); }
+                double t1 = turn(phi - t.th, s1), t2 = turn(0 - phi, s2);
+                if (Math.abs(t1) > Math.toRadians(300) || Math.abs(t2) > Math.toRadians(300)) continue;
+                c.add(new double[]{t1, L, t2, R, Math.abs(t1) * R + L + Math.abs(t2) * R});
+            }
+            c.sort((u, v) -> Double.compare(u[4], v[4]));
+            for (double[] k : c) {
+                if (Math.abs(k[0]) > 1e-3) t.bend(nm("Home bend"), 0, (float) (Math.abs(k[0]) * k[3]), (float) k[0]);
+                if (k[1] > DS) t.straight(nm("Home straight"), 0, (float) k[1]);
+                if (Math.abs(k[2]) > 1e-3) t.bend(nm("Into the start"), 0, (float) (Math.abs(k[2]) * k[3]), (float) k[2]);
+                float[] last = t.pts.get(t.pts.size() - 1);
+                boolean near = Math.hypot(last[0] - p0[0], last[2] - p0[2]) < 0.02;
+                if (near && ok(mark)) { last[0] = p0[0]; last[1] = p0[1]; last[2] = p0[2]; return true; }
+                undo(mark, segMark, pose);
+            }
+            return false;
+        }
+        /** An angle turned the given way round (+1 left, -1 right), 0 to just under a full turn. */
+        static double turn(double a, int dir) {
+            double tp = 2 * Math.PI, x = ((a % tp) + tp) % tp;
+            if (dir < 0) x = x == 0 ? 0 : x - tp;
+            return x;
+        }
+        /** The arc leaving (x, z) along (tx, tz) that passes through (bx, bz): {turn angle, length}. */
+        static double[] arcTo(double x, double z, double tx, double tz, double bx, double bz) {
+            double cx = bx - x, cz = bz - z, c2 = cx * cx + cz * cz;
+            double cross = tx * cz - tz * cx, dot = tx * cx + tz * cz;
+            double ang = 2 * Math.atan2(cross, dot);
+            double len = Math.abs(ang) < 1e-4 ? Math.sqrt(c2) : Math.abs(ang) * Math.sqrt(c2) / (2 * Math.abs(Math.sin(ang / 2)));
+            return new double[]{ang, len};
+        }
+
+        /** An asteroid field over one long fast stretch of floor (scenery only). */
+        void placeField() {
+            Segment best = null; float bestL = 0;
+            for (Segment g : t.segments) {
+                if (g.kind != Kind.FLOOR || g.s0 < 0.6f) continue;
+                float L = g.s1 - g.s0; if (L > bestL) { bestL = L; best = g; }
+            }
+            if (best == null || bestL < 0.18f) return;
+            float mid = (best.s0 + best.s1) / 2, half = Math.max(0.25f, bestL / 2 + 0.10f);
+            t.fieldS0 = Math.max(0.4f, mid - half); t.fieldS1 = Math.min(t.length() - 0.1f, mid + half);
         }
 
         /** How much of the track (middle lane) can be driven at step 3 without skidding. */
@@ -321,6 +470,7 @@ public final class Track {
                     if (l == null) continue;
                     for (int j : l) {
                         if (j >= t.pts.size() || j > i - NEAR) continue;
+                        if (closing && j < NEAR && i > t.pts.size() - NEAR * 2) continue; // the loop runs back into its own start
                         float[] q = t.pts.get(j);
                         float dy = Math.abs(p[1] - q[1]);
                         // a flight may pass over other track, but not through it

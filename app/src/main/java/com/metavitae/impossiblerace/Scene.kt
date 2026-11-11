@@ -243,7 +243,8 @@ class Scene(val track: Track) {
 
         // portal rings: one at the top floor's end, one at the start (standing up, across the track)
         val pg = Strip(); val pc = Strip()
-        for (s in floatArrayOf(track.length() - 0.01f, 0.005f)) {
+        // (a loop track runs straight back into its start: no portal)
+        for (s in if (track.closed) floatArrayOf() else floatArrayOf(track.length() - 0.01f, 0.005f)) {
             val p = track.pose(s, 0f); val th = p[3]; val n = side(th); val r = Track.HALF_W + 0.012f
             val ring = (0..40).map { i -> val a = (i / 40f) * 2 * PI.toFloat(); floatArrayOf(p[0] + n[0] * r * cos(a), p[1] + r * 0.9f + r * sin(a), p[2] + n[2] * r * cos(a)) }
             val fwd = (0..40).map { floatArrayOf(cos(th), 0f, sin(th)) }
@@ -366,6 +367,8 @@ class Scene(val track: Track) {
     // ---------- solid 3D objects ----------
     private val solids = HashMap<String, Solid>()
     private val jumpWedges = ArrayList<Solid>(); private val portals = ArrayList<Solid>()
+    /** Asteroid field rocks: s, side offset, height above the track, size, start angle, spin speed, model 0..3, drift phase. */
+    private val asteroids = ArrayList<FloatArray>()
     private val mv = FloatArray(16); private val objModel = FloatArray(16)
     private var viewM = FloatArray(16)
     var trianglesDrawn = 0; private set
@@ -383,7 +386,21 @@ class Scene(val track: Track) {
         solids["slick"] = Models.slick(); solids["icePatch"] = Models.icePatch(); solids["glue"] = Models.glue(); solids["meteorRock"] = Models.meteorRock()
         for (jg in track.segments.filter { it.kind == Track.Kind.JUMP }) jumpWedges.add(Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f))
         val r = Track.HALF_W + 0.012f
-        portals.add(Models.portal(track.pose(track.length() - 0.01f, 0f), r)); portals.add(Models.portal(track.pose(0.005f, 0f), r))
+        if (!track.closed) { portals.add(Models.portal(track.pose(track.length() - 0.01f, 0f), r)); portals.add(Models.portal(track.pose(0.005f, 0f), r)) }
+        // the asteroid field (scenery: rocks drift beside and above the track, never in the lanes)
+        for (k in 0 until 4) solids["ast$k"] = Models.meteor(1.1f + k * 1.7f, 0.010f)
+        asteroids.clear()
+        if (track.fieldS0 >= 0) {
+            val rnd = java.util.Random(track.seed * 31L + 7L)
+            val n = ((track.fieldS1 - track.fieldS0) * 55f).toInt().coerceIn(14, 70)
+            repeat(n) {
+                val s = track.fieldS0 + rnd.nextFloat() * (track.fieldS1 - track.fieldS0)
+                val above = rnd.nextFloat() < 0.35f
+                val off = if (above) (rnd.nextFloat() - 0.5f) * 2f * Track.HALF_W else (if (rnd.nextBoolean()) 1f else -1f) * (Track.HALF_W + 0.025f + rnd.nextFloat() * 0.16f)
+                val up = if (above) 0.045f + rnd.nextFloat() * 0.035f else -0.02f + rnd.nextFloat() * 0.07f
+                asteroids.add(floatArrayOf(s, off, up, 0.4f + rnd.nextFloat() * 1.1f, rnd.nextFloat() * 360f, 20f + rnd.nextFloat() * 70f, rnd.nextInt(4).toFloat(), rnd.nextFloat() * 6.28f))
+            }
+        }
     }
     private var solidProg = 0
 
@@ -416,6 +433,17 @@ class Scene(val track: Track) {
     }
 
     /** Place an object: board model, then position, turn around the up axis (degrees), tilt, size. */
+    /** The asteroid field: tumbling, slowly drifting rocks to fly through (nothing to hit). */
+    private fun drawAsteroids(m: FloatArray, vp: FloatArray, t: Float) {
+        for (a in asteroids) {
+            val q = track.pose(a[0], a[1])
+            val y = q[1] + a[2] + 0.004f * sin(t * 0.7f + a[7])
+            val x = q[0] + 0.003f * cos(t * 0.5f + a[7]); val z = q[2] + 0.003f * sin(t * 0.6f + a[7] * 1.3f)
+            solid(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3]), vp, ROCK, ROCK_EM)
+        }
+    }
+    private val ROCK = floatArrayOf(0.30f, 0.24f, 0.20f); private val ROCK_EM = floatArrayOf(0.20f, 0.13f, 0.08f)
+
     private fun place(base: FloatArray, x: Float, y: Float, z: Float, yawDeg: Float = 0f, pitchDeg: Float = 0f, sx: Float = 1f, sy: Float = sx, sz: Float = sx): FloatArray {
         System.arraycopy(base, 0, objModel, 0, 16)
         Matrix.translateM(objModel, 0, x, y, z)
@@ -504,6 +532,7 @@ class Scene(val track: Track) {
         for (wg in jumpWedges) solid(wg, m, vp, dim(Palette.floors[2], 0.5f), dim(Palette.floors[2], 0.8f))
         val pulse = 0.7f + 0.3f * sin(t * 3f)
         for (p in portals) solid(p, m, vp, floatArrayOf(0.5f, 0.3f, 0.7f), floatArrayOf(0.9f * pulse, 0.5f * pulse, 1f * pulse))
+        drawAsteroids(m, vp, t)
         if (race == null) return
         drawThings(m, vp, race, t)
         lastRace = race
@@ -653,13 +682,24 @@ class Scene(val track: Track) {
                     solid(solids["flame"], fl, vp, dim(ROCKET_FLAME, 0.5f), ROCKET_FLAME, 1f, true)
                     solid(solids["ball"], place(m, q[0], q[1] + 0.008f, q[2], 0f, 0f, 1.6f), vp, dim(c, 0.05f), dim(c, 0.35f), 1f, true)
                 }
-                th.stopped -> { floorRing(m, vp, q, 0.022f + 0.003f * sin(t * 6f + th.s * 9f), 0.003f, if (th.kind == Item.METEOR) DANGER else c, 0.7f + 0.3f * sin(t * 6f + th.s * 9f))
-                    when (th.kind) {
-                    Item.SLICK -> solid(solids["slick"], place(m, q[0], q[1] + 0.001f, q[2], yaw + th.s * 300f), vp, floatArrayOf(0.06f, 0.03f, 0.10f), floatArrayOf(0.55f, 0.25f, 0.85f))
-                    Item.ICE -> solid(solids["icePatch"], place(m, q[0], q[1] + 0.0005f, q[2], yaw + th.s * 200f), vp, dim(c, 0.55f), dim(c, 0.75f))
-                    Item.GLUE -> solid(solids["glue"], place(m, q[0], q[1], q[2], yaw + th.s * 250f), vp, dim(c, 0.45f), dim(c, 0.6f))
-                    else -> solid(solids["meteorRock"], place(m, q[0], q[1], q[2], yaw + th.s * 150f), vp, floatArrayOf(0.25f, 0.18f, 0.14f), floatArrayOf(1f, 0.45f, 0.1f))
-                } }
+                th.stopped -> {
+                    // space: a peril hangs in the lane at ship height as a shapeless blob — bobbing, slowly turning, wobbling
+                    val ph = th.s * 37f + th.off * 90f
+                    val y = q[1] + 0.012f + 0.0025f * sin(t * 1.6f + ph)
+                    val w = 0.09f
+                    val sx = 1f + w * sin(t * 2.3f + ph); val sy = 1f + w * sin(t * 1.7f + ph + 1.1f); val sz = 1f + w * sin(t * 2.9f + ph + 2.3f)
+                    val spin = yaw + th.s * 300f + t * 25f
+                    val (sd, base, em) = when (th.kind) {
+                        Item.SLICK -> Triple(solids["slick"], floatArrayOf(0.06f, 0.03f, 0.10f), floatArrayOf(0.55f, 0.25f, 0.85f))
+                        Item.ICE -> Triple(solids["icePatch"], dim(c, 0.55f), dim(c, 0.8f))
+                        Item.GLUE -> Triple(solids["glue"], dim(c, 0.45f), dim(c, 0.65f))
+                        else -> Triple(solids["meteorRock"], floatArrayOf(0.25f, 0.18f, 0.14f), floatArrayOf(1f, 0.45f, 0.1f))
+                    }
+                    solid(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, base, em)
+                    // a soft breathing glow round it, so it reads from far off (danger red round a meteor)
+                    val gc = if (th.kind == Item.METEOR) DANGER else c
+                    solid(solids["ball"], place(m, q[0], y, q[2], 0f, 0f, 2.1f + 0.25f * sin(t * 5f + ph)), vp, dim(gc, 0.04f), dim(gc, 0.30f), 1f, true)
+                }
                 else -> {
                     val shape = pickupShape(th.kind)
                     solid(solids[shape], place(m, q[0], q[1] + 0.008f, q[2], if (th.kind == Item.SLICK) yaw + 180f else t * 400f, 0f, 0.8f), vp, dim(c, 0.6f), c)

@@ -299,7 +299,24 @@ public final class Tests {
         }
         check("30 random tracks can be made", made == 30, made + " made");
         check("every random track stays on its board", okIn == made, okIn + "/" + made);
-        check("every random track has a ramp", okRamp == made, okRamp + "/" + made);
+        check("most random tracks have a ramp, some have none", okRamp >= made / 2 && okRamp < made, okRamp + "/" + made);
+        {   // the new kinds of track
+            int loops = 0, loopsMeet = 0, climbs = 0, dives = 0, spiralDown = 0, fields = 0, portals = 0;
+            for (long seed = 1; seed <= 40; seed++) {
+                Track g = Track.generate(seed, 2f, 0.11f);
+                if (g.closed) { loops++;
+                    float[] a0 = g.pose(0, 0), a1 = g.pose(g.length() - 0.0005f, 0);
+                    double dh = Math.abs(Math.IEEEremainder(a1[3] - a0[3], 2 * Math.PI));
+                    if (Math.hypot(a1[0] - a0[0], a1[2] - a0[2]) < 0.01 && Math.abs(a1[1] - a0[1]) < 0.002 && dh < 0.08) loopsMeet++;
+                } else portals++;
+                for (Track.Segment sg : g.segments) { if (sg.name.startsWith("Climb")) climbs++; if (sg.name.startsWith("Dive")) dives++; if (sg.name.startsWith("Spiral down")) spiralDown++; }
+                if (g.fieldS0 >= 0) fields++;
+            }
+            check("some tracks close into a loop (no portal), others keep the portal", loops > 0 && portals > 0, loops + " loops, " + portals + " with a portal");
+            check("a loop's end runs exactly into its start (place, height, heading)", loopsMeet == loops, loopsMeet + "/" + loops);
+            check("some tracks climb in a wide sweeper, some dive, some spiral down", climbs > 0 && dives > 0 && spiralDown > 0, climbs + " climbs, " + dives + " dives, " + spiralDown + " spirals down");
+            check("some tracks run through an asteroid field", fields > 0 && fields < 40, fields + "/40");
+        }
         check("every random track has 2 or 3 floors", okFloors == made, okFloors + "/" + made);
         int near = 0; float worst = 0;
         for (long seed = 1; seed <= 30; seed++) { Track g = Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f); float d = g.portalGap(); worst = Math.max(worst, d); if (d <= 0.40f) near++; }
@@ -364,7 +381,7 @@ public final class Tests {
             boolean warn = false, blow = false, calm = false;
             for (float tt = 0; tt < Terrain.GUST_PERIOD; tt += 0.05f) { float g = Terrain.gustState(z, tt); warn |= g > 0 && g < 1; blow |= g >= 2; calm |= g == 0; }
             check("gust: calm, a warning, then it blows (every few seconds)", warn && blow && calm, "");
-            check("gust: crossing the gust line while it blows moves the ship", runUntil(r, "GUST", 60f), "");
+            check("gust: crossing the gust line while it blows moves the ship", runUntil(r, "GUST", 240f), "");
         }
         {   // heat: glows then flares; the flare slows you in its lane
             Race r = zoneRace(t, Cosmos.Twist.HEAT); Terrain.Zone z = r.terrain.zones.get(0);

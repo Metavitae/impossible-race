@@ -228,32 +228,32 @@ object Models {
     fun goo(): Solid = Builder().apply { rock(0.008f, 2.1f, 0.35f) }.build()
     fun meteor(seed: Float = 1.3f, r: Float = 0.010f): Solid = Builder().apply { rock(r, seed, 0.32f) }.build()
 
-    // ---------- perils lying on the lanes ----------
-    /** Oil slick: an irregular glossy puddle with a few droplets around it. */
+    // ---------- perils floating in the lanes (space: no puddles, they hang in the way as blobs) ----------
+    /** Oil: a dark, glossy, shapeless blob with a few droplets drifting off it. Centred on 0 (drawn floating). */
     fun slick(): Solid = Builder().apply {
-        slab(24, 0.0015f) { a -> 0.020f * (1f + 0.22f * sin(3 * a + 0.4f) + 0.12f * sin(5 * a + 1.3f) + 0.08f * cos(7 * a)) }
-        for ((x, z, r) in listOf(Triple(0.026f, 0.006f, 0.003f), Triple(-0.018f, 0.020f, 0.0025f), Triple(-0.010f, -0.024f, 0.002f))) {
-            val b = Builder(); b.slab(10, 0.0012f) { r }; add(b.build(), x, 0f, z)
-        }
+        rock(0.012f, 1.9f, 0.48f)
+        for ((x, y, z, r) in listOf(floatArrayOf(0.018f, 0.004f, 0.005f, 0.0035f), floatArrayOf(-0.014f, -0.006f, 0.013f, 0.003f), floatArrayOf(-0.006f, 0.010f, -0.016f, 0.0025f)))
+            rock(r, x * 300f, 0.3f, x, y, z)
     }.build()
-    /** Ice patch: a frozen hexagonal sheet with shards sticking up at angles. */
+    /** Ice: a frozen lump with sharp shards sticking out in every direction. */
     fun icePatch(): Solid = Builder().apply {
-        slab(6, 0.0018f) { 0.021f }
-        for ((x, z, h) in listOf(Triple(0.004f, 0.002f, 0.016f), Triple(-0.008f, 0.006f, 0.011f), Triple(0.009f, -0.008f, 0.012f), Triple(-0.005f, -0.009f, 0.009f))) {
-            val b = Builder(); b.tube(0.0035f, 0f, 0f, h, 4, false); add(b.build(), x, 0.0015f, z, x * 9000f)
+        rock(0.010f, 5.3f, 0.25f)
+        val dirs = listOf(floatArrayOf(1f, 0.3f, 0.2f), floatArrayOf(-0.6f, 0.8f, 0.3f), floatArrayOf(0.1f, -0.9f, 0.5f), floatArrayOf(-0.5f, -0.2f, -0.9f), floatArrayOf(0.4f, 0.6f, -0.8f), floatArrayOf(-0.9f, -0.4f, 0.4f))
+        for ((i, d) in dirs.withIndex()) {
+            val l = sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); val len = 0.017f + 0.004f * (i % 3)
+            bar(floatArrayOf(d[0] / l * 0.006f, d[1] / l * 0.006f, d[2] / l * 0.006f), floatArrayOf(d[0] / l * len, d[1] / l * len, d[2] / l * len), 0.0016f)
         }
     }.build()
-    /** Glue: a lumpy green blob with strands stretched to the ground. */
+    /** Glue: a sagging green blob with sticky strands hanging to drops below it. */
     fun glue(): Solid = Builder().apply {
-        val b = Builder(); b.rock(0.012f, 4.2f, 0.3f); val blob = b.build()
-        val fb = FloatArray(blob.count * 6); blob.buf.get(fb)
-        var i = 0
-        while (i < fb.size) { tri(floatArrayOf(fb[i], maxOf(fb[i + 1] * 0.55f, 0f), fb[i + 2]), floatArrayOf(fb[i + 6], maxOf(fb[i + 7] * 0.55f, 0f), fb[i + 8]), floatArrayOf(fb[i + 12], maxOf(fb[i + 13] * 0.55f, 0f), fb[i + 14])); i += 18 }
-        for (k in 0 until 4) { val a = k * 1.6f + 0.3f; bar(floatArrayOf(0.009f * cos(a), 0.004f, 0.009f * sin(a)), floatArrayOf(0.019f * cos(a), 0f, 0.019f * sin(a)), 0.0012f) }
-        slab(16, 0.0008f) { a -> 0.017f * (1f + 0.15f * sin(4 * a)) }
+        rock(0.012f, 4.2f, 0.42f)
+        for (k in 0 until 3) { val a = k * 2.1f + 0.4f
+            val tip = floatArrayOf(0.010f * cos(a), -0.018f - 0.003f * k, 0.010f * sin(a))
+            bar(floatArrayOf(0.006f * cos(a), -0.006f, 0.006f * sin(a)), tip, 0.0010f)
+            rock(0.0028f, a * 3f, 0.25f, tip[0], tip[1], tip[2]) }
     }.build()
-    /** A meteorite rock that has come to rest on the lane (the meteor ammo after it stops). */
-    fun meteorRock(): Solid = Builder().apply { rock(0.011f, 3.7f, 0.3f, cy = 0.008f) }.build()
+    /** A meteorite rock that has stopped and now drifts in the lane (the meteor ammo after it stops). */
+    fun meteorRock(): Solid = Builder().apply { rock(0.011f, 3.7f, 0.3f) }.build()
 
     fun rocket(): Solid = Builder().apply {
         // along +x: body, nose cone, three fins

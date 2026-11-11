@@ -66,23 +66,26 @@ class GpActivity : Activity() {
     // ---------- the depth-swap ----------
     private fun show(next: View, color: Int = tintColor) {
         val out = current; current = next
-        next.alpha = 0f; next.scaleX = 1.10f; next.scaleY = 1.10f
+        next.alpha = 0f
         stage.addView(next, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        fitLater(next)
-        next.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(60).setDuration(420).setInterpolator(easeOut)
-            .withEndAction { fitLater(next) }.start()
+        // measure at its natural size first, then shrink the whole panel to fit (a squeezed panel cut its last button)
+        stage.post {
+            val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+            next.measure(free, free)
+            val nw = next.measuredWidth; val nh = next.measuredHeight
+            val aw = stage.width - 24 * dp; val ah = stage.height - 60 * dp
+            val k = if (nw > 0 && nh > 0) minOf(1f, aw / nw, ah / nh) else 1f
+            next.layoutParams = FrameLayout.LayoutParams(nw, nh, Gravity.CENTER).apply { topMargin = (16 * dp).toInt() }
+            next.scaleX = 1.10f * k; next.scaleY = 1.10f * k
+            next.animate().alpha(1f).scaleX(k).scaleY(k).setStartDelay(60).setDuration(420).setInterpolator(easeOut).start()
+        }
         out?.animate()?.cancel()
-        out?.animate()?.alpha(0f)?.scaleX(0.86f)?.scaleY(0.86f)?.setStartDelay(0)?.setDuration(420)?.setInterpolator(easeOut)?.withEndAction {
+        out?.animate()?.alpha(0f)?.scaleX(out.scaleX * 0.86f)?.scaleY(out.scaleY * 0.86f)?.setStartDelay(0)?.setDuration(420)?.setInterpolator(easeOut)?.withEndAction {
             stage.removeView(out); (out as? ViewGroup)?.let { g -> dropSuns(g) } }?.start()
         if (color != tintColor) {
             android.animation.ValueAnimator.ofArgb(tintColor, color).apply { duration = 420; interpolator = easeOut; addUpdateListener { paintTint(it.animatedValue as Int) } }.start()
         }
         tintColor = color
-    }
-    /** A panel taller or wider than the screen shrinks to fit (never cut off). */
-    private fun fitLater(v: View) = v.post {
-        val aw = stage.width - 24 * dp; val ah = stage.height - 64 * dp
-        if (v.width > 0 && v.height > 0 && (v.width > aw || v.height > ah)) { val k = minOf(aw / v.width, ah / v.height); if (v.alpha >= 0.99f) { v.scaleX = k; v.scaleY = k } }
     }
     private fun dropSuns(g: ViewGroup) { for (i in 0 until g.childCount) { val c = g.getChildAt(i); if (c is SunCardView) { c.onPause(); sunViews.remove(c) } else if (c is ViewGroup) dropSuns(c) } }
     private fun paintTint(c: Int) {

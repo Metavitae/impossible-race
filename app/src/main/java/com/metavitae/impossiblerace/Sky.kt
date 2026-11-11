@@ -15,8 +15,7 @@ import kotlin.math.sin
 
 /**
  * The sky over the track: the Sun (a real NOAA GOES-19 SUVI picture made to look round and alive) and the planet.
- * The Sun is one textured square that always faces you. Its shader treats the disc as a ball turning slowly
- * (features slide and squeeze at the edge), adds a faint boil and a breathing corona. That is all one draw: cheap.
+ * Each of the six Suns is its own body (size, shape, moving skin), one square facing you: see SunPainter.
  * The planet is a smooth ball lit from the Sun, with soft bands, a thin atmosphere rim and, on some planets, rings.
  * Everything is in board units, far behind the track. Drawn first, so the track is always on top.
  */
@@ -26,7 +25,8 @@ class Sky(private val sizeX: Float) {
     /** 0..1: how dark the eclipse is right now (the disc goes black, the corona stays: a real eclipse look). */
     @Volatile var eclipse = 0f
 
-    private var sunProg = 0; private var planetProg = 0; private var ringProg = 0
+    private val painter = SunPainter()
+    private var planetProg = 0; private var ringProg = 0
     private var tex = 0
     private lateinit var quad: FloatBuffer
     private lateinit var sphere: FloatBuffer; private var sphereN = 0
@@ -47,27 +47,8 @@ class Sky(private val sizeX: Float) {
     }
 
     fun init(bitmap: Bitmap?) {
-        tex = 0; uP = -1   // a fresh drawing context (also after the phone took it away)
-        sunProg = Gl.program(
-            "uniform mat4 P; uniform vec3 C; uniform float H; attribute vec2 q; varying vec2 uv; void main(){ uv=vec2(q.x*0.5+0.5, 0.5-q.y*0.5); gl_Position=P*vec4(C+vec3(q*H,0.0),1.0); }",
-            """precision mediump float; uniform sampler2D s; uniform float t; uniform float R; uniform float e; uniform vec3 sc; varying vec2 uv;
-            void main(){
-              vec2 p=(uv-0.5)/R; float r2=dot(p,p); vec3 col;
-              if(r2<1.0){
-                float z=sqrt(1.0-r2); float a=0.22*sin(t*0.035);
-                vec3 n=vec3(p.x*cos(a)+z*sin(a), p.y, abs(-p.x*sin(a)+z*cos(a)));
-                vec2 u=0.5+n.xy*R;
-                col=texture2D(s,u).rgb;
-                float boil=0.93+0.07*sin(u.x*70.0+t*0.9)*sin(u.y*64.0-t*0.7);
-                col*=boil*(0.80+0.20*z)*(1.0-0.92*e);
-              } else {
-                float r=sqrt(r2); float ang=atan(p.y,p.x);
-                float breathe=0.88+0.12*sin(ang*6.0+t*0.35+r*4.0);
-                col=texture2D(s,uv).rgb*breathe*(1.0+0.6*e);
-                col+=sc*0.10*exp(-(r-1.0)*3.0)*(1.0+e);
-              }
-              gl_FragColor=vec4(col,1.0);
-            }""")
+        tex = 0   // a fresh drawing context (also after the phone took it away)
+        painter.init()
         planetProg = Gl.program(
             "uniform mat4 M; uniform mat4 MV; attribute vec3 p; varying vec3 vn; varying vec3 vo; void main(){ vo=p; vn=(MV*vec4(p,0.0)).xyz; gl_Position=M*vec4(p,1.0); }",
             """precision mediump float; uniform vec3 c; uniform vec3 b; uniform vec3 L; uniform vec3 sc; uniform float e; uniform float t; varying vec3 vn; varying vec3 vo;
@@ -124,12 +105,11 @@ class Sky(private val sizeX: Float) {
 
     private val mv = FloatArray(16); private val mvp = FloatArray(16); private val invV = FloatArray(16); private val proj = FloatArray(16)
     private val bm = FloatArray(16); private val c4 = FloatArray(4); private val e4 = FloatArray(4); private val m2 = FloatArray(16); private val l4 = FloatArray(4); private val lw = FloatArray(4)
-    private var uP = -1; private var uC = -1; private var uH = -1; private var uT = -1; private var uR = -1; private var uE = -1; private var uSc = -1; private var aQ = -1
 
     /** Draw the sky (call before the track). model: board → world, view and vp as for the track. */
     fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, t: Float) {
         val s = sun ?: return
-        if (sunProg == 0) return
+        if (planetProg == 0) return
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
         // proj = vp * view^-1 (the scene only hands over vp and view)
         if (!Matrix.invertM(invV, 0, view, 0)) return
@@ -141,21 +121,8 @@ class Sky(private val sizeX: Float) {
         c4[0] = sunAt[0]; c4[1] = sunAt[1]; c4[2] = sunAt[2]; c4[3] = 1f
         Matrix.multiplyMV(e4, 0, mv, 0, c4, 0)
         if (e4[2] > -0.01f) return   // behind you
-        GLES20.glUseProgram(sunProg)
-        if (uP < 0) { uP = GLES20.glGetUniformLocation(sunProg, "P"); uC = GLES20.glGetUniformLocation(sunProg, "C"); uH = GLES20.glGetUniformLocation(sunProg, "H")
-            uT = GLES20.glGetUniformLocation(sunProg, "t"); uR = GLES20.glGetUniformLocation(sunProg, "R"); uE = GLES20.glGetUniformLocation(sunProg, "e")
-            uSc = GLES20.glGetUniformLocation(sunProg, "sc"); aQ = GLES20.glGetAttribLocation(sunProg, "q") }
-        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex)
-        GLES20.glUniform1i(GLES20.glGetUniformLocation(sunProg, "s"), 0)
-        GLES20.glUniformMatrix4fv(uP, 1, false, proj, 0)
-        GLES20.glUniform3f(uC, e4[0], e4[1], e4[2])
-        // the picture is 1 wide; the disc's radius in it is 0.335 of that
-        GLES20.glUniform1f(uH, sunR * scale / 0.67f)
-        GLES20.glUniform1f(uT, t); GLES20.glUniform1f(uR, 0.335f); GLES20.glUniform1f(uE, eclipse)
-        GLES20.glUniform3f(uSc, s.color[0], s.color[1], s.color[2])
-        quad.position(0); GLES20.glVertexAttribPointer(aQ, 2, GLES20.GL_FLOAT, false, 0, quad)
-        GLES20.glEnableVertexAttribArray(aQ); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); GLES20.glDisableVertexAttribArray(aQ)
+        // each Sun is its own body (size, shape, skin): see SunPainter
+        painter.draw(proj, e4[0], e4[1], e4[2], sunR * scale, s.index, s.color, t, eclipse, 1f, tex)
     }
 
     private fun drawPlanet(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float) {

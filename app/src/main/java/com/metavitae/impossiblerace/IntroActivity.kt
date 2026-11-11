@@ -91,6 +91,7 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
     private val partCol = mapOf("stem-upper" to floatArrayOf(0.20f, 0.56f, 0.64f), "stem-lower" to floatArrayOf(0.12f, 0.38f, 0.52f),
         "petal-upper" to floatArrayOf(0.22f, 0.74f, 0.52f), "petal-lower" to floatArrayOf(0.18f, 0.56f, 0.46f))
     private val sunFiles = listOf("171", "195", "304", "131", "284", "094")
+    private val painter = SunPainter()
 
     override fun onSurfaceCreated(g: GL10?, cfg: EGLConfig?) {
         GLES20.glClearColor(0.008f, 0.010f, 0.025f, 1f)
@@ -123,6 +124,7 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
         for (i in 0 until 220) { stars[i * 3] = (rnd.nextFloat() - 0.5f) * 30f; stars[i * 3 + 1] = (rnd.nextFloat() - 0.5f) * 16f; stars[i * 3 + 2] = -6f - rnd.nextFloat() * 6f }
         starBuf = fb(stars)
         loadKithe()
+        painter.init()
         for ((i, f) in sunFiles.withIndex()) sunTex[i] = tex(c.assets.open("suns/sun_$f.jpg").use { BitmapFactory.decodeStream(it) })
         texKithe = tex(textBitmap("KITHE PRESENTS", 54f, Color.argb(255, 236, 240, 235), 0.42f))
         texName = tex(textBitmap("SIX SUNS GP", 120f, Color.argb(255, 246, 241, 232), 0.16f))
@@ -163,7 +165,8 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
         val eclipseNow = if (t < 8.3f) e(span(t, 3.4f, 5.0f)) * (1f - span(t, 6.0f, 6.9f)) else 0f
         // corona glow (bigger while eclipsed: the light blazes round the K)
         glow(sunX, 0f, sunZ - 0.01f, sunH * (1.9f + 0.6f * eclipseNow), floatArrayOf(1f, 0.72f, 0.28f), (0.55f + 0.9f * eclipseNow) * fadeIn * fadeAll, 0f)
-        quadTex(sunTex[0], sunX, 0f, sunZ, sunH, fadeIn * fadeAll, t * 0.02f, false)
+        // Auren, the gold Sun (its real picture); the camera sits at z = 7, so eye space = world - 7 in z
+        painter.draw(P, sunX, 0f, sunZ - 7f, sunH * 0.67f, 0, com.metavitae.impossiblerace.engine.Cosmos.SUNS[0].color, t, 0f, fadeIn * fadeAll, sunTex[0])
         // from the ring stage on, the centre Sun is eclipsed (a dark disc, the corona stays)
         val darkDisc = io(span(t, 9.0f, 10.0f))
         if (darkDisc > 0f) {
@@ -218,9 +221,10 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
                 if (appear <= 0f) continue
                 val a = Math.toRadians((90.0 - i * 60.0) + spin.toDouble())   // top first, then clockwise: kindest to harshest
                 val x = ringX + ringR * cos(a).toFloat(); val y = ringR * sin(a).toFloat()
-                val h = 0.42f * (0.4f + 0.6f * appear)
-                glow(x, y, -0.01f, h * 1.9f, sunTint(i), 0.6f * appear * fadeAll, 0f)
-                quadTex(sunTex[i], x, y, 0f, h, appear * fadeAll, t * 0.03f + i, true)
+                // each Sun its own body: size, shape and skin (SunPainter)
+                val h = 0.27f * (0.4f + 0.6f * appear)
+                glow(x, y, -0.01f, h * 1.6f * SunPainter.SIZE[i].coerceAtLeast(0.6f), sunTint(i), 0.35f * appear * fadeAll, 0f)
+                painter.draw(P, x, y, -7f, h, i, com.metavitae.impossiblerace.engine.Cosmos.SUNS[i].color, t, 0f, appear * fadeAll, sunTex[0])
             }
         }
 

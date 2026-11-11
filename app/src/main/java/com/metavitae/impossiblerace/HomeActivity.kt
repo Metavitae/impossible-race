@@ -192,7 +192,7 @@ class HomeActivity : Activity() {
     }
 
     // ---------- right: the Sun and its planets ----------
-    private lateinit var sunPic: android.widget.ImageView; private lateinit var sunName: TextView; private lateinit var sunLine: TextView
+    private lateinit var sunPic: SunCardView; private lateinit var sunName: TextView; private lateinit var sunLine: TextView
     private lateinit var planetRow: LinearLayout; private lateinit var planetName: TextView; private lateinit var planetHow: TextView
     private val sunPics = arrayOfNulls<android.graphics.Bitmap>(6)
 
@@ -204,7 +204,7 @@ class HomeActivity : Activity() {
         fun arrowBtn(label: String, d: Int) = Look.text(this, 18f, bold = true).apply { text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 20f)
             setOnClickListener { TrackChoice.setSun(this@HomeActivity, TrackChoice.sunNo(this@HomeActivity) + d); bump(sunPic); showCosmos(); makeTrack() } }
         row.addView(arrowBtn("◀", -1), LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()))
-        sunPic = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }
+        sunPic = SunCardView(this)   // the chosen Sun, alive
         row.addView(sunPic, LinearLayout.LayoutParams(0, (96 * dp).toInt(), 1f))
         row.addView(arrowBtn("▶", 1), LinearLayout.LayoutParams((40 * dp).toInt(), (40 * dp).toInt()))
         card.addView(row, LinearLayout.LayoutParams(w, -2))
@@ -234,7 +234,7 @@ class HomeActivity : Activity() {
     /** Show the chosen Sun and its five planets (or the free track). */
     private fun showCosmos() {
         val sn = TrackChoice.sun(this); val pi = TrackChoice.planetIdx(this)
-        sunPic.setImageBitmap(sunBitmap(sn.index))
+        sunPic.kind = sn.index
         sunName.text = sn.name; sunName.setShadowLayer(16f, 0f, 0f, Palette.argb(sn.color, 0.9f))
         sunLine.text = "Sun ${sn.index + 1} of 6 · ${arrayOf("", "kind", "fierce", "harsh")[sn.harshness]} · its force: ${sn.signature.label}"
         planetRow.removeAllViews()
@@ -258,7 +258,8 @@ class HomeActivity : Activity() {
         else { planetName.text = "${pl.index + 1} ${pl.name} · ${pl.twist.label}"; planetHow.text = pl.twist.how + if (pl.sun.signature != pl.twist) " Plus the Sun's ${pl.sun.signature.label.lowercase()}." else "" }
     }
 
-    override fun onResume() { super.onResume(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
+    override fun onPause() { super.onPause(); sunPic.onPause() }
+    override fun onResume() { super.onResume(); sunPic.onResume(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
 
     private fun big(label: String, c: FloatArray, onTap: () -> Unit) = Look.text(this, 18f, bold = true).apply {
         text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 28f, Palette.argb(c, 0.85f), Palette.argb(c))

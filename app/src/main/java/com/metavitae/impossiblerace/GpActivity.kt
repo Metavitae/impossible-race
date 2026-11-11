@@ -52,14 +52,28 @@ class GpActivity : Activity() {
         for (s in sunViews) s.onResume()
         // where the Grand Prix stands decides the first screen: the results of the race just run, or the next race's way in
         val race = Gp.race(this); val res = Gp.result(this) != null
-        if (race == shownRace && res == shownResult && current != null) return
-        shownRace = race; shownResult = res
-        when {
-            res -> show(resultsPanel())
-            race >= Gp.RACES -> show(finalePanel())
-            race % 5 == 0 -> show(sunPanel(Gp.planet(this)!!.sun))
-            else -> show(planetPanel(Gp.planet(this)!!))
+        if (res) { if (!(shownResult && race == shownRace && current != null)) { shownRace = race; shownResult = true; show(resultsPanel()) }; return }
+        shownResult = false
+        if (race >= Gp.RACES) { if (shownRace != race || current == null) { shownRace = race; show(finalePanel()) }; return }
+        nextStep(race)
+    }
+
+    /**
+     * The way into a race: the cinematic presentations play first, each once (the Grand Prix's origin before race 1,
+     * the Sun's system before its first planet, then the planet), told by the narrator over the founder's sheets.
+     * Then the track and START.
+     */
+    private fun nextStep(race: Int) {
+        val want = listOfNotNull(if (race == 0) "origin" else null, if (race % 5 == 0) "sun" else null, "planet")
+        val st = Gp.cineStage(this, race)
+        if (st < want.size) {
+            Gp.setCineStage(this, race, st + 1)
+            val pl = Cosmos.planet(race)
+            startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", want[st]).putExtra("sun", pl.sun.index).putExtra("planet", race))
+            @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            return
         }
+        if (shownRace != race || current == null) { shownRace = race; val pl = Gp.planet(this)!!; show(trackPanel(pl), col(pl.color)) }
     }
     override fun onPause() { super.onPause(); for (s in sunViews) s.onPause() }
 
@@ -271,13 +285,9 @@ class GpActivity : Activity() {
         p.add(rows)
         p.add(gap(12))
         p.add(button(if (Gp.race(this) + 1 >= Gp.RACES) "THE FINALE  ›" else "NEXT RACE  ›", Palette.player) {
-            Gp.advance(this); shownRace = Gp.race(this); shownResult = false
+            Gp.advance(this); shownResult = false
             val n = Gp.race(this)
-            when {
-                n >= Gp.RACES -> show(finalePanel())
-                n % 5 == 0 -> { val s2 = Cosmos.planet(n).sun; show(sunPanel(s2), col(s2.color)) }
-                else -> { val pl = Cosmos.planet(n); show(planetPanel(pl), col(pl.color)) }
-            }
+            if (n >= Gp.RACES) { shownRace = n; show(finalePanel()) } else { shownRace = -2; nextStep(n) }
         })
         return p
     }
@@ -291,7 +301,7 @@ class GpActivity : Activity() {
         p.add(gap(8))
         for ((i, e) in st.withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))
         p.add(gap(14))
-        p.add(button("NEW GRAND PRIX", Palette.player) { Gp.reset(this); shownRace = 0; show(sunPanel(Cosmos.SUNS[0]), col(Cosmos.SUNS[0].color)) })
+        p.add(button("NEW GRAND PRIX", Palette.player) { Gp.reset(this); shownRace = -2; nextStep(0) })
         return p
     }
 }

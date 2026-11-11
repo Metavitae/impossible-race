@@ -78,6 +78,10 @@ object Gp {
 
     fun reset(c: Context) { p(c).edit().clear().apply() }
 
+    /** How many of a race's presentations have played (origin, the Sun, the planet): each plays once per race. */
+    fun cineStage(c: Context, race: Int): Int = if (p(c).getInt("cineRace", -1) == race) p(c).getInt("cineStage", 0) else 0
+    fun setCineStage(c: Context, race: Int, st: Int) = p(c).edit().putInt("cineRace", race).putInt("cineStage", st).apply()
+
     /** Short words for each Sun's story screen (its force and its planets come from the Cosmos). */
     val SUN_STORY = arrayOf(
         "The first and kindest Sun, round and golden. Every pilot learns to race in its light.",

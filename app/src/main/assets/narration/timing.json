@@ -1,0 +1,1072 @@
+{
+"origin": {
+"length": 22.61,
+"cues": [
+[
+0.0,
+4.57,
+"Long before the first race, six Suns ruled six corners of the dark."
+],
+[
+5.02,
+9.07,
+"Each Sun claimed its planets, and each planet learned to fight back."
+],
+[
+9.52,
+13.75,
+"Then the pilots came, with their fast little ships and their glowing tracks of light."
+],
+[
+14.2,
+17.87,
+"They raced for glory, for credits, and for one title above all."
+],
+[
+18.32,
+19.4,
+"The Star Captain."
+],
+[
+19.85,
+22.16,
+"This is the Six Suns Grand Prix."
+]
+]
+},
+"sun0": {
+"length": 37.13,
+"cues": [
+[
+0.0,
+0.5,
+"Auren."
+],
+[
+0.95,
+1.99,
+"The golden Sun."
+],
+[
+2.44,
+6.09,
+"Calm, steady, the kindest of the six, and still a ruler."
+],
+[
+6.54,
+9.91,
+"Its pull reaches every track, leaning your ship toward the light."
+],
+[
+10.36,
+14.61,
+"Lumen, clear and fast, where overconfidence is the only danger."
+],
+[
+15.06,
+19.01,
+"Miel, sweet and sticky, with glue pools waiting on the line."
+],
+[
+19.46,
+23.21,
+"Escarcha, frozen white, where the corners will not hold you."
+],
+[
+23.66,
+27.43,
+"Roca, rough rock, where sudden gusts push you off course."
+],
+[
+27.88,
+29.85,
+"And Anillo, the ringed world."
+],
+[
+30.3,
+32.93,
+"Its rings are beautiful, and dangerous."
+],
+[
+33.38,
+35.34,
+"Every pilot learns to race here."
+],
+[
+35.79,
+36.68,
+"Few forget it."
+]
+]
+},
+"sun1": {
+"length": 33.35,
+"cues": [
+[
+0.0,
+0.52,
+"Cobre."
+],
+[
+0.97,
+4.98,
+"The copper Sun, squashed and spinning so fast its stripes blur."
+],
+[
+5.43,
+9.14,
+"Wind pours out of it in spirals, and its planets feel every turn."
+],
+[
+9.59,
+12.71,
+"Polvo, the dust world, blind with gusts."
+],
+[
+13.16,
+15.88,
+"Charco, where pools of glue drag you down."
+],
+[
+16.33,
+19.92,
+"Vidrio, glass and ice, long slides on a thin skin."
+],
+[
+20.37,
+24.68,
+"Iman, the magnet, pulling your ship sideways when you least expect it."
+],
+[
+25.13,
+28.6,
+"And Aro, ringed in sand, narrow and fast."
+],
+[
+29.05,
+32.9,
+"The crown of Cobre goes only to the pilot who masters all five."
+]
+]
+},
+"sun2": {
+"length": 34.68,
+"cues": [
+[
+0.0,
+0.72,
+"Brasa."
+],
+[
+1.17,
+2.6,
+"A giant of fire."
+],
+[
+3.05,
+7.89,
+"Its lava cells turn with patience, and everything in its orbit lives by its heat."
+],
+[
+8.34,
+12.54,
+"Ceniza, the ash world, where whole lanes flare without warning."
+],
+[
+12.99,
+15.84,
+"Lava, where molten pools grab and hold."
+],
+[
+16.29,
+19.06,
+"Viento, scoured by supersonic winds."
+],
+[
+19.51,
+22.33,
+"Horno, the furnace, cracked and ready to burst."
+],
+[
+22.78,
+27.75,
+"And Corona, closest to the fire, where matter glows and light itself bends."
+],
+[
+28.2,
+30.61,
+"Under Brasa, heat is constant."
+],
+[
+31.06,
+32.63,
+"Speed is everything."
+],
+[
+33.08,
+34.23,
+"Respect the Sun."
+]
+]
+},
+"sun3": {
+"length": 29.61,
+"cues": [
+[
+0.0,
+0.41,
+"Cian."
+],
+[
+0.86,
+4.16,
+"Tiny, sharp, and brighter than it has any right to be."
+],
+[
+4.61,
+6.29,
+"Cian gives no warmth."
+],
+[
+6.74,
+8.21,
+"Its light is a blade."
+],
+[
+8.66,
+11.21,
+"Hielo, fragile ice that breaks beneath you."
+],
+[
+11.66,
+14.64,
+"Bruma, the mist, where cutting winds steer for you."
+],
+[
+15.09,
+18.56,
+"Cristal, ringed in crystal spikes that touch, and shatter."
+],
+[
+19.01,
+22.3,
+"Ancla, the anchor, whose currents drag you off the line."
+],
+[
+22.75,
+25.18,
+"And Halo, where the rings close behind you."
+],
+[
+25.63,
+27.06,
+"Run fast under Cian."
+],
+[
+27.51,
+29.16,
+"Everything else is frozen."
+]
+]
+},
+"sun4": {
+"length": 36.37,
+"cues": [
+[
+0.0,
+0.52,
+"Albor."
+],
+[
+0.97,
+2.15,
+"The blue crown."
+],
+[
+2.6,
+5.95,
+"One Sun, two storms, turning forever on its face."
+],
+[
+6.4,
+10.0,
+"Its pull comes in waves, and every wave changes the rules."
+],
+[
+10.45,
+14.21,
+"Abismo, the abyss, where currents shove you sideways."
+],
+[
+14.66,
+17.84,
+"Llama, where the heat is fierce, and it burns."
+],
+[
+18.29,
+21.41,
+"Nieve, snow and ice, where grip is a memory."
+],
+[
+21.86,
+25.22,
+"Aceite, heavy and oily, where everything sticks."
+],
+[
+25.67,
+30.13,
+"And Orbita, its rings moving, opening paths and closing others."
+],
+[
+30.58,
+31.57,
+"Learn the wave."
+],
+[
+32.02,
+33.29,
+"Respect the planet."
+],
+[
+33.74,
+35.92,
+"Albor rewards the pilot who flows."
+]
+]
+},
+"sun5": {
+"length": 30.4,
+"cues": [
+[
+0.0,
+0.47,
+"Umbra."
+],
+[
+0.92,
+1.9,
+"The dark Sun."
+],
+[
+2.35,
+3.73,
+"Home of the eclipse."
+],
+[
+4.18,
+8.28,
+"A star in eternal twilight, ringed and spotted, half in shadow."
+],
+[
+8.73,
+11.74,
+"Sombra, where the track falls into darkness."
+],
+[
+12.19,
+13.81,
+"Noche, the frozen veil."
+],
+[
+14.26,
+16.09,
+"Tormenta, the howling gale."
+],
+[
+16.54,
+19.62,
+"Fragua, the forge, where flares warp the track."
+],
+[
+20.07,
+23.39,
+"And Final, the eclipse path, where there is no light at all."
+],
+[
+23.84,
+25.0,
+"Only instinct."
+],
+[
+25.45,
+27.4,
+"In the light, you race for glory."
+],
+[
+27.85,
+29.95,
+"In the dark, you race to survive."
+]
+]
+},
+"p0": {
+"length": 7.22,
+"cues": [
+[
+0.0,
+0.57,
+"Lumen."
+],
+[
+1.02,
+3.82,
+"A pale blue world with a clear track."
+],
+[
+4.27,
+5.27,
+"Nothing in the way."
+],
+[
+5.72,
+6.77,
+"Learn the lines."
+]
+]
+},
+"p1": {
+"length": 8.3,
+"cues": [
+[
+0.0,
+0.36,
+"Miel."
+],
+[
+0.81,
+2.44,
+"Honey gold, and sticky."
+],
+[
+2.89,
+5.47,
+"Green glue pools wait on one lane."
+],
+[
+5.92,
+7.85,
+"Change lanes, or crawl."
+]
+]
+},
+"p2": {
+"length": 6.35,
+"cues": [
+[
+0.0,
+0.75,
+"Escarcha."
+],
+[
+1.2,
+2.68,
+"Frost on every floor."
+],
+[
+3.13,
+5.9,
+"The corners hold less, and braking is slow."
+]
+]
+},
+"p3": {
+"length": 6.65,
+"cues": [
+[
+0.0,
+0.52,
+"Roca."
+],
+[
+0.97,
+2.31,
+"A rough brown rock."
+],
+[
+2.76,
+4.12,
+"Watch for the streaks."
+],
+[
+4.57,
+6.2,
+"A gust will push you a lane."
+]
+]
+},
+"p4": {
+"length": 7.19,
+"cues": [
+[
+0.0,
+0.64,
+"Anillo."
+],
+[
+1.09,
+2.17,
+"The ringed world."
+],
+[
+2.62,
+6.74,
+"Fly through a ring on step two or three, and take the burst of speed."
+]
+]
+},
+"p5": {
+"length": 6.35,
+"cues": [
+[
+0.0,
+0.76,
+"Polvo."
+],
+[
+1.21,
+2.24,
+"The dust world."
+],
+[
+2.69,
+4.65,
+"Gusts blow across the track."
+],
+[
+5.1,
+5.9,
+"Hold your lane."
+]
+]
+},
+"p6": {
+"length": 6.69,
+"cues": [
+[
+0.0,
+0.8,
+"Charco."
+],
+[
+1.25,
+2.65,
+"Murky pools of glue."
+],
+[
+3.1,
+4.72,
+"They slow you to a crawl."
+],
+[
+5.17,
+6.24,
+"Pick your lane early."
+]
+]
+},
+"p7": {
+"length": 6.28,
+"cues": [
+[
+0.0,
+0.84,
+"Vidrio."
+],
+[
+1.29,
+3.3,
+"A world of glass and ice."
+],
+[
+3.75,
+5.83,
+"Long slides on every corner."
+]
+]
+},
+"p8": {
+"length": 6.27,
+"cues": [
+[
+0.0,
+0.47,
+"Iman."
+],
+[
+0.92,
+1.68,
+"The magnet."
+],
+[
+2.13,
+4.3,
+"Arrows on the floor pull you sideways."
+],
+[
+4.75,
+5.82,
+"Steer back."
+]
+]
+},
+"p9": {
+"length": 5.67,
+"cues": [
+[
+0.0,
+0.46,
+"Aro."
+],
+[
+0.91,
+3.84,
+"Rings of sand, narrow tracks, high speed."
+],
+[
+4.29,
+5.22,
+"Hit the rings."
+]
+]
+},
+"p10": {
+"length": 7.21,
+"cues": [
+[
+0.0,
+0.75,
+"Ceniza."
+],
+[
+1.2,
+2.25,
+"The ash world."
+],
+[
+2.7,
+5.14,
+"A lane glows orange, then flares."
+],
+[
+5.59,
+6.76,
+"Be somewhere else."
+]
+]
+},
+"p11": {
+"length": 4.97,
+"cues": [
+[
+0.0,
+0.31,
+"Lava."
+],
+[
+0.76,
+3.1,
+"Molten pools that grab and hold."
+],
+[
+3.55,
+4.52,
+"Stay out of them."
+]
+]
+},
+"p12": {
+"length": 5.86,
+"cues": [
+[
+0.0,
+0.8,
+"Viento."
+],
+[
+1.25,
+2.65,
+"Supersonic winds."
+],
+[
+3.1,
+5.41,
+"A gust can throw you a lane in a heartbeat."
+]
+]
+},
+"p13": {
+"length": 5.92,
+"cues": [
+[
+0.0,
+0.58,
+"Horno."
+],
+[
+1.03,
+1.87,
+"The furnace."
+],
+[
+2.32,
+4.0,
+"Heat bursts everywhere."
+],
+[
+4.45,
+5.47,
+"Read the glow."
+]
+]
+},
+"p14": {
+"length": 5.2,
+"cues": [
+[
+0.0,
+0.65,
+"Corona."
+],
+[
+1.1,
+2.33,
+"Closest to the fire."
+],
+[
+2.78,
+4.75,
+"Fly the rings and ride the light."
+]
+]
+},
+"p15": {
+"length": 4.62,
+"cues": [
+[
+0.0,
+0.53,
+"Hielo."
+],
+[
+0.98,
+2.82,
+"Fragile ice under every turn."
+],
+[
+3.27,
+4.17,
+"Brake early."
+]
+]
+},
+"p16": {
+"length": 4.88,
+"cues": [
+[
+0.0,
+0.69,
+"Bruma."
+],
+[
+1.14,
+1.87,
+"The mist."
+],
+[
+2.32,
+4.43,
+"Cutting winds will steer you if you let them."
+]
+]
+},
+"p17": {
+"length": 5.93,
+"cues": [
+[
+0.0,
+0.58,
+"Cristal."
+],
+[
+1.03,
+3.49,
+"Crystal and ice, ringed and sharp."
+],
+[
+3.94,
+5.48,
+"Corners hold less here."
+]
+]
+},
+"p18": {
+"length": 5.91,
+"cues": [
+[
+0.0,
+0.56,
+"Ancla."
+],
+[
+1.01,
+1.81,
+"The anchor."
+],
+[
+2.26,
+4.26,
+"Currents pull your ship sideways."
+],
+[
+4.71,
+5.46,
+"Fight them."
+]
+]
+},
+"p19": {
+"length": 5.3,
+"cues": [
+[
+0.0,
+0.46,
+"Halo."
+],
+[
+0.91,
+3.1,
+"Rings of light that close behind you."
+],
+[
+3.55,
+4.85,
+"Go through them fast."
+]
+]
+},
+"p20": {
+"length": 5.88,
+"cues": [
+[
+0.0,
+0.8,
+"Abismo."
+],
+[
+1.25,
+2.55,
+"The abyss pulls hard."
+],
+[
+3.0,
+5.43,
+"Arrows on the floor drag you off the line."
+]
+]
+},
+"p21": {
+"length": 5.46,
+"cues": [
+[
+0.0,
+0.37,
+"Llama."
+],
+[
+0.82,
+1.87,
+"A flame world."
+],
+[
+2.32,
+3.66,
+"Lanes burst with heat."
+],
+[
+4.11,
+5.01,
+"Keep moving."
+]
+]
+},
+"p22": {
+"length": 4.87,
+"cues": [
+[
+0.0,
+0.41,
+"Nieve."
+],
+[
+0.86,
+2.26,
+"Snow and ice."
+],
+[
+2.71,
+4.42,
+"Gentle hands on these corners."
+]
+]
+},
+"p23": {
+"length": 6.27,
+"cues": [
+[
+0.0,
+0.46,
+"Aceite."
+],
+[
+0.91,
+2.39,
+"Heavy, oily ground."
+],
+[
+2.84,
+4.23,
+"Glue pools on the line."
+],
+[
+4.68,
+5.82,
+"Change lanes."
+]
+]
+},
+"p24": {
+"length": 6.46,
+"cues": [
+[
+0.0,
+0.58,
+"Orbita."
+],
+[
+1.03,
+4.45,
+"Moving rings, opening paths and closing others."
+],
+[
+4.9,
+6.01,
+"Take the rings."
+]
+]
+},
+"p25": {
+"length": 5.54,
+"cues": [
+[
+0.0,
+0.6,
+"Sombra."
+],
+[
+1.05,
+2.06,
+"The shadow world."
+],
+[
+2.51,
+5.09,
+"When the eclipse comes, the floors go dark."
+]
+]
+},
+"p26": {
+"length": 5.02,
+"cues": [
+[
+0.0,
+0.5,
+"Noche."
+],
+[
+0.95,
+2.2,
+"The frozen veil."
+],
+[
+2.65,
+4.57,
+"Black ice and bitter cold."
+]
+]
+},
+"p27": {
+"length": 5.35,
+"cues": [
+[
+0.0,
+0.72,
+"Tormenta."
+],
+[
+1.17,
+2.24,
+"The howling gale."
+],
+[
+2.69,
+4.9,
+"Gusts and turbulence on every straight."
+]
+]
+},
+"p28": {
+"length": 5.99,
+"cues": [
+[
+0.0,
+0.77,
+"Fragua."
+],
+[
+1.22,
+2.04,
+"The forge."
+],
+[
+2.49,
+4.16,
+"Heat flares warp the track."
+],
+[
+4.61,
+5.54,
+"Watch the glow."
+]
+]
+},
+"p29": {
+"length": 9.39,
+"cues": [
+[
+0.0,
+0.57,
+"Final."
+],
+[
+1.02,
+2.94,
+"The last track of the Grand Prix."
+],
+[
+3.39,
+4.6,
+"Total eclipse."
+],
+[
+5.05,
+6.2,
+"Only instinct."
+],
+[
+6.65,
+8.94,
+"Win here, and you are the Star Captain."
+]
+]
+}
+}

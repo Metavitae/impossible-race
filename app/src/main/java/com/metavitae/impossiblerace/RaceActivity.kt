@@ -575,7 +575,7 @@ class RaceActivity : Activity() {
                     say(if (e.detail == "moon_in") "Too slow: the Moon pulled you in! It needs STEP $need" else "Too fast: you flew off into space! It needs STEP $need", 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
                     say(if (e.detail == "short") "Too slow for the ramp! It needs step $need" else "Too fast for the ramp! It needs step $need", 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
-                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); say("Orbit made! Moon pass done", 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } } if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
+                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); say("Orbit made! Moon pass done", 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone

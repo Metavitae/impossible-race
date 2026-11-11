@@ -1,0 +1,165 @@
+package com.metavitae.impossiblerace
+
+import android.content.Context
+import android.speech.tts.TextToSpeech
+import android.speech.tts.Voice
+import com.metavitae.impossiblerace.engine.Race
+import java.util.Locale
+import kotlin.random.Random
+
+/**
+ * The venue (founder: Six Suns GP is played in bars and restaurants): its name and a few specials the commentators
+ * mention now and then. Set on the hidden VENUE screen (hold the logo on the home screen).
+ */
+object Venue {
+    private fun p(c: Context) = c.getSharedPreferences("venue", Context.MODE_PRIVATE)
+    fun name(c: Context): String = p(c).getString("name", "") ?: ""
+    fun specials(c: Context): List<String> = (p(c).getString("specials", "") ?: "").lines().map { it.trim() }.filter { it.isNotEmpty() }
+    fun commentators(c: Context): Boolean = p(c).getBoolean("voices", true)
+    fun save(c: Context, name: String, specials: String, voices: Boolean) =
+        p(c).edit().putString("name", name.trim()).putString("specials", specials.trim()).putBoolean("voices", voices).apply()
+}
+
+/**
+ * Two race commentators (founder, Nov 11): LYRA (a woman, quick and sharp) and DEX (a man, warm and dry).
+ * The phone speaks with its own voices (free, offline). Every line comes from a ready-written bank with blanks the race
+ * fills in (names, places, the planet, the venue's specials), so it stays fresh without an AI model on the phone.
+ * They never talk over each other: one line at a time, a short pause between, the big moments first.
+ */
+class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
+    private val tts = TextToSpeech(ctx, this)
+    private var ready = false
+    private var lyraVoice: Voice? = null; private var dexVoice: Voice? = null
+    private var lastSpoke = 0L; private var lastPromo = 0L; private var lastLine = ""
+    private val venue = Venue.name(ctx); private val specials = Venue.specials(ctx)
+    val on = Venue.commentators(ctx)
+    /** What the race screen shows as who is talking (for the diary). */
+    var lastSaid = ""
+    /** Each spoken line, for the race diary (so what was said is on record). */
+    var onLine: ((String) -> Unit)? = null
+
+    override fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) return
+        tts.language = Locale.US
+        try {
+            val vs = tts.voices?.filter { it.locale.language == "en" && !it.isNetworkConnectionRequired } ?: emptyList()
+            // Google's offline US voices: these names are women's / men's voices; otherwise any voice, told apart by pitch
+            val women = listOf("en-us-x-tpf-local", "en-us-x-sfg-local", "en-us-x-iob-local", "en-us-x-tpc-local")
+            val men = listOf("en-us-x-iol-local", "en-us-x-iom-local", "en-us-x-tpd-local", "en-gb-x-rjs-local")
+            lyraVoice = women.firstNotNullOfOrNull { n -> vs.firstOrNull { it.name == n } } ?: vs.firstOrNull { it.name.contains("female", true) }
+            dexVoice = men.firstNotNullOfOrNull { n -> vs.firstOrNull { it.name == n } } ?: vs.firstOrNull { it.name.contains("male", true) && !it.name.contains("female", true) }
+        } catch (e: Exception) { }
+        ready = true
+    }
+    /** The voices it found (for the race diary). */
+    fun voices(): String = "Lyra ${lyraVoice?.name ?: "default voice, higher"} · Dex ${dexVoice?.name ?: "default voice, lower"}"
+
+    private enum class Who { LYRA, DEX }
+    private fun say(who: Who, text: String, urgent: Boolean = false) {
+        if (!ready || !on) return
+        val now = System.currentTimeMillis()
+        if (!urgent && (tts.isSpeaking || now - lastSpoke < 2500)) return
+        if (text == lastLine) return
+        lastLine = text; lastSpoke = now; lastSaid = "${who.name}: $text"; onLine?.invoke(lastSaid)
+        val v = if (who == Who.LYRA) lyraVoice else dexVoice
+        if (v != null) { tts.voice = v; tts.setPitch(1f) } else tts.setPitch(if (who == Who.LYRA) 1.25f else 0.8f)
+        tts.setSpeechRate(if (who == Who.LYRA) 1.12f else 1.0f)
+        tts.speak(text, if (urgent) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "c$now")
+    }
+    /** One line, then sometimes the other one answers. */
+    private fun call(lines: Array<String>, vararg kv: Pair<String, String>, urgent: Boolean = false, reply: Float = 0.35f) {
+        val who = if (Random.nextBoolean()) Who.LYRA else Who.DEX
+        say(who, fill(lines.random(), kv), urgent)
+        if (Random.nextFloat() < reply && on && ready) {
+            val other = if (who == Who.LYRA) Who.DEX else Who.LYRA
+            val r = if (other == Who.LYRA) LYRA_REPLY.random() else DEX_REPLY.random()
+            val v = if (other == Who.LYRA) lyraVoice else dexVoice
+            if (v != null) tts.voice = v else tts.setPitch(if (other == Who.LYRA) 1.25f else 0.8f)
+            tts.speak(r, TextToSpeech.QUEUE_ADD, null, "r${System.currentTimeMillis()}")
+            if (v != null) tts.voice = if (who == Who.LYRA) lyraVoice else dexVoice
+        }
+    }
+    private fun fill(t: String, kv: Array<out Pair<String, String>>): String { var s = t; for ((k, v) in kv) s = s.replace("{$k}", v); return s }
+    private fun first(n: String) = n.substringBefore(' ')
+
+    /** The lights go out. */
+    fun start(r: Race, sun: String, planet: String) {
+        if (r.rivals.isEmpty()) call(START_GHOST, "sun" to sun, "pl" to planet, urgent = true, reply = 0f)
+        else call(START, "sun" to sun, "pl" to planet, urgent = true, reply = 0.5f)
+    }
+
+    /** Every race event passes by here; most are left alone (the race is loud enough). */
+    fun event(e: Race.Event, r: Race) {
+        if (!on) return
+        when (e.type) {
+            "PASS" -> { val n = e.detail.toIntOrNull() ?: return
+                if (n == 1) call(LEAD, urgent = true) else call(UP, "n" to "$n", "p" to (r.neighbour(1)?.name?.let(::first) ?: "the pack")) }
+            "PASSED" -> { val by = r.neighbour(1)?.name?.let(::first) ?: "a rival"; call(DOWN, "p" to by, "n" to e.detail) }
+            "HIT_RIVAL" -> call(HIT_THEM, "p" to first(e.detail))
+            "HIT" -> call(when (e.detail) { "SLICK" -> HIT_OIL; "ICE" -> HIT_ICE; "GLUE" -> HIT_GLUE; else -> HIT_ROCK })
+            "SPIN" -> call(if (e.detail == "corner") TOO_FAST else ROCKETED, urgent = true)
+            "RIVAL_OUT" -> { val who = first(e.detail.substringBefore('|')); call(if (e.detail.endsWith("|you")) KNOCKED_OUT else RIVAL_DOWN, "p" to who, urgent = true) }
+            "OUT" -> call(YOU_OUT, urgent = true, reply = 0.6f)
+            "USE" -> if (e.detail == "WARP") call(WARP)
+            "LAND" -> if (e.detail == "moon") call(MOON)
+            "FALL" -> call(FALL)
+            "RIVAL_FINISH" -> if (r.finishTime < 0 && r.rivals.count { it.finished() } == 1) call(RIVAL_WINS, "p" to first(e.detail.substringBefore('|')), urgent = true)
+            "FINISH" -> { val p = e.detail.toIntOrNull() ?: 0
+                call(when (p) { 1 -> WIN; 2, 3 -> PODIUM; else -> FINISHED }, "n" to "$p", urgent = true, reply = 0.7f) }
+            "LAP" -> if (r.rivals.isNotEmpty() && r.finishTime < 0) {
+                val left = r.raceLaps - r.lapsDone
+                if (left == 1) call(LAST_LAP, "n" to "${r.place()}", urgent = true)
+                else if (left > 1) promo()
+            }
+        }
+    }
+
+    /** The venue's specials, at most once a lap and never more than every 40 s. */
+    private fun promo() {
+        if (venue.isEmpty() || specials.isEmpty()) return
+        val now = System.currentTimeMillis(); if (now - lastPromo < 40_000) return
+        lastPromo = now
+        call(PROMO, "venue" to venue, "special" to specials.random(), reply = 0.6f)
+    }
+
+    fun stop() { try { tts.stop(); tts.shutdown() } catch (e: Exception) { } }
+
+    companion object {
+        val START = arrayOf(
+            "Lights out under {sun}! Six pilots, three laps of {pl}!",
+            "And they're away on {pl}! Keep your eyes on that front pack.",
+            "Green light! {sun} is watching, and so are we.",
+            "Here we go, {pl}! Clean start, nobody wants to be last into turn one.",
+            "Engines lit! Three laps, six pilots, one winner on {pl}.")
+        val START_GHOST = arrayOf("Just you and your ghost on {pl}. Beat your best lap!", "Ghost run under {sun}. The only rival is your own best time.")
+        val LEAD = arrayOf("And you take the lead! P1!", "Into first place! Now hold it!", "You're leading the Six Suns Grand Prix! The light is yours!", "P1! Everyone else is looking at your engines now.")
+        val UP = arrayOf("Up to P{n}! {p} is next.", "Nice move, P{n} now!", "Another one passed, P{n}. {p}, look out!", "Clean overtake, that's P{n}.")
+        val DOWN = arrayOf("Oh, {p} slips past. Down to P{n}.", "{p} goes through! P{n} now, fight back!", "Lost a place to {p}. P{n}.", "{p} found a gap there. P{n}.")
+        val HIT_THEM = arrayOf("Direct hit on {p}!", "Got {p}! That will slow them down.", "{p} takes the hit! Ruthless.", "Bang! {p} is spinning!")
+        val HIT_OIL = arrayOf("Oil plasma! No grip at all!", "Straight through the oil, careful now!", "Slippery! Somebody left a gift on the track.")
+        val HIT_ICE = arrayOf("Ice bomb! Sliding a lane!", "Frozen out! That's an ice bomb.", "Ice on the track, and you found it.")
+        val HIT_GLUE = arrayOf("Glue! Stuck like a fly.", "Into the glue pool, that hurts the speed.", "Sticky! Get out of that lane.")
+        val HIT_ROCK = arrayOf("Meteor rock! Knocked sideways!", "Rock hit! Hold it together!", "That meteorite had your name on it.")
+        val TOO_FAST = arrayOf("Too hot into that corner!", "Way too fast there, spinning!", "Brakes! You need brakes before the turns!")
+        val ROCKETED = arrayOf("Rocket hit! You're spinning!", "Boom! Somebody fired a rocket at you!", "Rocket! That's going to cost a place or two.")
+        val KNOCKED_OUT = arrayOf("You knocked {p} out of the race!", "{p} is done! And it was you!", "That's the end for {p}, and you did it!")
+        val RIVAL_DOWN = arrayOf("{p} is out of the race!", "We lose {p}! Too much damage.", "{p}'s ship has had enough.")
+        val YOU_OUT = arrayOf("That's it, the ship can't take any more. You're out.", "Out of the race! Stay and watch, it's not over for them.", "Your ship is done for today. Watch and learn.")
+        val WARP = arrayOf("Warp! Look at that speed!", "There goes the Warp!", "Warp drive! Hold on to something!")
+        val MOON = arrayOf("Moon pass made! Beautiful orbit!", "Around the Moon and down again, perfect!", "What a Moon pass!")
+        val FALL = arrayOf("Off the ramp and into the dark!", "Missed the landing!", "Wrong step for that ramp, down they go!")
+        val RIVAL_WINS = arrayOf("{p} takes the flag! Fight for the rest!", "{p} wins it! But the places still count.", "Chequered flag for {p}!")
+        val LAST_LAP = arrayOf("Final lap! You're P{n}!", "Last lap, P{n}! Everything you've got!", "One lap to go, sitting P{n}.")
+        val WIN = arrayOf("You win! What a race!", "Victory under the Six Suns! Take a bow!", "First across the line! The Star Captain is watching!", "You won it! Incredible driving!")
+        val PODIUM = arrayOf("P{n}! On the podium!", "Finished P{n}, that's a podium!", "A podium in P{n}, well raced!")
+        val FINISHED = arrayOf("Across the line in P{n}.", "P{n} at the finish. The marketplace awaits.", "That's P{n}. There's always the next planet.")
+        val PROMO = arrayOf(
+            "Quick word from {venue}: {special}.",
+            "While they race, {venue} says: {special}.",
+            "Pit stop thought from {venue}: {special}.",
+            "Big lap coming! And over at {venue}, {special}.",
+            "{venue} wants you to know: {special}.")
+        val LYRA_REPLY = arrayOf("Unbelievable!", "I did not see that coming.", "Oh, come on!", "That's racing!", "Love it!", "Brave. Very brave.")
+        val DEX_REPLY = arrayOf("Steady now.", "I've seen that before. Not often.", "That'll leave a mark.", "Classic.", "Don't mind if I do.", "Mm. Bold.")
+    }
+}

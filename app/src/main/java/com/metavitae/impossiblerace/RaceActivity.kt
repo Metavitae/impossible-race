@@ -571,8 +571,15 @@ class RaceActivity : Activity() {
     private fun gustOut(v: View) {
         v.animate().cancel(); v.animate().translationX(-260 * dp).rotation(-20f).alpha(0f).scaleX(0.7f).scaleY(0.7f).setDuration(320).withEndAction { v.translationX = 0f; v.rotation = 0f; v.scaleX = 1f; v.scaleY = 1f }.start() }
 
+    /** Made when the countdown starts, so the phone's voices are ready by GO. */
+    private fun makeCommentary() {
+        if (commentary != null || testStep != null || tutorial != null) return
+        commentary = Commentary(this).also { c -> c.onLine = { l -> if (::diary.isInitialized) diary.line("SAY $l") }; ui.postDelayed({ if (::diary.isInitialized) diary.line("COMMENTATORS ${if (c.on) c.voices() else "off"}") }, 3000) }
+    }
+
     private fun startCountdown() {
         if (started || countingDown) return
+        makeCommentary()
         countingDown = true
         mistralIn()
         var n = 3
@@ -590,7 +597,14 @@ class RaceActivity : Activity() {
     }
     private var countingDown = false
 
+    /** Lyra and Dex, the two commentators (not in the tests or the guided lap). */
+    private var commentary: Commentary? = null
     private fun onStarted() {
+        if (testStep == null && tutorial == null) {
+            makeCommentary()
+            val sn = view.sky.sun?.name ?: "the Suns"; val pl = view.sky.planet?.name ?: "this track"
+            ui.postDelayed({ commentary?.start(race, sn, pl) }, 600)
+        }
         // the planet's name and twist, once, as the race starts
         if (testStep == null) view.sky.planet?.let { p -> say("${p.title()} · ${p.twist.label}: ${p.twist.how}", 4500) }
             ?: view.sky.sun?.let { sn -> say("Under ${sn.name}: free track · ${sn.signature.label}", 3500) }
@@ -778,6 +792,7 @@ class RaceActivity : Activity() {
     private fun onRaceEvents(evs: List<Race.Event>) {
         for (e in evs) {
             diary.line(e.toString()); measure.event(e, race)
+            commentary?.event(e, race)
             when (e.type) {
                 "STEP" -> when {
                     e.detail.startsWith("up") -> { sounds.play("pickup", 0.6f, 0.8f + 0.15f * race.speedStep); flash(Palette.player, 0.6f) }
@@ -1008,6 +1023,7 @@ class RaceActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        commentary?.stop()
         ui.removeCallbacksAndMessages(null)
         if (::view.isInitialized) { view.closeAr(); sounds.release() }
     }

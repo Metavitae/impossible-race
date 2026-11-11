@@ -135,7 +135,8 @@ class HomeActivity : Activity() {
     private fun buildMenu(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        head.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logo_mark) }, LinearLayout.LayoutParams((84 * dp).toInt(), (84 * dp).toInt()))
+        // hold the logo: the hidden VENUE screen (the bar's name and specials for the commentators)
+        head.addView(android.widget.ImageView(this).apply { setImageResource(R.drawable.logo_mark); setOnLongClickListener { venueScreen(); true } }, LinearLayout.LayoutParams((84 * dp).toInt(), (84 * dp).toInt()))
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * dp).toInt(), 0, 0, 0) }
         names.addView(Look.text(this, 24f, bold = true).apply { text = Names.APP + if (BuildConfig.LAB) " · LAB" else ""; letterSpacing = 0.06f; maxLines = 1; isSingleLine = true; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
         names.addView(Look.text(this, 13f, Color.rgb(214, 190, 128), true).apply { text = Names.NOTE; letterSpacing = 0.3f })
@@ -257,6 +258,18 @@ class HomeActivity : Activity() {
     }
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (current != 0) swap(0) else @Suppress("DEPRECATION") super.onBackPressed() }
+
+    /** The venue's own settings: its name, its specials (one per line), commentators on or off. */
+    private fun venueScreen() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0) }
+        val name = android.widget.EditText(this).apply { hint = "Venue name (e.g. The Harbor Tap)"; setText(Venue.name(this@HomeActivity)); isSingleLine = true }
+        val specials = android.widget.EditText(this).apply { hint = "Specials, one per line (e.g. happy hour until 7, two-for-one wings)"; setText(Venue.specials(this@HomeActivity).joinToString("\n")); minLines = 3 }
+        val voices = android.widget.CheckBox(this).apply { text = "Commentators Lyra and Dex"; isChecked = Venue.commentators(this@HomeActivity) }
+        box.addView(name); box.addView(specials); box.addView(voices)
+        android.app.AlertDialog.Builder(this).setTitle("VENUE").setView(box)
+            .setPositiveButton("SAVE") { _, _ -> Venue.save(this, name.text.toString(), specials.text.toString(), voices.isChecked) }
+            .setNegativeButton("Cancel", null).show()
+    }
 
     /** Show a size; when `save`, keep it and make the track for it. */
     private fun showSize(m: Float, save: Boolean) {

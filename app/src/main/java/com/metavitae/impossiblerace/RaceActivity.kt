@@ -261,14 +261,14 @@ class RaceActivity : Activity() {
         info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2)); info.addView(rivalLine, LinearLayout.LayoutParams(-2, -2)); info.addView(effects, LinearLayout.LayoutParams(-2, -2))
         times.addView(lapTime, LinearLayout.LayoutParams(-2, -2)); times.addView(info, LinearLayout.LayoutParams(-2, -2))
         // the running order (founder: the panel must make every pilot's place clear): P, colour, name, gap to the one ahead
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()) }
-        panel.addView(times, LinearLayout.LayoutParams(-2, -2))
+        val lapPanel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(14f); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()) }
+        lapPanel.addView(times, LinearLayout.LayoutParams(-2, -2))
         standings = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE; setPadding(0, (4 * dp).toInt(), 0, 0) }
         for (i in 0 until 6) { val row = text(10.5f, Color.WHITE, true).apply { maxLines = 1; setPadding((4 * dp).toInt(), (1 * dp).toInt(), (6 * dp).toInt(), (1 * dp).toInt()) }
             standings.addView(row, LinearLayout.LayoutParams(-1, -2)); standingRows.add(row) }
-        panel.addView(standings, LinearLayout.LayoutParams(-1, -2))
-        root.addView(panel, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(panel)
-        timesPanel = panel
+        lapPanel.addView(standings, LinearLayout.LayoutParams(-1, -2))
+        root.addView(lapPanel, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16)); hud.add(lapPanel)
+        timesPanel = lapPanel
         // the radar spheres' gap labels ("+12.4 s"), and the spectators' SNAP button
         for (i in 0 until 6) { val tv = text(11f, Color.WHITE, true).apply { visibility = View.GONE; background = glass(10f); setPadding((7 * dp).toInt(), (2 * dp).toInt(), (7 * dp).toInt(), (2 * dp).toInt()) }
             root.addView(tv, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START)); tagViews.add(tv) }

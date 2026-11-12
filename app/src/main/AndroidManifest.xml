@@ -27,6 +27,7 @@
         <activity android:name=".RaceActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".TestActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".GpActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".EndingActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity android:name=".CinemaActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
     </application>
 </manifest>

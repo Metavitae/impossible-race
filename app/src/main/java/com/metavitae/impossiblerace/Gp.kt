@@ -76,7 +76,13 @@ object Gp {
     /** Standings: pilots sorted by points (ties: the player first). */
     fun standings(c: Context): List<Pair<Int, Int>> = points(c).withIndex().map { it.index to it.value }.sortedWith(compareBy({ -it.second }, { it.first }))
 
-    fun reset(c: Context) { p(c).edit().clear().apply() }
+    /** The choice in the plain room after the Grand Prix ("door" or "stay"); the next game reads it, so a new Grand Prix keeps it. */
+    fun after(c: Context): String? = p(c).getString("after", null)
+    fun setAfter(c: Context, v: String) = p(c).edit().putString("after", v).apply()
+    /** The ending (credits and the plain room) plays once per Grand Prix won. */
+    fun endingSeen(c: Context) = p(c).getBoolean("endingSeen", false)
+    fun setEndingSeen(c: Context) = p(c).edit().putBoolean("endingSeen", true).apply()
+    fun reset(c: Context) { val a = after(c); p(c).edit().clear().apply(); if (a != null) setAfter(c, a) }
 
     /** How many of a race's presentations have played (origin, the Sun, the planet): each plays once per race. */
     fun cineStage(c: Context, race: Int): Int = if (p(c).getInt("cineRace", -1) == race) p(c).getInt("cineStage", 0) else 0

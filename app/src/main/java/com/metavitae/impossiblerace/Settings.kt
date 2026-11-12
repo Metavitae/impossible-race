@@ -16,6 +16,8 @@ object Settings {
     fun shake(c: Context) = p(c).getBoolean("shake", true)
     fun speedLines(c: Context) = p(c).getBoolean("speedLines", true)
     /** Share my race on this wifi so another phone can watch it live (the two-phone link). */
+    /** The player's avatar (founder's two pilot sketches): false = the woman, true = the man. */
+    fun avatarMan(c: Context) = p(c).getBoolean("avatarMan", false)
     fun share(c: Context) = p(c).getBoolean("share", true)
     fun set(c: Context, key: String, v: Float) = p(c).edit().putFloat(key, v).apply()
     fun set(c: Context, key: String, v: Boolean) = p(c).edit().putBoolean(key, v).apply()

@@ -83,7 +83,7 @@ class RaceActivity : Activity() {
             row.visibility = View.VISIBLE
             val me = rv == null
             val out = if (me) r.out else rv!!.out
-            val code = if (me) (if (remote && !joined) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else "YOU")   // a joined friend is YOU (was the host's name)
+            val code = if (me) (if (remote && !joined && !intent.hasExtra("replay")) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else "YOU")   // a joined friend is YOU (was the host's name)
             else if (rv!!.human || rv.name.startsWith("★")) "★" + rv.name.removePrefix("★").take(3).uppercase() else rv.name.take(3).uppercase()
             val c = Palette.argb(if (me) Palette.player else rv!!.color)
             val extra = when {
@@ -297,6 +297,9 @@ class RaceActivity : Activity() {
         // LINK: shows the watch-by-link QR code (appears once the race is being shared)
         linkBtn = roundButton("LINK", 44, 12f) { showLink() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
         menu.addView(linkBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        // LOOK: a watcher without Google AR (the POCO) turns the view by turning the phone (founder, Nov 12)
+        lookBtn = roundButton("LOOK", 44, 12f) { toggleLook() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
+        menu.addView(lookBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         if (ar) {
             boardBtn = roundButton("BOARD", 44, 12f) { setBoardAgain() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
             menu.addView(boardBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
@@ -677,7 +680,40 @@ class RaceActivity : Activity() {
         box.addView(TextView(this).apply { text = "Scan or open this on any phone, tablet or TV on this wifi to watch the race live."; gravity = Gravity.CENTER; setPadding(0, (4 * dp).toInt(), 0, 0) })
         android.app.AlertDialog.Builder(this).setTitle("WATCH THIS RACE").setView(box).setPositiveButton("OK", null).show()
     }
+    // ---------- LOOK: turn the phone, turn the view (watching on the screen) ----------
+    private lateinit var lookBtn: TextView
+    private var looking = false; private var look0: FloatArray? = null; private var view0 = floatArrayOf(0f, 0f)
+    private val lookSensor = object : android.hardware.SensorEventListener {
+        private val rm = FloatArray(9); private val rr = FloatArray(9); private val o = FloatArray(3)
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            android.hardware.SensorManager.getRotationMatrixFromVector(rm, e.values)
+            android.hardware.SensorManager.remapCoordinateSystem(rm, android.hardware.SensorManager.AXIS_Y, android.hardware.SensorManager.AXIS_MINUS_X, rr)
+            android.hardware.SensorManager.getOrientation(rr, o)
+            val az = Math.toDegrees(o[0].toDouble()).toFloat(); val pt = Math.toDegrees(o[1].toDouble()).toFloat()
+            val b = look0 ?: floatArrayOf(az, pt).also { look0 = it }
+            var d = az - b[0]; while (d > 180) d -= 360f; while (d < -180) d += 360f
+            view.yaw = view0[0] - d
+            view.pitch = (view0[1] + (pt - b[1]) * 0.8f).coerceIn(15f, 85f)
+        }
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+    }
+    private fun toggleLook() {
+        val sm = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
+        val sen = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR) ?: sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+        if (sen == null) { say("This phone has no motion sensor for LOOK", 1800); return }
+        looking = !looking
+        if (looking) {
+            view.cam = RaceView.Cam.TABLE; pipLabel.text = camName(RaceView.Cam.CHASE)
+            look0 = null; view0 = floatArrayOf(view.yaw, view.pitch)
+            sm.registerListener(lookSensor, sen, android.hardware.SensorManager.SENSOR_DELAY_GAME)
+            say("Turn and tilt the phone to look around. Pinch to come closer.", 2200)
+        } else sm.unregisterListener(lookSensor)
+        lookBtn.alpha = if (looking) 1f else 0.7f; lookBtn.text = if (looking) "LOOK ●" else "LOOK"
+    }
+    private fun stopLook() { if (looking) { looking = false; (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(lookSensor) } }
+
     private fun startWatching() {
+        if (!joined && !ar) lookBtn.visibility = View.VISIBLE
         val l: Link.Feed = intent.getStringExtra("replay")?.let { Replay.Player(java.io.File(it)) } ?: Link.Listener(this); listener = l
         view.spectating = !joined
         val hostName = intent.getStringExtra("host") ?: "HOST"
@@ -1184,7 +1220,7 @@ class RaceActivity : Activity() {
         super.onPause()
         if (!::view.isInitialized) return
         if (isFinishing) recordResult("left the race")
-        view.pauseAr(); sounds.keepOnly(emptySet()); diary.save()
+        view.pauseAr(); sounds.keepOnly(emptySet()); diary.save(); stopLook()
     }
 
     override fun onDestroy() {

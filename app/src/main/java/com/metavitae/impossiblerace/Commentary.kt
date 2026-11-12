@@ -51,34 +51,68 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
             lyraVoice = women.firstNotNullOfOrNull { n -> vs.firstOrNull { it.name == n } } ?: vs.firstOrNull { it.name.contains("female", true) }
             dexVoice = men.firstNotNullOfOrNull { n -> vs.firstOrNull { it.name == n } } ?: vs.firstOrNull { it.name.contains("male", true) && !it.name.contains("female", true) }
         } catch (e: Exception) { }
+        listen()
         ready = true
     }
     /** The voices it found (for the race diary). */
     fun voices(): String = "Lyra ${lyraVoice?.name ?: "default voice, higher"} · Dex ${dexVoice?.name ?: "default voice, lower"}"
 
     private enum class Who { LYRA, DEX }
-    private fun say(who: Who, text: String, urgent: Boolean = false) {
-        if (!ready || !on) return
-        val now = System.currentTimeMillis()
-        if (!urgent && (tts.isSpeaking || now - lastSpoke < 2500)) return
-        if (text == lastLine) return
-        lastLine = text; lastSpoke = now; lastSaid = "${who.name}: $text"; onLine?.invoke(lastSaid)
-        val v = if (who == Who.LYRA) lyraVoice else dexVoice
-        if (v != null) { tts.voice = v; tts.setPitch(1f) } else tts.setPitch(if (who == Who.LYRA) 1.25f else 0.8f)
-        tts.setSpeechRate(if (who == Who.LYRA) 1.12f else 1.0f)
-        tts.speak(text, if (urgent) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, params(), "c$now")
+    /**
+     * One voice at a time (founder, Nov 12: they "stumble into each other's words or interrupt"). Lines wait in a short
+     * queue and are spoken only after the one before has FINISHED, with a breath between them: 0.5 s before a reply,
+     * 1.1 s before a new line. An urgent line never cuts a sentence: it waits for it to end, jumps the queue and drops
+     * the chatter behind it; an urgent line older than 4 s is stale and dropped. Chatter is skipped while anyone talks.
+     */
+    private class Line(val who: Who, val text: String, val urgent: Boolean, val reply: Boolean, val at: Long, val ramp: Boolean = false, val expires: Long = 0)
+    private val queue = ArrayList<Line>()
+    @Volatile private var speaking = false
+    @Volatile private var lastEnd = 0L
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val pump = object : Runnable {
+        override fun run() {
+            next(); if (queue.isNotEmpty()) ui.postDelayed(this, 120)
+        }
     }
-    /** One line, then sometimes the other one answers. */
+    private fun listen() {
+        tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+            override fun onStart(id: String?) { speaking = true }
+            override fun onDone(id: String?) { speaking = false; lastEnd = System.currentTimeMillis(); ui.post(pump) }
+            @Deprecated("Deprecated in Java") override fun onError(id: String?) { speaking = false; lastEnd = System.currentTimeMillis(); ui.post(pump) }
+        })
+    }
+    private fun enqueue(l: Line) {
+        if (!ready || !on) return
+        if (l.ramp) queue.removeAll { it.ramp }   // ramps close together: only the newest ramp word is worth saying
+        if (l.urgent) { queue.removeAll { !it.urgent }; queue.add(queue.indexOfFirst { !it.urgent }.let { if (it < 0) queue.size else it }, l) }
+        else if (l.reply) queue.add(l)
+        else { if (speaking || tts.isSpeaking || queue.isNotEmpty() || System.currentTimeMillis() - lastEnd < 2500) return; queue.add(l) }
+        ui.removeCallbacks(pump); ui.post(pump)
+    }
+    private fun next() {
+        val now = System.currentTimeMillis()
+        queue.removeAll { (it.urgent && now - it.at > 4000) || (it.expires > 0 && now > it.expires) }
+        if (queue.isEmpty() || speaking || tts.isSpeaking) return
+        val l = queue.first()
+        if (now - lastEnd < (if (l.reply) 500 else 1100)) return
+        queue.removeAt(0)
+        if (l.text == lastLine) return
+        lastLine = l.text; lastSpoke = now; lastSaid = "${l.who.name}: ${l.text}"; onLine?.invoke(lastSaid)
+        val v = if (l.who == Who.LYRA) lyraVoice else dexVoice
+        if (v != null) { tts.voice = v; tts.setPitch(1f) } else tts.setPitch(if (l.who == Who.LYRA) 1.25f else 0.8f)
+        tts.setSpeechRate(if (l.who == Who.LYRA) 1.05f else 0.98f)
+        speaking = true
+        tts.speak(l.text, TextToSpeech.QUEUE_ADD, params(), "c$now")
+    }
+    private fun say(who: Who, text: String, urgent: Boolean = false) = enqueue(Line(who, text, urgent, false, System.currentTimeMillis()))
+    /** One line, then sometimes the other one answers (after a breath). */
     private fun call(lines: Array<String>, vararg kv: Pair<String, String>, urgent: Boolean = false, reply: Float = 0.35f) {
         val who = if (Random.nextBoolean()) Who.LYRA else Who.DEX
+        val before = queue.size
         say(who, fill(lines.random(), kv), urgent)
-        if (Random.nextFloat() < reply && on && ready) {
+        if (queue.size > before && Random.nextFloat() < reply && on && ready) {
             val other = if (who == Who.LYRA) Who.DEX else Who.LYRA
-            val r = if (other == Who.LYRA) LYRA_REPLY.random() else DEX_REPLY.random()
-            val v = if (other == Who.LYRA) lyraVoice else dexVoice
-            if (v != null) tts.voice = v else tts.setPitch(if (other == Who.LYRA) 1.25f else 0.8f)
-            tts.speak(r, TextToSpeech.QUEUE_ADD, params(), "r${System.currentTimeMillis()}")
-            if (v != null) tts.voice = if (who == Who.LYRA) lyraVoice else dexVoice
+            enqueue(Line(other, if (other == Who.LYRA) LYRA_REPLY.random() else DEX_REPLY.random(), false, true, System.currentTimeMillis()))
         }
     }
     private fun fill(t: String, kv: Array<out Pair<String, String>>): String { var s = t; for ((k, v) in kv) s = s.replace("{$k}", v); return s }
@@ -122,18 +156,30 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
      * too fast floats away.
      */
     private var warnedOnStep = false
+    private var lastRampNeed = 0; private var lastRampWarn = 0L
+    /** A ramp word is only useful before the ramp: it is said within 1.8 s or never (founder, Nov 12: ramps too close made them talk over each other). */
+    private fun rampLine(lines: Array<String>, need: Int, urgent: Boolean) {
+        val now = System.currentTimeMillis()
+        enqueue(Line(if (Random.nextBoolean()) Who.LYRA else Who.DEX, fill(lines.random(), arrayOf("n" to "$need")), urgent, false, now, ramp = true, expires = now + 1800))
+    }
     fun warnRamp(need: Int, moon: Boolean, step: Int) {
         warnedOnStep = step == need
+        val now = System.currentTimeMillis()
+        // already on the right step: the green sign says it, no words (a Moon pass still gets its word: it is the dangerous one)
+        if (!moon && step == need) return
+        // the next ramp wants the same step as the one just called: the sign is enough
+        if (!moon && need == lastRampNeed && now - lastRampWarn < 6000) return
+        lastRampNeed = need; lastRampWarn = now
         val lines = when {
             moon && step < need -> MOON_SLOW; moon && step > need -> MOON_FAST; moon -> MOON_OK
-            step < need -> RAMP_SLOW; step > need -> RAMP_FAST; else -> RAMP_OK }
-        call(lines, "n" to "$need", urgent = true, reply = 0f)
+            step < need -> RAMP_SLOW; else -> RAMP_FAST }
+        rampLine(lines, need, urgent = true)
     }
     /** Called while the sign is up: when you reach the asked step, they say so once. */
     fun rampStep(need: Int, moon: Boolean, step: Int) {
         if (warnedOnStep || step != need) return
         warnedOnStep = true
-        call(if (moon) MOON_LOCKED else RAMP_LOCKED, "n" to "$need", reply = 0f)
+        rampLine(if (moon) MOON_LOCKED else RAMP_LOCKED, need, urgent = false)
     }
 
     /** The venue's specials, at most once a lap and never more than every 40 s. */
@@ -144,7 +190,7 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
         call(PROMO, "venue" to venue, "special" to specials.random(), reply = 0.6f)
     }
 
-    fun stop() { try { tts.stop(); tts.shutdown() } catch (e: Exception) { } }
+    fun stop() { ui.removeCallbacks(pump); queue.clear(); try { tts.stop(); tts.shutdown() } catch (e: Exception) { } }
 
     companion object {
         val START = arrayOf(

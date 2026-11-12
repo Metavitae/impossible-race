@@ -228,8 +228,9 @@ class GpActivity : Activity() {
             if (me) background = Look.glass(this@GpActivity, 8f, Color.argb(0x44, 255, 255, 255)) }
         fun cell(t: String, w: Int, c: Int = Color.WHITE, g: Int = Gravity.START) = Look.text(this, 13f, c, true).apply { text = t; gravity = g; maxLines = 1 }.also { r.addView(it, LinearLayout.LayoutParams((w * dp).toInt(), -2)) }
         cell(place, 26)
-        cell("●", 20, col(Gp.pilotColor(who)))
+        r.addView(Pilots.face(this, who, 26), LinearLayout.LayoutParams((26 * dp).toInt(), (26 * dp).toInt()).apply { marginEnd = (8 * dp).toInt() })
         cell(Gp.pilotName(who), 140)
+        r.setOnClickListener { Pilots.card(this, who) }   // tap a pilot: meet them
         cell(mid, 90, Color.argb(0xBB, 255, 255, 255), Gravity.END)
         cell(right, 60, Color.rgb(255, 230, 140), Gravity.END)
         return r
@@ -244,7 +245,7 @@ class GpActivity : Activity() {
         p.add(body(if (prize > 0) "credits for P$my" else "no prize this time").apply { textSize = 12f })
         p.add(body("You have ${Gp.money(this)} credits").apply { setTextColor(Color.rgb(255, 230, 140)) })
         p.add(gap(10))
-        p.add(label("GRAND PRIX STANDINGS"))
+        p.add(label("GRAND PRIX STANDINGS · tap a pilot to meet them"))
         for ((i, e) in Gp.standings(this).withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))
         p.add(gap(14))
         p.add(button("MARKETPLACE  ›", floatArrayOf(1f, 0.82f, 0.35f)) { show(marketPanel()) })
@@ -297,6 +298,8 @@ class GpActivity : Activity() {
         val p = panel()
         p.add(label("THE SIX SUNS GRAND PRIX IS OVER"))
         val st = Gp.standings(this); val champ = st.first().first
+        // the player is the Star Captain: the narrator, the credits and the plain room, once (story, clean version)
+        if (champ == 0 && !Gp.endingSeen(this)) { Gp.setEndingSeen(this); startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", "end")) }
         p.add(title(if (champ == 0) "You are the Star Captain!" else "${Gp.pilotName(champ)} is the Star Captain", col(Gp.pilotColor(champ))))
         p.add(gap(8))
         for ((i, e) in st.withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))

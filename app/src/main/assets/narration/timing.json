@@ -1,400 +1,465 @@
 {
 "origin": {
-"length": 22.61,
+"length": 29.5,
 "cues": [
 [
 0.0,
-4.57,
-"Long before the first race, six Suns ruled six corners of the dark."
+4.55,
+"Six Suns gave life to six peoples, and bound each one to its light."
 ],
 [
-5.02,
-9.07,
-"Each Sun claimed its planets, and each planet learned to fight back."
+5.0,
+8.18,
+"The peoples learned their Suns, then learned to fight over them."
 ],
 [
-9.52,
-13.75,
-"Then the pilots came, with their fast little ships and their glowing tracks of light."
+8.63,
+10.91,
+"The wars were long, and ended nothing."
 ],
 [
-14.2,
-17.87,
-"They raced for glory, for credits, and for one title above all."
+11.36,
+14.14,
+"So the rivals made a bargain: race, instead."
 ],
 [
-18.32,
-19.4,
-"The Star Captain."
+14.59,
+18.44,
+"Every old anger poured into ships, and into pilots like you."
 ],
 [
-19.85,
-22.16,
+18.89,
+24.75,
+"Five hundred and one years on, the Grand Prix still stands, and one title is prized above all."
+],
+[
+25.2,
+26.24,
+"Star Captain."
+],
+[
+26.69,
+29.05,
 "This is the Six Suns Grand Prix."
 ]
 ]
 },
 "sun0": {
-"length": 37.13,
+"length": 43.02,
 "cues": [
 [
 0.0,
-0.5,
+0.47,
 "Auren."
 ],
 [
-0.95,
-1.99,
+0.92,
+1.92,
 "The golden Sun."
 ],
 [
-2.44,
-6.09,
+2.37,
+5.04,
+"The people of Auren are the hosts of the Grand Prix."
+],
+[
+5.49,
+7.68,
+"They learned care, and they will welcome you."
+],
+[
+8.13,
+11.75,
 "Calm, steady, the kindest of the six, and still a ruler."
 ],
 [
-6.54,
-9.91,
+12.2,
+15.55,
 "Its pull reaches every track, leaning your ship toward the light."
 ],
 [
-10.36,
-14.61,
+16.0,
+20.16,
 "Lumen, clear and fast, where overconfidence is the only danger."
 ],
 [
-15.06,
-19.01,
+20.61,
+24.9,
 "Miel, sweet and sticky, with glue pools waiting on the line."
 ],
 [
-19.46,
-23.21,
+25.35,
+28.99,
 "Escarcha, frozen white, where the corners will not hold you."
 ],
 [
-23.66,
-27.43,
+29.44,
+33.32,
 "Roca, rough rock, where sudden gusts push you off course."
 ],
 [
-27.88,
-29.85,
+33.77,
+35.88,
 "And Anillo, the ringed world."
 ],
 [
-30.3,
-32.93,
+36.33,
+38.85,
 "Its rings are beautiful, and dangerous."
 ],
 [
-33.38,
-35.34,
+39.3,
+41.28,
 "Every pilot learns to race here."
 ],
 [
-35.79,
-36.68,
+41.73,
+42.57,
 "Few forget it."
 ]
 ]
 },
 "sun1": {
-"length": 33.35,
+"length": 36.04,
 "cues": [
 [
 0.0,
-0.52,
+0.56,
 "Cobre."
 ],
 [
-0.97,
-4.98,
+1.01,
+5.22,
 "The copper Sun, squashed and spinning so fast its stripes blur."
 ],
 [
-5.43,
-9.14,
+5.67,
+7.82,
+"The people of Cobre are the Readers."
+],
+[
+8.27,
+11.66,
+"They learned foresight: they know the wind before it blows."
+],
+[
+12.11,
+15.94,
 "Wind pours out of it in spirals, and its planets feel every turn."
 ],
 [
-9.59,
-12.71,
+16.39,
+19.59,
 "Polvo, the dust world, blind with gusts."
 ],
 [
-13.16,
-15.88,
+20.04,
+22.9,
 "Charco, where pools of glue drag you down."
 ],
 [
-16.33,
-19.92,
+23.35,
+26.88,
 "Vidrio, glass and ice, long slides on a thin skin."
 ],
 [
-20.37,
-24.68,
+27.33,
+31.52,
 "Iman, the magnet, pulling your ship sideways when you least expect it."
 ],
 [
-25.13,
-28.6,
+31.97,
+35.59,
 "And Aro, ringed in sand, narrow and fast."
-],
-[
-29.05,
-32.9,
-"The crown of Cobre goes only to the pilot who masters all five."
 ]
 ]
 },
 "sun2": {
-"length": 34.68,
+"length": 39.07,
 "cues": [
 [
 0.0,
-0.72,
+0.57,
 "Brasa."
 ],
 [
-1.17,
-2.6,
+1.02,
+2.47,
 "A giant of fire."
 ],
 [
-3.05,
-7.89,
+2.92,
+4.91,
+"The people of Brasa are the Patient."
+],
+[
+5.36,
+7.71,
+"They learned to hold back under a burning sky."
+],
+[
+8.16,
+12.93,
 "Its lava cells turn with patience, and everything in its orbit lives by its heat."
 ],
 [
-8.34,
-12.54,
+13.38,
+17.62,
 "Ceniza, the ash world, where whole lanes flare without warning."
 ],
 [
-12.99,
-15.84,
+18.07,
+20.93,
 "Lava, where molten pools grab and hold."
 ],
 [
-16.29,
-19.06,
+21.38,
+24.31,
 "Viento, scoured by supersonic winds."
 ],
 [
-19.51,
-22.33,
+24.76,
+27.35,
 "Horno, the furnace, cracked and ready to burst."
 ],
 [
-22.78,
-27.75,
-"And Corona, closest to the fire, where matter glows and light itself bends."
+27.8,
+32.27,
+"And Corona, closest to the fire, where its rings hand you a burst of speed."
 ],
 [
-28.2,
-30.61,
+32.72,
+35.01,
 "Under Brasa, heat is constant."
 ],
 [
-31.06,
-32.63,
+35.46,
+37.08,
 "Speed is everything."
 ],
 [
-33.08,
-34.23,
+37.53,
+38.62,
 "Respect the Sun."
 ]
 ]
 },
 "sun3": {
-"length": 29.61,
+"length": 36.63,
 "cues": [
 [
 0.0,
-0.41,
+0.53,
 "Cian."
 ],
 [
-0.86,
-4.16,
+0.98,
+4.32,
 "Tiny, sharp, and brighter than it has any right to be."
 ],
 [
-4.61,
-6.29,
+4.77,
+6.93,
+"The people of Cian are the Precise."
+],
+[
+7.38,
+9.97,
+"They learned skill on a surface that forgives nothing."
+],
+[
+10.42,
+12.01,
 "Cian gives no warmth."
 ],
 [
-6.74,
-8.21,
+12.46,
+14.09,
 "Its light is a blade."
 ],
 [
-8.66,
-11.21,
-"Hielo, fragile ice that breaks beneath you."
+14.54,
+17.39,
+"Hielo, frosted ice where every corner slips."
 ],
 [
-11.66,
-14.64,
+17.84,
+20.76,
 "Bruma, the mist, where cutting winds steer for you."
 ],
 [
-15.09,
-18.56,
-"Cristal, ringed in crystal spikes that touch, and shatter."
+21.21,
+24.71,
+"Cristal, ringed in crystal, where the corners barely hold."
 ],
 [
-19.01,
-22.3,
+25.16,
+28.68,
 "Ancla, the anchor, whose currents drag you off the line."
 ],
 [
-22.75,
-25.18,
-"And Halo, where the rings close behind you."
+29.13,
+32.07,
+"And Halo, where rings of light give speed to the brave."
 ],
 [
-25.63,
-27.06,
+32.52,
+34.03,
 "Run fast under Cian."
 ],
 [
-27.51,
-29.16,
+34.48,
+36.18,
 "Everything else is frozen."
 ]
 ]
 },
 "sun4": {
-"length": 36.37,
+"length": 43.99,
 "cues": [
 [
 0.0,
-0.52,
+0.56,
 "Albor."
 ],
 [
-0.97,
-2.15,
+1.01,
+2.1,
 "The blue crown."
 ],
 [
-2.6,
-5.95,
+2.55,
+6.06,
 "One Sun, two storms, turning forever on its face."
 ],
 [
-6.4,
-10.0,
+6.51,
+8.76,
+"The people of Albor are the Mediators."
+],
+[
+9.21,
+14.37,
+"They learned to live between two storms, and no Grand Prix has ever been held without them."
+],
+[
+14.82,
+18.34,
 "Its pull comes in waves, and every wave changes the rules."
 ],
 [
-10.45,
-14.21,
+18.79,
+22.44,
 "Abismo, the abyss, where currents shove you sideways."
 ],
 [
-14.66,
-17.84,
+22.89,
+25.9,
 "Llama, where the heat is fierce, and it burns."
 ],
 [
-18.29,
-21.41,
+26.35,
+29.45,
 "Nieve, snow and ice, where grip is a memory."
 ],
 [
-21.86,
-25.22,
+29.9,
+33.24,
 "Aceite, heavy and oily, where everything sticks."
 ],
 [
-25.67,
-30.13,
-"And Orbita, its rings moving, opening paths and closing others."
+33.69,
+37.84,
+"And Orbita, ringed and fast, where every ring is a gift of speed."
 ],
 [
-30.58,
-31.57,
+38.29,
+39.26,
 "Learn the wave."
 ],
 [
-32.02,
-33.29,
+39.71,
+40.88,
 "Respect the planet."
 ],
 [
-33.74,
-35.92,
+41.33,
+43.54,
 "Albor rewards the pilot who flows."
 ]
 ]
 },
 "sun5": {
-"length": 30.4,
+"length": 35.8,
 "cues": [
 [
 0.0,
-0.47,
+0.51,
 "Umbra."
 ],
 [
-0.92,
-1.9,
+0.96,
+1.94,
 "The dark Sun."
 ],
 [
-2.35,
-3.73,
+2.39,
+3.8,
 "Home of the eclipse."
 ],
 [
-4.18,
-8.28,
+4.25,
+6.15,
+"The people of Umbra are the Willing."
+],
+[
+6.6,
+9.12,
+"They learned will, where there is no light at all."
+],
+[
+9.57,
+13.66,
 "A star in eternal twilight, ringed and spotted, half in shadow."
 ],
 [
-8.73,
-11.74,
+14.11,
+17.09,
 "Sombra, where the track falls into darkness."
 ],
 [
-12.19,
-13.81,
+17.54,
+19.27,
 "Noche, the frozen veil."
 ],
 [
-14.26,
-16.09,
+19.72,
+21.61,
 "Tormenta, the howling gale."
 ],
 [
-16.54,
-19.62,
+22.06,
+25.21,
 "Fragua, the forge, where flares warp the track."
 ],
 [
-20.07,
-23.39,
+25.66,
+29.04,
 "And Final, the eclipse path, where there is no light at all."
 ],
 [
-23.84,
-25.0,
+29.49,
+30.63,
 "Only instinct."
 ],
 [
-25.45,
-27.4,
+31.08,
+32.98,
 "In the light, you race for glory."
 ],
 [
-27.85,
-29.95,
+33.43,
+35.35,
 "In the dark, you race to survive."
 ]
 ]
@@ -825,21 +890,21 @@
 ]
 },
 "p19": {
-"length": 5.3,
+"length": 5.22,
 "cues": [
 [
 0.0,
-0.46,
+0.52,
 "Halo."
 ],
 [
-0.91,
-3.1,
-"Rings of light that close behind you."
+0.97,
+2.84,
+"Rings of light on a fast track."
 ],
 [
-3.55,
-4.85,
+3.29,
+4.77,
 "Go through them fast."
 ]
 ]
@@ -935,22 +1000,22 @@
 ]
 },
 "p24": {
-"length": 6.46,
+"length": 4.61,
 "cues": [
 [
 0.0,
-0.58,
+0.57,
 "Orbita."
 ],
 [
-1.03,
-4.45,
-"Moving rings, opening paths and closing others."
+1.02,
+2.52,
+"Rings on every straight."
 ],
 [
-4.9,
-6.01,
-"Take the rings."
+2.97,
+4.16,
+"Take them for speed."
 ]
 ]
 },
@@ -1066,6 +1131,111 @@
 6.65,
 8.94,
 "Win here, and you are the Star Captain."
+]
+]
+},
+"end": {
+"length": 7.14,
+"cues": [
+[
+0.0,
+1.47,
+"The eclipse passes."
+],
+[
+1.92,
+3.18,
+"The light returns."
+],
+[
+3.63,
+5.97,
+"And the Six Suns name their Star Captain."
+],
+[
+6.42,
+6.69,
+"You."
+]
+]
+},
+"door": {
+"length": 25.15,
+"cues": [
+[
+0.0,
+1.8,
+"Not everything ended with the wars."
+],
+[
+2.25,
+6.88,
+"At the edge of the dark, a new era is beginning, and the dust has not yet risen."
+],
+[
+7.33,
+9.23,
+"The Federation has a place for you."
+],
+[
+9.68,
+11.69,
+"Out there the fleets are already moving."
+],
+[
+12.14,
+13.23,
+"You will not see them."
+],
+[
+13.68,
+17.68,
+"You will see only spheres of light on a screen, and you will learn to read them."
+],
+[
+18.13,
+19.92,
+"The enemy is not one of ours."
+],
+[
+20.37,
+22.0,
+"It is bigger than any race."
+],
+[
+22.45,
+24.7,
+"Welcome to the Admiralty of the Stars."
+]
+]
+},
+"stay": {
+"length": 15.76,
+"cues": [
+[
+0.0,
+2.54,
+"The six peoples will cheer your name for years."
+],
+[
+2.99,
+7.94,
+"And far from the cheering, at the edge of the dark, small lights are beginning to move."
+],
+[
+8.39,
+9.42,
+"Each one a ship."
+],
+[
+9.87,
+13.41,
+"Each one a sphere on a screen the six peoples never see."
+],
+[
+13.86,
+15.31,
+"The door stays open."
 ]
 ]
 }

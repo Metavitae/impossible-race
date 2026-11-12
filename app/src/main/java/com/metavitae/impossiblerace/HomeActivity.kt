@@ -266,6 +266,10 @@ class HomeActivity : Activity() {
         row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
         row("Screen shake", toggle("shake", Settings.shake(this)))
         row("Speed lines", toggle("speedLines", Settings.speedLines(this)))
+        fun avatarText() = if (Settings.avatarMan(this)) "YOUR PILOT · THE MAN  ⇄" else "YOUR PILOT · THE WOMAN  ⇄"
+        var avatarBtn: TextView? = null
+        avatarBtn = small(avatarText()) { Settings.set(this, "avatarMan", !Settings.avatarMan(this)); avatarBtn?.text = avatarText() }.apply { textSize = 12f }
+        row("Your pilot", avatarBtn)
         row("Share my races on this wifi", toggle("share", Settings.share(this)))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))

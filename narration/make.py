@@ -3,9 +3,11 @@ from piper import PiperVoice
 V = PiperVoice.load(os.path.expanduser("~/.venvs/piper-voices/en_US-ryan-high.onnx"))
 W = os.path.expanduser("~/ImpossibleRace/narration/work"); OUT = os.path.expanduser("~/ImpossibleRace/app/src/main/assets/narration")
 PAUSE = 0.45
-timing = {}
+ONLY = set(sys.argv[1:])
+timing = json.load(open(f"{OUT}/timing.json")) if ONLY else {}
 for line in open(os.path.expanduser("~/ImpossibleRace/narration/scripts.txt")):
     key, text = line.rstrip("\n").split("|", 1)
+    if ONLY and key not in ONLY: continue
     sents = [s.strip() for s in re.split(r'(?<=[.!?])\s+', text) if s.strip()]
     parts = []; t = 0.0; cues = []
     for i, s in enumerate(sents):

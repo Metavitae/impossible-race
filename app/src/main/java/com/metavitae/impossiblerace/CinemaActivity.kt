@@ -48,7 +48,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         root.addView(View(this).apply { background = GradientDrawable().apply { gradientType = GradientDrawable.RADIAL_GRADIENT
             gradientRadius = resources.displayMetrics.widthPixels * 0.62f; colors = intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(0xC0, 0, 0, 0)) } }, FrameLayout.LayoutParams(-1, -1))
         val title = Look.text(this, 13f, Color.argb(0xDD, 255, 255, 255), true).apply { letterSpacing = 0.2f
-            text = when (mode) { "origin" -> "THE SIX SUNS GRAND PRIX"; "planet" -> Cosmos.planet(planet).let { "${it.sun.name.uppercase()} · PLANET ${it.index + 1} OF 5 · ${it.name.uppercase()}" }; else -> "SUN ${sun + 1} OF 6 · ${Cosmos.SUNS[sun].name.uppercase()}" }
+            text = when (mode) { "origin" -> "THE SIX SUNS GRAND PRIX"; "end" -> "UMBRA · FINAL · THE ECLIPSE PASSES"; "planet" -> Cosmos.planet(planet).let { "${it.sun.name.uppercase()} · PLANET ${it.index + 1} OF 5 · ${it.name.uppercase()}" }; else -> "SUN ${sun + 1} OF 6 · ${Cosmos.SUNS[sun].name.uppercase()}" }
             setShadowLayer(10f, 0f, 0f, Color.BLACK) }
         root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (20 * dp).toInt(); topMargin = (16 * dp).toInt() })
         val skip = Look.text(this, 13f, Color.WHITE, true).apply { text = "SKIP  ›"; background = Look.glass(this@CinemaActivity, 16f); setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt()); setOnClickListener { end() } }
@@ -59,7 +59,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         root.setOnClickListener { end() }
         setContentView(root)
 
-        val key = when (mode) { "origin" -> "origin"; "planet" -> "p$planet"; else -> "sun$sun" }
+        val key = when (mode) { "origin" -> "origin"; "end" -> "end"; "planet" -> "p$planet"; else -> "sun$sun" }
         try {
             val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject(key)
             length = tj.getDouble("length").toFloat()
@@ -68,6 +68,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         } catch (e: Exception) { }
         when (mode) {
             "origin" -> { sheets = intArrayOf(0, 1, 2, 3, 4, 5); showSheet(0) }
+            "end" -> { sheets = intArrayOf(5); showSheet(0); sunShots(5) }
             "planet" -> { val pl = Cosmos.planet(planet); sheets = intArrayOf(pl.sun.index); showSheet(0); planetShots(pl.sun.index, pl.index) }
             else -> { sheets = intArrayOf(sun); showSheet(0); sunShots(sun) }
         }
@@ -160,7 +161,10 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         done = true
         try { player?.stop(); player?.release() } catch (e: Exception) { }
         player = null
-        setResult(RESULT_OK); finish()
+        setResult(RESULT_OK)
+        // the Grand Prix won: on to the credits and the plain room
+        if (intent.getStringExtra("mode") == "end") startActivity(android.content.Intent(this, EndingActivity::class.java))
+        finish()
         @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
     override fun onPause() { super.onPause(); if (isFinishing) { try { player?.release() } catch (e: Exception) { }; player = null } else player?.pause() }

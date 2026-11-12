@@ -140,6 +140,29 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
             drawPlanet(o, s, model, view, vp, scale, t, ringAt, planetR * (0.45f + 0.06f * k))
         }
     }
+    // ---------- the films (founder, Nov 12): the Sun and any planet anywhere in world space, for the camera to frame ----------
+    private val idM = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    private val fSun = FloatArray(3)
+    /** The Sun as a disc of radius r at (x, y, z) in world units. */
+    fun drawSunWorld(view: FloatArray, vp: FloatArray, x: Float, y: Float, z: Float, r: Float, t: Float) {
+        val s = sun ?: return
+        if (planetProg == 0 || !Matrix.invertM(invV, 0, view, 0)) return
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
+        Matrix.multiplyMM(proj, 0, vp, 0, invV, 0)
+        c4[0] = x; c4[1] = y; c4[2] = z; c4[3] = 1f; Matrix.multiplyMV(e4, 0, view, 0, c4, 0)
+        if (e4[2] > -0.01f) return
+        fSun[0] = x; fSun[1] = y; fSun[2] = z
+        painter.draw(proj, e4[0], e4[1], e4[2], r, s.index, s.color, t, eclipse, 1f, tex)
+    }
+    /** A planet of radius r at (x, y, z) in world units, lit from the Sun last drawn with drawSunWorld. */
+    fun drawPlanetWorld(p: Cosmos.Planet, view: FloatArray, vp: FloatArray, x: Float, y: Float, z: Float, r: Float, t: Float) {
+        val s = sun ?: return
+        if (planetProg == 0) return
+        val at = floatArrayOf(x, y, z); val keep = floatArrayOf(sunAt[0], sunAt[1], sunAt[2])
+        sunAt[0] = fSun[0]; sunAt[1] = fSun[1]; sunAt[2] = fSun[2]
+        drawPlanet(p, s, idM, view, vp, 1f, t, at, r)
+        sunAt[0] = keep[0]; sunAt[1] = keep[1]; sunAt[2] = keep[2]
+    }
     private fun drawPlanet(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float, planetAt: FloatArray = this.planetAt, planetR: Float = this.planetR) {
         System.arraycopy(model, 0, m2, 0, 16)
         Matrix.translateM(m2, 0, planetAt[0], planetAt[1], planetAt[2])

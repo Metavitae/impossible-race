@@ -120,7 +120,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) {
             sky.sun = sun; sky.planet = sun.planets[0]; sky.around = false
             val bmp = try { act.assets.open(sun.texture()).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
-            sky.init(bmp); sky.upload(bmp)
+            sky.init(bmp)   // (init uploads the picture and frees it)
             starProg = Gl.program("uniform mat4 M; attribute vec4 p; varying float b; void main(){ b=p.w; gl_Position=M*vec4(p.xyz,1.0); gl_PointSize=1.0+2.2*p.w; }",
                 "precision mediump float; varying float b; void main(){ vec2 d=gl_PointCoord-0.5; float a=smoothstep(0.5,0.0,length(d)); gl_FragColor=vec4(vec3(0.75+0.25*b),a*(0.35+0.65*b)); }")
             shipProg = Gl.program("uniform mat4 M; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=(MV*vec4(n,0.0)).xyz; gl_Position=M*vec4(p,1.0); }",

@@ -263,6 +263,7 @@ class HomeActivity : Activity() {
         row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
         row("Screen shake", toggle("shake", Settings.shake(this)))
         row("Speed lines", toggle("speedLines", Settings.speedLines(this)))
+        if (BuildConfig.LAB) row("Ship flies itself (practice, race after race)", toggle("selfFly", Settings.selfFly(this)))
         row("Share my races on this wifi", toggle("share", Settings.share(this)))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))

@@ -128,7 +128,7 @@ object Link {
                 val hs = r.s; val ho = r.off; val hv = r.v; val hd = r.drop; val hsp = r.spinT; val hl = r.lane; val hlp = r.lapsDone; val hout = r.out; val hf = r.finishTime
                 r.s = rv.s; r.off = rv.off; r.v = rv.v; r.drop = rv.drop; r.spinT = rv.spinT; r.lane = rv.lane; r.lapsDone = rv.lapsDone; r.out = rv.out; r.finishTime = rv.finishTime
                 r.held = rv.held; r.speedStep = rv.step.coerceIn(1, 3)
-                rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.name = hostName
+                rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.name = "★Host"
             }
             if (r.finishTime >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < r.finishTime }
         } catch (e: Exception) { }
@@ -179,7 +179,7 @@ object Link {
                 val rv = r.rivals.getOrNull(f.seat) ?: continue
                 if (now - f.seen > 5000) { rv.human = false; continue }
                 if (!rv.human) { rv.human = true; rv.humanStep = rv.step.coerceIn(1, 3) }
-                rv.name = f.name; ids[f.seat] = f.id
+                ids[f.seat] = f.id   // keeps the pilot's name; the places strip marks it with a star (was the phone model, "231")
                 val inp = Race.Input()
                 synchronized(f) {
                     val d = intArrayOf(f.up - f.got[0], f.down - f.got[1], f.left - f.got[2], f.right - f.got[3], f.use - f.got[4])

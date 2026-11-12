@@ -40,6 +40,8 @@ object TrackChoice {
     fun sun(c: Context): Cosmos.Sun = Cosmos.SUNS[sunNo(c)]
     fun planet(c: Context): Cosmos.Planet? = planetIdx(c).let { if (it < 0) null else sun(c).planets[it] }
     /** The number the race's track is made from: the planet's own, or the free track's. */
+    /** Self-flying practice: move on to the next of the 30 worlds (planet 1..5, then the next Sun). */
+    fun nextWorld(c: Context) { val i = planetIdx(c); if (i in 0..3) setPlanet(c, i + 1) else { setSun(c, sunNo(c) + 1); setPlanet(c, 0) } }
     fun raceSeed(c: Context): Long = planet(c)?.seed ?: seed(c)
     /** A fresh ground for a race (each race gets its own: the zones keep their timing in it). */
     fun terrain(c: Context, t: Track): Terrain = planet(c)?.let { Terrain.make(t, it) } ?: Terrain.make(t, sun(c))

@@ -83,7 +83,8 @@ class RaceActivity : Activity() {
             row.visibility = View.VISIBLE
             val me = rv == null
             val out = if (me) r.out else rv!!.out
-            val code = if (me) (if (remote) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else "YOU") else rv!!.name.take(3).uppercase()
+            val code = if (me) (if (remote && !joined) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else "YOU")   // a joined friend is YOU (was the host's name)
+            else if (rv!!.human || rv.name.startsWith("★")) "★" + rv.name.removePrefix("★").take(3).uppercase() else rv.name.take(3).uppercase()
             val c = Palette.argb(if (me) Palette.player else rv!!.color)
             val extra = when {
                 out -> " ✕"
@@ -187,7 +188,7 @@ class RaceActivity : Activity() {
         view.sizeM = sizeM
         view.tutorial = tutorial
         view.race = race
-        view.autopilot = auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)
+        view.autopilot = (auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)) || selfFly
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
@@ -483,6 +484,7 @@ class RaceActivity : Activity() {
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
             if ((gpPlanet != null && !watching) || joined) Look.confirm(this, title, lines.joinToString("\n"), if (joined) "DONE" else "CONTINUE") { finish() }
             else Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
+            if (selfFly) ui.postDelayed({ if (!isFinishing) { TrackChoice.nextWorld(this); recreate() } }, 12000)   // the next race on its own, on the next of the 30 worlds
         }, 1500)
     }
 
@@ -639,6 +641,8 @@ class RaceActivity : Activity() {
     // ---------- the two-phone link ----------
     /** Watching another phone's race live (Home → WATCH A RACE finds it on the wifi). */
     private val remote: Boolean get() = intent.getBooleanExtra("remote", false)
+    /** Lab only (founder, Nov 12): the ship flies itself in PRACTICE, race after race, so a watching phone can film. Never in the GP, tests, guided lap or a joined race. */
+    private val selfFly: Boolean get() = BuildConfig.LAB && Settings.selfFly(this) && gpPlanet == null && testStep == null && tutorial == null && !remote
     /** Racing together: this phone hosts (friends join and fly the rivals' ships), or this phone joined one. */
     private val together: Boolean get() = intent.getBooleanExtra("together", false)
     private val joined: Boolean get() = intent.getBooleanExtra("join", false)
@@ -690,6 +694,13 @@ class RaceActivity : Activity() {
             val l = listener ?: return
             if (!joined) for (v in listOf(steerL, steerR, fireBtn, upBtn, downBtn)) v.visibility = View.GONE
             if (System.currentTimeMillis() - l.latestAt > 3000) say("Signal lost: the race may be over", 1500)
+            // the racing phone moved on to a new race (self-flying practice): follow it onto the new track
+            val m = l.latest?.let { Link.meta(it) }
+            if (!joined && m != null && m.seed != intent.getLongExtra("seed", m.seed)) {
+                intent.putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
+                    .putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host)
+                recreate(); return
+            }
             ui.postDelayed(this, 1000)
         }
     }

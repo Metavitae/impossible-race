@@ -298,6 +298,10 @@ class RaceActivity : Activity() {
         linkBtn = roundButton("LINK", 44, 12f) { showLink() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
         menu.addView(linkBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         // LOOK: a watcher without Google AR (the POCO) turns the view by turning the phone (founder, Nov 12)
+        // PAUSE: solo races only (a race shared with friends can't stop for one phone)
+        pauseBtn = roundButton("PAUSE", 44, 12f) { togglePause() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0)
+            visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
+        menu.addView(pauseBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         // PHOTO STOP: a watcher in the room parks a ship next to them, big (tap again: the next ship; after the last, none)
         photoBtn = roundButton("PHOTO STOP", 44, 12f) { photoStop() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
         menu.addView(photoBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
@@ -487,7 +491,7 @@ class RaceActivity : Activity() {
             if (rv == null) 0 to (if (race.out) -1f else race.finishTime.coerceAtLeast(0f))
             else (race.rivals.indexOf(rv) + 1) to (if (rv.out) -1f else rv.finishTime.coerceAtLeast(0f))
         }
-        Gp.record(this, ord)
+        Gp.record(this, ord, race.leaps)
         if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
     }
 
@@ -686,6 +690,15 @@ class RaceActivity : Activity() {
     // ---------- LOOK: turn the phone, turn the view (watching on the screen) ----------
     private lateinit var lookBtn: TextView
     private lateinit var photoBtn: TextView
+    private lateinit var pauseBtn: TextView
+    private fun togglePause() {
+        if (!started) return
+        view.paused = !view.paused
+        pauseBtn.text = if (view.paused) "RESUME" else "PAUSE"
+        if (view.paused) { sounds.keepOnly(emptySet()); commentary?.hush(); say("PAUSED · two fingers resize the track · tap RESUME to race on", 4000) }
+        else say("GO!", 900)
+        if (::diary.isInitialized) diary.line(if (view.paused) "PAUSE" else "RESUME")
+    }
     private var parkIdx = -1
     private fun photoStop() {
         val ord = race.order()

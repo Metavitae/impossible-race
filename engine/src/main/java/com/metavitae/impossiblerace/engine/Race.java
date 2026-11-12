@@ -144,12 +144,12 @@ public final class Race {
         if (!damageOn() || out || finishTime >= 0) return;
         spill(dmg, part, amount * dmgScale());
         ev("DAMAGE", PARTS[part] + " " + Math.round(dmg[part] * 100));
-        if (hull() >= Physics.DMG_OUT) { out = true; finishPlace = 0; v = 0; ev("OUT", ""); }
+        if (hull() >= Physics.DMG_OUT) { out = true; finishPlace = 0; v = 0; ev("OUT", ""); blasts.add(new float[]{s, off, 0f}); }   // the ship breaks apart
     }
     private void damageRival(Rival r, int part, float amount, boolean byPlayer) {
         if (r.out || r.finished()) return;
         spill(r.dmg, part, amount * dmgScale());
-        if (r.hull() >= Physics.DMG_OUT) { r.out = true; r.v = 0; ev("RIVAL_OUT", r.name + (byPlayer ? "|you" : "")); }
+        if (r.hull() >= Physics.DMG_OUT) { r.out = true; r.v = 0; ev("RIVAL_OUT", r.name + (byPlayer ? "|you" : "")); blasts.add(new float[]{r.s, r.off, 0f}); }
     }
     /** Damage one part; what a broken part can't take spills over to the healthiest part. */
     private static void spill(float[] d, int part, float amount) {
@@ -450,6 +450,10 @@ public final class Race {
         }
     }
 
+    /** Clean leaps landed this race (founder, Nov 12: bonus credits). */
+    public int leaps;
+    /** The ground's pull here (the planet's gravity; 1 off the Grand Prix worlds). */
+    public float gravity() { return terrain.planet != null ? terrain.planet.gravity() : 1f; }
     public Race(Track track) { this(track, Terrain.NONE); }
     public Race(Track track, Terrain terrain) {
         this.track = track; this.terrain = terrain == null ? Terrain.NONE : terrain;
@@ -700,7 +704,11 @@ public final class Race {
         if (s >= track.length()) { s -= track.length(); finishLap(); }
         Track.Segment now = track.segmentAt(s);
         if (!seg.air() && now.air()) takeOff(now);
-        if (falling == 0 && track.segmentAt(before).air() && !now.air()) ev("LAND", track.segmentAt(before).kind == Track.Kind.ORBIT ? "moon" : "");
+        if (falling == 0 && track.segmentAt(before).air() && !now.air()) {
+            Track.Segment was = track.segmentAt(before);
+            ev("LAND", was.kind == Track.Kind.ORBIT ? "moon" : "");
+            if (track.isLeap(was)) { leaps++; ev("LEAP", "" + leaps); }   // a clean leap: bonus credits in the Grand Prix
+        }
 
         ground(dt, before, control);
         timers(dt);

@@ -243,6 +243,7 @@ class GpActivity : Activity() {
         val prize = Gp.lastPrize(this); val my = Gp.myPlace(this)
         p.add(title("+$prize", Color.rgb(255, 210, 90)))
         p.add(body(if (prize > 0) "credits for P$my" else "no prize this time").apply { textSize = 12f })
+        Gp.lastLeapBonus(this).takeIf { it > 0 }?.let { b -> p.add(body("+$b leap bonus · ${b / Gp.LEAP_BONUS} clean ${if (b / Gp.LEAP_BONUS == 1) "leap" else "leaps"}").apply { textSize = 12f; setTextColor(Color.rgb(150, 230, 255)) }) }
         p.add(body("You have ${Gp.money(this)} credits").apply { setTextColor(Color.rgb(255, 230, 140)) })
         p.add(gap(10))
         p.add(label("GRAND PRIX STANDINGS · tap a pilot to meet them"))

@@ -275,6 +275,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private val guestIn = Race.Input()
     private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return
+        scene.gravity = r.gravity()
+        if (paused) return   // PAUSE (solo): the race stands still, the view still turns and resizes
         remoteApply?.let {
             it()
             guestTaps?.let { send ->
@@ -620,7 +622,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             }
         }
         val keep = out.map { it.key }.toSet(); prevD.keys.retainAll(keep)
-        onAudio?.invoke(out)
+        onAudio?.invoke(if (paused) emptyList() else out)
     }
 
     /** The other view in the small window: first person while on the table view, the table while in first person. */
@@ -735,6 +737,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     // ---------- the photo stop (founder, Nov 12: "a track so big that a kid could ride one of the ships for a photo") ----------
     /** Which ship is parked by the viewer: -2 none, -1 the player's (the host's when watching), else a rival's index. */
     @Volatile var parkWho = -2
+    /** PAUSE in a solo race (founder, Nov 12: "choose the size of the tracks they watch or running to the loo"). */
+    @Volatile var paused = false
     private var parkedFor = -3; private val parkAt = FloatArray(4); private var parkYaw = 0f
     private val pkA = FloatArray(16); private val pkB = FloatArray(16); private val pkW = FloatArray(4)
     private fun drawPark(r: Race, t: Float) {

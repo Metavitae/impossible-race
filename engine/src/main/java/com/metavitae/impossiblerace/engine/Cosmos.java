@@ -47,6 +47,11 @@ public final class Cosmos {
         Planet(Sun sun, int index, String name, Twist twist, long seed, float[] color, float[] band, boolean rings) {
             this.sun = sun; this.index = index; this.name = name; this.twist = twist; this.seed = seed; this.color = color; this.band = band; this.rings = rings;
         }
+        /** How strong the ground pulls (1 = normal). Light worlds make long, floating leaps (founder, Nov 12). CC's choice per twist. */
+        public float gravity() {
+            switch (twist) { case RINGS: return 0.55f; case ICE: return 0.75f; case ECLIPSE: return 0.85f; case GUST: return 0.9f;
+                case GLUE: return 1.1f; case HEAT: return 1.2f; default: return 1f; }
+        }
         /** "Auren · 3 Escarcha" */
         public String title() { return sun.name + " · " + (index + 1) + " " + name; }
         /** GP order 0..29. */

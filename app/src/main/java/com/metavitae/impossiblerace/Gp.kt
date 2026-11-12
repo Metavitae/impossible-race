@@ -47,7 +47,10 @@ object Gp {
     fun myPlace(c: Context): Int = result(c)?.firstOrNull { it.first == 0 }?.second ?: 0
 
     /** A race finished: keep the order, add the points and the player's prize. Pilots that are out score nothing. */
-    fun record(c: Context, order: List<Pair<Int, Float>>) {
+    /** Bonus credits for each clean leap (founder, Nov 12: "maybe win exp"; credits buy the upgrades). */
+    const val LEAP_BONUS = 60
+    fun lastLeapBonus(c: Context): Int = p(c).getInt("lastLeapBonus", 0)
+    fun record(c: Context, order: List<Pair<Int, Float>>, leaps: Int = 0) {
         if (result(c) != null) return
         val pts = points(c)
         val rows = order.mapIndexed { i, (who, time) ->
@@ -57,7 +60,8 @@ object Gp {
         put(c, "points", pts)
         val me = order.indexOfFirst { it.first == 0 }
         val prize = if (me >= 0 && order[me].second >= 0) PRIZE.getOrElse(me) { 0 } else 0
-        p(c).edit().putString("result", rows.joinToString(";")).putInt("money", money(c) + prize).putInt("lastPrize", prize).apply()
+        val bonus = leaps * LEAP_BONUS
+        p(c).edit().putString("result", rows.joinToString(";")).putInt("money", money(c) + prize + bonus).putInt("lastPrize", prize).putInt("lastLeapBonus", bonus).apply()
     }
     fun lastPrize(c: Context): Int = p(c).getInt("lastPrize", 0)
 

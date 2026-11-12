@@ -199,6 +199,18 @@ public final class Track {
 
     // ---------- random tracks ----------
     /** How long a ramp flight is for each step (a faster step flies further). */
+    /** A LEAP (founder, Nov 12): a step-3 long jump that lands back on the same floor, on a straight. The track's shape stays;
+     *  only the flight changes with the planet's gravity. */
+    public boolean isLeap(Segment g) {
+        return g.kind == Kind.JUMP && g.need == 3 && g.s1 > g.s0 && Math.abs(pose(g.s0, 0)[1] - pose(g.s1 - 0.0005f, 0)[1]) < 0.01f;
+    }
+    /** Extra height in a leap from the planet's gravity (track units): light worlds float higher, heavy ones a little lower. */
+    public float hop(float s, float gravity) {
+        Segment g = segmentAt(s);
+        if (!isLeap(g)) return 0f;
+        float u = (s - g.s0) / (g.s1 - g.s0);
+        return 4f * 0.07f * (1f / Math.max(0.4f, gravity) - 1f) * u * (1 - u);
+    }
     public static float rampLength(int need) { return need == 1 ? 0.10f : need == 2 ? 0.15f : 0.21f; }
 
     /**

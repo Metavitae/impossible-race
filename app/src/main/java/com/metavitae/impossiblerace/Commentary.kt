@@ -139,6 +139,7 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
             "USE" -> if (e.detail == "WARP") call(WARP)
             "LAND" -> if (e.detail == "moon") call(MOON)
             "FALL" -> call(FALL)
+            "LEAP" -> call(LEAP, urgent = false, reply = 0.4f)
             "RIVAL_FINISH" -> if (r.finishTime < 0 && r.rivals.count { it.finished() } == 1) call(RIVAL_WINS, "p" to first(e.detail.substringBefore('|')), urgent = true)
             "FINISH" -> { val p = e.detail.toIntOrNull() ?: 0
                 call(when (p) { 1 -> WIN; 2, 3 -> PODIUM; else -> FINISHED }, "n" to "$p", urgent = true, reply = 0.7f) }
@@ -190,6 +191,8 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
         call(PROMO, "venue" to venue, "special" to specials.random(), reply = 0.6f)
     }
 
+    /** PAUSE: say nothing more for now. */
+    fun hush() { ui.removeCallbacks(pump); queue.clear(); try { tts.stop() } catch (e: Exception) { }; speaking = false }
     fun stop() { ui.removeCallbacks(pump); queue.clear(); try { tts.stop(); tts.shutdown() } catch (e: Exception) { } }
 
     companion object {
@@ -213,6 +216,7 @@ class Commentary(private val ctx: Context) : TextToSpeech.OnInitListener {
         val KNOCKED_OUT = arrayOf("You knocked {p} out of the race!", "{p} is done! And it was you!", "That's the end for {p}, and you did it!")
         val RIVAL_DOWN = arrayOf("{p} is out of the race!", "We lose {p}! Too much damage.", "{p}'s ship has had enough.")
         val YOU_OUT = arrayOf("That's it, the ship can't take any more. You're out.", "Out of the race! Stay and watch, it's not over for them.", "Your ship is done for today. Watch and learn.")
+        val LEAP = arrayOf("What a leap! Clean landing, bonus credits!", "Look at that hang time! And down clean.", "Leap and land! The crowd loves that.", "Floating on this light world, and a perfect landing!")
         val WARP = arrayOf("Warp! Look at that speed!", "There goes the Warp!", "Warp drive! Hold on to something!")
         val MOON = arrayOf("Moon pass made! Beautiful orbit!", "Around the Moon and down again, perfect!", "What a Moon pass!")
         val FALL = arrayOf("Off the ramp and into the dark!", "Missed the landing!", "Wrong step for that ramp, down they go!")

@@ -87,7 +87,7 @@ class HomeActivity : Activity() {
     // ---------- two panels that swap in depth (founder: "mistral", the mistral.ai depth-swap) ----------
     // the one you leave sinks back (shrinks, fades), the next comes forward; each panel has its own colour,
     // and the marker at the top lights where you are
-    private val panels = ArrayList<View>(); private val fit = FloatArray(3) { 1f }; private var current = 0
+    private val panels = ArrayList<View>(); private val fit = FloatArray(4) { 1f }; private var current = 0
     private lateinit var tint: View; private var tintColor = 0
     private val crumbs = ArrayList<TextView>()
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
@@ -99,19 +99,28 @@ class HomeActivity : Activity() {
         tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
         val stage = FrameLayout(this)
         root.addView(stage, FrameLayout.LayoutParams(-1, -1))
-        val menu = buildMenu(); val practice = buildPractice(); val settings = buildSettings()
-        stage.addView(menu, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); stage.addView(practice, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        stage.addView(settings, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-        panels.add(menu); panels.add(practice); panels.add(settings); practice.visibility = View.INVISIBLE; settings.visibility = View.INVISIBLE
+        val menu = buildMenu(); val practice = buildPractice(); val settings = buildSettings(); val watch = buildWatch()
+        for (v in listOf(menu, practice, settings, watch)) { stage.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); panels.add(v); if (v !== menu) v.visibility = View.INVISIBLE }
         // where you are: HOME › PRACTICE, the current one lit
         val marker = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        for ((i, name) in listOf("HOME", "PRACTICE", "SETTINGS").withIndex()) {
-            if (i > 0) marker.addView(Look.text(this, 12f, Color.argb(0x66, 255, 255, 255)).apply { text = "  ›  " })
+        for ((n, pair) in listOf("HOME" to 0, "PRACTICE" to 1, "WATCH" to 3, "SETTINGS" to 2).withIndex()) {
+            val (name, i) = pair
+            if (n > 0) marker.addView(Look.text(this, 12f, Color.argb(0x66, 255, 255, 255)).apply { text = "  ›  " })
             val c = Look.text(this, 12f, bold = true).apply { text = name; letterSpacing = 0.15f; setPadding((10 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt())
                 setOnClickListener { swap(i) } }
-            crumbs.add(c); marker.addView(c)
+            c.tag = i; crumbs.add(c); marker.addView(c)
         }
         root.addView(marker, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (16 * dp).toInt(); topMargin = (12 * dp).toInt() })
+        if (BuildConfig.TESTER) {
+            // the testers' pill (top right): days toward the deal, tap = TELL US; UPDATE appears under it when a newer one is out
+            val pills = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+            fun pill(t: TextView) = t.apply { textSize = 12f; background = Look.glass(this@HomeActivity, 16f); setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()) }
+            testerLine = pill(small("") { tellUs() })
+            updateBtn = pill(big("NEW VERSION · UPDATE", Palette.player) { Updater.start(this) { say -> Toast.makeText(this, say, Toast.LENGTH_LONG).show() } }).apply { visibility = View.GONE }
+            pills.addView(testerLine, LinearLayout.LayoutParams(-2, -2))
+            pills.addView(updateBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (8 * dp).toInt() })
+            root.addView(pills, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (16 * dp).toInt(); topMargin = (12 * dp).toInt() })
+        }
         setContentView(root)
         // each panel shrinks to fit a narrower screen (never cut off)
         root.post {
@@ -145,38 +154,47 @@ class HomeActivity : Activity() {
         head.addView(names)
         col.addView(head)
         col.addView(View(this), LinearLayout.LayoutParams(1, (22 * dp).toInt()))
-        val w = (300 * dp).toInt()
+        val w = (330 * dp).toInt()
         fun add(v: View, h: Int, gap: Int = 10) { col.addView(v, LinearLayout.LayoutParams(w, (h * dp).toInt())); col.addView(View(this), LinearLayout.LayoutParams(1, (gap * dp).toInt())); menuButtons.add(v) }
-        add(small("GUIDED LAP · learn every piece") { startTutorial() }, 46)
-        // just watch: the five rivals race on their own (founder: "if you have the app you could just watch the races")
-        // the two-phone link: a race shared on this wifi is watched live; otherwise the five rivals race on their own
-        var watchBtn: TextView? = null
-        watchBtn = small("WATCH A RACE") { findRaceToWatch(watchBtn!!) }
-        add(watchBtn, 46)
-        add(small("SAVED RACES · watch and film again") { savedRaces() }, 40)
-        add(big("RACE · GRAND PRIX", Palette.player) { startActivity(Intent(this, GpActivity::class.java)) }, 60, 4)
-        gpLine = Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { gravity = Gravity.CENTER }
-        add(gpLine, 18, 12)
-        add(small("PRACTICE · any track, any Sun") { swap(1) }, 46)
-        add(small("SETTINGS · sound and effects") { swap(2) }, 40)
-        testBtn = small("TEST") {}
-        if (BuildConfig.TESTER) {
-            // the testers' strip (founder, Nov 12): days raced toward the deal, TELL US, and UPDATE when a newer one is out
-            testerLine = Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255)).apply { gravity = Gravity.CENTER }
-            add(testerLine, 18, 6)
-            updateBtn = small("NEW VERSION · UPDATE") { Updater.start(this) { say -> testerLine.text = say } }.apply { visibility = View.GONE }
-            add(updateBtn, 40)
-            add(small("TELL US WHAT YOU THINK") { tellUs() }, 40)
+        // founder, Nov 12: Home was too crowded. Now four doors: the Grand Prix, and PRACTICE / WATCH / SETTINGS side by side;
+        // the guided lap lives in PRACTICE, watching and saved races in WATCH, the testers' line is a pill in the corner
+        add(big("RACE · GRAND PRIX", Palette.player) { startActivity(Intent(this, GpActivity::class.java)) }.apply { textSize = 20f }, 68, 6)
+        gpLine = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { gravity = Gravity.CENTER }
+        add(gpLine, 18, 22)
+        val doors = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        for ((i, pair) in listOf("PRACTICE" to 1, "WATCH" to 3, "SETTINGS" to 2).withIndex()) {
+            if (i > 0) doors.addView(View(this), LinearLayout.LayoutParams((10 * dp).toInt(), 1))
+            doors.addView(small(pair.first) { swap(pair.second) }, LinearLayout.LayoutParams(0, (48 * dp).toInt(), 1f))
         }
-        // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films;
-        // in the testers' edition too since Lab left his phones
-        if (BuildConfig.LAB || BuildConfig.TESTER)
-            add(small("SELF-FLYING RACES · for filming") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, 40)
+        add(doors, 48, 10)
+        testBtn = small("TEST") {}
         if (BuildConfig.LAB) {
             holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
             add(testBtn, 40, 4)
             add(Look.text(this, 11f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER }, 18, 0)
         }
+        return col
+    }
+
+    /** WATCH: a live race on this wifi (or the five rivals on their own), saved races, and the self-flying races for filming. */
+    private fun buildWatch(): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val w = (300 * dp).toInt()
+        col.addView(Look.text(this, 22f, bold = true).apply { text = "WATCH"; letterSpacing = 0.1f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(w, -2))
+        col.addView(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = "Sit back, look around, film"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(w, -2))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
+        var watchBtn: TextView? = null
+        watchBtn = big("WATCH A RACE", Palette.player) { findRaceToWatch(watchBtn!!) }
+        col.addView(watchBtn, LinearLayout.LayoutParams(w, (52 * dp).toInt()))
+        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+        col.addView(small("SAVED RACES · watch and film again") { savedRaces() }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
+        // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films
+        if (BuildConfig.LAB || BuildConfig.TESTER) {
+            col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+            col.addView(small("SELF-FLYING RACES · for filming") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
+        }
+        col.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
+        col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         return col
     }
 
@@ -187,7 +205,9 @@ class HomeActivity : Activity() {
         val w = (200 * dp).toInt()
         ctl.addView(Look.text(this, 22f, bold = true).apply { text = "PRACTICE"; letterSpacing = 0.1f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(w, -2))
         ctl.addView(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = "No Grand Prix, no points"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(w, -2))
-        ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
+        ctl.addView(small("GUIDED LAP · learn every piece") { startTutorial() }.apply { textSize = 12f }, LinearLayout.LayoutParams(w, (40 * dp).toInt()))
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         fun modeText() = if (Prefs.rivals(this)) "VS 5 RIVALS · 3 laps  ⇄" else "GHOST RUN · your best lap  ⇄"
         var modeBtn: TextView? = null
         modeBtn = small(modeText()) { Prefs.setRivals(this, !Prefs.rivals(this)); modeBtn?.text = modeText(); bump(modeBtn!!) }.apply { textSize = 12f }
@@ -241,7 +261,7 @@ class HomeActivity : Activity() {
     }
 
     /** Each panel's own colour: HOME the player's pink, PRACTICE the chosen Sun's, SETTINGS a calm blue. */
-    private fun panelColor(i: Int): Int = when (i) { 0 -> Palette.argb(Palette.player, 1f); 2 -> Color.rgb(90, 150, 255); else -> Palette.argb(TrackChoice.sun(this).color, 1f) }
+    private fun panelColor(i: Int): Int = when (i) { 0 -> Palette.argb(Palette.player, 1f); 2 -> Color.rgb(90, 150, 255); 3 -> Color.rgb(60, 200, 190); else -> Palette.argb(TrackChoice.sun(this).color, 1f) }
 
     /** SETTINGS (founder): the volumes, the commentators, the opening music, and the effects some people find too much. */
     private fun buildSettings(): View {
@@ -294,8 +314,8 @@ class HomeActivity : Activity() {
         }
     }
     private fun lightCrumb(i: Int) {
-        for ((k, c) in crumbs.withIndex()) {
-            val on = k == i; val col = panelColor(k)
+        for (c in crumbs) {
+            val k = c.tag as Int; val on = k == i; val col = panelColor(k)
             c.setTextColor(if (on) Color.WHITE else Color.argb(0x77, 255, 255, 255))
             c.background = if (on) Look.glass(this, 12f, Color.argb(0x55, Color.red(col), Color.green(col), Color.blue(col)), Color.argb(0xCC, Color.red(col), Color.green(col), Color.blue(col))) else null
         }
@@ -480,8 +500,10 @@ class HomeActivity : Activity() {
     private fun showTester() {
         if (!BuildConfig.TESTER || !::testerLine.isInitialized) return
         val d = Tester.days(this).size
-        testerLine.text = "Test days ${minOf(d, Tester.DEAL_DAYS)} / ${Tester.DEAL_DAYS}" + (if (Tester.thoughtsSent(this)) " · thoughts sent ✓" else " · tell us once") +
-            (if (d >= Tester.DEAL_DAYS && Tester.thoughtsSent(this)) " · the finished game is yours" else "")
+        testerLine.text = "Test days ${minOf(d, Tester.DEAL_DAYS)}/${Tester.DEAL_DAYS} · " + when {
+            d >= Tester.DEAL_DAYS && Tester.thoughtsSent(this) -> "the game is yours ✓"
+            Tester.thoughtsSent(this) -> "TELL US more"
+            else -> "TELL US" }
         updateBtn.visibility = if (Tester.newer(this)) View.VISIBLE else View.GONE
     }
 

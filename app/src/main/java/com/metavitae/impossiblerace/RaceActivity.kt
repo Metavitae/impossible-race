@@ -483,7 +483,7 @@ class RaceActivity : Activity() {
         }
         if (r.damageOn()) diary.line(String.format(Locale.US, "damage: hull %.2f, parts %.2f %.2f %.2f %.2f", r.hull(), r.dmg[0], r.dmg[1], r.dmg[2], r.dmg[3]))
         diary.save()
-        if (BuildConfig.TESTER) Tester.noteRace(this, org.json.JSONObject().put("how", how).put("mode", mode).put("room", ar)
+        if (BuildConfig.TESTER && !selfFly) Tester.noteRace(this, org.json.JSONObject().put("how", how).put("mode", mode).put("room", ar)
             .put("sun", view.sky.sun?.name ?: "-").put("planet", view.sky.planet?.title() ?: "none").put("gp", intent.getIntExtra("gp", -1) + 1)
             .put("time", r.time.toDouble()).put("laps", r.lapsDone).put("best", r.best?.time?.toDouble() ?: -1.0)
             .put("place", if (r.rivals.isEmpty() || watching) 0 else if (r.out) -1 else r.place()).put("hull", if (r.damageOn()) r.hull().toDouble() else 1.0))
@@ -673,7 +673,7 @@ class RaceActivity : Activity() {
     /** Watching another phone's race live (Home → WATCH A RACE finds it on the wifi). */
     private val remote: Boolean get() = intent.getBooleanExtra("remote", false)
     /** Lab only (founder, Nov 12): the ship flies itself in PRACTICE, race after race, so a watching phone can film. Never in the GP, tests, guided lap or a joined race. */
-    private val selfFly: Boolean get() = BuildConfig.LAB && intent.getBooleanExtra("selfFly", false) && gpPlanet == null && testStep == null && tutorial == null && !remote
+    private val selfFly: Boolean get() = (BuildConfig.LAB || BuildConfig.TESTER) && intent.getBooleanExtra("selfFly", false) && gpPlanet == null && testStep == null && tutorial == null && !remote
     /** Racing together: this phone hosts (friends join and fly the rivals' ships), or this phone joined one. */
     private val together: Boolean get() = intent.getBooleanExtra("together", false)
     private val joined: Boolean get() = intent.getBooleanExtra("join", false)

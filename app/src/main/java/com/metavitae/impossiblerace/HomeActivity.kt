@@ -168,9 +168,11 @@ class HomeActivity : Activity() {
             add(updateBtn, 40)
             add(small("TELL US WHAT YOU THINK") { tellUs() }, 40)
         }
-        if (BuildConfig.LAB) {
-            // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films
+        // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films;
+        // in the testers' edition too since Lab left his phones
+        if (BuildConfig.LAB || BuildConfig.TESTER)
             add(small("SELF-FLYING RACES · for filming") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, 40)
+        if (BuildConfig.LAB) {
             holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
             add(testBtn, 40, 4)
             add(Look.text(this, 11f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER }, 18, 0)

@@ -11,8 +11,8 @@ android {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
         targetSdk = 34
-        versionCode = 70
-        versionName = "0.37"
+        versionCode = 71
+        versionName = "0.38"
     }
     buildFeatures { buildConfig = true; resValues = true }
 
@@ -26,6 +26,7 @@ android {
             resValue("string", "app_name", "Six Suns GP Lab")
             buildConfigField("boolean", "LAB", "true")
             buildConfigField("String", "FILES", "\"ImpossibleRace\"")
+            buildConfigField("boolean", "TESTER", "false")
         }
         create("beta") {
             dimension = "edition"
@@ -33,6 +34,17 @@ android {
             resValue("string", "app_name", "Six Suns GP")
             buildConfigField("boolean", "LAB", "false")
             buildConfigField("String", "FILES", "\"SixSunsGP\"")
+            buildConfigField("boolean", "TESTER", "false")
+        }
+        // circle = the testers' edition (founder 2026-11-12, "full Handloft copy"): the beta plus the Kithe VIP Circle invite
+        // code, a daily report of races played, and UPDATE. Never on the founder's own phones.
+        create("circle") {
+            dimension = "edition"
+            applicationIdSuffix = ".test"
+            resValue("string", "app_name", "Six Suns GP Test")
+            buildConfigField("boolean", "LAB", "false")
+            buildConfigField("String", "FILES", "\"SixSunsGPTest\"")
+            buildConfigField("boolean", "TESTER", "true")
         }
     }
 
@@ -61,4 +73,6 @@ dependencies {
     implementation("com.google.ar:core:1.44.0")
     // QR codes for the watch-by-link address
     implementation("com.google.zxing:core:3.5.3")
+    // FileProvider, so the testers' UPDATE can hand the downloaded app to Android's installer
+    implementation("androidx.core:core:1.12.0")
 }

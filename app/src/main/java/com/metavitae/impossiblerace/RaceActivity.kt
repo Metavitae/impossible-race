@@ -483,6 +483,10 @@ class RaceActivity : Activity() {
         }
         if (r.damageOn()) diary.line(String.format(Locale.US, "damage: hull %.2f, parts %.2f %.2f %.2f %.2f", r.hull(), r.dmg[0], r.dmg[1], r.dmg[2], r.dmg[3]))
         diary.save()
+        if (BuildConfig.TESTER) Tester.noteRace(this, org.json.JSONObject().put("how", how).put("mode", mode).put("room", ar)
+            .put("sun", view.sky.sun?.name ?: "-").put("planet", view.sky.planet?.title() ?: "none").put("gp", intent.getIntExtra("gp", -1) + 1)
+            .put("time", r.time.toDouble()).put("laps", r.lapsDone).put("best", r.best?.time?.toDouble() ?: -1.0)
+            .put("place", if (r.rivals.isEmpty() || watching) 0 else if (r.out) -1 else r.place()).put("hull", if (r.damageOn()) r.hull().toDouble() else 1.0))
     }
 
     /** The Grand Prix result: everyone in race order; still racing counts by position, knocked out scores nothing. */

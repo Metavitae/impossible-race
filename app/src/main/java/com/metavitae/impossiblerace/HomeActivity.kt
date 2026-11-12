@@ -19,6 +19,7 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 
 /** The single place the working name lives, so renaming later is cheap. */
 object Names { const val APP = "SIX SUNS GP"; const val NOTE = "501 AGP" }
@@ -159,6 +160,14 @@ class HomeActivity : Activity() {
         add(small("PRACTICE · any track, any Sun") { swap(1) }, 46)
         add(small("SETTINGS · sound and effects") { swap(2) }, 40)
         testBtn = small("TEST") {}
+        if (BuildConfig.TESTER) {
+            // the testers' strip (founder, Nov 12): days raced toward the deal, TELL US, and UPDATE when a newer one is out
+            testerLine = Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255)).apply { gravity = Gravity.CENTER }
+            add(testerLine, 18, 6)
+            updateBtn = small("NEW VERSION · UPDATE") { Updater.start(this) { say -> testerLine.text = say } }.apply { visibility = View.GONE }
+            add(updateBtn, 40)
+            add(small("TELL US WHAT YOU THINK") { tellUs() }, 40)
+        }
         if (BuildConfig.LAB) {
             // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films
             add(small("SELF-FLYING RACES · for filming") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, 40)
@@ -464,7 +473,55 @@ class HomeActivity : Activity() {
         gpLine.text = if (n >= Gp.RACES) "Grand Prix over · see the Star Captain" else { val pl = com.metavitae.impossiblerace.engine.Cosmos.planet(n)
             "Race ${n + 1} of ${Gp.RACES} · ${pl.sun.name}, planet ${pl.index + 1} ${pl.name} · ${Gp.points(this)[0]} pts" }
     }
-    override fun onResume() { super.onResume(); sunPic.onResume(); if (::gpLine.isInitialized) showGpLine(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
+    private lateinit var testerLine: TextView
+    private lateinit var updateBtn: TextView
+    private fun showTester() {
+        if (!BuildConfig.TESTER || !::testerLine.isInitialized) return
+        val d = Tester.days(this).size
+        testerLine.text = "Test days ${minOf(d, Tester.DEAL_DAYS)} / ${Tester.DEAL_DAYS}" + (if (Tester.thoughtsSent(this)) " · thoughts sent ✓" else " · tell us once") +
+            (if (d >= Tester.DEAL_DAYS && Tester.thoughtsSent(this)) " · the finished game is yours" else "")
+        updateBtn.visibility = if (Tester.newer(this)) View.VISIBLE else View.GONE
+    }
+
+    /** TELL US: a few lines from the tester, sent with the report (counts toward the deal once). */
+    private fun tellUs() {
+        val d = dp
+        val content = findViewById<FrameLayout>(android.R.id.content)
+        val shade = FrameLayout(this).apply { setBackgroundColor(Color.argb(0xAA, 0, 0, 0)); isClickable = true }
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f, Color.argb(0xEE, 14, 14, 34)); setPadding((22 * d).toInt(), (18 * d).toInt(), (22 * d).toInt(), (18 * d).toInt()) }
+        card.addView(Look.text(this, 18f, bold = true).apply { text = "Tell us what you think" })
+        card.addView(View(this), LinearLayout.LayoutParams(1, (8 * d).toInt()))
+        val box = android.widget.EditText(this).apply {
+            hint = "What did you love? What was confusing? What broke?"; setHintTextColor(Color.argb(0x66, 255, 255, 255)); setTextColor(Color.WHITE); textSize = 14f
+            minLines = 3; maxLines = 5; gravity = Gravity.TOP or Gravity.START; background = Look.glass(this@HomeActivity, 12f); setPadding((10 * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt())
+            filters = arrayOf(android.text.InputFilter.LengthFilter(3900))
+        }
+        card.addView(box, LinearLayout.LayoutParams((440 * d).toInt(), -2))
+        val said = Look.text(this, 12f, Color.rgb(255, 190, 120))
+        card.addView(said, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (6 * d).toInt() })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
+        val close = small("Close") { content.removeView(shade) }
+        val send = big("SEND", Palette.player) {}
+        send.setOnClickListener {
+            if (box.text.isBlank()) { said.text = "Write something first."; return@setOnClickListener }
+            send.isEnabled = false; said.text = "Sending…"
+            Tester.send(this, "feedback", box.text.toString()) { ok ->
+                send.isEnabled = true
+                if (ok) { content.removeView(shade); showTester(); Toast.makeText(this, "Sent. Thank you!", Toast.LENGTH_SHORT).show() }
+                else said.text = "Not sent: no internet? Try again later."
+            }
+        }
+        row.addView(close, LinearLayout.LayoutParams((110 * d).toInt(), (44 * d).toInt())); row.addView(View(this), LinearLayout.LayoutParams((12 * d).toInt(), 1))
+        row.addView(send, LinearLayout.LayoutParams((140 * d).toInt(), (44 * d).toInt()))
+        card.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (12 * d).toInt() })
+        shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        content.addView(shade, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    override fun onResume() { super.onResume()
+        if (!Tester.allowed(this)) { startActivity(Intent(this, GateActivity::class.java)); return }
+        if (BuildConfig.TESTER) { showTester(); Tester.checkLatest(this) { showTester() }; Tester.maybeDaily(this) }
+        sunPic.onResume(); if (::gpLine.isInitialized) showGpLine(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
 
     private fun big(label: String, c: FloatArray, onTap: () -> Unit) = Look.text(this, 18f, bold = true).apply {
         text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 28f, Palette.argb(c, 0.85f), Palette.argb(c))

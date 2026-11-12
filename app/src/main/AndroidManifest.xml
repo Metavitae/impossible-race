@@ -23,6 +23,7 @@
             </intent-filter>
         </activity>
         <!-- exported so CC can start a race or a test step over adb when testing (they read nothing and send nothing) -->
+        <activity android:name=".GateActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".HomeActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".RaceActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".TestActivity" android:exported="true" android:screenOrientation="sensorLandscape" />

@@ -44,6 +44,7 @@ jobs:
           V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp app/build/outputs/apk/lab/debug/app-lab-debug.apk ImpossibleRace-$V-b${{ github.run_number }}.apk
           cp app/build/outputs/apk/beta/debug/app-beta-debug.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk
-          gh release create "b${{ github.run_number }}" ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk \
+          cp app/build/outputs/apk/circle/debug/app-circle-debug.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk
+          gh release create "b${{ github.run_number }}" ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk \
             --prerelease --title "Impossible Race (working name) $V build ${{ github.run_number }}" \
             --notes "Test build (test-only signing key). Commit ${{ github.sha }}."

@@ -489,6 +489,7 @@ class RaceActivity : Activity() {
         if (finishShown || (remote && !joined)) return
         finishShown = true
         recordResult("finished")
+        ui.postDelayed({ stopRecording() }, 5000)   // the saved race keeps 5 s after the line
         // the Grand Prix keeps the result the moment the race is over for you, however the screen is left afterwards
         if (gpPlanet != null && !watching) recordGp()
         val p = race.place()
@@ -658,14 +659,14 @@ class RaceActivity : Activity() {
     /** Watching another phone's race live (Home → WATCH A RACE finds it on the wifi). */
     private val remote: Boolean get() = intent.getBooleanExtra("remote", false)
     /** Lab only (founder, Nov 12): the ship flies itself in PRACTICE, race after race, so a watching phone can film. Never in the GP, tests, guided lap or a joined race. */
-    private val selfFly: Boolean get() = BuildConfig.LAB && Settings.selfFly(this) && gpPlanet == null && testStep == null && tutorial == null && !remote
+    private val selfFly: Boolean get() = BuildConfig.LAB && intent.getBooleanExtra("selfFly", false) && gpPlanet == null && testStep == null && tutorial == null && !remote
     /** Racing together: this phone hosts (friends join and fly the rivals' ships), or this phone joined one. */
     private val together: Boolean get() = intent.getBooleanExtra("together", false)
     private val joined: Boolean get() = intent.getBooleanExtra("join", false)
     private var seats: Link.Seats? = null; private var guest: Link.Guest? = null; private var hostGo = false
     private val myId = (System.nanoTime() and 0x7fffffff).toInt().coerceAtLeast(1)
     private var waitCard: LinearLayout? = null; private var waitText: TextView? = null; private var hostStarted = false
-    private var listener: Link.Listener? = null; private var sender: Link.Sender? = null; private var linkMeta: Link.Meta? = null
+    private var listener: Link.Feed? = null; private var sender: Link.Sender? = null; private var linkMeta: Link.Meta? = null
     private var web: WebWatch? = null; private lateinit var linkBtn: TextView
     /** The watch link: a QR code and the address, for phones and TVs on the same wifi. */
     private fun showLink() {
@@ -677,7 +678,7 @@ class RaceActivity : Activity() {
         android.app.AlertDialog.Builder(this).setTitle("WATCH THIS RACE").setView(box).setPositiveButton("OK", null).show()
     }
     private fun startWatching() {
-        val l = Link.Listener(this); listener = l
+        val l: Link.Feed = intent.getStringExtra("replay")?.let { Replay.Player(java.io.File(it)) } ?: Link.Listener(this); listener = l
         view.spectating = !joined
         val hostName = intent.getStringExtra("host") ?: "HOST"
         view.remoteApply = { l.latest?.let { Link.apply(it, race, if (joined) myId else 0, hostName) } }
@@ -687,7 +688,7 @@ class RaceActivity : Activity() {
         }
         started = true; view.running = true
         for (v in raceOnly) if (v !== timesPanel && v !== pipFrame) v.visibility = View.GONE
-        say("LIVE · ${intent.getStringExtra("host") ?: "a race nearby"}", 3000)
+        say(if (intent.hasExtra("replay")) "SAVED RACE · it plays again at the end" else "LIVE · ${intent.getStringExtra("host") ?: "a race nearby"}", 3000)
         ui.post(watchTick)
     }
     /** A friend's phone: say hello to the host 15 times a second (with the taps so far); show when the race starts. */
@@ -742,7 +743,25 @@ class RaceActivity : Activity() {
 
     /** Lyra and Dex, the two commentators (not in the tests or the guided lap). */
     private var commentary: Commentary? = null
+    /** Saved races: every race flown on this phone is kept (not tests, the guided lap or watching). */
+    private var recorder: Replay.Recorder? = null; private var recMeta: Link.Meta? = null
+    private fun startRecording() {
+        if (remote || testStep != null || watching || tutorial != null || recorder != null) return
+        val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
+        recMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL, false)
+        recorder = Replay.Recorder(this); ui.post(recordTick)
+    }
+    private val recordTick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            val rc = recorder ?: return; val m = recMeta ?: return
+            if (started) rc.add(Link.encode(race, m))
+            ui.postDelayed(this, 66)
+        }
+    }
+    private fun stopRecording() { recorder?.close(); recorder = null; ui.removeCallbacks(recordTick) }
     private fun onStarted() {
+        startRecording()
         startSharing()
         if (testStep == null && tutorial == null) {
             makeCommentary()
@@ -781,6 +800,7 @@ class RaceActivity : Activity() {
 
     private fun newRace() {
         recordResult("started again"); recorded = false   // before the old race is replaced
+        stopRecording()
         view.running = false; started = false
         view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("NEW RACE"); diary.save()
@@ -830,7 +850,7 @@ class RaceActivity : Activity() {
 
     /** Rivals in this race: the home switch, or test T18; never in the guided lap or the other tests. */
     private val watching: Boolean get() = intent.getBooleanExtra("watch", false)
-    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || together || gpPlanet != null || Prefs.rivals(this)
+    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || together || gpPlanet != null || selfFly || Prefs.rivals(this)
     private var finishShown = false
     private lateinit var dmgRow: LinearLayout; private val dmgBars = arrayOfNulls<View>(4); private val dmgSaid = BooleanArray(4)
     private fun makeRace(): Race {
@@ -1169,7 +1189,7 @@ class RaceActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()
+        stopRecording(); listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()
         commentary?.stop()
         ui.removeCallbacksAndMessages(null)
         if (::view.isInitialized) { view.closeAr(); sounds.release() }

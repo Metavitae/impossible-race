@@ -35,13 +35,16 @@ object Link {
         fun close() { io.shutdown(); try { sock?.close() } catch (e: Exception) { } }
     }
 
+    /** What a watching phone reads: a live race on the wifi (Listener) or a saved one (Replay.Player). */
+    interface Feed { val latest: ByteArray?; val latestAt: Long; val from: InetAddress?; fun stop() }
+
     // ---------- the watching phone ----------
-    class Listener(ctx: Context) {
+    class Listener(ctx: Context) : Feed {
         private val lock = try { (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("ssgp").apply { setReferenceCounted(false); acquire() } } catch (e: Exception) { null }
         private val sock = try { DatagramSocket(null).apply { reuseAddress = true; broadcast = true; soTimeout = 500; bind(java.net.InetSocketAddress(PORT)) } } catch (e: Exception) { null }
-        @Volatile var latest: ByteArray? = null; @Volatile var latestAt = 0L; @Volatile private var running = true
+        @Volatile override var latest: ByteArray? = null; @Volatile override var latestAt = 0L; @Volatile private var running = true
         /** The racing phone's address (racing together: where the taps go). */
-        @Volatile var from: InetAddress? = null
+        @Volatile override var from: InetAddress? = null
         val ok get() = sock != null
         private val th = Thread {
             val buf = ByteArray(4096)
@@ -51,7 +54,7 @@ object Link {
                 } catch (e: Exception) { }
             }
         }.apply { isDaemon = true; start() }
-        fun stop() { running = false; try { sock?.close() } catch (e: Exception) { }; try { lock?.release() } catch (e: Exception) { } }
+        override fun stop() { running = false; try { sock?.close() } catch (e: Exception) { }; try { lock?.release() } catch (e: Exception) { } }
     }
 
     fun broadcastAddress(ctx: Context): InetAddress = try {

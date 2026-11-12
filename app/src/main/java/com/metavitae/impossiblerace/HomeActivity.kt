@@ -152,6 +152,7 @@ class HomeActivity : Activity() {
         var watchBtn: TextView? = null
         watchBtn = small("WATCH A RACE") { findRaceToWatch(watchBtn!!) }
         add(watchBtn, 46)
+        add(small("SAVED RACES · watch and film again") { savedRaces() }, 40)
         add(big("RACE · GRAND PRIX", Palette.player) { startActivity(Intent(this, GpActivity::class.java)) }, 60, 4)
         gpLine = Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { gravity = Gravity.CENTER }
         add(gpLine, 18, 12)
@@ -159,6 +160,8 @@ class HomeActivity : Activity() {
         add(small("SETTINGS · sound and effects") { swap(2) }, 40)
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) {
+            // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films
+            add(small("SELF-FLYING RACES · for filming") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, 40)
             holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
             add(testBtn, 40, 4)
             add(Look.text(this, 11f, Color.argb(0x88, 255, 255, 255)).apply { text = "Hold TEST 2 s to start the tests over"; gravity = Gravity.CENTER }, 18, 0)
@@ -263,7 +266,6 @@ class HomeActivity : Activity() {
         row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
         row("Screen shake", toggle("shake", Settings.shake(this)))
         row("Speed lines", toggle("speedLines", Settings.speedLines(this)))
-        if (BuildConfig.LAB) row("Ship flies itself (practice, race after race)", toggle("selfFly", Settings.selfFly(this)))
         row("Share my races on this wifi", toggle("share", Settings.share(this)))
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
@@ -307,6 +309,23 @@ class HomeActivity : Activity() {
     }
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (current != 0) swap(0) else @Suppress("DEPRECATION") super.onBackPressed() }
+
+    /** Saved races: pick one, then watch it in the room (camera, your own track) or on the screen. */
+    private fun savedRaces() {
+        val list = Replay.list(this)
+        if (list.isEmpty()) { Look.confirm(this, "No saved races yet", "Every race flown on this phone is kept here (the last 20). Fly one, then come back.", "OK") { }; return }
+        android.app.AlertDialog.Builder(this).setTitle("Saved races").setItems(list.map { it.title }.toTypedArray()) { _, i -> watchSaved(list[i]) }.show()
+    }
+    private fun watchSaved(s: Replay.Saved) {
+        val m = s.meta
+        fun go(room: Boolean) = startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true)
+            .putExtra("replay", s.file.absolutePath).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
+            .putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", "Saved race"))
+        if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle(s.title)
+            .setMessage("Watch it in the room (the race on the floor or table, walk round it) or on the screen? It plays again at the end.")
+            .setPositiveButton("IN THE ROOM") { _, _ -> go(true) }.setNegativeButton("ON THE SCREEN") { _, _ -> go(false) }.show()
+        else go(false)
+    }
 
     /** Listen 1.5 s for a race shared on this wifi: found = watch it live; none = the rivals race on their own. */
     private fun findRaceToWatch(btn: TextView) {

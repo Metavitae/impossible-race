@@ -241,6 +241,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 if (!ar) scene.drawGround(baseModel, view, vp)
                 if (rise >= 1f) { skyState(); sky.draw(baseModel, view, vp, t) }
                 drawWorld(race, t, ease(rise), hidePlayer = false, pip = false, beacon = true, chase = false, close = false)
+                race?.let { drawPark(it, t) }
                 trianglesLastFrame = scene.trianglesDrawn
                 race?.let { r -> eyeFromView(); audio(r, dt, firstPerson = false); if (rise >= 1f) drawPip(t, dt, mainIsPov = false) }
             }
@@ -710,7 +711,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         clipTo(model, lightC[0], lightC[1], lightC[2], lr, scl)
         scene.draw(model, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip, beacon = beacon, drift = true, chase = chase)
         scene.globe[3] = 0f
-        scene.drawShell(model, vp, lightC[0], lightC[1], lightC[2], lr, t)
+        // (no glowing shell round the action any more: founder, Nov 12, "a weird lighted window"; the track just dissolves at the edge)
         // 2. whoever falls out of the light races inside their own radar sphere (bigger the further back)
         val newTags = ArrayList<FloatArray>()
         val lead = leadProgress(r)
@@ -731,6 +732,31 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         if (!close && !pip) tags = newTags
     }
 
+    // ---------- the photo stop (founder, Nov 12: "a track so big that a kid could ride one of the ships for a photo") ----------
+    /** Which ship is parked by the viewer: -2 none, -1 the player's (the host's when watching), else a rival's index. */
+    @Volatile var parkWho = -2
+    private var parkedFor = -3; private val parkAt = FloatArray(4); private var parkYaw = 0f
+    private val pkA = FloatArray(16); private val pkB = FloatArray(16); private val pkW = FloatArray(4)
+    private fun drawPark(r: Race, t: Float) {
+        if (!ar || parkWho == -2 || phase != Phase.PLACED || scale <= 0f) { parkedFor = -3; return }
+        if (parkedFor != parkWho) {
+            // 1.4 m in front of you, on the floor or table, side on (so the whole ship is in the photo)
+            if (!Matrix.invertM(pkA, 0, view, 0)) return
+            var fx = -pkA[8]; var fz = -pkA[10]; val fl = sqrt(fx * fx + fz * fz).coerceAtLeast(0.001f); fx /= fl; fz /= fl
+            val p = anchor?.pose ?: return
+            pkW[0] = pkA[12] + fx * 1.4f; pkW[1] = p.ty(); pkW[2] = pkA[14] + fz * 1.4f; pkW[3] = 1f
+            if (!Matrix.invertM(pkB, 0, baseModel, 0)) return
+            Matrix.multiplyMV(parkAt, 0, pkB, 0, pkW, 0)
+            // side on to you: the ship's nose (+x) at right angles to where you look (board turned by phi degrees)
+            parkYaw = -Math.toDegrees(kotlin.math.atan2(fx.toDouble(), -fz.toDouble())).toFloat() - phi
+            parkedFor = parkWho
+        }
+        val rv = if (parkWho >= 0) r.rivals.getOrNull(parkWho) else null
+        val k = if (parkWho < 0) -1 else rv?.ship ?: return
+        val c = rv?.color ?: Palette.player
+        scene.drawParked(baseModel, vp, k, c, parkAt[0], parkAt[1] + 0.02f / scale, parkAt[2], parkYaw, 1.2f / (0.076f * scale), t)   // about 1.2 m long
+    }
+
     // ---------- the light (founder's final design, Nov 11) ----------
     /** On while the player races (spectators see the whole track, free to move); only for the long tracks. */
     fun lightOn(r: Race): Boolean = LIGHT && !r.out && !spectating && track.width > 1.01f
@@ -738,7 +764,11 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     /** The light's centre (track units): eases after the leader. */
     private val lightC = FloatArray(3); private var lightInit = false; private var lightFrame = -1L
     /** Half the board: the stretch the light shows (today's board size, the slider's metres). */
-    private fun lightR(): Float = 0.5f * track.sizeX / track.width.coerceAtLeast(1f)
+    private fun lightR(): Float {
+        val r = 0.5f * track.sizeX / track.width.coerceAtLeast(1f)
+        // in the room the action stays within the camera's steady range, about 4 m round the spot (bigger sizes = bigger ships, not a wider stretch)
+        return if (ar && phase == Phase.PLACED && scale > 0f) kotlin.math.min(r, 4f / scale) else r
+    }
     private fun updateLight(r: Race) {
         if (lightFrame == frames) return
         lightFrame = frames

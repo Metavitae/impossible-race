@@ -499,15 +499,18 @@ public final class Race {
             if (g.name.startsWith("Run-up") || g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
             float a = Math.max(g.s0 + 0.04f, 0.30f), b = g.s1 - 0.04f;
             // a Moon pass needs a clean run from where a fallen ship is put back to the launch: nothing lies there
-            for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT) {
-                float c0 = j.s0 - Physics.MOON_CLEAN, c1 = j.s0;
+            // the same before a step 2 or 3 jump (Nov 12: a glue pool just before a long jump made the right step fall short)
+            for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT || (j.kind == Track.Kind.JUMP && j.need >= 2)) {
+                float c0 = j.s0 - (j.kind == Track.Kind.ORBIT ? Physics.MOON_CLEAN : 0.8f), c1 = j.s0;
                 if (b > c0 && a < c1) { if (a < c0) b = Math.min(b, c0); else a = Math.max(a, c1); }
             }
             if (b > a) spots.add(new float[]{a, b});
         }
         if (spots.isEmpty()) return;
         float total = 0; for (float[] sp : spots) total += sp[1] - sp[0];
-        int nPick = Math.max(4, Math.round(track.length() * 2.2f)), nHaz = Math.max(2, Math.round(track.length() * 0.7f)), nCross = Math.max(2, Math.round(track.length() * 0.6f));
+        // founder, Nov 12: the same number of crates, power-ups and traps as before the tracks grew; only the space perils grow
+        float before = track.width > 1.01f ? track.length() / Track.LONGER : track.length();
+        int nPick = Math.max(4, Math.round(before * 2.2f)), nHaz = Math.max(2, Math.round(before * 0.7f)), nCross = Math.max(2, Math.round(track.length() * 0.6f));
         java.util.List<Float> used = new ArrayList<>();
         // what goes where, mixed: 0 pickup, 1 hazard, 2 crossing
         java.util.List<Integer> kinds = new ArrayList<>();

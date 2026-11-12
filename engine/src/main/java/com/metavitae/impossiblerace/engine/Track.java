@@ -42,9 +42,11 @@ public final class Track {
     public float width = 1f;
     /** Generated tracks are designed on a canvas this many times bigger than the old board, then shown shrunk to fit
      *  the board (in miniature) and seen magnified through each ship's radar globe. Founder: laps of at least 45 s. */
-    public static final float CANVAS = 2.4f;   // the big canvas for 45 s+ laps (shown at full size; the board view glides along with the ship)
+    /** Founder, Nov 12: longer tracks in space (only the space perils grow with them, not the crates or traps). */
+    public static final float LONGER = 1.35f;
+    public static final float CANVAS = 2.4f * LONGER;   // the big canvas for 45 s+ laps (shown at full size; the board view glides along with the ship)
     /** The shortest lap a generated track may have (track units): about 45 s at today's speeds. */
-    public static final float MIN_LAP = 14.5f;
+    public static final float MIN_LAP = 14.5f * LONGER;
     /** The number this track was made from (0 = the hand-made first track). */
     public final long seed;
     private float x, y, z, th;

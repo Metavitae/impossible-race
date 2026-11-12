@@ -298,6 +298,9 @@ class RaceActivity : Activity() {
         linkBtn = roundButton("LINK", 44, 12f) { showLink() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
         menu.addView(linkBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         // LOOK: a watcher without Google AR (the POCO) turns the view by turning the phone (founder, Nov 12)
+        // PHOTO STOP: a watcher in the room parks a ship next to them, big (tap again: the next ship; after the last, none)
+        photoBtn = roundButton("PHOTO STOP", 44, 12f) { photoStop() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
+        menu.addView(photoBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         lookBtn = roundButton("LOOK", 44, 12f) { toggleLook() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
         menu.addView(lookBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         if (ar) {
@@ -682,6 +685,17 @@ class RaceActivity : Activity() {
     }
     // ---------- LOOK: turn the phone, turn the view (watching on the screen) ----------
     private lateinit var lookBtn: TextView
+    private lateinit var photoBtn: TextView
+    private var parkIdx = -1
+    private fun photoStop() {
+        val ord = race.order()
+        parkIdx++
+        if (parkIdx >= ord.size) { parkIdx = -1; view.parkWho = -2; photoBtn.text = "PHOTO STOP"; say("Photo stop over", 1200); return }
+        val rv = ord[parkIdx]
+        view.parkWho = if (rv == null) -1 else race.rivals.indexOf(rv)
+        photoBtn.text = "PHOTO STOP ${parkIdx + 1}/${ord.size}"
+        say((rv?.name?.removePrefix("★") ?: (intent.getStringExtra("host") ?: "The leader")) + " parks next to you. Tap again for the next ship.", 2600)
+    }
     private var looking = false; private var look0: FloatArray? = null; private var view0 = floatArrayOf(0f, 0f)
     private val lookSensor = object : android.hardware.SensorEventListener {
         private val rm = FloatArray(9); private val rr = FloatArray(9); private val o = FloatArray(3)
@@ -714,6 +728,7 @@ class RaceActivity : Activity() {
 
     private fun startWatching() {
         if (!joined && !ar) lookBtn.visibility = View.VISIBLE
+        if (!joined && ar) photoBtn.visibility = View.VISIBLE
         val l: Link.Feed = intent.getStringExtra("replay")?.let { Replay.Player(java.io.File(it)) } ?: Link.Listener(this); listener = l
         view.spectating = !joined
         val hostName = intent.getStringExtra("host") ?: "HOST"

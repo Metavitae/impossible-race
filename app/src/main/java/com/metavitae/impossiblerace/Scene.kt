@@ -194,7 +194,7 @@ class Scene(val track: Track) {
         lM = -1; sM = -1
         lineProg = Gl.program(
             "uniform mat4 m; uniform mat4 wm; attribute vec3 p; attribute vec2 va; varying vec2 w; varying vec3 wp; void main(){ w=va; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
-            "precision mediump float; uniform vec4 c; uniform float sharp; uniform vec4 gc; varying vec2 w; varying vec3 wp; void main(){ float f=1.0; if(gc.w>0.0){ f=smoothstep(gc.w, gc.w*0.80, length(wp-gc.xyz)); if(f<=0.0) discard; } float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a*f; gl_FragColor=vec4(c.rgb*a,a); }")
+            "precision mediump float; uniform vec4 c; uniform float sharp; uniform vec4 gc; varying vec2 w; varying vec3 wp; void main(){ float f=1.0; if(gc.w>0.0){ f=smoothstep(gc.w, gc.w*0.45, length(wp-gc.xyz)); if(f<=0.0) discard; } float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a*f; gl_FragColor=vec4(c.rgb*a,a); }")
         starProg = Gl.program(
             "uniform mat4 m; attribute vec3 p; attribute vec2 va; varying float b; void main(){ b=va.y; gl_Position=m*vec4(p,1.0); gl_PointSize=1.0+va.x*2.5; }",
             "precision mediump float; varying float b; void main(){ gl_FragColor=vec4(vec3(0.75,0.82,1.0)*b,b); }")
@@ -471,6 +471,14 @@ class Scene(val track: Track) {
     }
 
     private fun dim(c: FloatArray, k: Float) = floatArrayOf(c[0] * k, c[1] * k, c[2] * k)
+    /** The photo stop (founder, Nov 12): one ship parked by the viewer, big. k = -1 the player's ship, else the rival's ship shape. */
+    fun drawParked(m: FloatArray, vp: FloatArray, k: Int, c: FloatArray, x: Float, y: Float, z: Float, yaw: Float, sc: Float, t: Float) {
+        val key = if (k < 0) "ship" else "rival$k"
+        val body = place(m, x, y, z, yaw, 0f, sc)
+        val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
+        solid(solids[key], body.clone(), vp, hull, dim(c, 0.14f))
+        solid(solids[key + "_glow"], body.clone(), vp, dim(c, 0.4f), dim(c, 0.75f + 0.25f * sin(t * 3f)))
+    }
 
     /** Corner marker before the board is set: a spinning crystal over the first tap. */
     fun drawMarker(model: FloatArray, view: FloatArray, vp: FloatArray, t: Float, c: FloatArray) {

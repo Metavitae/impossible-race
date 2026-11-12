@@ -116,7 +116,7 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         Matrix.multiplyMM(proj, 0, vp, 0, invV, 0)
         Matrix.multiplyMM(mv, 0, view, 0, model, 0)
         val scale = kotlin.math.sqrt(mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2])
-        planet?.let { drawPlanet(it, s, model, view, vp, scale, t) }
+        planet?.let { drawPlanet(it, s, model, view, vp, scale, t); if (around) drawAround(it, s, model, view, vp, scale, t) } ?: run { if (around) drawAround(s.planets[0], s, model, view, vp, scale, t) }
         // the Sun: a square facing you, the real picture on it (additive: black = see-through)
         c4[0] = sunAt[0]; c4[1] = sunAt[1]; c4[2] = sunAt[2]; c4[3] = 1f
         Matrix.multiplyMV(e4, 0, mv, 0, c4, 0)
@@ -125,7 +125,22 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         painter.draw(proj, e4[0], e4[1], e4[2], sunR * scale, s.index, s.color, t, eclipse, 1f, tex)
     }
 
-    private fun drawPlanet(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float) {
+    /** Founder, Nov 12: the system is always in sight, from any angle: the Sun's other planets hang all round the board. */
+    var around = true
+    private val ringAt = FloatArray(3)
+    private fun drawAround(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float) {
+        val cx = sizeX / 2f; val cz = width / 2f
+        val base = kotlin.math.atan2((planetAt[2] - cz).toDouble(), (planetAt[0] - cx).toDouble()).toFloat()
+        var k = 0
+        for (o in s.planets) {
+            if (o === p) continue
+            k++
+            val a = base + k * (2f * Math.PI.toFloat() / 5f) + 0.21f * kotlin.math.sin(t * 0.01f + k)   // slow drift, so the place feels alive
+            ringAt[0] = cx + kotlin.math.cos(a) * 2.6f * big; ringAt[1] = (-0.25f + 0.12f * k) * big; ringAt[2] = cz + kotlin.math.sin(a) * 2.6f * big
+            drawPlanet(o, s, model, view, vp, scale, t, ringAt, planetR * (0.45f + 0.06f * k))
+        }
+    }
+    private fun drawPlanet(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float, planetAt: FloatArray = this.planetAt, planetR: Float = this.planetR) {
         System.arraycopy(model, 0, m2, 0, 16)
         Matrix.translateM(m2, 0, planetAt[0], planetAt[1], planetAt[2])
         Matrix.rotateM(m2, 0, 18f, 0f, 0f, 1f)

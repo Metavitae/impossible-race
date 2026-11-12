@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  */
 object TrackChoice {
     const val MIN_M = 0.5f
-    const val MAX_M = 20f
+    const val MAX_M = 60f   // founder, Nov 12: ships big enough for a kid's photo
     /** Tests always race the same track, so results can be compared between runs and phones. */
     const val TEST_SEED = 8L   // a loop, 1 ramp far from the start, an asteroid field (re-picked after the Moon pass changed the tracks)
     const val TEST_SIZE_M = 2f

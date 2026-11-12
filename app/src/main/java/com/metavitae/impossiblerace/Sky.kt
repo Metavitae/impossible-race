@@ -66,8 +66,8 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
             "precision mediump float; uniform vec3 c; varying float va; void main(){ gl_FragColor=vec4(c*va,va); }")
 
         quad = buf(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
-        // a smooth ball (unit radius): 24 around x 16 up
-        val sp = ArrayList<Float>(); val nu = 24; val nv = 16
+        // a smooth ball (unit radius): 48 around x 32 up (founder, Nov 12: a big planet close to the camera showed its facets)
+        val sp = ArrayList<Float>(); val nu = 48; val nv = 32
         fun v(i: Int, j: Int) { val th = 2 * PI * i / nu; val ph = PI * j / nv - PI / 2
             sp.add((cos(ph) * cos(th)).toFloat()); sp.add(sin(ph).toFloat()); sp.add((cos(ph) * sin(th)).toFloat()) }
         for (j in 0 until nv) for (i in 0 until nu) { v(i, j); v(i + 1, j); v(i + 1, j + 1); v(i, j); v(i + 1, j + 1); v(i, j + 1) }

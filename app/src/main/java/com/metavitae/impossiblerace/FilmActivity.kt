@@ -42,8 +42,33 @@ import kotlin.math.sin
  * Letterboxed 2.39:1. Music: real recorded brass, cello and timpani (assets/film/auren_score.ogg, narration/film/score_auren.py).
  */
 class FilmActivity : Activity(), Choreographer.FrameCallback {
-    companion object { const val PRE = 3.0f; const val LEN = 52f }
-    private val sunIx = 0
+    companion object {
+        const val PRE = 3.0f
+        val SUBTITLES = arrayOf("THE GOLDEN SUN", "THE COPPER SUN", "THE GIANT OF FIRE", "THE BLADE OF LIGHT", "THE BLUE CROWN", "THE DARK SUN")
+        val FILES = arrayOf("auren", "cobre", "brasa", "cian", "albor", "umbra")
+        /** Where each planet sits on its 900 x 514 system sheet: planet x, y, its danger vignette x, y (same as CinemaActivity). */
+        val AT = arrayOf(
+            arrayOf(intArrayOf(285, 132, 95, 167), intArrayOf(275, 282, 95, 372), intArrayOf(440, 357, 360, 452), intArrayOf(610, 277, 790, 352), intArrayOf(595, 137, 790, 157)),
+            arrayOf(intArrayOf(270, 135, 90, 165), intArrayOf(635, 145, 805, 165), intArrayOf(275, 295, 90, 325), intArrayOf(630, 305, 805, 320), intArrayOf(455, 355, 420, 445)),
+            arrayOf(intArrayOf(245, 126, 245, 126), intArrayOf(275, 311, 65, 326), intArrayOf(470, 371, 65, 411), intArrayOf(655, 331, 800, 336), intArrayOf(695, 146, 800, 96)),
+            arrayOf(intArrayOf(285, 127, 80, 192), intArrayOf(540, 97, 80, 337), intArrayOf(600, 262, 790, 82), intArrayOf(485, 377, 790, 227), intArrayOf(285, 332, 790, 377)),
+            arrayOf(intArrayOf(255, 180, 180, 165), intArrayOf(650, 175, 775, 165), intArrayOf(660, 300, 810, 320), intArrayOf(225, 355, 90, 405), intArrayOf(560, 385, 415, 420)),
+            arrayOf(intArrayOf(215, 146, 85, 181), intArrayOf(635, 166, 85, 286), intArrayOf(240, 306, 85, 396), intArrayOf(405, 346, 805, 101), intArrayOf(605, 306, 805, 281)))
+    }
+    private val sunIx by lazy { intent.getIntExtra("sun", 0).coerceIn(0, 5) }
+    /** The film's plan, from the narrator's sentences (same rule as narration/film/score.py): when the table, each visit and the system start. */
+    class Plan(val table: Float, val visits: FloatArray, val system: Float, val end: Float)
+    var plan = Plan(15.2f, floatArrayOf(19f, 23.5f, 28.2f, 32.3f, 36.6f), 42.1f, 52f)
+    private fun plain(x: String) = java.text.Normalizer.normalize(x, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "").lowercase()
+    private fun makePlan(length: Float): Plan? {
+        if (cues.isEmpty()) return null
+        val names = Cosmos.SUNS[sunIx].planets.map { plain(it.name) }
+        val pc = names.map { n -> cues.indexOfFirst { c -> plain(c.third).removePrefix("and ").startsWith(n) } }
+        if (pc.any { it < 1 }) return null
+        val after = cues.size - 1 - pc[4]
+        val system = if (after >= 2) cues[cues.size - 2].first else cues[pc[4]].second + 0.3f
+        return Plan(cues[pc[0] - 1].first, FloatArray(5) { cues[pc[it]].first }, system, maxOf(PRE + length + 7f, system + 8.5f))
+    }
     private lateinit var gl: GLSurfaceView
     private lateinit var flat: FlatLayer
     private lateinit var sub: TextView
@@ -59,7 +84,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         gl = GLSurfaceView(this).apply { setEGLContextClientVersion(2); setRenderer(Film3D(this@FilmActivity)); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY }
         root.addView(gl, FrameLayout.LayoutParams(-1, -1))
-        flat = FlatLayer(this, sunIx); root.addView(flat, FrameLayout.LayoutParams(-1, -1))
+        flat = FlatLayer(this); root.addView(flat, FrameLayout.LayoutParams(-1, -1))
         val dp = resources.displayMetrics.density
         title = Look.text(this, 30f, Color.WHITE, true).apply { gravity = Gravity.CENTER; letterSpacing = 0.5f; alpha = 0f; setShadowLayer(24f, 0f, 0f, Color.argb(0xCC, 255, 190, 80)) }
         root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
@@ -72,8 +97,9 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject("sun$sunIx")
             val cj = tj.getJSONArray("cues")
             for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat() + PRE, c.getDouble(1).toFloat() + PRE, c.getString(2))) }
+            makePlan(tj.getDouble("length").toFloat())?.let { plan = it }
         } catch (e: Exception) { }
-        music = play("film/auren_score.ogg", Settings.voices(this) * 0.8f)
+        music = play("film/${FILES[sunIx]}_score.ogg", Settings.voices(this) * 0.8f)
         voice = load("narration/sun$sunIx.ogg", Settings.voices(this))
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
@@ -88,10 +114,11 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         if (!voiceStarted && t >= PRE) { voiceStarted = true; voice?.start() }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
         if (c != null) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
-        title.alpha = if (t > 45.8f) ((t - 45.8f) / 1.6f).coerceIn(0f, 1f) * (1f - ((t - 50.6f) / 1.2f).coerceIn(0f, 1f)) else 0f
-        if (t > 45.8f && title.text.isEmpty()) title.text = "AUREN\n" + "THE GOLDEN SUN · 1 OF 6"
+        val ts = plan.system + 3.7f
+        title.alpha = if (t > ts) ((t - ts) / 1.6f).coerceIn(0f, 1f) * (1f - ((t - (plan.end - 1.4f)) / 1.2f).coerceIn(0f, 1f)) else 0f
+        if (t > ts && title.text.isEmpty()) title.text = Cosmos.SUNS[sunIx].name.uppercase() + "\n" + SUBTITLES[sunIx] + " · ${sunIx + 1} OF 6"
         flat.t = t; flat.invalidate()
-        if (t >= LEN) { end(); return }
+        if (t >= plan.end) { end(); return }
         Choreographer.getInstance().postFrameCallback(this)
     }
     private fun end() {
@@ -105,12 +132,12 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
     override fun onResume() { super.onResume(); gl.onResume() }
 
     /** Which movement is on: 0 = 3D shots, 1 = table, 2 = visits, 3 = 3D system. */
-    fun movement(t: Float) = when { t < 15.2f -> 0; t < 19.0f -> 1; t < 42.1f -> 2; else -> 3 }
+    fun movement(t: Float) = when { t < plan.table -> 0; t < plan.visits[0] -> 1; t < plan.system -> 2; else -> 3 }
 
     // ======================= the 3D shots =======================
     private class Film3D(val act: FilmActivity) : GLSurfaceView.Renderer {
         private val sky = Sky(1f, 1f)
-        private val sun = Cosmos.SUNS[0]
+        private val sun = Cosmos.SUNS[act.sunIx]
         private val view = FloatArray(16); private val proj = FloatArray(16); private val vp = FloatArray(16); private val m = FloatArray(16); private val mvp = FloatArray(16); private val mv = FloatArray(16)
         private var aspect = 1.7f
         private var starProg = 0; private var shipProg = 0; private var lineProg = 0
@@ -149,20 +176,25 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             val mv0 = act.movement(t)
             if (mv0 == 1 || mv0 == 2) return   // the flat layer covers the screen
             val p = sun.planets
+            // the four 3D shots share the time before the table: wide 33%, low angle 22%, the ship 20%, the surface the rest
+            val span = act.plan.table - 0.2f; val e1 = span * 0.33f; val e2 = span * 0.55f; val e3 = span * 0.75f
+            sky.eclipse = 0f
             when {
-                t < 5.1f -> { val u = ease(t / 5.1f); cam(0f, 0.4f, 64f - 20f * u, 0f, 0f, 0f, 32f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1f, t); sky.drawPlanetWorld(p[0], view, vp, 7f, -0.6f, 12f, 0.35f, t) }
-                t < 8.3f -> { val u = ease((t - 5.1f) / 3.2f); cam(1.3f - 0.4f * u, -1.7f, 9.0f - 0.9f * u, 0f, 0.7f, 0f, 42f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1f, t); sky.drawPlanetWorld(p[0], view, vp, 0.9f, -3.3f, 5.2f, 2.0f, t) }
-                t < 11.0f -> { val u = (t - 8.3f) / 2.7f; cam(0f, 0.05f, 7f, 0f, 0f, 0f, 30f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1.6f, t); ship(-3.4f + 6.8f * u, -0.15f + 0.1f * u, 3.4f, 13f) }
-                t < 15.0f -> { val u = ease((t - 11f) / 4f); cam(-0.7f + 1.4f * u, 0.12f, 2.7f - 0.25f * u, 0f, 0f, 0f, 46f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1.3f, t) }
-                t < 15.2f -> { }
-                else -> { // the system from its best angle: the Sun in the middle, its five planets on their orbits
-                    val u = ease(((t - 42.1f) / 9.9f).coerceIn(0f, 1f)); val th = 0.55f + 0.55f * u
-                    cam(cos(th) * (21f - 3f * u), 8.0f - 2.2f * u, sin(th) * (21f - 3f * u), 0f, -0.4f, 0f, 40f)
+                t < e1 -> { val u = ease(t / e1); cam(0f, 0.4f, 64f - 20f * u, 0f, 0f, 0f, 32f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1f, t); sky.drawPlanetWorld(p[0], view, vp, 7f, -0.6f, 12f, 0.35f, t) }
+                t < e2 -> { val u = ease((t - e1) / (e2 - e1)); cam(1.3f - 0.4f * u, -1.7f, 9.0f - 0.9f * u, 0f, 0.7f, 0f, 42f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1f, t); sky.drawPlanetWorld(p[0], view, vp, 0.9f, -3.3f, 5.2f, 2.0f, t) }
+                // the ship: small against the Sun (founder: "maybe smaller"), a sliver crossing the light
+                t < e3 -> { val u = (t - e2) / (e3 - e2); cam(0f, 0.05f, 7f, 0f, 0f, 0f, 30f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1.6f, t); ship(-2.2f + 4.4f * u, -0.05f + 0.06f * u, 2.2f, 4.2f) }
+                t < span -> { val u = ease((t - e3) / (span - e3)); if (act.sunIx == 5) sky.eclipse = 0.25f + 0.5f * u   // Umbra: the eclipse comes on
+                    cam(-0.7f + 1.4f * u, 0.12f, 2.7f - 0.25f * u, 0f, 0f, 0f, 46f); starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1.3f, t) }
+                t < act.plan.table -> { }
+                else -> { // the system from its best angle: the Sun in the middle, its five planets on their orbits (closer, bigger)
+                    val u = ease(((t - act.plan.system) / (act.plan.end - act.plan.system)).coerceIn(0f, 1f)); val th = 0.55f + 0.55f * u
+                    cam(cos(th) * (15.5f - 2.5f * u), 6.2f - 1.8f * u, sin(th) * (15.5f - 2.5f * u), 0f, -0.3f, 0f, 40f)
                     starsDraw(); sky.drawSunWorld(view, vp, 0f, 0f, 0f, 1.15f, t)
                     for (i in 0 until 5) {
-                        val r = 3.2f + 2.1f * i; orbit(r)
+                        val r = 2.8f + 1.7f * i; orbit(r)
                         val a = i * 1.37f + 0.9f + t * 0.025f / (1 + i * 0.4f)
-                        sky.drawPlanetWorld(p[i], view, vp, cos(a) * r, 0f, sin(a) * r, 0.26f + 0.05f * i, t)
+                        sky.drawPlanetWorld(p[i], view, vp, cos(a) * r, 0f, sin(a) * r, 0.42f + 0.07f * i, t)
                     }
                 }
             }
@@ -203,13 +235,13 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
     }
 
     // ======================= the table, the visits, the letterbox =======================
-    private class FlatLayer(c: Context, val sunIx: Int) : View(c) {
+    private class FlatLayer(val act: FilmActivity) : View(act) {
+        private val sunIx = act.sunIx
         @Volatile var t = 0f
-        private val files = arrayOf("auren", "cobre", "brasa", "cian", "albor", "umbra")
-        private val sharp: Bitmap? = try { c.assets.open("systems/${files[sunIx]}.jpg").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 }) } } catch (e: Exception) { null }
+        private val sharp: Bitmap? = try { act.assets.open("systems/${FILES[sunIx]}.jpg").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 2 }) } } catch (e: Exception) { null }
         private val soft: Bitmap? = sharp?.let { Bitmap.createScaledBitmap(it, (it.width / 14).coerceAtLeast(8), (it.height / 14).coerceAtLeast(8), true) }
         /** Where each planet sits on the 900 x 514 sheet: planet x, y, its danger vignette x, y. */
-        private val at = arrayOf(intArrayOf(285, 132, 95, 167), intArrayOf(275, 282, 95, 372), intArrayOf(440, 357, 360, 452), intArrayOf(610, 277, 790, 352), intArrayOf(595, 137, 790, 157))
+        private val at = AT[sunIx]
         private val tracks: List<FloatArray> = (0 until 5).map { i -> trackShape(Cosmos.SUNS[sunIx].planets[i].seed) }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
@@ -259,21 +291,22 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             val w = width.toFloat(); val h = height.toFloat()
             val sh = sharp; val so = soft
             val gold = Color.rgb(255, 205, 120)
-            if (t in 15.2f..42.1f && sh != null && so != null) {
+            val pl = act.plan
+            if (t >= pl.table && t < pl.system && sh != null && so != null) {
                 cv.drawColor(Color.BLACK)
-                if (t < 19.0f) {
+                if (t < pl.visits[0]) {
                     // 2. THE BRIEFING TABLE: the sketch on a dim table, the five tracks floating over it as holograms
-                    val u = ease((t - 15.2f) / 3.8f); val z = 1.02f + 0.10f * u
+                    val tt = pl.table; val u = ease((t - tt) / (pl.visits[0] - tt)); val z = 1.02f + 0.10f * u
                     sheet(cv, so, 0.5f, 0.5f, z * 1.05f, 1f, 0.35f)
-                    sheet(cv, sh, 0.5f, 0.5f, z, ((t - 15.2f) / 0.8f).coerceIn(0f, 1f), 0.62f)
+                    sheet(cv, sh, 0.5f, 0.5f, z, ((t - tt) / 0.8f).coerceIn(0f, 1f), 0.62f)
                     for (i in 0 until 5) {
                         val q = sheetXY(at[i][0] / 900f, at[i][1] / 514f, 0.5f, 0.5f, z, sh)
-                        hologram(cv, tracks[i], q[0], q[1] - h * 0.07f, h * 0.17f, ((t - 15.6f - i * 0.35f) / 0.6f).coerceIn(0f, 1f), gold)
+                        hologram(cv, tracks[i], q[0], q[1] - h * 0.07f, h * 0.17f, ((t - tt - 0.4f - i * 0.35f) / 0.6f).coerceIn(0f, 1f), gold)
                     }
                     pool(cv, w, h)
                 } else {
                     // 3. THE VISITS: out of focus behind, the focus pulls in, the planet's track floats in front
-                    val starts = floatArrayOf(19.0f, 23.5f, 28.2f, 32.3f, 36.6f, 42.1f)
+                    val starts = floatArrayOf(pl.visits[0], pl.visits[1], pl.visits[2], pl.visits[3], pl.visits[4], pl.system)
                     var i = 0; while (i < 4 && t >= starts[i + 1]) i++
                     val u = ease((t - starts[i]) / (starts[i + 1] - starts[i]))
                     val a = at[i]; val sx = (a[0] + (a[2] - a[0]) * u * 0.6f) / 900f; val sy = (a[1] + (a[3] - a[1]) * u * 0.6f) / 514f
@@ -283,14 +316,14 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
                     sheet(cv, sh, sx, sy, z, ease(focus), 0.9f)                                              // the focus pulls in
                     hologram(cv, tracks[i], w * (0.70f - 0.04f * u), h * 0.50f, h * 0.46f, ((t - starts[i] - 0.6f) / 0.8f).coerceIn(0f, 0.95f), gold)   // near layer
                     dust(cv, w, h, i, u)                                                                        // nearest: out-of-focus dust
-                    label(cv, "AUREN · ${i + 1} OF 5 · " + Cosmos.SUNS[sunIx].planets[i].name.uppercase(), w, h)
+                    label(cv, Cosmos.SUNS[sunIx].name.uppercase() + " · ${i + 1} OF 5 · " + Cosmos.SUNS[sunIx].planets[i].name.uppercase(), w, h)
                 }
             }
             // the haze and the letterbox (2.39:1), on every shot
             val bar = ((h - w / 2.39f) / 2f).coerceAtLeast(h * 0.08f)
             p.shader = null; p.color = Color.BLACK; cv.drawRect(0f, 0f, w, bar, p); cv.drawRect(0f, h - bar, w, h, p)
             // dips to black at the movement changes
-            val dip = maxOf(fade(t, 0f, 1.6f, true), fade(t, 15.0f, 0.4f, false), fade(t, 42.0f, 0.35f, false), fade(t, 50.8f, 1.2f, false, true))
+            val dip = maxOf(fade(t, 0f, 1.6f, true), fade(t, pl.table - 0.2f, 0.4f, false), fade(t, pl.system - 0.1f, 0.35f, false), fade(t, pl.end - 1.2f, 1.2f, false, true))
             if (dip > 0f) { p.color = Color.argb((255 * dip).toInt(), 0, 0, 0); cv.drawRect(0f, 0f, w, h, p) }
         }
         private fun fade(t: Float, at: Float, d: Float, fromBlack: Boolean, stay: Boolean = false): Float = when {

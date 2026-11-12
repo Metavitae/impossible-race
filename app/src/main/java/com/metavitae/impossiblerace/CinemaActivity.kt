@@ -40,8 +40,8 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
         val mode = intent.getStringExtra("mode") ?: "sun"
         val sun = intent.getIntExtra("sun", 0); val planet = intent.getIntExtra("planet", 0)
-        // the new film (founder, Nov 12): Auren first, as the sample; the other Suns keep the pan until it's approved
-        if (mode == "sun" && sun == 0) { startActivity(android.content.Intent(this, FilmActivity::class.java)); finish(); return }
+        // the Suns' films (founder, Nov 12: Auren approved, "keep on with the rest of them")
+        if (mode == "sun") { startActivity(android.content.Intent(this, FilmActivity::class.java).putExtra("sun", sun)); finish(); return }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         img = ImageView(this).apply { scaleType = ImageView.ScaleType.MATRIX }
         img2 = ImageView(this).apply { scaleType = ImageView.ScaleType.MATRIX; alpha = 0f }

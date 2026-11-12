@@ -318,11 +318,16 @@ class HomeActivity : Activity() {
             val m = bytes?.let { Link.meta(it) }
             if (m == null) startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true))
             else {
-                fun go(join: Boolean) = startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
+                // room = watch through the camera, the race on the real floor or table (founder, Nov 12); never when joining
+                fun go(join: Boolean, room: Boolean = false) = startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", join))
                 if (m.together) android.app.AlertDialog.Builder(this).setTitle("Race together")
                     .setMessage("${m.host} has a race waiting on this wifi. Join it and fly one of the ships?")
-                    .setPositiveButton("JOIN THE RACE") { _, _ -> go(true) }.setNegativeButton("JUST WATCH") { _, _ -> go(false) }.show()
+                    .setPositiveButton("JOIN THE RACE") { _, _ -> go(true) }.setNegativeButton("WATCH ON SCREEN") { _, _ -> go(false) }
+                    .apply { if (RaceView.arAvailable(this@HomeActivity)) setNeutralButton("WATCH IN THE ROOM") { _, _ -> go(false, true) } }.show()
+                else if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle("A race is on nearby")
+                    .setMessage("${m.host} is racing right now on this wifi. Watch it live in the room (the race on the floor or table, walk round it) or on the screen?")
+                    .setPositiveButton("IN THE ROOM") { _, _ -> go(false, true) }.setNegativeButton("ON THE SCREEN") { _, _ -> go(false) }.show()
                 else Look.confirm(this, "A race is on nearby", "${m.host} is racing right now on this wifi. Watch it live?", "WATCH LIVE") { go(false) }
             }
         }, 1500)

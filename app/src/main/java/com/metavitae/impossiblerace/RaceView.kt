@@ -411,6 +411,12 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         return true
     }
 
+    /** AR, two fingers (founder, Nov 12): the track on the floor or table grows or shrinks, 0.5 to 20 m, also once it is set. GL thread. */
+    fun resizeAr(m: Float) {
+        sizeM = m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M)
+        if (phase == Phase.PLACED) { scale = sizeM / (track.sizeX / track.width.coerceAtLeast(1f)); boardSizeM = sizeM }
+    }
+
     /** One tap sets the track: its middle at the +, its long side pointing away from you, its size from the slider. */
     private fun placeCorner(hit: com.google.ar.core.HitResult) {
         if (phase != Phase.CORNER_A && phase != Phase.CORNER_B) return

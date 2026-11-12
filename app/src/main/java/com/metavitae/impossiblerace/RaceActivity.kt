@@ -171,7 +171,7 @@ class RaceActivity : Activity() {
             val n = intent.getIntExtra("rivals", 0); if (n > 0) race.addRivals(n, intent.getIntExtra("laps", 3), 0)
         } else if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
         else { track = TrackChoice.track(seed, sizeM); race = makeRace() }
-        ar = !remote && !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ar = (!remote || (!joined && intent.getBooleanExtra("room", false))) && !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         if (testStep?.ar == true && !ar && !auto && !wantSpace && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             // a camera step asks for the camera itself (the test plan used to skip it as "not allowed")
             requestPermissions(arrayOf(Manifest.permission.CAMERA), 2); return
@@ -394,6 +394,22 @@ class RaceActivity : Activity() {
 
     private var pinchDist = 0f
     private var firstDownAt = 0L; private var pinching = false
+    /** AR: two fingers anywhere grow or shrink the track on the floor or table, before and after it is set (founder, Nov 12). */
+    private var arPinch = 0f; private var arPinchSaid = 0L
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (!ar || ev.pointerCount < 2) return super.dispatchTouchEvent(ev)
+        val dx = ev.getX(1) - ev.getX(0); val dy = ev.getY(1) - ev.getY(0); val d = kotlin.math.sqrt(dx * dx + dy * dy)
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_POINTER_DOWN -> arPinch = d
+            MotionEvent.ACTION_MOVE -> if (arPinch > 30f && d > 30f) {
+                val m = view.sizeM * d / arPinch; arPinch = d
+                view.queueEvent { view.resizeAr(m) }
+                if (ev.eventTime - arPinchSaid > 250) { arPinchSaid = ev.eventTime; say(TrackChoice.label(TrackChoice.round(m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M))) + " track", 900) }
+            }
+            MotionEvent.ACTION_POINTER_UP -> { arPinch = 0f; if (!remote) TrackChoice.setSizeM(this, TrackChoice.round(view.sizeM)) }
+        }
+        return true   // two fingers resize; they never steer
+    }
     private fun onZoneTouch(side: Int, e: MotionEvent) {
         if (ar && view.phase != RaceView.Phase.PLACED) { if (e.actionMasked == MotionEvent.ACTION_UP) view.tap(e.rawX, e.rawY); return }
         // every new finger steers, also when another finger already rests on the screen (a grip thumb used to block taps)
@@ -795,7 +811,7 @@ class RaceActivity : Activity() {
                     ph == RaceView.Phase.SEARCHING -> "Looking for the table... move the phone slowly over it."
                     else -> (if (view.aimOnSurface) "Surface found. " else if (view.instantAllowed) "Surface not sure yet: you can still place it. " else "") +
                         "Aim the + where the middle of the track goes, tap SET TRACK HERE.\n" +
-                        TrackChoice.label(sizeM) + " track (size on the home screen)" + (if (sizeM >= 2.5f) ": it goes all around you." else ".")
+                        TrackChoice.label(view.sizeM) + " track: two fingers make it bigger or smaller" + (if (view.sizeM >= 2.5f) ". It goes all around you." else ".")
                 }
                 measure.setup(ph)
             } else if (ar && view.phase == RaceView.Phase.PLACED && !started && !countingDown) {

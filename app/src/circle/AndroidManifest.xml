@@ -3,6 +3,8 @@
     <!-- Tester build only: to check the invite code and send the daily report (Tester.kt), and to download a newer
          Six Suns GP Test for the UPDATE button (Updater.kt). Nothing else goes online. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- the daily report waits for Wi-Fi (Tester.maybeDaily) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- UPDATE hands the downloaded Six Suns GP Test to Android's own installer; Android still asks the tester every time. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application>

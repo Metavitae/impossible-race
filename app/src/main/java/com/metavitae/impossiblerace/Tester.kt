@@ -113,7 +113,7 @@ object Tester {
         if (!BuildConfig.TESTER || code(c).isEmpty() || !consented(c)) return
         val since = System.currentTimeMillis() - prefs(c).getLong("lastAt", 0L)
         if (since < DAY_MS) return
-        val net = c.getSystemService(ConnectivityManager::class.java)?.let { it.getNetworkCapabilities(it.activeNetwork) }
+        val net = runCatching { c.getSystemService(ConnectivityManager::class.java)?.let { it.getNetworkCapabilities(it.activeNetwork) } }.getOrNull()
         if (net?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) != true && since < 3 * 24 * 60 * 60 * 1000L) return
         send(c, "daily", "") {}
     }

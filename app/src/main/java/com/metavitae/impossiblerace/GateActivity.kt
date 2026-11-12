@@ -37,11 +37,12 @@ class GateActivity : Activity() {
         setPadding(px(28), px(22), px(28), px(22))
     }
 
-    private fun put(v: LinearLayout) {
+    private fun put(v: LinearLayout, width: Int = 460) {
         stage.removeAllViews()
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val holder = FrameLayout(this)
-        holder.addView(v, FrameLayout.LayoutParams(px(460), -2, Gravity.CENTER))
+        holder.addView(v, FrameLayout.LayoutParams(px(width), -2, Gravity.CENTER))
+        holder.minimumHeight = resources.displayMetrics.heightPixels
         scroll.addView(holder, FrameLayout.LayoutParams(-1, -2))
         stage.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         v.alpha = 0f; v.translationY = 14 * dp
@@ -94,26 +95,32 @@ class GateActivity : Activity() {
         put(c)
     }
 
+    /** Landscape phones are short: the words on the left, the two buttons on the right, so I AGREE is always in sight. */
     private fun showConsent() {
-        val c = card()
-        c.addView(Look.text(this, 20f, bold = true).apply { text = "What this test sends"; gravity = Gravity.CENTER })
-        c.addView(View(this), LinearLayout.LayoutParams(1, px(12)))
-        c.addView(Look.text(this, 14f, Color.argb(0xDD, 255, 255, 255)).apply {
-            setLineSpacing(0f, 1.25f)
+        val c = card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(Look.text(this, 19f, bold = true).apply { text = "What this test sends" })
+        words.addView(View(this), LinearLayout.LayoutParams(1, px(8)))
+        words.addView(Look.text(this, 13f, Color.argb(0xDD, 255, 255, 255)).apply {
+            setLineSpacing(0f, 1.2f)
             text = "About once a day, on Wi-Fi, a short note to Kithe:\n" +
                 "• each race: which Sun, room or screen, your place, laps and times, the ship's damage\n" +
                 "• the phone's model, Android version, battery and how warm it got\n" +
                 "• what you write in TELL US, only when you send it\n\n" +
-                "Never sent: pictures, the camera, your room, your name, where you are.\n\n" +
-                "The deal: race on ${Tester.DEAL_DAYS} different days and tell us what you think once. The finished game is yours, free."
-        }, LinearLayout.LayoutParams(-1, -2))
-        c.addView(View(this), LinearLayout.LayoutParams(1, px(18)))
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(button("No thanks", false) { finishAffinity() }, LinearLayout.LayoutParams(px(150), px(48)))
-        row.addView(View(this), LinearLayout.LayoutParams(px(14), 1))
-        row.addView(button("I AGREE", true) { Tester.agree(this); finish() }, LinearLayout.LayoutParams(px(180), px(48)))
-        c.addView(row)
-        put(c)
+                "Never sent: pictures, the camera, your room, your name, where you are."
+        })
+        c.addView(words, LinearLayout.LayoutParams(0, -2, 1f))
+        c.addView(View(this), LinearLayout.LayoutParams(px(22), 1))
+        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        side.addView(Look.text(this, 12f, Color.rgb(255, 205, 120)).apply {
+            gravity = Gravity.CENTER; text = "The deal: race on ${Tester.DEAL_DAYS} different days and tell us what you think once. The finished game is yours, free."
+        }, LinearLayout.LayoutParams(px(190), -2))
+        side.addView(View(this), LinearLayout.LayoutParams(1, px(14)))
+        side.addView(button("I AGREE", true) { Tester.agree(this); finish() }, LinearLayout.LayoutParams(px(190), px(50)))
+        side.addView(View(this), LinearLayout.LayoutParams(1, px(10)))
+        side.addView(button("No thanks", false) { finishAffinity() }, LinearLayout.LayoutParams(px(190), px(42)))
+        c.addView(side)
+        put(c, 680)
     }
 
     @Deprecated("Deprecated in Java")

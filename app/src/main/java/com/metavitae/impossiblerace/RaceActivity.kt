@@ -469,7 +469,7 @@ class RaceActivity : Activity() {
     }
 
     private fun showFinish() {
-        if (finishShown || remote) return
+        if (finishShown || (remote && !joined)) return
         finishShown = true
         recordResult("finished")
         // the Grand Prix keeps the result the moment the race is over for you, however the screen is left afterwards
@@ -481,7 +481,7 @@ class RaceActivity : Activity() {
             val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
                 rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
-            if (gpPlanet != null && !watching) Look.confirm(this, title, lines.joinToString("\n"), "CONTINUE") { finish() }
+            if ((gpPlanet != null && !watching) || joined) Look.confirm(this, title, lines.joinToString("\n"), if (joined) "DONE" else "CONTINUE") { finish() }
             else Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
         }, 1500)
     }
@@ -594,6 +594,7 @@ class RaceActivity : Activity() {
 
     private fun startCountdown() {
         if (started || countingDown) return
+        if (together && !hostGo) { showWaitCard(); return }
         makeCommentary()
         countingDown = true
         mistralIn()
@@ -612,9 +613,38 @@ class RaceActivity : Activity() {
     }
     private var countingDown = false
 
+    /** The host's waiting card: who has joined, and START when everyone is in. */
+    private fun showWaitCard() {
+        startSharing()
+        if (waitCard != null) return
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = glass(20f, 0xAA); setPadding((24 * dp).toInt(), (18 * dp).toInt(), (24 * dp).toInt(), (18 * dp).toInt()) }
+        card.addView(text(20f, bold = true).apply { text = "RACE TOGETHER"; letterSpacing = 0.12f })
+        val t = text(15f).apply { gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt()) }
+        card.addView(t)
+        card.addView(roundButton("START", 84, 16f) { hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
+        (window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as FrameLayout).addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        waitCard = card; waitText = t
+        ui.post(waitTick)
+    }
+    private val waitTick = object : Runnable {
+        override fun run() {
+            if (isFinishing || hostGo) return
+            val names = seats?.names() ?: emptyList()
+            waitText?.text = "On the other phone: open Six Suns GP, tap WATCH A RACE, then JOIN THE RACE.\n(Same wifi.)\n\n" +
+                (if (names.isEmpty()) "Nobody has joined yet." else "Joined: " + names.joinToString(", ")) + "\nEmpty seats are flown by the computer."
+            ui.postDelayed(this, 500)
+        }
+    }
+
     // ---------- the two-phone link ----------
     /** Watching another phone's race live (Home → WATCH A RACE finds it on the wifi). */
     private val remote: Boolean get() = intent.getBooleanExtra("remote", false)
+    /** Racing together: this phone hosts (friends join and fly the rivals' ships), or this phone joined one. */
+    private val together: Boolean get() = intent.getBooleanExtra("together", false)
+    private val joined: Boolean get() = intent.getBooleanExtra("join", false)
+    private var seats: Link.Seats? = null; private var guest: Link.Guest? = null; private var hostGo = false
+    private val myId = (System.nanoTime() and 0x7fffffff).toInt().coerceAtLeast(1)
+    private var waitCard: LinearLayout? = null; private var waitText: TextView? = null; private var hostStarted = false
     private var listener: Link.Listener? = null; private var sender: Link.Sender? = null; private var linkMeta: Link.Meta? = null
     private var web: WebWatch? = null; private lateinit var linkBtn: TextView
     /** The watch link: a QR code and the address, for phones and TVs on the same wifi. */
@@ -628,27 +658,47 @@ class RaceActivity : Activity() {
     }
     private fun startWatching() {
         val l = Link.Listener(this); listener = l
-        view.spectating = true
-        view.remoteApply = { l.latest?.let { Link.apply(it, race) } }
+        view.spectating = !joined
+        val hostName = intent.getStringExtra("host") ?: "HOST"
+        view.remoteApply = { l.latest?.let { Link.apply(it, race, if (joined) myId else 0, hostName) } }
+        if (joined) {
+            view.guestTaps = { g -> guest?.let { gu -> if (g.up) gu.up++; if (g.down) gu.down++; if (g.left) gu.left++; if (g.right) gu.right++; if (g.use) gu.use++; gu.send() } }
+            ui.post(guestTick)
+        }
         started = true; view.running = true
         for (v in raceOnly) if (v !== timesPanel && v !== pipFrame) v.visibility = View.GONE
         say("LIVE · ${intent.getStringExtra("host") ?: "a race nearby"}", 3000)
         ui.post(watchTick)
     }
+    /** A friend's phone: say hello to the host 15 times a second (with the taps so far); show when the race starts. */
+    private val guestTick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            val l = listener ?: return
+            if (guest == null) l.from?.let { guest = Link.Guest(it, myId, android.os.Build.MODEL) }
+            guest?.send()
+            val st = l.latest?.let { Link.started(it) } ?: false
+            if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)
+            if (st && !hostStarted) { hostStarted = true; sounds.play("go"); say("GO!", 1200) }
+            if (race.finishTime >= 0 && !finishShown) showFinish()
+            ui.postDelayed(this, 66)
+        }
+    }
     private val watchTick = object : Runnable {
         override fun run() {
             if (isFinishing) return
             val l = listener ?: return
-            for (v in listOf(steerL, steerR, fireBtn, upBtn, downBtn)) v.visibility = View.GONE
+            if (!joined) for (v in listOf(steerL, steerR, fireBtn, upBtn, downBtn)) v.visibility = View.GONE
             if (System.currentTimeMillis() - l.latestAt > 3000) say("Signal lost: the race may be over", 1500)
             ui.postDelayed(this, 1000)
         }
     }
     /** While you race, your race is shared on the wifi so another phone can watch it (Settings: on by default). */
     private fun startSharing() {
-        if (remote || testStep != null || watching || tutorial != null || !Settings.share(this) || sender != null) return
+        if (remote || testStep != null || watching || tutorial != null || (!Settings.share(this) && !together) || sender != null) return
         val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
-        linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL)
+        linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL, together)
+        if (together) { val st = Link.Seats(race.rivals.size); seats = st; view.beforeStep = { r -> st.apply(r) } }
         sender = Link.Sender(this); ui.post(shareTick)
         // watch by link: any browser on this wifi (iPhones, the bar's TV) can watch this race
         web = WebWatch(this, track, { race }, (view.sky.planet?.let { "${it.sun.name.uppercase()} · ${it.name.uppercase()}" } ?: "SIX SUNS GP").let { "SIX SUNS GP · $it" })
@@ -658,7 +708,7 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing) return
             val s = sender ?: return; val m = linkMeta ?: return
-            if (started) s.send(Link.encode(race, m))
+            if (started || together) s.send(Link.encode(race, m.copy(started = started)))
             ui.postDelayed(this, 66)
         }
     }
@@ -718,7 +768,7 @@ class RaceActivity : Activity() {
             val setting = ar && view.phase != RaceView.Phase.PLACED
             setup.visibility = if (setting) View.VISIBLE else View.GONE
             cross.visibility = setup.visibility
-            for (v in raceOnly) v.visibility = if (setting || (remote && v !== timesPanel && v !== pipFrame && v !== floorChip)) View.GONE else View.VISIBLE   // a spectator gets no pilot controls
+            for (v in raceOnly) v.visibility = if (setting || (remote && !joined && v !== timesPanel && v !== pipFrame && v !== floorChip)) View.GONE else View.VISIBLE   // a spectator gets no pilot controls
             testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
                 if (setting) { c.text = testCardText(true); c.layoutParams = lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) }
                 else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() } } } }
@@ -753,7 +803,7 @@ class RaceActivity : Activity() {
 
     /** Rivals in this race: the home switch, or test T18; never in the guided lap or the other tests. */
     private val watching: Boolean get() = intent.getBooleanExtra("watch", false)
-    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || gpPlanet != null || Prefs.rivals(this)
+    private val withRivals: Boolean get() = if (testStep != null) testStep?.id in setOf("T18", "T20") else watching || together || gpPlanet != null || Prefs.rivals(this)
     private var finishShown = false
     private lateinit var dmgRow: LinearLayout; private val dmgBars = arrayOfNulls<View>(4); private val dmgSaid = BooleanArray(4)
     private fun makeRace(): Race {
@@ -1092,7 +1142,7 @@ class RaceActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        listener?.stop(); sender?.close(); web?.stop()
+        listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()
         commentary?.stop()
         ui.removeCallbacksAndMessages(null)
         if (::view.isInitialized) { view.closeAr(); sounds.release() }

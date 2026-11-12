@@ -383,9 +383,9 @@ class Scene(val track: Track) {
         solidProg = Gl.program(
             "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 gc; varying vec3 wp; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
-        for (k in 0 until 5) solids["rival$k"] = Models.rivalShip(k)
+        for (k in -1 until 5) { val sm = Models.shipModel(k); val key = if (k < 0) "ship" else "rival$k"; solids[key] = sm.hull; solids[key + "_glow"] = sm.glow; engines[key] = sm.engines }
         solids["moon"] = Models.moon()
-        solids["ship"] = Models.ship(); solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
+        solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
         solids["ring"] = Models.ring(); solids["hourglass"] = Models.hourglass(); solids["cube"] = Models.cube(); solids["rocket"] = Models.rocket()
         solids["warp"] = Models.warp(); solids["shield"] = Models.shield(); solids["tyre"] = Models.tyre(); solids["crate"] = Models.crate()
         solids["drop"] = Models.drop(); solids["goo"] = Models.goo(); solids["meteor"] = Models.meteor(); solids["meteorBig"] = Models.meteor(2.6f, 0.013f)
@@ -813,6 +813,9 @@ class Scene(val track: Track) {
         return 1f - 0.88f * near
     }
 
+    /** Where each ship's flames come out (from Models.shipModel). */
+    private val engines = HashMap<String, Array<FloatArray>>()
+    private val DEFAULT_ENGINE = arrayOf(floatArrayOf(-0.024f, 0.003f, 0f, 0.005f))
     private fun drawShip(m: FloatArray, vp: FloatArray, s: Float, off: Float, c: FloatArray, ghost: Boolean, spinning: Boolean, t: Float,
                          tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f, model: String = "ship", speed: Float = -1f) {
         val q = track.pose(s, off); q[1] -= drop
@@ -842,17 +845,25 @@ class Scene(val track: Track) {
         if (ghost) {
             val f = (0.55f + 0.15f * sin(t * 9f)) * fade
             solid(solids[model], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
+            solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.3f * f), dim(c, 0.8f * f), 1f, true)
         } else {
+            // the sketches: a silver hull with a touch of the team colour, nozzles and stripes glowing in it
             val danger = race != null && race.overSpeed > 0
-            val em = if (danger) floatArrayOf(1f, 0.15f + 0.15f * sin(t * 20f), 0.1f) else dim(c, 0.55f)
-            solid(solids[model], bodyCopy, vp, dim(c, 0.75f), em)
+            val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
+            val em = if (danger) floatArrayOf(1f, 0.15f + 0.15f * sin(t * 20f), 0.1f) else dim(c, 0.14f)
+            solid(solids[model], bodyCopy, vp, hull, em)
+            solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.4f), c)
         }
         // engine flame: a cone out of the back, longer with speed, long and white-blue in warp
         val warp = race != null && race.warpT > 0
         val len = 0.006f + (race?.v ?: if (speed >= 0f) speed else 0.3f) * 0.03f + if (warp) 0.03f else 0f
-        val fl = bodyCopy.clone(); Matrix.translateM(fl, 0, -0.024f, 0.003f, 0f); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f); Matrix.scaleM(fl, 0, 1f, len, 1f)
-        val flc = if (warp) floatArrayOf(0.6f, 0.8f, 1f) else floatArrayOf(1f, 0.55f, 0.2f)
-        solid(solids["flame"], fl, vp, dim(flc, 0.5f), flc, if (ghost) 0.4f else 1f, true)
+        // one flame per engine, as wide as its nozzle, in the ship's own colour (warp: white-blue)
+        val flc = if (warp) floatArrayOf(0.6f, 0.8f, 1f) else floatArrayOf(0.55f + 0.45f * c[0], 0.45f + 0.45f * c[1], 0.35f + 0.45f * c[2])
+        for (e in engines[model] ?: DEFAULT_ENGINE) {
+            val k = e[3] / 0.005f
+            val fl = bodyCopy.clone(); Matrix.translateM(fl, 0, e[0], e[1], e[2]); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f); Matrix.scaleM(fl, 0, k, len * (0.6f + 0.4f * k), k)
+            solid(solids["flame"], fl, vp, dim(flc, 0.5f), flc, if (ghost) 0.4f else 1f, true)
+        }
         if (race != null && race.shieldT > 0) {
             val sh = place(m, q[0], q[1] + lift, q[2], t * 60f, 0f, 2.6f * shipScale, 1.6f * shipScale, 2.6f * shipScale)
             solid(solids["ball"], sh, vp, dim(Palette.item(Item.SHIELD), 0.1f), dim(Palette.item(Item.SHIELD), 0.35f + 0.1f * sin(t * 8f)), 1f, true)

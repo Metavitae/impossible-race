@@ -250,6 +250,19 @@ public final class Race {
         return null;
     }
 
+    /** A friend's taps for the ship they fly (racing together): faster, slower, a lane to the left / right, fire. */
+    public void humanTaps(Rival r, Input in) {
+        if (in.up && r.humanStep < Physics.STEP_V.length) r.humanStep++;
+        if (in.down && r.humanStep > 1) r.humanStep--;
+        if (r.falling == 0 && r.spinT <= 0) {
+            if (in.left && r.lane + 1 < Track.LANES) r.lane++;     // the game's left = one lane up, as for the player
+            if (in.right && r.lane > 0) r.lane--;
+        }
+        if (in.use) r.humanFire = true;
+    }
+    /** What a friend can pick up and fire (the rest of the pickups are for the host's own ship). */
+    private static boolean humanCanFire(Item k) { return k == Item.ROCKET || k == Item.SLICK || k == Item.ICE || k == Item.GLUE || k == Item.METEOR; }
+
     private void stepRival(Rival r, float dt) {
         r.spinT = Math.max(0, r.spinT - dt); r.slowT = Math.max(0, r.slowT - dt); r.fireWait -= dt;
         if (r.falling > 0) {
@@ -274,7 +287,7 @@ public final class Race {
         Track.Segment seg = track.segmentAt(r.s);
         boolean air = seg.air();
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
-        if (finishTime < 0 && !out) {
+        if (finishTime < 0 && !out && !r.human) {
             float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f : diff < -0.5f * L ? -0.05f : 0f;
             r.catchUp += (want - r.catchUp) * Math.min(1f, dt * 0.5f);
         } else r.catchUp = 0;
@@ -294,8 +307,9 @@ public final class Race {
             if (r.plannedRamp != ramp) { r.plannedRamp = ramp; r.plannedStep = r.rnd.nextFloat() < r.skill + 0.06f ? ramp.need : (ramp.need == 1 ? 2 : ramp.need - 1); }
             want = r.plannedStep; rampMode = true;
         }
+        if (r.human) { want = r.humanStep; rampMode = false; r.catchUp = 0; }
         r.step = want;
-        float pace = 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
+        float pace = r.human ? 1f / r.topX : 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
@@ -309,7 +323,7 @@ public final class Race {
         if (!air && r.spinT <= 0 && r.v > safe) { r.skid += (r.v - safe) / safe * Physics.SKID_RATE * dt; if (r.skid > 1f) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; r.skid = 0; } }
         else r.skid = Math.max(0, r.skid - 2f * dt);
         // lanes: away from danger ahead (seen sooner by better pilots), around a slower ship ahead
-        if (!air && r.spinT <= 0 && Math.abs(r.off - Track.laneOffset(r.lane)) < 0.004f) {
+        if (!r.human && !air && r.spinT <= 0 && Math.abs(r.off - Track.laneOffset(r.lane)) < 0.004f) {
             float look = 0.08f + 0.17f * r.skill;
             boolean danger = laneDanger(r.lane, r.s, look), slow = shipAhead(r.lane, r.s, 0.10f, r.v, r);
             if (danger || slow) {
@@ -325,13 +339,21 @@ public final class Race {
         float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * dt;
         r.off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
         // ammo: rolling over a pickup spot fills its hold (more likely when behind the player)
-        if (r.held == null) for (Pickup p : pickups) {
+        if (r.human) {
+            if (r.held == null) for (Pickup p : pickups) {
+                if (!p.taken && humanCanFire(p.kind) && crossedPoint(r.s, r.s + r.v * dt, p.s) && p.lane == r.lane) { p.taken = true; r.held = p.kind; break; }
+            }
+            if (r.humanFire) {
+                r.humanFire = false;
+                if (r.held != null && !air && r.spinT <= 0) { fire(r.held, Owner.RIVAL, r.s, r.off, r.v, 0); r.held = null; }
+            }
+        } else if (r.held == null) for (Pickup p : pickups) {
             if (crossedPoint(r.s, r.s + r.v * dt, p.s) && p.lane == r.lane && r.rnd.nextFloat() < (r.progress(track) < progress() ? 0.8f : 0.45f)) {
                 r.held = r.rnd.nextFloat() < r.aggression * 0.35f ? Item.ROCKET : Item.SLICK; break;
             }
         }
         // fire at the player when they are just ahead (the bolder the pilot, the sooner)
-        if (r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0 && !out) {
+        if (!r.human && r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0 && !out) {
             boolean drop = dropsBehind(r.held);
             float ahead = drop ? dist(s, r.s) : dist(r.s, s);   // a pool: the player must be just behind
             boolean inLine = (r.held != Item.ROCKET && !drop) || Math.abs(off - r.off) < Physics.HIT_DOFF * (drop ? 1.5f : 1f);

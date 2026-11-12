@@ -182,6 +182,9 @@ class HomeActivity : Activity() {
         ctl.addView(big("IN THE ROOM", Palette.player) { startRace(false) }, LinearLayout.LayoutParams(w, (52 * dp).toInt()))
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         ctl.addView(small("ON THE SCREEN") { startRace(true) }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
+        // racing together (two phones, same wifi): this phone hosts; friends join from WATCH A RACE and fly the rivals' ships
+        ctl.addView(View(this), LinearLayout.LayoutParams(1, (8 * dp).toInt()))
+        ctl.addView(small("RACE TOGETHER · phones nearby") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
         ctl.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         cols.addView(ctl)
@@ -313,9 +316,13 @@ class HomeActivity : Activity() {
             val bytes = l.latest; l.stop(); btn.text = "WATCH A RACE"
             val m = bytes?.let { Link.meta(it) }
             if (m == null) startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true))
-            else Look.confirm(this, "A race is on nearby", "${m.host} is racing right now on this wifi. Watch it live?", "WATCH LIVE") {
-                startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
-                    .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host))
+            else {
+                fun go(join: Boolean) = startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
+                    .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", join))
+                if (m.together) android.app.AlertDialog.Builder(this).setTitle("Race together")
+                    .setMessage("${m.host} has a race waiting on this wifi. Join it and fly one of the ships?")
+                    .setPositiveButton("JOIN THE RACE") { _, _ -> go(true) }.setNegativeButton("JUST WATCH") { _, _ -> go(false) }.show()
+                else Look.confirm(this, "A race is on nearby", "${m.host} is racing right now on this wifi. Watch it live?", "WATCH LIVE") { go(false) }
             }
         }, 1500)
     }

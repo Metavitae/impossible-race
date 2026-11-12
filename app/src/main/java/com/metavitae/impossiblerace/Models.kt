@@ -145,77 +145,143 @@ class Builder {
         var i = 0
         while (i < fb.size) { tri(tf(i), tf(i + 6), tf(i + 12)); i += 18 }
     }
-}
-
-object Models {
-    fun ship(): Solid = Builder().apply {
-        // an original delta-wing runner: pointed hull, raised canopy, swept wings, tail fin, two engine pods
-        val nose = floatArrayOf(0.034f, 0.004f, 0f)
-        val canopy = floatArrayOf(0.004f, 0.013f, 0f)
-        val tailTop = floatArrayOf(-0.020f, 0.008f, 0f)
-        val side = floatArrayOf(0.002f, 0.004f, 0.008f)
-        val tailSide = floatArrayOf(-0.022f, 0.003f, 0.009f)
-        val belly = floatArrayOf(0.002f, -0.002f, 0f)
-        val tailBelly = floatArrayOf(-0.022f, -0.001f, 0f)
-        sym(nose, canopy, side); sym(canopy, tailTop, tailSide); sym(canopy, tailSide, side)
-        sym(nose, side, belly); sym(side, tailSide, tailBelly); sym(side, tailBelly, belly)
-        sym(tailTop, tailBelly, tailSide)
-        // wings (with a little thickness)
-        val wf = floatArrayOf(0.006f, 0.003f, 0.008f); val wt = floatArrayOf(-0.016f, 0.0005f, 0.028f); val wb = floatArrayOf(-0.019f, 0.003f, 0.009f)
-        val wfl = floatArrayOf(0.006f, 0.001f, 0.008f); val wbl = floatArrayOf(-0.019f, 0.001f, 0.009f)
-        sym(wf, wt, wb); sym(wfl, wbl, wt); sym(wf, wfl, wt); sym(wb, wt, wbl)
-        // tail fin
-        val f0 = floatArrayOf(-0.012f, 0.008f, 0f); val f1 = floatArrayOf(-0.027f, 0.018f, 0f); val f2 = floatArrayOf(-0.024f, 0.007f, 0f)
-        tri(floatArrayOf(f0[0], f0[1], 0.0012f), floatArrayOf(f1[0], f1[1], 0.0012f), floatArrayOf(f2[0], f2[1], 0.0012f))
-        tri(floatArrayOf(f0[0], f0[1], -0.0012f), floatArrayOf(f2[0], f2[1], -0.0012f), floatArrayOf(f1[0], f1[1], -0.0012f))
-        // engine pods
-        box(-0.019f, 0.003f, 0.012f, 0.012f, 0.005f, 0.005f); box(-0.019f, 0.003f, -0.012f, 0.012f, 0.005f, 0.005f)
-    }.build()
-
-    /** The rivals' ships: four different shapes, all original, all about the size of the player's ship (nose along +x). */
-    fun rivalShip(k: Int): Solid = Builder().apply {
-        when (k) {
-            0 -> { // "Needle": long slim hull, small swept wings, one big engine
-                val nose = floatArrayOf(0.040f, 0.003f, 0f); val top = floatArrayOf(0.006f, 0.010f, 0f); val side = floatArrayOf(0f, 0.003f, 0.006f)
-                val tSide = floatArrayOf(-0.024f, 0.003f, 0.006f); val tTop = floatArrayOf(-0.022f, 0.007f, 0f); val belly = floatArrayOf(0f, -0.001f, 0f); val tBelly = floatArrayOf(-0.024f, 0f, 0f)
-                sym(nose, top, side); sym(top, tTop, tSide); sym(top, tSide, side); sym(nose, side, belly); sym(side, tSide, tBelly); sym(side, tBelly, belly); sym(tTop, tBelly, tSide)
-                val wf = floatArrayOf(-0.004f, 0.003f, 0.006f); val wt = floatArrayOf(-0.022f, 0.001f, 0.021f); val wb = floatArrayOf(-0.022f, 0.003f, 0.006f)
-                sym(wf, wt, wb); sym(wf, wb, wt)
-                box(-0.024f, 0.004f, 0f, 0.014f, 0.007f, 0.007f)
+    // ---------- ship pieces (convex parts; every face turned away from the part's middle, so the light falls right) ----------
+    /** A triangle whose face points away from `ref`. */
+    fun triAway(a: FloatArray, b: FloatArray, c: FloatArray, ref: FloatArray) {
+        val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val vx = c[0] - a[0]; val vy = c[1] - a[1]; val vz = c[2] - a[2]
+        val nx = uy * vz - uz * vy; val ny = uz * vx - ux * vz; val nz = ux * vy - uy * vx
+        val mx = (a[0] + b[0] + c[0]) / 3 - ref[0]; val my = (a[1] + b[1] + c[1]) / 3 - ref[1]; val mz = (a[2] + b[2] + c[2]) / 3 - ref[2]
+        if (nx * mx + ny * my + nz * mz >= 0) tri(a, b, c) else tri(a, c, b)
+    }
+    /**
+     * A smooth body along x: sections (x, centre y, half height, half width), each an oval of n points, ends closed.
+     * z0 moves it sideways; mirror = a second copy at -z0.
+     */
+    fun loft(sec: Array<FloatArray>, n: Int = 10, z0: Float = 0f, mirror: Boolean = false) {
+        for (zz in if (mirror) floatArrayOf(z0, -z0) else floatArrayOf(z0)) {
+            fun p(q: FloatArray, i: Int): FloatArray { val a = 2 * PI.toFloat() * i / n; return floatArrayOf(q[0], q[1] + q[2] * sin(a), zz + q[3] * cos(a)) }
+            for (k in 0 until sec.size - 1) {
+                val A = sec[k]; val B = sec[k + 1]; val ref = floatArrayOf((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, zz)
+                for (i in 0 until n) { val a0 = p(A, i); val a1 = p(A, i + 1); val b0 = p(B, i); val b1 = p(B, i + 1)
+                    if (A[2] > 0 || A[3] > 0) triAway(a0, b0, a1, ref); if (B[2] > 0 || B[3] > 0) triAway(a1, b0, b1, ref) }
             }
-            1 -> { // "Brick": wide flat hull, stubby wings, two big pods
-                box(-0.002f, 0.004f, 0f, 0.036f, 0.007f, 0.018f)
-                val n = floatArrayOf(0.028f, 0.003f, 0f); val a = floatArrayOf(0.016f, 0.0075f, 0.009f); val b = floatArrayOf(0.016f, 0.0005f, 0.009f)
-                sym(n, a, b); tri(n, a, floatArrayOf(a[0], a[1], -a[2])); tri(n, floatArrayOf(b[0], b[1], -b[2]), b)
-                box(-0.016f, 0.005f, 0.016f, 0.022f, 0.009f, 0.009f); box(-0.016f, 0.005f, -0.016f, 0.022f, 0.009f, 0.009f)
-                box(0.002f, 0.010f, 0f, 0.010f, 0.004f, 0.008f)
-            }
-            2 -> { // "Arrow": forward-swept wings with fins at the tips
-                val nose = floatArrayOf(0.034f, 0.004f, 0f); val top = floatArrayOf(0.002f, 0.012f, 0f); val side = floatArrayOf(0f, 0.004f, 0.007f)
-                val tSide = floatArrayOf(-0.022f, 0.003f, 0.007f); val tTop = floatArrayOf(-0.020f, 0.008f, 0f); val belly = floatArrayOf(0f, -0.002f, 0f); val tBelly = floatArrayOf(-0.022f, -0.001f, 0f)
-                sym(nose, top, side); sym(top, tTop, tSide); sym(top, tSide, side); sym(nose, side, belly); sym(side, tSide, tBelly); sym(side, tBelly, belly); sym(tTop, tBelly, tSide)
-                val wr = floatArrayOf(-0.018f, 0.003f, 0.007f); val wt = floatArrayOf(-0.002f, 0.002f, 0.026f); val wf = floatArrayOf(-0.008f, 0.003f, 0.007f)
-                sym(wr, wt, wf); sym(wr, wf, wt)
-                for (zz in floatArrayOf(0.026f, -0.026f)) { tri(floatArrayOf(-0.006f, 0.002f, zz), floatArrayOf(-0.012f, 0.012f, zz), floatArrayOf(0.002f, 0.002f, zz)); tri(floatArrayOf(-0.006f, 0.002f, zz), floatArrayOf(0.002f, 0.002f, zz), floatArrayOf(-0.012f, 0.012f, zz)) }
-            }
-            4 -> { // "Manta": a wide flat delta wing, a raised cockpit, two small tail fins
-                val nose = floatArrayOf(0.034f, 0.004f, 0f); val tip = floatArrayOf(-0.020f, 0.002f, 0.028f); val back = floatArrayOf(-0.016f, 0.004f, 0f)
-                val up = floatArrayOf(-0.004f, 0.008f, 0f); val dn = floatArrayOf(-0.004f, 0.000f, 0f)
-                sym(nose, up, tip); sym(up, back, tip); sym(nose, tip, dn); sym(dn, tip, back)
-                box(0.004f, 0.008f, 0f, 0.014f, 0.004f, 0.007f)
-                for (zz in floatArrayOf(0.010f, -0.010f)) { tri(floatArrayOf(-0.016f, 0.004f, zz), floatArrayOf(-0.022f, 0.013f, zz), floatArrayOf(-0.008f, 0.004f, zz)); tri(floatArrayOf(-0.016f, 0.004f, zz), floatArrayOf(-0.008f, 0.004f, zz), floatArrayOf(-0.022f, 0.013f, zz)) }
-            }
-            else -> { // "Fork": twin hulls joined by a wing, cockpit in the middle, one tall fin
-                for (zz in floatArrayOf(0.012f, -0.012f)) {
-                    box(-0.004f, 0.004f, zz, 0.040f, 0.005f, 0.006f)
-                    val n = floatArrayOf(0.026f, 0.004f, zz); tri(n, floatArrayOf(0.016f, 0.0065f, zz + 0.003f), floatArrayOf(0.016f, 0.0065f, zz - 0.003f)); tri(n, floatArrayOf(0.016f, 0.0015f, zz - 0.003f), floatArrayOf(0.016f, 0.0015f, zz + 0.003f))
-                }
-                box(-0.006f, 0.005f, 0f, 0.012f, 0.003f, 0.030f)
-                box(0.006f, 0.008f, 0f, 0.014f, 0.006f, 0.008f)
-                tri(floatArrayOf(-0.010f, 0.007f, 0f), floatArrayOf(-0.024f, 0.020f, 0f), floatArrayOf(-0.022f, 0.006f, 0f)); tri(floatArrayOf(-0.010f, 0.007f, 0f), floatArrayOf(-0.022f, 0.006f, 0f), floatArrayOf(-0.024f, 0.020f, 0f))
+            for (e in listOf(sec.first() to sec[1], sec.last() to sec[sec.size - 2])) {
+                val q = e.first; if (q[2] <= 0 && q[3] <= 0) continue
+                val c = floatArrayOf(q[0], q[1], zz); val ref = floatArrayOf(e.second[0], e.second[1], zz)
+                for (i in 0 until n) triAway(c, p(q, i), p(q, i + 1), ref)
             }
         }
-    }.build()
+    }
+    /** A glowing disc facing backwards (-x): an engine nozzle. */
+    fun nozzle(x: Float, y: Float, z: Float, r: Float, n: Int = 12, mirror: Boolean = false) {
+        for (zz in if (mirror) floatArrayOf(z, -z) else floatArrayOf(z)) {
+            val c = floatArrayOf(x, y, zz); val ref = floatArrayOf(x + 1f, y, zz)
+            for (i in 0 until n) { val a = 2 * PI.toFloat() * i / n; val b = 2 * PI.toFloat() * (i + 1) / n
+                triAway(c, floatArrayOf(x, y + r * sin(a), zz + r * cos(a)), floatArrayOf(x, y + r * sin(b), zz + r * cos(b)), ref) }
+        }
+    }
+    /**
+     * A flat plate with a little thickness: a convex outline in 2D, turned into 3D by `at(u, v, w)` (w = across the plate).
+     * mirror = a second copy with z turned over.
+     */
+    fun plate(pts: Array<FloatArray>, h: Float, mirror: Boolean = false, at: (Float, Float, Float) -> FloatArray) {
+        for (sg in if (mirror) floatArrayOf(1f, -1f) else floatArrayOf(1f)) {
+            fun q(u: Float, v: Float, w: Float) = at(u, v, w).also { it[2] *= sg }
+            val cu = pts.map { it[0] }.average().toFloat(); val cv = pts.map { it[1] }.average().toFloat(); val mid = q(cu, cv, 0f)
+            for (i in 1 until pts.size - 1) for (w in floatArrayOf(h / 2, -h / 2))
+                triAway(q(pts[0][0], pts[0][1], w), q(pts[i][0], pts[i][1], w), q(pts[i + 1][0], pts[i + 1][1], w), mid)
+            for (i in pts.indices) { val a = pts[i]; val b = pts[(i + 1) % pts.size]
+                triAway(q(a[0], a[1], h / 2), q(b[0], b[1], h / 2), q(b[0], b[1], -h / 2), mid); triAway(q(a[0], a[1], h / 2), q(b[0], b[1], -h / 2), q(a[0], a[1], -h / 2), mid) }
+        }
+    }
+    /** A wing lying flat at height y: outline in (x, z). */
+    fun wing(pts: Array<FloatArray>, y: Float, h: Float, mirror: Boolean = true) = plate(pts, h, mirror) { u, v, w -> floatArrayOf(u, y + w, v) }
+    /** A fin standing up at side z: outline in (x, y). */
+    fun fin(pts: Array<FloatArray>, z: Float, h: Float, mirror: Boolean = false) = plate(pts, h, mirror) { u, v, w -> floatArrayOf(u, v, z + w) }
+}
+
+
+object Models {
+    /**
+     * The six ships, each built from the founder's concept sheet (Art/Source/Ship sketches 2026-11-11), nose along +x.
+     * Two parts each: the hull (drawn silver, a touch of the team colour) and the glow (nozzles and stripes in the team colour).
+     * engines = where the flames come out: x, y, z, nozzle radius.
+     */
+    class ShipModel(val hull: Solid, val glow: Solid, val engines: Array<FloatArray>)
+    private fun f(vararg v: Float) = v
+    /** k = -1: Comet (the player); 0 Needle (Kessa), 1 Brick (Bram), 2 Arrow (Ilse), 3 Fork (Tavo), 4 Manta (Mira). */
+    fun shipModel(k: Int): ShipModel {
+        val h = Builder(); val g = Builder()
+        val eng: Array<FloatArray>
+        when (k) {
+            0 -> { // NEEDLE: a very long slim needle, one big round engine, small swept wings at the back
+                h.loft(arrayOf(f(-0.016f, 0.005f, 0.005f, 0.005f), f(-0.006f, 0.005f, 0.004f, 0.004f), f(0.010f, 0.005f, 0.0028f, 0.0028f), f(0.030f, 0.005f, 0.0012f, 0.0012f), f(0.046f, 0.005f, 0f, 0f)))
+                h.loft(arrayOf(f(-0.030f, 0.005f, 0.0066f, 0.0066f), f(-0.016f, 0.005f, 0.0066f, 0.0066f), f(-0.010f, 0.005f, 0.0045f, 0.0045f)), 14)
+                h.loft(arrayOf(f(0.000f, 0.0072f, 0f, 0f), f(0.006f, 0.0072f, 0.0018f, 0.0018f), f(0.016f, 0.0072f, 0f, 0f)), 8)
+                h.wing(arrayOf(f(0.000f, 0.003f), f(-0.020f, 0.024f), f(-0.024f, 0.024f), f(-0.016f, 0.004f)), 0.004f, 0.0012f)
+                g.wing(arrayOf(f(-0.0195f, 0.0235f), f(-0.0245f, 0.0245f), f(-0.0165f, 0.004f), f(-0.0150f, 0.004f)), 0.004f, 0.0016f)
+                g.nozzle(-0.0302f, 0.005f, 0f, 0.0054f, 16)
+                eng = arrayOf(f(-0.030f, 0.005f, 0f, 0.0054f))
+            }
+            1 -> { // BRICK: wide flat heavy hull, armoured nose, two huge engine pods, stubby wings
+                h.loft(arrayOf(f(-0.020f, 0.005f, 0.005f, 0.011f), f(-0.004f, 0.005f, 0.0056f, 0.012f), f(0.016f, 0.005f, 0.005f, 0.010f), f(0.028f, 0.0045f, 0.003f, 0.006f), f(0.034f, 0.004f, 0.0012f, 0.0025f)), 8)
+                h.loft(arrayOf(f(-0.030f, 0.005f, 0.0068f, 0.0068f), f(-0.010f, 0.005f, 0.0068f, 0.0068f), f(-0.004f, 0.005f, 0.0045f, 0.0045f)), 14, 0.014f, true)
+                h.loft(arrayOf(f(0.006f, 0.0095f, 0f, 0f), f(0.012f, 0.0095f, 0.0022f, 0.004f), f(0.022f, 0.0095f, 0f, 0f)), 8)
+                h.wing(arrayOf(f(0.004f, 0.010f), f(-0.010f, 0.024f), f(-0.016f, 0.024f), f(-0.014f, 0.010f)), 0.004f, 0.0025f)
+                g.wing(arrayOf(f(0.024f, 0.0055f), f(0.024f, 0.0072f), f(-0.018f, 0.0072f), f(-0.018f, 0.0055f)), 0.0106f, 0.0006f)
+                g.loft(arrayOf(f(-0.0125f, 0.005f, 0.0071f, 0.0071f), f(-0.0110f, 0.005f, 0.0071f, 0.0071f)), 14, 0.014f, true)
+                g.nozzle(-0.0302f, 0.005f, 0.014f, 0.0058f, 16, true)
+                eng = arrayOf(f(-0.030f, 0.005f, 0.014f, 0.0058f), f(-0.030f, 0.005f, -0.014f, 0.0058f))
+            }
+            2 -> { // ARROW: arrowhead hull, forward-swept wings with fins at the tips, twin engines close together
+                h.loft(arrayOf(f(-0.022f, 0.004f, 0.0045f, 0.007f), f(-0.008f, 0.004f, 0.005f, 0.007f), f(0.010f, 0.004f, 0.004f, 0.0045f), f(0.026f, 0.004f, 0.002f, 0.002f), f(0.040f, 0.004f, 0f, 0f)))
+                h.loft(arrayOf(f(-0.028f, 0.004f, 0.0035f, 0.0035f), f(-0.014f, 0.004f, 0.0035f, 0.0035f), f(-0.010f, 0.004f, 0.002f, 0.002f)), 12, 0.0045f, true)
+                h.loft(arrayOf(f(0.000f, 0.0080f, 0f, 0f), f(0.006f, 0.0080f, 0.0022f, 0.0025f), f(0.018f, 0.0080f, 0f, 0f)), 8)
+                h.wing(arrayOf(f(-0.006f, 0.006f), f(0.002f, 0.028f), f(-0.004f, 0.028f), f(-0.020f, 0.006f)), 0.004f, 0.0014f)
+                h.fin(arrayOf(f(0.002f, 0.003f), f(-0.006f, 0.013f), f(-0.009f, 0.013f), f(-0.005f, 0.003f)), 0.028f, 0.0012f, true)
+                g.wing(arrayOf(f(-0.0055f, 0.0065f), f(0.0025f, 0.0280f), f(0.0010f, 0.0280f), f(-0.0075f, 0.0065f)), 0.004f, 0.0018f)
+                g.nozzle(-0.0282f, 0.004f, 0.0045f, 0.0030f, 12, true)
+                eng = arrayOf(f(-0.028f, 0.004f, 0.0045f, 0.003f), f(-0.028f, 0.004f, -0.0045f, 0.003f))
+            }
+            4 -> { // MANTA: a wide flat delta like a manta ray, bubble cockpit, two small tail fins, glow along the trailing edge
+                h.loft(arrayOf(f(-0.016f, 0.004f, 0.0025f, 0.006f), f(0.000f, 0.004f, 0.0032f, 0.007f), f(0.020f, 0.004f, 0.002f, 0.004f), f(0.034f, 0.004f, 0f, 0f)), 8)
+                h.wing(arrayOf(f(0.032f, 0f), f(0.000f, 0.014f), f(-0.010f, 0.010f), f(-0.016f, 0f)), 0.003f, 0.0016f)
+                h.wing(arrayOf(f(0.000f, 0.014f), f(-0.018f, 0.031f), f(-0.022f, 0.030f), f(-0.010f, 0.010f)), 0.003f, 0.0016f)
+                h.loft(arrayOf(f(-0.004f, 0.0068f, 0f, 0f), f(0.004f, 0.0068f, 0.003f, 0.003f), f(0.014f, 0.0068f, 0f, 0f)), 10)
+                h.fin(arrayOf(f(-0.006f, 0.005f), f(-0.016f, 0.013f), f(-0.018f, 0.013f), f(-0.014f, 0.005f)), 0.006f, 0.0010f, true)
+                g.wing(arrayOf(f(-0.0222f, 0.0300f), f(-0.0100f, 0.0100f), f(-0.0090f, 0.0112f), f(-0.0205f, 0.0312f)), 0.003f, 0.0022f)
+                g.wing(arrayOf(f(-0.0100f, 0.0100f), f(-0.0162f, 0.0002f), f(-0.0150f, 0.0002f), f(-0.0090f, 0.0110f)), 0.003f, 0.0022f)
+                g.nozzle(-0.0162f, 0.004f, 0f, 0.0026f, 12)
+                eng = arrayOf(f(-0.016f, 0.004f, 0f, 0.0026f))
+            }
+            3 -> { // FORK: twin hulls joined by a wing, cockpit pod in the middle, one tall fin, gun barrels, three engines
+                h.loft(arrayOf(f(-0.028f, 0.005f, 0.0045f, 0.0045f), f(-0.010f, 0.005f, 0.005f, 0.005f), f(0.010f, 0.005f, 0.0045f, 0.0045f), f(0.022f, 0.005f, 0.0025f, 0.0025f), f(0.030f, 0.005f, 0f, 0f)), 10, 0.013f, true)
+                h.loft(arrayOf(f(-0.020f, 0.006f, 0.0035f, 0.0035f), f(0.000f, 0.006f, 0.0045f, 0.0045f), f(0.014f, 0.006f, 0.003f, 0.003f), f(0.024f, 0.006f, 0f, 0f)))
+                h.loft(arrayOf(f(-0.004f, 0.0095f, 0f, 0f), f(0.003f, 0.0095f, 0.002f, 0.0022f), f(0.012f, 0.0095f, 0f, 0f)), 8)
+                h.loft(arrayOf(f(0.016f, 0.0015f, 0.0011f, 0.0011f), f(0.036f, 0.0015f, 0.0011f, 0.0011f)), 6, 0.013f, true)
+                h.wing(arrayOf(f(0.004f, -0.013f), f(0.004f, 0.013f), f(-0.012f, 0.013f), f(-0.012f, -0.013f)), 0.005f, 0.0016f, false)
+                h.wing(arrayOf(f(-0.004f, 0.016f), f(-0.016f, 0.026f), f(-0.020f, 0.026f), f(-0.014f, 0.016f)), 0.005f, 0.0014f)
+                h.fin(arrayOf(f(-0.006f, 0.008f), f(-0.020f, 0.024f), f(-0.024f, 0.024f), f(-0.018f, 0.008f)), 0f, 0.0014f)
+                g.fin(arrayOf(f(-0.0195f, 0.0225f), f(-0.0235f, 0.0225f), f(-0.0215f, 0.0130f), f(-0.0170f, 0.0130f)), 0f, 0.0018f)
+                g.nozzle(-0.0282f, 0.005f, 0.013f, 0.0038f, 12, true)
+                g.nozzle(-0.0202f, 0.006f, 0f, 0.0030f, 12)
+                eng = arrayOf(f(-0.028f, 0.005f, 0.013f, 0.0038f), f(-0.028f, 0.005f, -0.013f, 0.0038f), f(-0.020f, 0.006f, 0f, 0.003f))
+            }
+            else -> { // COMET (the player): slim pointed hull, long canopy, two engine pods, swept wings, twin fins
+                h.loft(arrayOf(f(-0.022f, 0.004f, 0.004f, 0.005f), f(-0.012f, 0.004f, 0.006f, 0.008f), f(0.004f, 0.004f, 0.006f, 0.007f), f(0.020f, 0.004f, 0.004f, 0.004f), f(0.037f, 0.004f, 0f, 0f)))
+                h.loft(arrayOf(f(-0.008f, 0.0090f, 0f, 0f), f(0.002f, 0.0090f, 0.0030f, 0.0032f), f(0.020f, 0.0090f, 0f, 0f)), 10)
+                h.loft(arrayOf(f(-0.026f, 0.004f, 0.0045f, 0.0045f), f(-0.008f, 0.004f, 0.0045f, 0.0045f), f(0.002f, 0.004f, 0.002f, 0.002f)), 12, 0.012f, true)
+                h.wing(arrayOf(f(0.008f, 0.006f), f(-0.016f, 0.030f), f(-0.022f, 0.030f), f(-0.014f, 0.008f)), 0.003f, 0.0015f)
+                h.fin(arrayOf(f(-0.012f, 0.007f), f(-0.026f, 0.016f), f(-0.026f, 0.007f)), 0.012f, 0.0012f, true)
+                g.wing(arrayOf(f(0.0075f, 0.0068f), f(-0.0160f, 0.0292f), f(-0.0175f, 0.0292f), f(0.0055f, 0.0068f)), 0.0032f, 0.0019f)
+                g.nozzle(-0.0262f, 0.004f, 0.012f, 0.0038f, 12, true)
+                eng = arrayOf(f(-0.026f, 0.004f, 0.012f, 0.0038f), f(-0.026f, 0.004f, -0.012f, 0.0038f))
+            }
+        }
+        return ShipModel(h.build(), g.build(), eng)
+    }
+    fun ship(): Solid = shipModel(-1).hull
+    fun rivalShip(k: Int): Solid = shipModel(k).hull
 
     /** Engine flame: a cone pointing backwards (-x), length 1. */
     fun flame(): Solid = Builder().apply { tube(0.005f, 0f, 0f, 1f, 8) }.build()

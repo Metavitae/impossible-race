@@ -230,7 +230,7 @@ public final class Tests {
 
         newChecks(t, none);
         tutorialChecks();
-        rivalChecks();
+        rivalChecks(); togetherChecks();
         moonChecks();
         damageChecks();
 
@@ -256,6 +256,18 @@ public final class Tests {
         return new int[]{r.raceDone() ? (r.out ? 6 : r.finishPlace) : 9, done, overlaps, fires, falls};
     }
 
+    /** Racing together: a friend's taps fly a rival ship (speed step, lanes); the computer no longer decides for it. */
+    static void togetherChecks() {
+        Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5); Race.Input none = new Race.Input();
+        Rival f = r.rivals.get(0); f.human = true; f.humanStep = 1;
+        Race.Input up = new Race.Input(); up.up = true; r.humanTaps(f, up); r.humanTaps(f, up); r.humanTaps(f, up);
+        check("together: a friend's taps set the speed step (top 3)", f.humanStep == 3, "step " + f.humanStep);
+        int before = f.lane; Race.Input left = new Race.Input(); left.left = true; r.humanTaps(f, left);
+        check("together: a friend's left tap moves one lane", f.lane == Math.min(before + 1, Track.LANES - 1), before + " -> " + f.lane);
+        int lane = f.lane; float s0 = f.progress(r.track);
+        for (int i = 0; i < 300; i++) { r.events.clear(); r.autopilot(none); r.step(DT, none); }
+        check("together: the friend's ship keeps its lane and moves (no computer steering)", f.lane == lane && f.progress(r.track) > s0 + 0.1f, "lane " + f.lane + ", moved " + (f.progress(r.track) - s0));
+    }
     static void rivalChecks() {
         int wins = 0, top2 = 0, lazyLast = 0, finishedAll = 0, overlaps = 0, fires = 0, falls = 0, n = 30;
         for (long seed = 1; seed <= n; seed++) {

@@ -16,7 +16,7 @@ public final class Rival {
         new Rival("Mira Doshan",  new float[]{0.88f, 0.90f, 1.00f}, 4, 0.99f, 1.00f, 0.85f, 0.45f), // all-rounder, brakes late (silver: red was too close to the player pink)
     };
 
-    public final String name; public final float[] color; public final int ship;
+    public String name; public final float[] color; public final int ship;
     /** Top speed (never above the player's ship, 1) and corner grip, near 1. Skill = chance of getting a ramp or a corner right. */
     public final float topX, cornerX, skill, aggression;
 
@@ -44,6 +44,12 @@ public final class Rival {
         Rival r = new Rival(name, color, ship, topX, cornerX, skill, aggression);
         r.rnd = new java.util.Random(seed); return r;
     }
+
+    /**
+     * Racing together (two phones): a friend on another phone flies this ship. Their taps set its speed step and lane
+     * and fire its ammo; the same rules as everyone (corners, ramps' speed windows, hits). No catch-up help.
+     */
+    public boolean human; public int humanStep = 2; boolean humanFire;
 
     public boolean finished() { return finishTime >= 0; }
     public boolean active() { return !out; }

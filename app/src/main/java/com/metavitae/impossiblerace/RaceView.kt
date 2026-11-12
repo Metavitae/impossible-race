@@ -267,9 +267,25 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var remoteApply: (() -> Unit)? = null
     /** A spectator sees the whole track (the light is for pilots). */
     @Volatile var spectating = false
+    /** Racing together, the host: the friends' taps go to their ships before each step. */
+    @Volatile var beforeStep: ((Race) -> Unit)? = null
+    /** Racing together, a friend's phone: this phone's taps (the game's own sides) go to the host. */
+    @Volatile var guestTaps: ((Race.Input) -> Unit)? = null
+    private val guestIn = Race.Input()
     private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return
-        remoteApply?.let { it(); return }
+        remoteApply?.let {
+            it()
+            guestTaps?.let { send ->
+                val g = guestIn.clear()
+                if (tapUp) { g.up = true; tapUp = false }
+                if (tapDown) { g.down = true; tapDown = false }
+                if (tapUse) { g.use = true; tapUse = false }
+                if (steerScreen != 0) { if (steerScreen < 0 == gameLeftOnScreenLeft) g.left = true else g.right = true; steerScreen = 0 }
+                if (g.up || g.down || g.left || g.right || g.use) send(g)
+            }
+            return
+        }
         if (!running || (ar && trackingLost && !ignoreTracking)) return
         val tu = tutorial
         if (autopilot) { if (tu != null) tu.helper(r, input) else r.autopilot(input) } else input.clear()
@@ -286,6 +302,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             checkSide = steerScreen; checkFrom = shipAcross(); checkT = 0.45f; checkHeading = r.let { track.pose(it.s, it.off)[3] }
             steerScreen = 0
         }
+        beforeStep?.invoke(r)
         r.step(dt * (tu?.timeScale() ?: 1f) * slowMo, input)
         tu?.after(r, ArrayList(r.events), dt)
         feel(r, dt); onFeelEvents(r, r.events)

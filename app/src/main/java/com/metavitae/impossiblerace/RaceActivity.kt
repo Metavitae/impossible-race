@@ -495,7 +495,7 @@ class RaceActivity : Activity() {
     private fun recordGp() {
         // ships still racing when the race ends for this phone: finish time estimated from their own average speed so far
         val total = race.raceLaps * track.length(); val est = HashSet<Int>()
-        fun guess(prog: Float): Float { val avg = (if (race.time > 1f && prog > 0f) prog / race.time else Physics.STEP_V[1]).coerceAtLeast(Physics.STEP_V[0])   // a ship that barely moved got 2.7 hours (Nov 15); return race.time + (total - prog).coerceAtLeast(0f) / avg }
+        fun guess(prog: Float): Float { val avg = (if (race.time > 1f && prog > 0f) prog / race.time else Physics.STEP_V[1]).coerceAtLeast(Physics.STEP_V[0]); return race.time + (total - prog).coerceAtLeast(0f) / avg }   // floor: a ship that barely moved got 2.7 hours (Nov 15)
         val ord = race.order().map { rv ->
             if (rv == null) 0 to (if (race.out) -1f else if (race.finishTime >= 0) race.finishTime else { est.add(0); guess(race.progress()) })
             else { val who = race.rivals.indexOf(rv) + 1

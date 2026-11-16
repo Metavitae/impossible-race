@@ -13,10 +13,10 @@ import com.metavitae.impossiblerace.engine.Cosmos
 
 /**
  * The pilots' faces (from the founder's sketches, assets/pilots) and their one line each (story, clean version, Nov 12).
- * Pilot 0 = the player (the woman or the man, Settings), 1..5 = the rivals in roster order. Mira has no sketch yet: her initial.
+ * Pilot 0 = the player (the woman or the man, Settings), 1..5 = the rivals in roster order.
  */
 object Pilots {
-    private val FILES = arrayOf("", "kessa", "bram", "ilse", "tavo", "")
+    private val FILES = arrayOf("", "kessa", "bram", "ilse", "tavo", "mira")
     private val LINES = arrayOf(
         "",
         "She has never taken a corner she hadn't measured twice.",

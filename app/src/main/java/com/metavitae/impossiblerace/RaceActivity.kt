@@ -324,7 +324,7 @@ class RaceActivity : Activity() {
 
         // centre: message banner and countdown
         banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (300 * dp).toInt() }
-        root.addView(banner, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 16))   // top centre, between the small window and the menu (the places strip has the bottom)
+        root.addView(banner, lp(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 72))   // under the top bar (at t=16 it covered STOP, Nov 15)   // top centre, between the small window and the menu (the places strip has the bottom)
         countdown = text(96f, Color.WHITE, true).apply { gravity = Gravity.CENTER; alpha = 0f }
         root.addView(countdown, lp(-2, -2, Gravity.CENTER))
 
@@ -408,6 +408,7 @@ class RaceActivity : Activity() {
     /** AR: two fingers anywhere grow or shrink the track on the floor or table, before and after it is set (founder, Nov 12). */
     private var arPinch = 0f; private var arPinchSaid = 0L
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { lastTouch = System.currentTimeMillis(); if (hudHidden) showHud(true) }
         if (!ar || ev.pointerCount < 2) return super.dispatchTouchEvent(ev)
         val dx = ev.getX(1) - ev.getX(0); val dy = ev.getY(1) - ev.getY(0); val d = kotlin.math.sqrt(dx * dx + dy * dy)
         when (ev.actionMasked) {
@@ -700,9 +701,17 @@ class RaceActivity : Activity() {
     private lateinit var recBtn: TextView
     private val recTick = object : Runnable { override fun run() {
         if (!::recBtn.isInitialized) return
-        if (RecService.running) { val s = ((System.currentTimeMillis() - RecService.startedAt) / 1000).toInt(); recBtn.text = "■ STOP  %d:%02d".format(s / 60, s % 60); recBtn.setTextColor(Color.rgb(255, 90, 90)); ui.postDelayed(this, 500) }
-        else { recBtn.text = "● REC"; recBtn.setTextColor(Color.WHITE) }
+        if (RecService.running) { val s = ((System.currentTimeMillis() - RecService.startedAt) / 1000).toInt(); recBtn.text = "■ STOP  %d:%02d".format(s / 60, s % 60); recBtn.setTextColor(Color.rgb(255, 90, 90))
+            if (!hudHidden && System.currentTimeMillis() - lastTouch > 3000) showHud(false)
+            ui.postDelayed(this, 500) }
+        else { recBtn.text = "● REC"; recBtn.setTextColor(Color.WHITE); if (hudHidden) showHud(true) }
     } }
+    /** While recording, the buttons fade away after 3 s without a touch so the video shows only the race; any touch brings them back (founder, Nov 15). */
+    private var lastTouch = 0L; private var hudHidden = false
+    private fun showHud(on: Boolean) {
+        hudHidden = !on
+        for (v in hud) { val target = hudAlpha.getOrPut(v) { v.alpha }; v.animate().cancel(); v.animate().alpha(if (on) target else 0f).setStartDelay(0).setDuration(if (on) 180 else 600).start() }
+    }
     /** He films from a metre away: an audible beep when recording starts (one) and stops (two). */
     private fun recBeep(times: Int) {
         try { val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 90)
@@ -724,7 +733,7 @@ class RaceActivity : Activity() {
         if (req != RecService.REQ) return
         if (res != Activity.RESULT_OK || data == null) { say("Recording not started", 1500); return }
         RecService.onDone = { ok -> recBeep(2); ui.post(recTick); say(if (ok) "Video saved · Gallery › Movies › Six Suns GP" else "The recording could not be saved", 3500) }
-        RecService.begin(this, res, data)
+        RecService.begin(this, res, data); lastTouch = System.currentTimeMillis()
         ui.postDelayed({ if (RecService.running) { recBeep(1); say("Recording · tap STOP when done", 1500) }; ui.post(recTick) }, 600)
     }
     private fun togglePause() {

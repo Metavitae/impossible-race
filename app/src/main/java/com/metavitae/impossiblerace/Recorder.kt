@@ -74,8 +74,10 @@ class RecService : Service() {
         projection = p
         p.registerCallback(object : MediaProjection.Callback() { override fun onStop() { ui.post { finish(true) } } }, ui)
         // size: the screen, landscape, scaled so the long side is at most 1920 (every phone's encoder takes that), even numbers
+        // the REAL screen size (displayMetrics leaves out the system bar: the video came out squashed with the bar showing, Nov 15)
         val m = resources.displayMetrics
-        val bw = maxOf(m.widthPixels, m.heightPixels); val bh = minOf(m.widthPixels, m.heightPixels)
+        val real = android.util.DisplayMetrics(); @Suppress("DEPRECATION") getSystemService(DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).getRealMetrics(real)
+        val bw = maxOf(real.widthPixels, real.heightPixels); val bh = minOf(real.widthPixels, real.heightPixels)
         val k = minOf(1f, 1920f / bw)
         val w = ((bw * k).toInt() / 16) * 16; val h = ((bh * k).toInt() / 16) * 16
         val values = ContentValues().apply {

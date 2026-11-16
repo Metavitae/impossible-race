@@ -189,7 +189,7 @@ class HomeActivity : Activity() {
 
     /** RACE A FRIEND: two phones on the same wifi. One taps HOST, the other taps JOIN; nothing else to find. */
     private fun buildFriend(): View {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }   // room so JOIN's edge isn't cut
         col.addView(Look.text(this, 22f, bold = true).apply { text = "RACE A FRIEND"; letterSpacing = 0.1f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2))
         col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Both phones on the same wifi. One taps HOST, the other taps JOIN."; gravity = Gravity.CENTER }, LinearLayout.LayoutParams((420 * dp).toInt(), -2))
         col.addView(View(this), LinearLayout.LayoutParams(1, (18 * dp).toInt()))
@@ -290,8 +290,8 @@ class HomeActivity : Activity() {
         sizeRow.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SIZE  "; letterSpacing = 0.15f })
         sizeValue = Look.text(this, 18f, bold = true); sizeRow.addView(sizeValue)
         sizeWhere = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { setPadding((10 * dp).toInt(), 0, 0, (1 * dp).toInt()) }
-        sizeRow.addView(sizeWhere)
         card.addView(sizeRow)
+        card.addView(sizeWhere.apply { setPadding(0, (2 * dp).toInt(), 0, 0); maxWidth = (260 * dp).toInt() })   // own line: next to the size it wrapped and pushed NEW TRACK off the card (Nov 15)
         val bar = android.widget.SeekBar(this).apply {
             max = 1000; progress = (TrackChoice.position(TrackChoice.sizeM(this@HomeActivity)) * 1000).toInt()
             progressTintList = android.content.res.ColorStateList.valueOf(Palette.argb(Palette.player))

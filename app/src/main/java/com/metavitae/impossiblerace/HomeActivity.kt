@@ -87,7 +87,7 @@ class HomeActivity : Activity() {
     // ---------- two panels that swap in depth (founder: "mistral", the mistral.ai depth-swap) ----------
     // the one you leave sinks back (shrinks, fades), the next comes forward; each panel has its own colour,
     // and the marker at the top lights where you are
-    private val panels = ArrayList<View>(); private val fit = FloatArray(4) { 1f }; private var current = 0
+    private val panels = ArrayList<View>(); private val fit = FloatArray(6) { 1f }; private var current = 0
     private lateinit var tint: View; private var tintColor = 0
     private val crumbs = ArrayList<TextView>()
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)

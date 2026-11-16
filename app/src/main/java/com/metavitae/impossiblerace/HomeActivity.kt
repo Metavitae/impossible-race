@@ -198,7 +198,7 @@ class HomeActivity : Activity() {
             val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
             var b: TextView? = null
             b = big(title, c) { onTap(b!!) }.apply { textSize = 20f }
-            box.addView(b, LinearLayout.LayoutParams((200 * dp).toInt(), (64 * dp).toInt()))
+            box.addView(b, LinearLayout.LayoutParams((196 * dp).toInt(), (64 * dp).toInt()))   // 2 x 196 + 24 = 416 dp, inside the 420 dp line above (at 200 JOIN was cut)
             box.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams((200 * dp).toInt(), -2))
             return box
         }
@@ -283,7 +283,7 @@ class HomeActivity : Activity() {
         preview = TrackPreview(this)
         card.addView(preview, LinearLayout.LayoutParams((260 * dp).toInt(), (112 * dp).toInt()))
         card.addView(View(this), LinearLayout.LayoutParams(1, (4 * dp).toInt()))
-        trackInfo = Look.text(this, 12f, Color.argb(0xCC, 255, 255, 255)).apply { maxWidth = (260 * dp).toInt() }
+        trackInfo = Look.text(this, 12f, Color.argb(0xCC, 255, 255, 255)).apply { maxWidth = (260 * dp).toInt(); minLines = 4; maxLines = 4 }   // fixed height: the words arrive after the panel is measured (they pushed NEW TRACK off, Nov 15)
         card.addView(trackInfo)
         card.addView(View(this), LinearLayout.LayoutParams(1, (14 * dp).toInt()))
         val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }

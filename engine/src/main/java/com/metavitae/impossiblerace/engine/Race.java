@@ -309,7 +309,7 @@ public final class Race {
         }
         if (r.human) { want = r.humanStep; rampMode = false; r.catchUp = 0; }
         r.step = want;
-        float pace = r.human ? 1f / r.topX : 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
+        float pace = r.human ? r.humanSpeedX / r.topX : 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
@@ -336,7 +336,7 @@ public final class Race {
                 if (best >= 0) r.lane = best;
             }
         }
-        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * dt;
+        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * (r.human ? r.humanSteerX : 1f) * dt;
         r.off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
         // ammo: rolling over a pickup spot fills its hold (more likely when behind the player)
         if (r.human) {

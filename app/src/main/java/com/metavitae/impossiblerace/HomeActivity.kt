@@ -225,7 +225,7 @@ class HomeActivity : Activity() {
             if (m != null && m.together) {
                 l.stop(); btn.text = "JOIN"; btn.isEnabled = true
                 startActivity(Intent(this@HomeActivity, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
-                    .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", true))
+                    .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", true).putExtra("gpShared", m.gp))
             } else if (System.currentTimeMillis() - t0 > 6000) {
                 l.stop(); btn.text = "JOIN"; btn.isEnabled = true
                 friendNote.text = if (m != null) "${m.host} is racing alone right now (watch it from MORE › WATCH). Ask them to tap HOST, then tap JOIN again."

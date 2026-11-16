@@ -50,6 +50,8 @@ public final class Rival {
      * and fire its ammo; the same rules as everyone (corners, ramps' speed windows, hits). No catch-up help.
      */
     public boolean human; public int humanStep = 2; boolean humanFire;
+    /** A friend's ship racing together: their own Engine and Steering parts from their own Grand Prix (founder's pick, Nov 15: each phone keeps its own season). */
+    public float humanSpeedX = 1f, humanSteerX = 1f;
 
     public boolean finished() { return finishTime >= 0; }
     public boolean active() { return !out; }

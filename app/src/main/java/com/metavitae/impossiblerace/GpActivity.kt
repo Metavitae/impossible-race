@@ -189,6 +189,9 @@ class GpActivity : Activity() {
         p.add(body(if (Gp.race(this) == 0) "The Grand Prix starts here. Points for the first six, prize money for you." else "You are P$me in the Grand Prix with ${Gp.points(this)[0]} points · ${Gp.money(this)} credits").apply { textSize = 12f })
         p.add(gap(14))
         p.add(button("START  ›", Palette.player) { start(Gp.race(this)) })
+        // founder, Nov 15: up to six pilots. Friends on the same wifi tap RACE A FRIEND › JOIN; the race counts in each one's own season
+        p.add(gap(8))
+        p.add(button("START WITH FRIENDS  ›") { if (!Prefs.tutorialDone(this)) start(Gp.race(this)) else startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", Gp.race(this)).putExtra("together", true)) })
         return p
     }
     private var pendingRace = -1

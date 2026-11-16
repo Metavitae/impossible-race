@@ -21,7 +21,7 @@ object Link {
     private const val MAGIC = 0x53534750   // "SSGP"
 
     /** What race it is: enough for the watching phone to build the same track and sky. */
-    data class Meta(val seed: Long, val sizeM: Float, val sun: Int, val planet: Int, val laps: Int, val rivals: Int, val host: String, val together: Boolean = false, val started: Boolean = true)
+    data class Meta(val seed: Long, val sizeM: Float, val sun: Int, val planet: Int, val laps: Int, val rivals: Int, val host: String, val together: Boolean = false, val started: Boolean = true, val gp: Boolean = false)
     /** Racing together: the friends' phones send their taps here (to the host's own address). */
     const val SEAT_PORT = 47612
     private const val TAPS = 0x5353474A   // "SSGJ"
@@ -69,7 +69,7 @@ object Link {
         b.putInt(MAGIC); b.put(2)
         b.putLong(m.seed); b.putFloat(m.sizeM); b.put(m.sun.toByte()); b.put(m.planet.toByte()); b.put(m.laps.toByte()); b.put(r.rivals.size.toByte())
         val hn = m.host.take(24).toByteArray(); b.put(hn.size.toByte()); b.put(hn)
-        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0)).toByte())
+        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0)).toByte())   // 4: a Grand Prix race, it counts in every pilot's own season
         b.putFloat(r.time)
         ship(b, r.s, r.off, r.v, r.drop, r.spinT, r.lane, r.lapsDone, r.out, r.finishTime, r.held, r.speedStep)
         for (rv in r.rivals) ship(b, rv.s, rv.off, rv.v, rv.drop, rv.spinT, rv.lane, rv.lapsDone, rv.out, rv.finishTime, rv.held, rv.step)
@@ -94,7 +94,7 @@ object Link {
         val b = ByteBuffer.wrap(bytes); b.int; b.get()
         val seed = b.long; val size = b.float; val sun = b.get().toInt(); val planet = b.get().toInt(); val laps = b.get().toInt(); val n = b.get().toInt()
         val hn = ByteArray(b.get().toInt()); b.get(hn); val fl = b.get().toInt()
-        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0)
+        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0)
     } catch (e: Exception) { null }
 
     /** Put what the racing phone sent into the watching phone's race (it is never stepped there, only drawn). */
@@ -141,14 +141,14 @@ object Link {
 
     // ---------- racing together ----------
     /** A friend's phone: sends its taps to the host 15 times a second (running totals, so a lost packet loses nothing). */
-    class Guest(private val host: InetAddress, val id: Int, private val name: String) {
+    class Guest(private val host: InetAddress, val id: Int, private val name: String, private val speedX: Float = 1f, private val steerX: Float = 1f) {
         private val io = Executors.newSingleThreadExecutor()
         private val sock = try { DatagramSocket() } catch (e: Exception) { null }
         @Volatile var up = 0; @Volatile var down = 0; @Volatile var left = 0; @Volatile var right = 0; @Volatile var use = 0
         fun send() {
             val s = sock ?: return
             val nm = name.take(16).toByteArray()
-            val b = ByteBuffer.allocate(64).putInt(TAPS).putInt(id).putInt(up).putInt(down).putInt(left).putInt(right).putInt(use).put(nm.size.toByte()).put(nm)
+            val b = ByteBuffer.allocate(64).putInt(TAPS).putInt(id).putInt(up).putInt(down).putInt(left).putInt(right).putInt(use).put(nm.size.toByte()).put(nm).putFloat(speedX).putFloat(steerX)
             val bytes = b.array().copyOf(b.position())
             io.execute { try { s.send(DatagramPacket(bytes, bytes.size, host, SEAT_PORT)) } catch (e: Exception) { } }
         }
@@ -157,7 +157,7 @@ object Link {
 
     /** The host: friends who join get a rival's ship each (Kessa's first), and lose it to the computer after 5 s of silence. */
     class Seats(private val seatsMax: Int) {
-        class Friend(val id: Int, var name: String, val seat: Int) { var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
+        class Friend(val id: Int, var name: String, val seat: Int) { var speedX = 1f; var steerX = 1f; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
         val friends = java.util.concurrent.ConcurrentHashMap<Int, Friend>()
         @Volatile private var running = true
         private val sock = try { DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(java.net.InetSocketAddress(SEAT_PORT)) } } catch (e: Exception) { null }
@@ -171,6 +171,7 @@ object Link {
                     var f = friends[id]
                     if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val free = (0 until seatsMax).firstOrNull { it !in taken } ?: continue
                         f = Friend(id, String(nm), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
+                    if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
                     synchronized(f) { f.up = up; f.down = dn; f.left = l; f.right = rt; f.use = us; f.seen = System.currentTimeMillis() }
                 } catch (e: Exception) { }
             }
@@ -182,6 +183,7 @@ object Link {
                 val rv = r.rivals.getOrNull(f.seat) ?: continue
                 if (now - f.seen > 5000) { rv.human = false; continue }
                 if (!rv.human) { rv.human = true; rv.humanStep = rv.step.coerceIn(1, 3) }
+                rv.humanSpeedX = f.speedX; rv.humanSteerX = f.steerX
                 ids[f.seat] = f.id   // keeps the pilot's name; the places strip marks it with a star (was the phone model, "231")
                 val inp = Race.Input()
                 synchronized(f) {

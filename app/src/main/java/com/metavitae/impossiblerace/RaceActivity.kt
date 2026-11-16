@@ -710,7 +710,9 @@ class RaceActivity : Activity() {
     private var lastTouch = 0L; private var hudHidden = false
     private fun showHud(on: Boolean) {
         hudHidden = !on
-        for (v in hud) { val target = hudAlpha.getOrPut(v) { v.alpha }; v.animate().cancel(); v.animate().alpha(if (on) target else 0f).setStartDelay(0).setDuration(if (on) 180 else 600).start() }
+        // coming back is instant: a steering tap's flash cancels a running fade-in (the left arrow stayed invisible, Nov 15)
+        for (v in hud) { val target = hudAlpha.getOrPut(v) { v.alpha }; v.animate().cancel(); v.scaleX = 1f; v.scaleY = 1f
+            if (on) v.alpha = target else v.animate().alpha(0f).setStartDelay(0).setDuration(600).start() }
     }
     /** He films from a metre away: an audible beep when recording starts (one) and stops (two). */
     private fun recBeep(times: Int) {
@@ -1284,8 +1286,16 @@ class RaceActivity : Activity() {
         }
     }
 
+    /** Races fill the whole screen: the phone's own button bar hides (swipe from the edge brings it back for a moment). */
+    private fun fullScreen() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.let { it.hide(android.view.WindowInsets.Type.systemBars()); it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+        else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN) }
+    }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) fullScreen() }
+
     override fun onResume() {
         super.onResume()
+        fullScreen()
         if (!::view.isInitialized) return
         try { view.resumeAr() } catch (e: Throwable) { say("The camera could not start: " + e.javaClass.simpleName, 5000) }
     }

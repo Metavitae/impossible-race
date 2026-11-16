@@ -625,7 +625,7 @@ class Scene(val track: Track) {
         drawThings(m, vp, race, t)
         lastRace = race
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
-        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v, rv.dmg)
+        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v, rv.dmg, rv.shieldT > 0)
         if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop, dm = race.dmg) else if (!frozenTrails) trail.clear()
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
@@ -857,7 +857,7 @@ class Scene(val track: Track) {
     private val engines = HashMap<String, Array<FloatArray>>()
     private val DEFAULT_ENGINE = arrayOf(floatArrayOf(-0.024f, 0.003f, 0f, 0.005f))
     private fun drawShip(m: FloatArray, vp: FloatArray, s: Float, off: Float, c: FloatArray, ghost: Boolean, spinning: Boolean, t: Float,
-                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f, model: String = "ship", speed: Float = -1f, dm: FloatArray? = null) {
+                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f, model: String = "ship", speed: Float = -1f, dm: FloatArray? = null, shield: Boolean = false) {
         val q = track.pose(s, off); q[1] -= drop; q[1] += track.hop(s, gravity)   // leaps float on light worlds
         val lift = 0.010f
         // trail: the last few places, fading out (a glowing line on the track, not an object)
@@ -908,7 +908,7 @@ class Scene(val track: Track) {
             val fl = bodyCopy.clone(); Matrix.translateM(fl, 0, e[0], e[1], e[2]); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f); Matrix.scaleM(fl, 0, k, len * (0.6f + 0.4f * k), k)
             solid(solids["flame"], fl, vp, dim(flc, 0.5f), flc, if (ghost) 0.4f else 1f, true)
         }
-        if (race != null && race.shieldT > 0) {
+        if (shield || (race != null && race.shieldT > 0)) {
             val sh = place(m, q[0], q[1] + lift, q[2], t * 60f, 0f, 2.6f * shipScale, 1.6f * shipScale, 2.6f * shipScale)
             solid(solids["ball"], sh, vp, dim(Palette.item(Item.SHIELD), 0.1f), dim(Palette.item(Item.SHIELD), 0.35f + 0.1f * sin(t * 8f)), 1f, true)
         }

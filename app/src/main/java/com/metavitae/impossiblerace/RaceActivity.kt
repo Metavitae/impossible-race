@@ -820,10 +820,10 @@ class RaceActivity : Activity() {
             if (isFinishing) return
             val l = listener ?: return
             if (guest == null) l.from?.let {
-                // a Grand Prix race: my ship flies with my own Engine and Steering parts (made under this Sun = 1.5x)
+                // a Grand Prix race: my ship flies with my own Engine, Steering, Weapons and Shield parts (made under this Sun = 1.5x)
                 val sun = intent.getIntExtra("sun", 0); val lv = Gp.parts(this@RaceActivity); val ps = Gp.partSun(this@RaceActivity)
                 fun fx(i: Int) = if (gpShared) 1f + Race.PART_STEP[i] * lv[i] * (if (ps[i] >= 0 && ps[i] == sun) 1.5f else 1f) else 1f
-                guest = Link.Guest(it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1)) }
+                guest = Link.Guest(it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1), fx(2), fx(3)) }
             guest?.send()
             val st = l.latest?.let { Link.started(it) } ?: false
             if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)

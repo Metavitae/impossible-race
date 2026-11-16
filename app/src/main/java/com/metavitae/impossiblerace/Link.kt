@@ -81,6 +81,8 @@ object Link {
         val bl = r.blasts.toTypedArray().take(8); b.put(bl.size.toByte()); for (x in bl) { b.putFloat(x[0]); b.putFloat(x[1]); b.putFloat(x[2]) }
         // racing together: who flies each rival ship (0 = the computer, else the friend's phone id) and their names
         for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = (if (sid != 0) r.rivals[i].name else "").take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
+        // shields up (Nov 16): the host's ship, then each rival ship (a friend's shield shows on every phone)
+        b.put(if (r.shieldT > 0) 1 else 0); for (rv in r.rivals) b.put(if (rv.shieldT > 0) 1 else 0)
         return b.array().copyOf(b.position())
     }
     private fun ship(b: ByteBuffer, s: Float, off: Float, v: Float, drop: Float, spin: Float, lane: Int, laps: Int, out: Boolean, fin: Float, held: Item?, step: Int) {
@@ -125,12 +127,14 @@ object Link {
             for (i in 0 until n) { val sid = b.int; val nm = ByteArray(b.get().toInt()); b.get(nm)
                 val rv = r.rivals.getOrNull(i) ?: continue
                 if (sid != 0 && sid == myId) seat = i else if (sid != 0) rv.name = String(nm) }
+            if (b.remaining() >= n + 1) { r.shieldT = if (b.get().toInt() != 0) 1f else 0f; for (i in 0 until n) { val up = b.get().toInt() != 0; r.rivals.getOrNull(i)?.shieldT = if (up) 1f else 0f } }
             if (seat >= 0) {
                 // swap: my ship into the player's place, the host's ship into my seat
                 val rv = r.rivals[seat]
                 val hs = r.s; val ho = r.off; val hv = r.v; val hd = r.drop; val hsp = r.spinT; val hl = r.lane; val hlp = r.lapsDone; val hout = r.out; val hf = r.finishTime
                 r.s = rv.s; r.off = rv.off; r.v = rv.v; r.drop = rv.drop; r.spinT = rv.spinT; r.lane = rv.lane; r.lapsDone = rv.lapsDone; r.out = rv.out; r.finishTime = rv.finishTime
                 r.held = rv.held; r.speedStep = rv.step.coerceIn(1, 3)
+                val hsh = r.shieldT; r.shieldT = rv.shieldT; rv.shieldT = hsh
                 rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.name = "★" + hostName.ifBlank { "Host" }
             }
             if (r.finishTime >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < r.finishTime }
@@ -141,14 +145,15 @@ object Link {
 
     // ---------- racing together ----------
     /** A friend's phone: sends its taps to the host 15 times a second (running totals, so a lost packet loses nothing). */
-    class Guest(private val host: InetAddress, val id: Int, private val name: String, private val speedX: Float = 1f, private val steerX: Float = 1f) {
+    class Guest(private val host: InetAddress, val id: Int, private val name: String, private val speedX: Float = 1f, private val steerX: Float = 1f,
+                private val weaponX: Float = 1f, private val shieldX: Float = 1f) {
         private val io = Executors.newSingleThreadExecutor()
         private val sock = try { DatagramSocket() } catch (e: Exception) { null }
         @Volatile var up = 0; @Volatile var down = 0; @Volatile var left = 0; @Volatile var right = 0; @Volatile var use = 0
         fun send() {
             val s = sock ?: return
             val nm = name.take(16).toByteArray()
-            val b = ByteBuffer.allocate(64).putInt(TAPS).putInt(id).putInt(up).putInt(down).putInt(left).putInt(right).putInt(use).put(nm.size.toByte()).put(nm).putFloat(speedX).putFloat(steerX)
+            val b = ByteBuffer.allocate(64).putInt(TAPS).putInt(id).putInt(up).putInt(down).putInt(left).putInt(right).putInt(use).put(nm.size.toByte()).put(nm).putFloat(speedX).putFloat(steerX).putFloat(weaponX).putFloat(shieldX)
             val bytes = b.array().copyOf(b.position())
             io.execute { try { s.send(DatagramPacket(bytes, bytes.size, host, SEAT_PORT)) } catch (e: Exception) { } }
         }
@@ -157,7 +162,7 @@ object Link {
 
     /** The host: friends who join get a rival's ship each (Kessa's first), and lose it to the computer after 5 s of silence. */
     class Seats(private val seatsMax: Int) {
-        class Friend(val id: Int, var name: String, val seat: Int) { var speedX = 1f; var steerX = 1f; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
+        class Friend(val id: Int, var name: String, val seat: Int) { var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
         val friends = java.util.concurrent.ConcurrentHashMap<Int, Friend>()
         @Volatile private var running = true
         private val sock = try { DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(java.net.InetSocketAddress(SEAT_PORT)) } } catch (e: Exception) { null }
@@ -172,6 +177,7 @@ object Link {
                     if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val free = (0 until seatsMax).firstOrNull { it !in taken } ?: continue
                         f = Friend(id, String(nm), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
                     if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
+                    if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }
                     synchronized(f) { f.up = up; f.down = dn; f.left = l; f.right = rt; f.use = us; f.seen = System.currentTimeMillis() }
                 } catch (e: Exception) { }
             }
@@ -183,7 +189,7 @@ object Link {
                 val rv = r.rivals.getOrNull(f.seat) ?: continue
                 if (now - f.seen > 5000) { rv.human = false; continue }
                 if (!rv.human) { rv.human = true; rv.humanStep = rv.step.coerceIn(1, 3) }
-                rv.humanSpeedX = f.speedX; rv.humanSteerX = f.steerX
+                rv.humanSpeedX = f.speedX; rv.humanSteerX = f.steerX; rv.humanWeaponX = f.weaponX; rv.humanShieldX = f.shieldX
                 if (f.name.isNotBlank()) rv.name = f.name   // the friend's own name on their ship, on every phone (Nov 15)
                 ids[f.seat] = f.id   // keeps the pilot's name; the places strip marks it with a star (was the phone model, "231")
                 val inp = Race.Input()

@@ -267,6 +267,19 @@ public final class Tests {
         int lane = f.lane; float s0 = f.progress(r.track);
         for (int i = 0; i < 300; i++) { r.events.clear(); r.autopilot(none); r.step(DT, none); }
         check("together: the friend's ship keeps its lane and moves (no computer steering)", f.lane == lane && f.progress(r.track) > s0 + 0.1f, "lane " + f.lane + ", moved " + (f.progress(r.track) - s0));
+        // Nov 16: a friend's own Weapons and Shield parts
+        Race.Input fire = new Race.Input(); fire.use = true;
+        f.humanShieldX = 1.5f; f.held = Item.SHIELD; r.humanTaps(f, fire); r.events.clear(); r.step(DT, none);
+        check("together: a friend can raise a shield, as long as their Shield part says", f.held == null && Math.abs(f.shieldT - Physics.SHIELD_T * 1.5f) < 0.2f, "shield " + f.shieldT);
+        f.spinT = 0; Race.Thing rk = new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, f.s, f.off, 0, 0); rk.age = 1f; r.things.add(rk);
+        r.events.clear(); r.step(DT, none);
+        check("together: a friend's shield takes a rocket (no spin, shield gone)", f.spinT == 0 && f.shieldT == 0 && !r.things.contains(rk), "spin " + f.spinT + ", shield " + f.shieldT);
+        float[] rv = new float[2]; float[] wx = {1f, 1.3f};
+        for (int k = 0; k < 2; k++) {
+            f.humanWeaponX = wx[k]; f.held = Item.ROCKET; f.spinT = 0; r.things.clear(); r.humanTaps(f, fire); r.events.clear(); r.step(DT, none);
+            for (Race.Thing t : r.things) if (t.owner == Race.Owner.RIVAL && t.kind == Item.ROCKET) rv[k] = t.v - f.v;
+        }
+        check("together: a friend's Weapons part makes their rockets faster", rv[0] > 0 && rv[1] > rv[0] * 1.15f, rv[0] + " -> " + rv[1]);
     }
     static void rivalChecks() {
         int wins = 0, top2 = 0, lazyLast = 0, finishedAll = 0, overlaps = 0, fires = 0, falls = 0, n = 30;

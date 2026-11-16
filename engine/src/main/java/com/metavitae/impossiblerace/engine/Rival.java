@@ -52,6 +52,10 @@ public final class Rival {
     public boolean human; public int humanStep = 2; boolean humanFire;
     /** A friend's ship racing together: their own Engine and Steering parts from their own Grand Prix (founder's pick, Nov 15: each phone keeps its own season). */
     public float humanSpeedX = 1f, humanSteerX = 1f;
+    /** ...and their own Weapons (shot and rocket speed) and Shield (how long it lasts) parts (Nov 16). */
+    public float humanWeaponX = 1f, humanShieldX = 1f;
+    /** A friend's shield up (seconds left); guardT: a meteor it just took, so the same pass can't hit again. */
+    public float shieldT, guardT;
 
     public boolean finished() { return finishTime >= 0; }
     public boolean active() { return !out; }

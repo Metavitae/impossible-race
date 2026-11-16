@@ -261,10 +261,10 @@ public final class Race {
         if (in.use) r.humanFire = true;
     }
     /** What a friend can pick up and fire (the rest of the pickups are for the host's own ship). */
-    private static boolean humanCanFire(Item k) { return k == Item.ROCKET || k == Item.SLICK || k == Item.ICE || k == Item.GLUE || k == Item.METEOR; }
+    private static boolean humanCanFire(Item k) { return k == Item.SHIELD || k == Item.ROCKET || k == Item.SLICK || k == Item.ICE || k == Item.GLUE || k == Item.METEOR; }
 
     private void stepRival(Rival r, float dt) {
-        r.spinT = Math.max(0, r.spinT - dt); r.slowT = Math.max(0, r.slowT - dt); r.fireWait -= dt;
+        r.spinT = Math.max(0, r.spinT - dt); r.slowT = Math.max(0, r.slowT - dt); r.shieldT = Math.max(0, r.shieldT - dt); r.guardT = Math.max(0, r.guardT - dt); r.fireWait -= dt;
         if (r.falling > 0) {
             r.fallT += dt; Track.Segment g = r.fallRamp;
             if (r.falling == 1) {
@@ -345,7 +345,8 @@ public final class Race {
             }
             if (r.humanFire) {
                 r.humanFire = false;
-                if (r.held != null && !air && r.spinT <= 0) { fire(r.held, Owner.RIVAL, r.s, r.off, r.v, 0); r.held = null; }
+                if (r.held == Item.SHIELD) { r.shieldT = Physics.SHIELD_T * r.humanShieldX * (damageOn() ? 1f - Physics.DMG_EFFECT * r.dmg[3] : 1f); r.held = null; ev("RIVAL_USE", "SHIELD"); }
+                else if (r.held != null && !air && r.spinT <= 0) { fire(r.held, Owner.RIVAL, r.s, r.off, r.v, 0, r.humanWeaponX * (damageOn() ? 1f - Physics.DMG_EFFECT * r.dmg[2] : 1f)); r.held = null; }
             }
         } else if (r.held == null) for (Pickup p : pickups) {
             if (crossedPoint(r.s, r.s + r.v * dt, p.s) && p.lane == r.lane && r.rnd.nextFloat() < (r.progress(track) < progress() ? 0.8f : 0.45f)) {
@@ -429,7 +430,8 @@ public final class Race {
             if (r.out || r.airborne(track) || r.spinT > 0) continue;
             if (r.slowT <= 0) for (Crossing c : crossings) {
                 float[] m = meteor(c);
-                if (m != null && Math.abs(dist(r.s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(r.off - m[0]) < Physics.HIT_DOFF) {
+                if (m != null && r.guardT <= 0 && Math.abs(dist(r.s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(r.off - m[0]) < Physics.HIT_DOFF) {
+                    if (r.shieldT > 0) { r.shieldT = 0; r.guardT = 0.8f; damageRival(r, 3, 0.10f, false); break; }   // as the player's shield: it takes the meteor, a little shield damage
                     int nl = r.lane + c.dir; if (nl >= 0 && nl < Track.LANES) r.lane = nl;
                     r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, false); damageRival(r, 0, 0.08f, false); break;
                 }
@@ -441,6 +443,7 @@ public final class Race {
                 if (t.owner == Owner.TRACK && r.slowT > 0) continue;
                 things.remove(i);
                 boolean byP = t.owner == Owner.PLAYER;
+                if (r.shieldT > 0) { r.shieldT = 0; if (byP) ev("SHIELD_RIVAL", r.name); break; }   // a friend's shield takes the hit
                 if (t.kind == Item.ROCKET) { blast(r.s, r.off); r.spinT = Physics.SPIN_T; r.v *= 0.25f; damageRival(r, 0, 0.25f, byP); damageRival(r, 2, 0.08f, byP); }
                 else if (t.kind == Item.METEOR) { r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
                 else { r.v *= 0.8f; r.slowT = 1.4f; damageRival(r, t.kind == Item.GLUE ? 0 : 1, 0.12f, byP); }
@@ -914,8 +917,10 @@ public final class Race {
         }
     }
 
-    private void fire(Item k, Owner o, float fs, float foff, float fv, float latV) {
-        float wx = o == Owner.PLAYER ? partX(2) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f) : 1f;
+    private void fire(Item k, Owner o, float fs, float foff, float fv, float latV) { fire(k, o, fs, foff, fv, latV, 1f); }
+    /** rivalWx: a friend's ship fires with their own Weapons part (computer rivals: 1). */
+    private void fire(Item k, Owner o, float fs, float foff, float fv, float latV, float rivalWx) {
+        float wx = o == Owner.PLAYER ? partX(2) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f) : rivalWx;
         float sp = k == Item.ROCKET ? fv + Physics.ROCKET_SPEED * wx : fv + Physics.SHOT_SPEED * wx;
         Thing t;
         if (dropsBehind(k)) {

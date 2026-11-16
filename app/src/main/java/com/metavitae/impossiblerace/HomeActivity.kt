@@ -77,7 +77,8 @@ object Look {
     fun withName(a: Activity, then: () -> Unit) {
         if (Settings.name(a).isNotBlank()) { then(); return }
         val d = a.resources.displayMetrics.density
-        val box = android.widget.EditText(a).apply { hint = "Your name (up to 12 letters)"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12))
+        val box = android.widget.EditText(a).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO   // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
+            hint = "Your name (up to 12 letters)"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12))
             setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt()) }
         android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Your pilot name").setMessage("Your friends see it on your ship and in the results.").setView(box)
             .setPositiveButton("OK") { _, _ -> val n = box.text.toString().trim(); if (n.isNotEmpty()) { Settings.setName(a, n); then() } }
@@ -380,7 +381,8 @@ class HomeActivity : Activity() {
         avatarBtn = small(avatarText()) { Settings.set(this, "avatarMan", !Settings.avatarMan(this)); avatarBtn?.text = avatarText() }.apply { textSize = 12f }
         row("Your pilot", avatarBtn)
         row("Share my races on this wifi", toggle("share", Settings.share(this)))
-        val nameBox = android.widget.EditText(this).apply { setText(Settings.name(this@HomeActivity)); hint = "seen by your friends"; isSingleLine = true; textSize = 14f
+        val nameBox = android.widget.EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO   // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
+            setText(Settings.name(this@HomeActivity)); hint = "seen by your friends"; isSingleLine = true; textSize = 14f
             filters = arrayOf(android.text.InputFilter.LengthFilter(12)); setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x77, 255, 255, 255))
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
             addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) { Settings.setName(this@HomeActivity, e?.toString() ?: "") }

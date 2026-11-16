@@ -493,11 +493,18 @@ class RaceActivity : Activity() {
 
     /** The Grand Prix result: everyone in race order; still racing counts by position, knocked out scores nothing. */
     private fun recordGp() {
+        // ships still racing when the race ends for this phone: finish time estimated from their own average speed so far
+        val total = race.raceLaps * track.length(); val est = HashSet<Int>()
+        fun guess(prog: Float): Float { val avg = if (race.time > 1f && prog > 0f) prog / race.time else Physics.STEP_V[1]; return race.time + (total - prog).coerceAtLeast(0f) / avg }
         val ord = race.order().map { rv ->
-            if (rv == null) 0 to (if (race.out) -1f else race.finishTime.coerceAtLeast(0f))
-            else (race.rivals.indexOf(rv) + 1) to (if (rv.out) -1f else rv.finishTime.coerceAtLeast(0f))
+            if (rv == null) 0 to (if (race.out) -1f else if (race.finishTime >= 0) race.finishTime else { est.add(0); guess(race.progress()) })
+            else { val who = race.rivals.indexOf(rv) + 1
+                who to (if (rv.out) -1f else if (rv.finishTime >= 0) rv.finishTime else { est.add(who); guess(rv.progress(track)) }) }
         }
-        Gp.record(this, ord, race.leaps)
+        // racing together: friends' (and the host's) real names on the ships they flew
+        val names = HashMap<Int, String>()
+        for ((i, rv) in race.rivals.withIndex()) { val nm = rv.name.removePrefix("★"); if (nm.isNotBlank() && nm != Gp.pilotName(i + 1)) names[i + 1] = nm }
+        Gp.record(this, ord, race.leaps, names, est)
         if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
     }
 
@@ -816,7 +823,7 @@ class RaceActivity : Activity() {
                 // a Grand Prix race: my ship flies with my own Engine and Steering parts (made under this Sun = 1.5x)
                 val sun = intent.getIntExtra("sun", 0); val lv = Gp.parts(this@RaceActivity); val ps = Gp.partSun(this@RaceActivity)
                 fun fx(i: Int) = if (gpShared) 1f + Race.PART_STEP[i] * lv[i] * (if (ps[i] >= 0 && ps[i] == sun) 1.5f else 1f) else 1f
-                guest = Link.Guest(it, myId, android.os.Build.MODEL, fx(0), fx(1)) }
+                guest = Link.Guest(it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1)) }
             guest?.send()
             val st = l.latest?.let { Link.started(it) } ?: false
             if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)
@@ -845,7 +852,7 @@ class RaceActivity : Activity() {
     private fun startSharing() {
         if (remote || testStep != null || watching || tutorial != null || (!Settings.share(this) && !together) || sender != null) return
         val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
-        linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL, together, gp = gpPlanet != null && together)
+        linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, Settings.shownName(this), together, gp = gpPlanet != null && together)
         if (together) { val st = Link.Seats(race.rivals.size); seats = st; view.beforeStep = { r -> st.apply(r) } }
         sender = Link.Sender(this); ui.post(shareTick)
         // watch by link: any browser on this wifi (iPhones, the bar's TV) can watch this race

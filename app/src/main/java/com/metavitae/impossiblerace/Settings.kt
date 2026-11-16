@@ -19,6 +19,11 @@ object Settings {
     /** The player's avatar (founder's two pilot sketches): false = the woman, true = the man. */
     fun avatarMan(c: Context) = p(c).getBoolean("avatarMan", false)
     fun share(c: Context) = p(c).getBoolean("share", true)
+    /** The name the other phones see (founder, Nov 15: "the name fix for everyone"); empty = not chosen yet. */
+    fun name(c: Context): String = p(c).getString("name", "") ?: ""
+    fun setName(c: Context, v: String) = p(c).edit().putString("name", v.trim().take(12)).apply()
+    /** What goes over the wifi: the name, or the phone's model when none was chosen. */
+    fun shownName(c: Context): String = name(c).ifBlank { android.os.Build.MODEL }
     fun set(c: Context, key: String, v: Float) = p(c).edit().putFloat(key, v).apply()
     fun set(c: Context, key: String, v: Boolean) = p(c).edit().putBoolean(key, v).apply()
 }

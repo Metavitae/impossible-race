@@ -191,7 +191,7 @@ class GpActivity : Activity() {
         p.add(button("START  ›", Palette.player) { start(Gp.race(this)) })
         // founder, Nov 15: up to six pilots. Friends on the same wifi tap RACE A FRIEND › JOIN; the race counts in each one's own season
         p.add(gap(8))
-        p.add(button("START WITH FRIENDS  ›") { if (!Prefs.tutorialDone(this)) start(Gp.race(this)) else startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", Gp.race(this)).putExtra("together", true)) })
+        p.add(button("START WITH FRIENDS  ›") { if (!Prefs.tutorialDone(this)) start(Gp.race(this)) else Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", Gp.race(this)).putExtra("together", true)) } })
         return p
     }
     private var pendingRace = -1
@@ -216,23 +216,27 @@ class GpActivity : Activity() {
         val my = res.firstOrNull { it.first == 0 }?.second ?: 0
         p.add(title(when (my) { 1 -> "You won!"; 2 -> "2nd place"; 3 -> "3rd place"; 0 -> "Race over"; else -> "${my}th place" }, col(Palette.player)))
         p.add(gap(8))
+        val est = Gp.resultEstimated(this)
         for ((who, place, time) in res) {
             val pts = if (time >= 0) Gp.PTS.getOrElse(place - 1) { 0 } else 0
-            p.add(row("$place", who, if (time < 0) "OUT" else if (time > 0) String.format(Locale.US, "%.2f s", time) else "", "+$pts", who == 0))
+            // a friend who flew this pilot's ship shows by their own name (★); a ship still racing at the end gets an estimated time (~)
+            val nm = Gp.resultName(this, who)?.let { "★ $it" }
+            p.add(row("$place", who, if (time < 0) "OUT" else if (time > 0) String.format(Locale.US, if (who in est) "~%.1f s" else "%.2f s", time) else "", "+$pts", who == 0, nm))
         }
+        if (est.isNotEmpty()) p.add(body("~ still racing at the end: the time is an estimate").apply { textSize = 11f })
         p.add(gap(14))
         p.add(button("PRIZES  ›", Palette.player) { show(prizesPanel()) })
         paintTint(col(pl.color)); tintColor = col(pl.color)
         return p
     }
     /** One line: place, the pilot's colour dot and name, a middle text, a right text. */
-    private fun row(place: String, who: Int, mid: String, right: String, me: Boolean): View {
+    private fun row(place: String, who: Int, mid: String, right: String, me: Boolean, name: String? = null): View {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding((10 * dp).toInt(), (3 * dp).toInt(), (10 * dp).toInt(), (3 * dp).toInt())
             if (me) background = Look.glass(this@GpActivity, 8f, Color.argb(0x44, 255, 255, 255)) }
         fun cell(t: String, w: Int, c: Int = Color.WHITE, g: Int = Gravity.START) = Look.text(this, 13f, c, true).apply { text = t; gravity = g; maxLines = 1 }.also { r.addView(it, LinearLayout.LayoutParams((w * dp).toInt(), -2)) }
         cell(place, 26)
         r.addView(Pilots.face(this, who, 26), LinearLayout.LayoutParams((26 * dp).toInt(), (26 * dp).toInt()).apply { marginEnd = (8 * dp).toInt() })
-        cell(Gp.pilotName(who), 140)
+        cell(name ?: Gp.pilotName(who), 140)
         r.setOnClickListener { Pilots.card(this, who) }   // tap a pilot: meet them
         cell(mid, 90, Color.argb(0xBB, 255, 255, 255), Gravity.END)
         cell(right, 60, Color.rgb(255, 230, 140), Gravity.END)

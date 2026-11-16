@@ -50,7 +50,11 @@ object Gp {
     /** Bonus credits for each clean leap (founder, Nov 12: "maybe win exp"; credits buy the upgrades). */
     const val LEAP_BONUS = 60
     fun lastLeapBonus(c: Context): Int = p(c).getInt("lastLeapBonus", 0)
-    fun record(c: Context, order: List<Pair<Int, Float>>, leaps: Int = 0) {
+    /** Racing together: who really flew a pilot's ship in the race just run (pilot → the person's name). */
+    fun resultName(c: Context, who: Int): String? = p(c).getString("resultNames", "")!!.split('|').firstOrNull { it.startsWith("$who=") }?.substringAfter('=')
+    /** Pilots still racing when the race ended for this phone: their times are estimates. */
+    fun resultEstimated(c: Context): Set<Int> = p(c).getString("resultEst", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
+    fun record(c: Context, order: List<Pair<Int, Float>>, leaps: Int = 0, names: Map<Int, String> = emptyMap(), estimated: Set<Int> = emptySet()) {
         if (result(c) != null) return
         val pts = points(c)
         val rows = order.mapIndexed { i, (who, time) ->
@@ -61,12 +65,13 @@ object Gp {
         val me = order.indexOfFirst { it.first == 0 }
         val prize = if (me >= 0 && order[me].second >= 0) PRIZE.getOrElse(me) { 0 } else 0
         val bonus = leaps * LEAP_BONUS
-        p(c).edit().putString("result", rows.joinToString(";")).putInt("money", money(c) + prize + bonus).putInt("lastPrize", prize).putInt("lastLeapBonus", bonus).apply()
+        p(c).edit().putString("result", rows.joinToString(";")).putInt("money", money(c) + prize + bonus).putInt("lastPrize", prize).putInt("lastLeapBonus", bonus)
+            .putString("resultNames", names.entries.joinToString("|") { "${it.key}=${it.value.replace("|", "")}" }).putString("resultEst", estimated.joinToString(",")).apply()
     }
     fun lastPrize(c: Context): Int = p(c).getInt("lastPrize", 0)
 
     /** Results shown and the market visited: on to the next race. */
-    fun advance(c: Context) { p(c).edit().remove("result").putInt("race", race(c) + 1).apply() }
+    fun advance(c: Context) { p(c).edit().remove("result").remove("resultNames").remove("resultEst").putInt("race", race(c) + 1).apply() }
 
     /** Buy the next level of a part, made under `sun`. False when there's no money or it is at the top level. */
     fun buy(c: Context, part: Int, sun: Int): Boolean {

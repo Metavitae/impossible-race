@@ -73,6 +73,16 @@ object Look {
         card.alpha = 0f; card.translationY = 12 * d
         card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
     }
+    /** Racing with friends needs a name the other phones show (asked once; SETTINGS changes it). Already has one: go straight on. */
+    fun withName(a: Activity, then: () -> Unit) {
+        if (Settings.name(a).isNotBlank()) { then(); return }
+        val d = a.resources.displayMetrics.density
+        val box = android.widget.EditText(a).apply { hint = "Your name (up to 12 letters)"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12))
+            setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt()) }
+        android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Your pilot name").setMessage("Your friends see it on your ship and in the results.").setView(box)
+            .setPositiveButton("OK") { _, _ -> val n = box.text.toString().trim(); if (n.isNotEmpty()) { Settings.setName(a, n); then() } }
+            .setNegativeButton("Cancel", null).show()
+    }
 }
 
 class HomeActivity : Activity() {
@@ -202,9 +212,9 @@ class HomeActivity : Activity() {
             box.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams((200 * dp).toInt(), -2))
             return box
         }
-        row.addView(door("HOST", "Start the race.\nYour friend's ship joins in.", Palette.player) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) })
+        row.addView(door("HOST", "Start the race.\nYour friend's ship joins in.", Palette.player) { Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) } })
         row.addView(View(this), LinearLayout.LayoutParams((24 * dp).toInt(), 1))
-        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> joinFriend(b) })
+        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Look.withName(this) { joinFriend(b) } })
         col.addView(row)
         friendNote = Look.text(this, 12f, Color.rgb(255, 200, 120)).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         col.addView(friendNote, LinearLayout.LayoutParams((420 * dp).toInt(), -2).apply { topMargin = (12 * dp).toInt() })
@@ -370,6 +380,12 @@ class HomeActivity : Activity() {
         avatarBtn = small(avatarText()) { Settings.set(this, "avatarMan", !Settings.avatarMan(this)); avatarBtn?.text = avatarText() }.apply { textSize = 12f }
         row("Your pilot", avatarBtn)
         row("Share my races on this wifi", toggle("share", Settings.share(this)))
+        val nameBox = android.widget.EditText(this).apply { setText(Settings.name(this@HomeActivity)); hint = "seen by your friends"; isSingleLine = true; textSize = 14f
+            filters = arrayOf(android.text.InputFilter.LengthFilter(12)); setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x77, 255, 255, 255))
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) { Settings.setName(this@HomeActivity, e?.toString() ?: "") }
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }) }
+        row("Your pilot name", nameBox)
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(small("‹ BACK") { swap(5) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         return col

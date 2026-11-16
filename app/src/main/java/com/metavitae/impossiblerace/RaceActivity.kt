@@ -294,26 +294,27 @@ class RaceActivity : Activity() {
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         viewBtn = roundButton("CHASE", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
-        // LINK: shows the watch-by-link QR code (appears once the race is being shared)
-        linkBtn = roundButton("LINK", 44, 12f) { showLink() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
-        menu.addView(linkBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
-        // LOOK: a watcher without Google AR (the POCO) turns the view by turning the phone (founder, Nov 12)
+        // founder, Nov 15: "clean up and simplify". The top bar keeps REC, PAUSE, ⋯ and ⌂; the rest folds into ⋯ (a short list under it)
+        val extras = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END; visibility = View.GONE }
+        fun closeExtras() { extras.visibility = View.GONE }
+        fun extra(b: TextView) { extras.addView(b, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }) }
+        fun pad(b: TextView) = b.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
+        // REC: the game's own screen recorder (the 8T's own one failed him); into the gallery, Movies › Six Suns GP
+        recBtn = pad(roundButton("● REC", 44, 12f) { toggleRec() })
+        menu.addView(recBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         // PAUSE: solo races only (a race shared with friends can't stop for one phone)
-        pauseBtn = roundButton("PAUSE", 44, 12f) { togglePause() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0)
-            visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
+        pauseBtn = pad(roundButton("PAUSE", 44, 12f) { togglePause() }).apply { visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
         menu.addView(pauseBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
-        // PHOTO STOP: a watcher in the room parks a ship next to them, big (tap again: the next ship; after the last, none)
-        photoBtn = roundButton("PHOTO STOP", 44, 12f) { photoStop() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
-        menu.addView(photoBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
-        lookBtn = roundButton("LOOK", 44, 12f) { toggleLook() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
-        menu.addView(lookBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
-        if (ar) {
-            boardBtn = roundButton("BOARD", 44, 12f) { setBoardAgain() }.apply { setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
-            menu.addView(boardBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()))
-        }
-        for ((label, act) in listOf<Pair<String, () -> Unit>>("?" to { showHowTo() }, "↺" to { newRace() }, "⌂" to { finish() })) {
-            menu.addView(roundButton(label, 44, 18f, act), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginStart = (12 * dp).toInt() })
-        }
+        menu.addView(roundButton("⋯", 44, 18f) { extras.visibility = if (extras.visibility == View.VISIBLE) View.GONE else View.VISIBLE }, LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        menu.addView(roundButton("⌂", 44, 18f) { finish() }, LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()))
+        // in ⋯: BOARD (set the track again), LINK (watch-by-link QR), PHOTO STOP (park a ship by you), LOOK (turn the phone to look), HOW TO PLAY, NEW RACE
+        if (ar) { boardBtn = pad(roundButton("SET TRACK AGAIN", 44, 12f) { closeExtras(); setBoardAgain() }); extra(boardBtn!!) }
+        linkBtn = pad(roundButton("WATCH LINK", 44, 12f) { closeExtras(); showLink() }).apply { visibility = View.GONE }; extra(linkBtn)
+        photoBtn = pad(roundButton("PHOTO STOP", 44, 12f) { closeExtras(); photoStop() }).apply { visibility = View.GONE }; extra(photoBtn)
+        lookBtn = pad(roundButton("LOOK", 44, 12f) { closeExtras(); toggleLook() }).apply { visibility = View.GONE }; extra(lookBtn)
+        extra(pad(roundButton("HOW TO PLAY", 44, 12f) { closeExtras(); showHowTo() }))
+        extra(pad(roundButton("NEW RACE", 44, 12f) { closeExtras(); newRace() }))
+        root.addView(extras, lp(-2, -2, Gravity.TOP or Gravity.END, t = 64, r = 16)); hud.add(extras)
         root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16)); hud.add(menu)
         // (no separate view button: the small window is the switch; viewBtn stays as a hidden holder for older code)
         // the floor you are on, right under the view button
@@ -473,7 +474,7 @@ class RaceActivity : Activity() {
         val mode = if (watching) "watched a race" else if (r.rivals.isNotEmpty()) "vs ${r.rivals.size} rivals, ${r.raceLaps} laps" else "ghost run"
         diary.line("")
         diary.line("===== RESULT ($how) =====")
-        diary.line("edition ${if (BuildConfig.LAB) "Lab" else "beta"} ${BuildConfig.VERSION_NAME}, ${android.os.Build.MODEL}, ${if (ar) "room (AR)" else "space view"}")
+        diary.line("edition ${if (BuildConfig.LAB) "Lab" else if (BuildConfig.TESTER) "Test" else "beta"} ${BuildConfig.VERSION_NAME}, ${android.os.Build.MODEL}, ${if (ar) "room (AR)" else "space view"}")
         diary.line("mode: $mode; Sun ${view.sky.sun?.name ?: "-"}; planet ${view.sky.planet?.title() ?: "none"}; track ${track.seed}")
         diary.line(String.format(Locale.US, "race time %.1f s, laps done %d, last lap %s s, best lap %s s", r.time, r.lapsDone, Race.fmt(r.lastLapTime), r.best?.let { Race.fmt(it.time) } ?: "-"))
         if (r.rivals.isNotEmpty()) {
@@ -695,6 +696,37 @@ class RaceActivity : Activity() {
     private lateinit var lookBtn: TextView
     private lateinit var photoBtn: TextView
     private lateinit var pauseBtn: TextView
+    // ---------- REC: the game's own screen recorder (Recorder.kt) ----------
+    private lateinit var recBtn: TextView
+    private val recTick = object : Runnable { override fun run() {
+        if (!::recBtn.isInitialized) return
+        if (RecService.running) { val s = ((System.currentTimeMillis() - RecService.startedAt) / 1000).toInt(); recBtn.text = "■ STOP  %d:%02d".format(s / 60, s % 60); recBtn.setTextColor(Color.rgb(255, 90, 90)); ui.postDelayed(this, 500) }
+        else { recBtn.text = "● REC"; recBtn.setTextColor(Color.WHITE) }
+    } }
+    /** He films from a metre away: an audible beep when recording starts (one) and stops (two). */
+    private fun recBeep(times: Int) {
+        try { val tg = android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 90)
+            tg.startTone(if (times == 1) android.media.ToneGenerator.TONE_PROP_BEEP else android.media.ToneGenerator.TONE_PROP_BEEP2, 400)
+            ui.postDelayed({ tg.release() }, 800) } catch (_: Exception) {}
+    }
+    private fun toggleRec() {
+        if (RecService.running) { RecService.end(this); return }
+        // the microphone carries the room and the game's sound; asked once, recording still works without it (picture only)
+        val prefs = getSharedPreferences("home", 0)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED && !prefs.getBoolean("askedMic", false)) {
+            prefs.edit().putBoolean("askedMic", true).apply(); requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 3); return
+        }
+        RecService.ask(this)
+    }
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        @Suppress("DEPRECATION") super.onActivityResult(req, res, data)
+        if (req != RecService.REQ) return
+        if (res != Activity.RESULT_OK || data == null) { say("Recording not started", 1500); return }
+        RecService.onDone = { ok -> recBeep(2); ui.post(recTick); say(if (ok) "Video saved · Gallery › Movies › Six Suns GP" else "The recording could not be saved", 3500) }
+        RecService.begin(this, res, data)
+        ui.postDelayed({ if (RecService.running) { recBeep(1); say("Recording · tap STOP when done", 1500) }; ui.post(recTick) }, 600)
+    }
     private fun togglePause() {
         if (!started) return
         view.paused = !view.paused
@@ -1236,6 +1268,7 @@ class RaceActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
+        if (code == 3) { RecService.ask(this); return }
         if (code == 2) {
             if (res.firstOrNull() == PackageManager.PERMISSION_GRANTED) recreate()
             else finishTest(TestPlan.Status.SKIPPED, "camera not allowed (the person said no)")
@@ -1257,6 +1290,7 @@ class RaceActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        if (RecService.running && isFinishing) RecService.end(this)
         stopRecording(); listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()
         commentary?.stop()
         ui.removeCallbacksAndMessages(null)

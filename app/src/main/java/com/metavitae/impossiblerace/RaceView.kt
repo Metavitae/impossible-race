@@ -764,7 +764,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     // ---------- the light (founder's final design, Nov 11) ----------
     /** On while the player races (spectators see the whole track, free to move); only for the long tracks. */
     fun lightOn(r: Race): Boolean = LIGHT && !r.out && !spectating && track.width > 1.01f
-    private val LIGHT = true
+    /** OFF (founder, Nov 15: the radar spheres "take away the beauty of the game graphics" and make it laggy): the whole track always shows, one draw pass. */
+    private val LIGHT = false
     /** The light's centre (track units): eases after the leader. */
     private val lightC = FloatArray(3); private var lightInit = false; private var lightFrame = -1L
     /** Half the board: the stretch the light shows (today's board size, the slider's metres). */

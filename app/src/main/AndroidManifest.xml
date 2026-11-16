@@ -2,6 +2,9 @@
 <!-- Camera only (for Google AR). No vibration permission at all: vibration can disturb AR tracking. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
@@ -25,6 +28,7 @@
         <!-- exported so CC can start a race or a test step over adb when testing (they read nothing and send nothing) -->
         <activity android:name=".GateActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".HomeActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
+        <service android:name=".RecService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <activity android:name=".RaceActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".TestActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".GpActivity" android:exported="true" android:screenOrientation="sensorLandscape" />

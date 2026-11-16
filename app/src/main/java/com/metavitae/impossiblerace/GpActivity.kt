@@ -269,7 +269,7 @@ class GpActivity : Activity() {
             money.text = "${Gp.money(this)} credits"
             rows.removeAllViews()
             val lv = Gp.parts(this); val ps = Gp.partSun(this)
-            for (i in 0 until 5) {
+            for (i in 0 until 4) {   // part 5, the radar, left the shop with the radar spheres (founder, Nov 15)
                 val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt()) }
                 r.addView(Look.text(this, 14f, bold = true).apply { text = Race.PART_NAMES[i] }, LinearLayout.LayoutParams((86 * dp).toInt(), -2))
                 r.addView(Look.text(this, 14f, Color.rgb(255, 210, 90), true).apply { text = "●".repeat(lv[i]) + "○".repeat(Gp.MAX_LEVEL - lv[i]) }, LinearLayout.LayoutParams((56 * dp).toInt(), -2))

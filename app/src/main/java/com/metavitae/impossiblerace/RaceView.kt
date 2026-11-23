@@ -183,6 +183,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             "attribute vec2 p; attribute vec2 t; varying vec2 v; void main(){ v=t; gl_Position=vec4(p,0.0,1.0); }",
             "#extension GL_OES_EGL_image_external : require\nprecision mediump float; varying vec2 v; uniform samplerExternalOES s; uniform float k; void main(){ gl_FragColor=vec4(texture2D(s,v).rgb*k,1.0); }")
         scene.init()
+        scene.surfaces(try { act.assets.open("moon.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null },
+            try { act.assets.open("rock.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null })
         val bmp = try { sky.sun?.let { act.assets.open(it.texture()).use { st -> android.graphics.BitmapFactory.decodeStream(st) } } } catch (e: Exception) { null }
         sky.init(bmp)
         sky.sun?.let { scene.sunColor = it.color }

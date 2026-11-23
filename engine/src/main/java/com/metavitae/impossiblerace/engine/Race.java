@@ -768,6 +768,12 @@ public final class Race {
                     break;
                 }
                 case RINGS: {
+                    if (z.lane < 0) {   // the ring road: the planet's ring carries the ship along the straight (step 2 or 3)
+                        if (air || !z.covers(track, s)) break;
+                        if (speedStep >= 2) { warpT = Math.max(warpT, Terrain.ROAD_PUSH_T); if (z.lastPass != lapsDone) { z.lastPass = lapsDone; ev("RING_ROAD", ""); } }
+                        else if (z.lastPass != lapsDone) { z.lastPass = lapsDone; ev("RING_SLOW", ""); }
+                        break;
+                    }
                     if (z.lane != lane || !crossedPoint(before, s, z.s0)) break;
                     if (z.lastPass == lapsDone) break;
                     z.lastPass = lapsDone;

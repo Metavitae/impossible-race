@@ -409,6 +409,50 @@ class Scene(val track: Track) {
         }
     }
     private var solidProg = 0
+    // ---------- real surfaces (founder, Nov 23: Moons and meteorites as real as the planets and Suns) ----------
+    // NASA's Moon map (LRO, public domain, svs.gsfc.nasa.gov CGI Moon Kit) wrapped on the Moons; its grey version, tinted, on the rocks
+    private var texProg = 0; private var moonTex = 0; private var rockTex = 0
+    /** Give the two surface pictures (drawing thread; after init). They are freed here. */
+    fun surfaces(moon: android.graphics.Bitmap?, rock: android.graphics.Bitmap?) {
+        fun up(b: android.graphics.Bitmap?): Int { if (b == null) return 0
+            val id = IntArray(1); GLES20.glGenTextures(1, id, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle(); return id[0] }
+        moonTex = up(moon); rockTex = up(rock)
+        texProg = Gl.program(
+            "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 op; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; op=p; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
+            """precision mediump float; uniform sampler2D tx; uniform vec3 tint; uniform vec3 em; uniform vec4 gc; varying vec3 vn; varying vec3 op; varying vec3 wp;
+            void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard;
+              vec3 d=normalize(op); vec2 uv=vec2(atan(d.z,d.x)*0.15915+0.5, 0.5-asin(clamp(d.y,-1.0,1.0))*0.31831);
+              vec3 tc=texture2D(tx,uv).rgb*tint; vec3 N=normalize(vn);
+              float l=max(dot(N,normalize(vec3(0.45,0.75,0.5))),0.0); float rim=pow(1.0-abs(N.z),2.0);
+              gl_FragColor=vec4(tc*(0.14+1.05*l)+em*(0.15+1.2*rim),1.0); }""")
+    }
+    /** A solid with a real surface picture; falls back to the plain look when the picture is missing. */
+    private fun textured(sd: Solid?, model: FloatArray, vp: FloatArray, tex: Int, tint: FloatArray, em: FloatArray, plainC: FloatArray, plainEm: FloatArray) {
+        if (sd == null) return
+        if (tex == 0 || texProg == 0) { solid(sd, model, vp, plainC, plainEm); return }
+        GLES20.glUseProgram(texProg)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true)
+        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(texProg, "m"), 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(texProg, "mv"), 1, false, mv, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(texProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(texProg, "gc"), globe[0], globe[1], globe[2], globe[3])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "tint"), tint[0], tint[1], tint[2])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "em"), em[0], em[1], em[2])
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(GLES20.glGetUniformLocation(texProg, "tx"), 0)
+        val pa = GLES20.glGetAttribLocation(texProg, "p"); val na = GLES20.glGetAttribLocation(texProg, "n")
+        sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
+        sd.buf.position(3); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
+        GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(na)
+        GLES20.glDrawArrays(sd.mode, 0, sd.count)
+        GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(na)
+        GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
+        trianglesDrawn += sd.triangles
+    }
+    private val MOON_T = floatArrayOf(1.05f, 1.05f, 1.08f); private val ROCK_T = floatArrayOf(0.62f, 0.52f, 0.44f); private val NO_EM = floatArrayOf(0.03f, 0.03f, 0.04f)
 
     /** Total triangles of the solid models (for the frame-rate report). */
     fun modelTriangles(): Int = solids.values.sumOf { it.triangles } + jumpWedges.sumOf { it.triangles } + portals.sumOf { it.triangles }
@@ -444,7 +488,7 @@ class Scene(val track: Track) {
     private fun drawMoons(m: FloatArray, vp: FloatArray, t: Float) {
             // the Moons of the Moon passes: a cratered grey ball, slowly turning, with a faint ring of its gravity
         for (mg in track.segments) if (mg.kind == Track.Kind.ORBIT) {
-            solid(solids["moon"], place(m, mg.mx, mg.my, mg.mz, t * 6f, 8f, mg.mr), vp, MOON, MOON_EM)
+            textured(solids["moon"], place(m, mg.mx, mg.my, mg.mz, t * 6f, 8f, mg.mr), vp, moonTex, MOON_T, NO_EM, MOON, MOON_EM)
             val pulse = 0.75f + 0.25f * sin(t * 1.8f)
             solid(solids["ball"], place(m, mg.mx, mg.my, mg.mz, 0f, 0f, mg.mr * 1.9f / 0.011f), vp, dim(MOON_HALO, 0.02f), dim(MOON_HALO, 0.16f * pulse), 1f, true)
         }
@@ -455,7 +499,7 @@ class Scene(val track: Track) {
             val q = track.pose(a[0], a[1])
             val y = q[1] + a[2] + 0.004f * sin(t * 0.7f + a[7])
             val x = q[0] + 0.003f * cos(t * 0.5f + a[7]); val z = q[2] + 0.003f * sin(t * 0.6f + a[7] * 1.3f)
-            solid(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3]), vp, ROCK, ROCK_EM)
+            textured(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3]), vp, rockTex, ROCK_T, NO_EM, ROCK, ROCK_EM)
         }
     }
     private val MOON = floatArrayOf(0.46f, 0.47f, 0.52f); private val MOON_EM = floatArrayOf(0.10f, 0.10f, 0.13f); private val MOON_HALO = floatArrayOf(0.55f, 0.7f, 1f)
@@ -670,7 +714,7 @@ class Scene(val track: Track) {
         st.begin(); var s = s0; val step = 0.02f
         while (true) { val q = track.pose(s, o); st.pt(q[0], q[1] + lift, q[2], -sin(q[3]), 0f, cos(q[3]), w, a); if (s >= s1) break; s = minOf(s1, s + step) }
     }
-    private val PULL_C = floatArrayOf(0.75f, 0.5f, 1f); private val ICE_C = floatArrayOf(0.6f, 0.92f, 1f); private val GLUE_C = floatArrayOf(0.4f, 1f, 0.3f)
+    private val PULL_C = floatArrayOf(0.75f, 0.5f, 1f); private val RING_C = floatArrayOf(1f, 0.82f, 0.45f); private val ICE_C = floatArrayOf(0.6f, 0.92f, 1f); private val GLUE_C = floatArrayOf(0.4f, 1f, 0.3f)
     private val GUST_C = floatArrayOf(0.85f, 0.93f, 1f); private val HEAT_C = floatArrayOf(1f, 0.45f, 0.1f); private val FLARE_C = floatArrayOf(1f, 0.9f, 0.6f)
     /** The planet's twists on the track: every one has a sign you can read before it acts. */
     private fun drawTerrain(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
@@ -734,7 +778,20 @@ class Scene(val track: Track) {
                     else lines(st.into(fm), m, vp, HEAT_C, (0.10f + 0.55f * h) * flick, 0.6f)
                     if (h >= 2f && !frozenTrails && (t * 20).toInt() % 3 == 0) { val q = track.pose(z.s0 + (z.s1 - z.s0) * ((t * 3f) % 1f), o); burst(q[0], q[1] + 0.004f, q[2], 3, 0.05f, FLARE_C) }
                 }
-                Cosmos.Twist.RINGS -> {
+                Cosmos.Twist.RINGS -> if (z.lane < 0) {
+                    // the ring road: chevrons across the whole width, pointing and running the way the ring carries you
+                    val c = RING_C; val st = fs.reset(); val ph = (t * 2.2f) % 1f
+                    var s = z.s0 + 0.045f * ph
+                    while (s < z.s1 - 0.005f) {
+                        val k = 1f - ((s - z.s0) / (z.s1 - z.s0) - 0.5f).let { it * it } * 2f
+                        for (ln in 0 until Track.LANES) { val o = Track.laneOffset(ln)
+                            floorSeg(st, s - 0.012f, o - 0.012f, s, o, 0.0035f, k, k); floorSeg(st, s - 0.012f, o + 0.012f, s, o, 0.0035f, k, k) }
+                        s += 0.045f
+                    }
+                    lines(st.into(fm), m, vp, c, 0.85f, 1.2f)
+                    val ed = fs.reset(); band(ed, z.s0, z.s1, Track.HALF_W * 0.98f, 0.004f, 1f); band(ed, z.s0, z.s1, -Track.HALF_W * 0.98f, 0.004f, 1f)
+                    lines(ed.into(fm), m, vp, c, 0.6f + 0.2f * sin(t * 4f), 1.2f)
+                } else {
                     val q = track.pose(z.s0, Track.laneOffset(z.lane)); val yawR = Math.toDegrees(-q[3].toDouble()).toFloat()
                     val pl = 0.75f + 0.25f * sin(t * 5f)
                     val used = race.lapsDone == z.lastPass
@@ -802,7 +859,8 @@ class Scene(val track: Track) {
                         Item.GLUE -> Triple(solids["glue"], dim(c, 0.45f), dim(c, 0.65f))
                         else -> Triple(solids["meteorRock"], floatArrayOf(0.25f, 0.18f, 0.14f), floatArrayOf(1f, 0.45f, 0.1f))
                     }
-                    solid(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, base, em)
+                    if (th.kind == Item.METEOR || sd === solids["meteorRock"]) textured(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, rockTex, ROCK_T, floatArrayOf(0.55f, 0.22f, 0.05f), base, em)
+                    else solid(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, base, em)
                     // a soft breathing glow round it, so it reads from far off (danger red round a meteor)
                     val gc = if (th.kind == Item.METEOR) DANGER else c
                     solid(solids["ball"], place(m, q[0], y, q[2], 0f, 0f, big * (2.1f + 0.25f * sin(t * 5f + ph))), vp, dim(gc, 0.04f), dim(gc, 0.30f), 1f, true)
@@ -829,7 +887,7 @@ class Scene(val track: Track) {
             val st = fs.reset(); st.begin()
             for (k in 0..8) { val o = off - cr.dir * k * 0.012f; st.pt(p0[0] + nx * o, y, p0[2] + nz * o, 0f, 1f, 0f, 0.012f, 1f - k / 9f) }
             lines(st.into(fm), m, vp, METEOR_TRAIL_C, 0.8f, 1.2f)
-            solid(solids["meteorBig"], place(m, x, y, z, t * 300f, t * 210f), vp, floatArrayOf(0.3f, 0.2f, 0.15f), floatArrayOf(1f, 0.5f, 0.12f))
+            textured(solids["meteorBig"], place(m, x, y, z, t * 300f, t * 210f), vp, rockTex, ROCK_T, floatArrayOf(0.9f, 0.4f, 0.08f), floatArrayOf(0.3f, 0.2f, 0.15f), floatArrayOf(1f, 0.5f, 0.12f))
         }
     }
 

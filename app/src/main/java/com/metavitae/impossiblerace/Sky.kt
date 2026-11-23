@@ -62,8 +62,11 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
               gl_FragColor=vec4(col,1.0);
             }""")
         ringProg = Gl.program(
-            "uniform mat4 M; attribute vec3 p; attribute float a; varying float va; void main(){ va=a; gl_Position=M*vec4(p,1.0); }",
-            "precision mediump float; uniform vec3 c; varying float va; void main(){ gl_FragColor=vec4(c*va,va); }")
+            "uniform mat4 M; attribute vec3 p; attribute float a; varying float va; varying vec2 q; void main(){ va=a; q=p.xz; gl_Position=M*vec4(p,1.0); }",
+            // flow > 0: the ring road's conveyor (Nov 23): bright bands run round the ring the way the ships go
+            """precision mediump float; uniform vec3 c; uniform float flow; uniform float ft; varying float va; varying vec2 q;
+            void main(){ float k=1.0; if(flow!=0.0){ float an=atan(q.y,q.x); float f=fract(an*7.0-ft*1.6*flow); k=0.55+1.3*smoothstep(0.0,0.12,f)*smoothstep(0.55,0.25,f); }
+              gl_FragColor=vec4(c*va*k,va); }""")
 
         quad = buf(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
         // a smooth ball (unit radius): 48 around x 32 up (founder, Nov 12: a big planet close to the camera showed its facets)
@@ -83,6 +86,26 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         ringBuf = buf(rg.toFloatArray()); ringN = rg.size / 4
 
         upload(bitmap)
+    }
+
+    // ---------- the ring road (founder, Nov 23): a ringed planet beside the longest straight, its ring along the track ----------
+    private var roadOn = false; private val roadAt = FloatArray(3); private var roadR = 0f; private var roadFlow = 1f
+    fun ringRoad(track: com.metavitae.impossiblerace.engine.Track, z: com.metavitae.impossiblerace.engine.Terrain.Zone?) {
+        if (z == null) { roadOn = false; return }
+        val mid = (z.s0 + z.s1) / 2f; val half = (z.s1 - z.s0) / 2f
+        val r = half / 1.32f                 // the ring's outer band (2.29 r) reaches the road's two ends
+        val d = 1.87f * r                    // the planet's middle, this far beside the track: the ring's middle band runs along it
+        val c = track.pose(mid, 0f)
+        // the side away from the board's middle, so the planet never sits inside the other floors
+        val a = track.pose(mid, d); val b = track.pose(mid, -d)
+        val cx = sizeX / 2f; val cz = width / 2f
+        val pick = if ((a[0] - cx) * (a[0] - cx) + (a[2] - cz) * (a[2] - cz) > (b[0] - cx) * (b[0] - cx) + (b[2] - cz) * (b[2] - cz)) a else b
+        roadAt[0] = pick[0]; roadAt[1] = c[1] - 0.006f; roadAt[2] = pick[2]; roadR = r
+        // which way round the ring the ships go: forward along the track vs the ring's turning direction at the track
+        val f = track.pose(mid + 0.01f, 0f); val fx = f[0] - c[0]; val fz = f[2] - c[2]
+        val an = kotlin.math.atan2((c[2] - roadAt[2]).toDouble(), (c[0] - roadAt[0]).toDouble())
+        roadFlow = if (fx * -kotlin.math.sin(an).toFloat() + fz * kotlin.math.cos(an).toFloat() >= 0f) 1f else -1f
+        roadOn = true
     }
 
     /** How many Sun pictures reached the graphics chip (the test counts them). */
@@ -116,7 +139,7 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         Matrix.multiplyMM(proj, 0, vp, 0, invV, 0)
         Matrix.multiplyMM(mv, 0, view, 0, model, 0)
         val scale = kotlin.math.sqrt(mv[0] * mv[0] + mv[1] * mv[1] + mv[2] * mv[2])
-        planet?.let { drawPlanet(it, s, model, view, vp, scale, t); if (around) drawAround(it, s, model, view, vp, scale, t) } ?: run { if (around) drawAround(s.planets[0], s, model, view, vp, scale, t) }
+        planet?.let { if (roadOn) drawPlanet(it, s, model, view, vp, scale, t, roadAt, roadR, true) else drawPlanet(it, s, model, view, vp, scale, t); if (around) drawAround(it, s, model, view, vp, scale, t) } ?: run { if (around) drawAround(s.planets[0], s, model, view, vp, scale, t) }
         // the Sun: a square facing you, the real picture on it (additive: black = see-through)
         c4[0] = sunAt[0]; c4[1] = sunAt[1]; c4[2] = sunAt[2]; c4[3] = 1f
         Matrix.multiplyMV(e4, 0, mv, 0, c4, 0)
@@ -163,7 +186,7 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         drawPlanet(p, s, idM, view, vp, 1f, t, at, r)
         sunAt[0] = keep[0]; sunAt[1] = keep[1]; sunAt[2] = keep[2]
     }
-    private fun drawPlanet(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float, planetAt: FloatArray = this.planetAt, planetR: Float = this.planetR) {
+    private fun drawPlanet(p: Cosmos.Planet, s: Cosmos.Sun, model: FloatArray, view: FloatArray, vp: FloatArray, scale: Float, t: Float, planetAt: FloatArray = this.planetAt, planetR: Float = this.planetR, road: Boolean = false) {
         System.arraycopy(model, 0, m2, 0, 16)
         Matrix.translateM(m2, 0, planetAt[0], planetAt[1], planetAt[2])
         Matrix.rotateM(m2, 0, 18f, 0f, 0f, 1f)
@@ -190,12 +213,15 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
         if (p.rings) {
             System.arraycopy(model, 0, m2, 0, 16)
-            Matrix.translateM(m2, 0, planetAt[0], planetAt[1], planetAt[2]); Matrix.rotateM(m2, 0, 18f, 0f, 0f, 1f); Matrix.rotateM(m2, 0, 12f, 1f, 0f, 0f)
+            Matrix.translateM(m2, 0, planetAt[0], planetAt[1], planetAt[2])
+            if (!road) { Matrix.rotateM(m2, 0, 18f, 0f, 0f, 1f); Matrix.rotateM(m2, 0, 12f, 1f, 0f, 0f) }   // the ring road lies flat, along the track
             Matrix.scaleM(m2, 0, planetR, planetR, planetR)
             Matrix.multiplyMM(mvp, 0, vp, 0, m2, 0)
             GLES20.glUseProgram(ringProg); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
             GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(ringProg, "M"), 1, false, mvp, 0)
             GLES20.glUniform3f(GLES20.glGetUniformLocation(ringProg, "c"), p.band[0] * 0.9f + 0.1f, p.band[1] * 0.9f + 0.1f, p.band[2] * 0.9f + 0.1f)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(ringProg, "flow"), if (road) roadFlow else 0f)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(ringProg, "ft"), t)
             val ra = GLES20.glGetAttribLocation(ringProg, "p"); val rb = GLES20.glGetAttribLocation(ringProg, "a")
             ringBuf.position(0); GLES20.glVertexAttribPointer(ra, 3, GLES20.GL_FLOAT, false, 16, ringBuf)
             ringBuf.position(3); GLES20.glVertexAttribPointer(rb, 1, GLES20.GL_FLOAT, false, 16, ringBuf)

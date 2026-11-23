@@ -598,16 +598,20 @@ public final class Tests {
             for (int i = 0; i < 60 * 6 && !hit; i++) { r.events.clear(); r.s = z.s0 + 0.01f; r.step(DT, in.clear()); hit = has(r, "HEAT", null); }
             check("heat: being in the lane when it flares slows the ship", hit, "");
         }
-        {   // rings: step 2 or 3 gives a burst, step 1 does not
-            Race r = zoneRace(t, Cosmos.Twist.RINGS); Terrain.Zone z = r.terrain.zones.get(0);
-            r.lane = z.lane; r.off = Track.laneOffset(z.lane); r.s = z.s0 - 0.03f; r.speedStep = 3; r.v = Physics.STEP_V[2];
-            Race.Input in = new Race.Input(); boolean sling = false;
-            for (int i = 0; i < 30 && !sling; i++) { r.step(DT, in.clear()); sling = has(r, "SLING", null); }
-            check("rings: through a ring on step 3 gives a burst of speed", sling && r.warpT > 0, "");
-            Race r1 = zoneRace(t, Cosmos.Twist.RINGS); Terrain.Zone z1 = r1.terrain.zones.get(0);
-            r1.lane = z1.lane; r1.off = Track.laneOffset(z1.lane); r1.s = z1.s0 - 0.01f; r1.speedStep = 1; r1.v = Physics.STEP_V[0];
-            boolean slow = false; for (int i = 0; i < 30 && !slow; i++) { r1.step(DT, in.clear()); slow = has(r1, "RING_SLOW", null); }
-            check("rings: on step 1 the ring gives nothing (and says so)", slow && r1.warpT == 0, "");
+        {   // the ring road (Nov 23): a ringed planet's ring lies along the longest straight; step 2 or 3 is carried, step 1 is not
+            Race r = zoneRace(t, Cosmos.Twist.RINGS); Terrain.Zone z = r.terrain.road();
+            check("ring road: a Rings planet's ring lies along a straight (the small rings are gone)", z != null && z.s1 - z.s0 > 0.08f && r.terrain.zones.size() == 1, z == null ? "none" : Race.fmt(z.s1 - z.s0));
+            if (z != null) {
+                r.lane = 1; r.off = Track.laneOffset(1); r.s = z.s0 + 0.01f; r.speedStep = 3; r.v = Physics.STEP_V[2];
+                Race.Input in = new Race.Input(); r.events.clear(); r.step(DT, in.clear());
+                check("ring road: on step 3 the ring carries the ship (warp)", has(r, "RING_ROAD", null) && r.warpT > 0, "");
+                Race r1 = zoneRace(t, Cosmos.Twist.RINGS); Terrain.Zone z1 = r1.terrain.road();
+                r1.lane = 0; r1.off = Track.laneOffset(0); r1.s = z1.s0 + 0.01f; r1.speedStep = 1; r1.v = Physics.STEP_V[0];
+                r1.events.clear(); r1.step(DT, in.clear());
+                check("ring road: on step 1 the ring gives nothing (and says so)", has(r1, "RING_SLOW", null) && r1.warpT == 0, "");
+            }
+            int roads = 0, ringed = 0; for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) if (p.rings) { ringed++; if (Terrain.make(t, p).road() != null) roads++; }
+            check("ring road: every ringed planet has one", roads == ringed && ringed > 0, roads + "/" + ringed);
         }
         {   // eclipse: announced, then dark, then light again; grip a little lower in the dark
             Terrain g = Terrain.make(t, Cosmos.SUNS[5].planets[0]);

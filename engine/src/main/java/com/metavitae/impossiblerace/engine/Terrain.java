@@ -67,7 +67,14 @@ public final class Terrain {
         Random r = new Random(p.seed * 7919L + t.seed);
         int h = p.sun.harshness;
         List<float[]> free = freeStretches(t);
-        add(zs, t, r, free, p.twist, 1 + h, false);
+        // THE RING ROAD (founder, Nov 23): a ringed planet sits beside the track's longest straight and its ring lies along
+        // it: on step 2 or 3 the ring carries the ship (a warp push). On a Rings planet it replaces the small rings.
+        boolean road = false;
+        if (p.rings) {
+            float[] st = longestStraight(free);
+            if (st != null) { free.remove(st); float mid = (st[0] + st[1]) / 2, half = Math.min(0.3f, (st[1] - st[0]) * 0.3f); zs.add(new Zone(Cosmos.Twist.RINGS, mid - half, mid + half, -1, 1, 0, 0, false)); road = true; }
+        }
+        if (!(road && p.twist == Cosmos.Twist.RINGS)) add(zs, t, r, free, p.twist, 1 + h, false);
         if (p.sun.signature != p.twist) add(zs, t, r, free, p.sun.signature, h >= 3 ? 2 : 1, true);
         return new Terrain(p, zs);
     }
@@ -80,6 +87,18 @@ public final class Terrain {
         add(zs, t, r, freeStretches(t), sun.signature, sun.harshness >= 3 ? 2 : 1, true);
         return new Terrain(null, sun, zs);
     }
+
+    /** The longest straight free stretch (or the longest free stretch when there is no straight), null when none. */
+    static float[] longestStraight(List<float[]> free) {
+        float[] best = null;
+        for (float[] c : free) if (c[2] == 1 && (best == null || c[1] - c[0] > best[1] - best[0])) best = c;
+        if (best == null) for (float[] c : free) if (best == null || c[1] - c[0] > best[1] - best[0]) best = c;
+        return best != null && best[1] - best[0] >= 0.15f ? best : null;
+    }
+    /** The ring road on this track (a ringed planet), or null. */
+    public Zone road() { for (Zone z : zones) if (z.kind == Cosmos.Twist.RINGS && z.lane < 0) return z; return null; }
+    /** How long the ring's push lasts after the ship leaves it. */
+    public static final float ROAD_PUSH_T = 0.15f;
 
     /** Stretches of flat floor (not ramps, not spirals, not the run-up before a ramp, not the start). {s0, s1, straight?1:0} */
     static List<float[]> freeStretches(Track t) {

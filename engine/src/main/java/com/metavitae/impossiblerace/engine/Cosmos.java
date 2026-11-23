@@ -18,7 +18,7 @@ public final class Cosmos {
         GLUE("Glue pools", "Green pools on one lane slow you down. Change lane."),
         GUST("Gusts", "Streaks across the track: a gust pushes you a lane when it blows."),
         HEAT("Heat bursts", "A lane glows orange, then flares: be in another lane."),
-        RINGS("Rings", "Fly through a ring on step 2 or 3 for a free burst of speed."),
+        RINGS("Rings", "The planet's ring lies along the long straight: ride it on step 2 or 3 and it carries you."),
         ECLIPSE("Eclipse", "Announced darkness: the floors go dark, corners hold a little less.");
         public final String label, how;
         Twist(String label, String how) { this.label = label; this.how = how; }

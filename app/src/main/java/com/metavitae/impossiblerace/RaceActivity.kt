@@ -184,6 +184,7 @@ class RaceActivity : Activity() {
         view = RaceView(this, ar, track).also { it.shakeOn = Settings.shake(this); it.speedLinesOn = Settings.speedLines(this) }
         // the sky: the chosen Sun (tests: Auren), the planet when racing one
         view.sky.sun = if (remote) Cosmos.SUNS[intent.getIntExtra("sun", 0).coerceIn(0, 5)] else testPlanet?.sun ?: if (testStep != null || guided) Cosmos.SUNS[0] else gpPlanet?.sun ?: TrackChoice.sun(this)
+        view.sky.ringRoad(track, race.terrain.road())
         view.sky.planet = if (remote) intent.getIntExtra("planet", -1).takeIf { it >= 0 }?.let { Cosmos.planet(it) } else testPlanet ?: if (testStep != null || guided) null else gpPlanet ?: TrackChoice.planet(this)
         view.sizeM = sizeM
         view.tutorial = tutorial
@@ -1163,6 +1164,7 @@ class RaceActivity : Activity() {
                 "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say("Gust! Pushed ${if (e.detail == "rail") "into the rail" else onScreen(e.detail)}", 1100) }
                 "HEAT" -> { sounds.play("heat", 0.9f); flash(floatArrayOf(1f, 0.55f, 0.15f), 0.8f); say("Heat burst! Watch the glowing lane", 1400) }
                 "SLING" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.7f); say("Ring boost!", 900) }
+                "RING_ROAD" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.5f); say("The ring carries you!", 1100) }
                 "RING_SLOW" -> { sounds.play("fizzle", 0.4f, 1.2f); say("Rings need step 2 or 3", 1200) }
                 "GLUE_ZONE" -> { sounds.play("gloop", 0.7f); say("Glue pool: change lane", 1000) }
                 "ICE_ZONE" -> { sounds.play("chime", 0.6f); say("Ice: brake early", 900) }
@@ -1415,7 +1417,7 @@ class Measure {
             "FALL" -> { falls++; if (e.detail.startsWith("moon")) moonFails++ }
             "LAND" -> { lands++; if (e.detail == "moon") moonLands++ }
             "BACK" -> backs++
-            "PULLED" -> pulled++; "GLUE_ZONE" -> glues++; "GUST" -> gusts++; "HEAT" -> heats++; "SLING" -> slings++; "ICE_ZONE" -> ices++; "ECLIPSE" -> eclipses++
+            "PULLED" -> pulled++; "GLUE_ZONE" -> glues++; "GUST" -> gusts++; "HEAT" -> heats++; "SLING", "RING_ROAD" -> slings++; "ICE_ZONE" -> ices++; "ECLIPSE" -> eclipses++
         }
         peak = maxOf(peak, r.v); peakLevel = maxOf(peakLevel, r.speedLevel())
         if (!r.gapToGhost().isNaN()) bestGap = if (bestGap.isNaN()) r.gapToGhost() else minOf(bestGap, r.gapToGhost())

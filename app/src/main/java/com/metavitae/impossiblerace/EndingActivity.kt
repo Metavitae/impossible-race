@@ -24,8 +24,9 @@ import kotlin.math.sin
 /**
  * After the last race, when the player is the Star Captain (story, clean version, Nov 12): the credits, then a quiet,
  * dim plain room: a table, a sheet of paper with two lines, a screen on the wall where far ships are only small spheres
- * of light, and two big buttons. The choice is kept in the Grand Prix save (Gp.after) for the next game; the narrator
- * then says its line. Calm: no flashes, no music, nothing loud. (The narrator's line before the credits plays in CinemaActivity, mode "end".)
+ * of light. NO choice and NO buttons (founder, Nov 23): the narrator reveals why the Grand Prix exists, tells both roads
+ * (stay in the light, or through the door), and the game ends on ADMIRALTY OF THE STARS, the next game. Calm: no flashes,
+ * no music, nothing loud. (The narrator's line before the credits plays in CinemaActivity, mode "end".)
  */
 class EndingActivity : Activity() {
     private val dp get() = resources.displayMetrics.density
@@ -56,9 +57,12 @@ class EndingActivity : Activity() {
         head("THE PILOTS"); line("Kessa Vane · Bram Okoro · Ilse Maru"); line("Tavo Rennick · Mira Doshan")
         head("IN THE COMMENTARY BOOTH"); line("Lyra and Dex")
         head("THE SUNS IN THE SKY"); line("NOAA GOES-19 SUVI images (public domain). Not endorsed by NOAA.", 13f)
+        head("THE MOONS AND METEORITES"); line("NASA LRO Moon map, CGI Moon Kit (public domain). Not endorsed by NASA.", 13f)
+        head("THE MUSES"); line("Ennio Morricone · Vangelis · Nino Rota · John Williams")
+        line("Their music inspired ours. They had no part in this game and do not endorse it.", 13f)
         head("THE MUSIC"); line("Real orchestra samples: VSCO-2-CE, Versilian Studios (CC0)", 13f)
         head("THE NARRATOR'S VOICE"); line("Piper text to speech", 13f)
-        head(""); line("Thank you for racing.")
+        head("THANK YOU"); line("To every tester and every player who raced the Six Suns.")
         root.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         val h = resources.displayMetrics.heightPixels.toFloat()
         col.translationY = h
@@ -79,20 +83,10 @@ class EndingActivity : Activity() {
         sub = Look.text(this, 16f, Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (640 * dp).toInt(); alpha = 0f
             background = Look.glass(this@EndingActivity, 14f, Color.argb(0x99, 0, 0, 0), Color.TRANSPARENT); setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt()) }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18 * dp).toInt() })
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        fun choice(label: String, key: String) = Look.text(this, 17f, Color.WHITE, true).apply {
-            text = label; gravity = Gravity.CENTER; letterSpacing = 0.04f
-            background = Look.glass(this@EndingActivity, 26f, Color.argb(0x55, 40, 36, 30), Color.argb(0x70, 255, 235, 200))
-            setPadding((26 * dp).toInt(), (16 * dp).toInt(), (26 * dp).toInt(), (16 * dp).toInt())
-            setOnClickListener { Gp.setAfter(this@EndingActivity, key); row.animate().alpha(0f).setDuration(900).withEndAction { row.visibility = View.GONE }.start(); speak(key) }
-        }
-        row.addView(choice("Step through the door.", "door"), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = (22 * dp).toInt() })
-        row.addView(choice("Stay in the light.", "stay"))
-        row.alpha = 0f; row.animate().alpha(1f).setStartDelay(2500).setDuration(1500).start()
-        root.addView(row, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (26 * dp).toInt() })
+        root.postDelayed({ if (!isFinishing) speak("after") }, 3500)   // the narrator tells both roads (no choice)
     }
 
-    /** The narrator's line for the choice, with its subtitles; then a quiet BACK. */
+    /** The narrator's telling, with its subtitles; then the next game's name and a quiet BACK. */
     private fun speak(key: String) {
         try {
             val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject(key)
@@ -116,6 +110,12 @@ class EndingActivity : Activity() {
         }
     }
     private fun done() {
+        sub.animate().alpha(0f).setDuration(800).start()
+        val title = Look.text(this, 30f, Color.rgb(214, 190, 128), true).apply { text = "ADMIRALTY OF THE STARS"; letterSpacing = 0.18f; gravity = Gravity.CENTER; alpha = 0f
+            setShadowLayer(16f, 0f, 0f, Color.argb(0x88, 150, 220, 255)) }
+        root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        root.getChildAt(0)?.animate()?.alpha(0.25f)?.setDuration(3000)?.start()
+        title.animate().alpha(1f).setStartDelay(1200).setDuration(3000).start()
         val back = Look.text(this, 14f, Color.WHITE, true).apply { text = "BACK  ›"; gravity = Gravity.CENTER; background = Look.glass(this@EndingActivity, 18f)
             setPadding((18 * dp).toInt(), (9 * dp).toInt(), (18 * dp).toInt(), (9 * dp).toInt()); alpha = 0f; setOnClickListener { finish() } }
         root.addView(back, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { rightMargin = (22 * dp).toInt(); bottomMargin = (22 * dp).toInt() })

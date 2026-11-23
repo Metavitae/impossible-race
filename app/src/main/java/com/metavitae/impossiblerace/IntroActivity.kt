@@ -36,6 +36,10 @@ import kotlin.math.sin
  * the Sun's light blazing round its edges and through its gaps. Then it catches the light in its own colours
  * ("KITHE PRESENTS"), steps back, and the six real Suns (NOAA SUVI pictures) come out one by one in a ring
  * around an eclipse: the game's logo. Then the name. Music: original, played by real orchestral recordings (CC0).
+ * THE PRESENTATION (founder, Nov 23): the first time, after KITHE PRESENTS, the six pilots, one per beat-bar: their face a
+ * huge faint phantom behind, their ship streaking through, their name hitting on the brass, their home Sun flaring; then
+ * all six phantoms behind the ring and the name. Muse: the feeling of a 1960s cartoon opening (nothing copied, never
+ * named). Upbeat score (sixsuns_presentation, 150 beats a minute). After the first time: the short version, as before.
  */
 class IntroActivity : Activity() {
     private lateinit var gl: GLSurfaceView
@@ -48,14 +52,18 @@ class IntroActivity : Activity() {
         gl = GLSurfaceView(this)
         gl.setEGLContextClientVersion(2)
         gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        val r = IntroRenderer(this) { runOnUiThread { next() } }
+        val prefs = getSharedPreferences("intro", 0)
+        val full = !prefs.getBoolean("presented", false)
+        if (full) prefs.edit().putBoolean("presented", true).apply()
+        val you = (if (Settings.avatarMan(this)) "player_m" else "player_w")
+        val r = IntroRenderer(this, full, you, Settings.name(this).ifBlank { "YOU" }) { runOnUiThread { next() } }
         gl.setRenderer(r)
         gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) next(); true }
         setContentView(gl)
         // the music follows the phone: media volume, and nothing when the phone is on silent or vibrate
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-            player = if (!Settings.music(this)) null else try { MediaPlayer.create(this, R.raw.sixsuns_intro)?.apply { setVolume(0.8f, 0.8f); start() } } catch (e: Exception) { null }
+            player = if (!Settings.music(this)) null else try { MediaPlayer.create(this, if (full) R.raw.sixsuns_presentation else R.raw.sixsuns_intro)?.apply { setVolume(0.8f, 0.8f); start() } } catch (e: Exception) { null }
         }
     }
 
@@ -73,8 +81,21 @@ class IntroActivity : Activity() {
     override fun onDestroy() { super.onDestroy(); player?.release(); player = null }
 }
 
-private class IntroRenderer(private val c: Context, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
-    companion object { const val LENGTH = 15.4f }
+private class IntroRenderer(private val c: Context, private val full: Boolean, private val youFace: String, private val youName: String, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
+    companion object { const val SHORT = 15.4f; const val HOLD = 8.3f; const val PILOTS_AT = 8.6f; const val BEAT_BAR = 2.4f }
+    /** The pilots' part (full version only): the old scene stands still at HOLD for D seconds while the pilots play. */
+    private val D = if (full) 6 * BEAT_BAR else 0f
+    private val LENGTH = SHORT + D
+    /** face file, name, ship (Models.shipModel), colour, home Sun, ship and Sun names */
+    private class Pilot(val face: String, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tName = 0; var tSub = 0; var model: Models.ShipModel? = null }
+    private val pilots = listOf(
+        Pilot("kessa", "KESSA VANE", 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "NEEDLE · CIAN"),
+        Pilot("bram", "BRAM OKORO", 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "BRICK · COBRE"),
+        Pilot("ilse", "ILSE MARU", 2, floatArrayOf(0.62f, 0.45f, 1.00f), 4, "ARROW · ALBOR"),
+        Pilot("tavo", "TAVO RENNICK", 3, floatArrayOf(0.55f, 0.95f, 0.30f), 5, "FORK · UMBRA"),
+        Pilot("mira", "MIRA DOSHAN", 4, floatArrayOf(0.88f, 0.90f, 1.00f), 2, "MANTA · BRASA"),
+        Pilot(youFace, youName.uppercase().take(18), -1, floatArrayOf(1.0f, 0.32f, 0.62f), 0, "COMET · AUREN"))
+    private var phantomProg = 0
     private val P = FloatArray(16); private val V = FloatArray(16); private val PV = FloatArray(16)
     private val M = FloatArray(16); private val MVP = FloatArray(16); private val MV = FloatArray(16)
     private var t0 = 0L; private var ended = false; private var aspect = 2f
@@ -115,6 +136,13 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
         flatProg = prog(
             "uniform mat4 MVP; attribute vec3 p; void main(){ gl_Position=MVP*vec4(p,1.0); gl_PointSize=2.0; }",
             "precision mediump float; uniform vec4 col; void main(){ gl_FragColor=col; }")
+        // a phantom face: the portrait's light only, tinted, soft round edges, added like light (never a hard picture)
+        phantomProg = prog(
+            "uniform mat4 MVP; attribute vec2 q; varying vec2 uv; void main(){ uv=vec2(q.x*0.5+0.5,0.5-q.y*0.5); gl_Position=MVP*vec4(q,0.0,1.0); }",
+            """precision mediump float; uniform sampler2D s; uniform float a; uniform vec3 tint; varying vec2 uv;
+            void main(){ vec4 t=texture2D(s,uv); float l=dot(t.rgb,vec3(0.3,0.59,0.11)); vec2 d=uv-0.5;
+              float m=smoothstep(0.5,0.16,length(d*vec2(1.0,0.92)));
+              vec3 c=mix(vec3(l),tint*l*1.7,0.62); gl_FragColor=vec4(c*a*m,0.0); }""")
         quad = fb(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
         // a ring-shaped track (annulus), drawn as a triangle strip
         val rv = ArrayList<Float>(); val segs = 120
@@ -129,6 +157,12 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
         texKithe = tex(textBitmap("KITHE PRESENTS", 54f, Color.argb(255, 236, 240, 235), 0.42f))
         texName = tex(textBitmap("SIX SUNS GP", 120f, Color.argb(255, 246, 241, 232), 0.16f))
         texYear = tex(textBitmap("501 AGP", 56f, Color.argb(255, 214, 190, 128), 0.42f))
+        if (full) for (p in pilots) {
+            p.tFace = try { tex(c.assets.open("pilots/${p.face}.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
+            p.tName = tex(textBitmap(p.name, 110f, Color.argb(255, 250, 246, 238), 0.10f))
+            p.tSub = tex(textBitmap(p.sub, 46f, Color.rgb((p.col[0] * 255).toInt(), (p.col[1] * 255).toInt(), (p.col[2] * 255).toInt()), 0.32f))
+            p.model = Models.shipModel(p.ship)
+        }
         t0 = System.nanoTime()
     }
 
@@ -144,17 +178,22 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
     private fun span(t: Float, a: Float, b: Float) = ((t - a) / (b - a)).coerceIn(0f, 1f)
 
     override fun onDrawFrame(g: GL10?) {
-        val t = (System.nanoTime() - t0) / 1e9f
-        if (t > LENGTH && !ended) { ended = true; onEnd() }
+        val rt = (System.nanoTime() - t0) / 1e9f
+        if (rt > LENGTH && !ended) { ended = true; onEnd() }
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        val fadeAll = 1f - span(t, LENGTH - 0.6f, LENGTH)
-        val fadeIn = span(t, 0f, 1.2f)
+        // the Kithe / Suns scene's own clock: it stands still at HOLD while the pilots play (full version)
+        val t = if (rt < HOLD) rt else if (rt < HOLD + D) HOLD else rt - D
+        val oldA = if (D == 0f) 1f else if (rt < HOLD) 1f else (1f - span(rt, HOLD, PILOTS_AT)).coerceAtLeast(span(rt, HOLD + D - 0.3f, HOLD + D))
+        val fadeAll = (1f - span(rt, LENGTH - 0.6f, LENGTH)) * oldA
+        val fadeIn = span(rt, 0f, 1.2f)
         // stars
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
         GLES20.glUseProgram(flatProg)
         Matrix.setIdentityM(M, 0); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
-        u(flatProg, "MVP", MVP); GLES20.glUniform4f(loc(flatProg, "col"), 0.55f * fadeIn * fadeAll, 0.6f * fadeIn * fadeAll, 0.7f * fadeIn * fadeAll, 1f)
+        u(flatProg, "MVP", MVP); val starA = fadeIn * (1f - span(rt, LENGTH - 0.6f, LENGTH))
+        GLES20.glUniform4f(loc(flatProg, "col"), 0.55f * starA, 0.6f * starA, 0.7f * starA, 1f)
         attrib(flatProg, "p", starBuf, 3, 0, 0); GLES20.glDrawArrays(GLES20.GL_POINTS, 0, 220)
+        if (full) { drawPilots(rt); GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE) }
 
         // --- 1. the Sun (gold, 171), and from 8.3 s the eclipse at the centre of the ring ---
         val toRing = io(span(t, 8.3f, 10.0f))                       // 0 = big Sun behind the K, 1 = small eclipse at the ring's centre
@@ -235,6 +274,67 @@ private class IntroRenderer(private val c: Context, private val onEnd: () -> Uni
             val nx = 2.15f; val lift = 0.25f * (1f - na)
             textQuad(texName, nx, 0.38f - lift, 0f, 0.42f, na * fadeAll)
             textQuad(texYear, nx, -0.42f - lift, 0f, 0.17f, e(span(t, 12.8f, 13.5f)) * fadeAll)
+        }
+    }
+
+    // ---------- the six pilots (the Presentation, full version) ----------
+    private fun phantom(tex: Int, x: Float, y: Float, h: Float, tint: FloatArray, a: Float) {
+        if (tex == 0 || a <= 0f) return
+        GLES20.glUseProgram(phantomProg)
+        Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y, -1.5f); Matrix.scaleM(M, 0, h, h, 1f); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
+        u(phantomProg, "MVP", MVP); GLES20.glUniform1f(loc(phantomProg, "a"), a); GLES20.glUniform3fv(loc(phantomProg, "tint"), 1, tint, 0)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(loc(phantomProg, "s"), 0)
+        attrib(phantomProg, "q", quad, 2, 0, 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+    }
+    private fun solid(sd: Solid, col: FloatArray, rimA: Float, a: Float) {
+        GLES20.glUseProgram(meshProg); u(meshProg, "MVP", MVP); u(meshProg, "MV", MV)
+        GLES20.glUniform1f(loc(meshProg, "sil"), 0f); GLES20.glUniform1f(loc(meshProg, "rimA"), rimA)
+        GLES20.glUniform3fv(loc(meshProg, "rimC"), 1, col, 0); GLES20.glUniform1f(loc(meshProg, "a"), a)
+        GLES20.glUniform3fv(loc(meshProg, "col"), 1, col, 0)
+        attrib(meshProg, "p", sd.buf, 3, 24, 0); attrib(meshProg, "n", sd.buf, 3, 24, 12)
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, sd.count)
+    }
+    private fun drawPilots(rt: Float) {
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+        val end = PILOTS_AT + 6 * BEAT_BAR
+        // after the pilots: all six phantoms together, faint, behind the ring and the name
+        if (rt > end - 0.3f) {
+            val a = 0.16f * span(rt, end - 0.3f, end + 0.8f) * (1f - span(rt, LENGTH - 0.6f, LENGTH))
+            for ((i, p) in pilots.withIndex()) phantom(p.tFace, -5.2f + i * 2.08f, 0.25f + 0.25f * sin(i * 1.7f + rt * 0.3f), 1.5f, p.col, a)
+            return
+        }
+        if (rt < PILOTS_AT) return
+        val k = ((rt - PILOTS_AT) / BEAT_BAR).toInt().coerceIn(0, 5); val p = pilots[k]
+        val uu = rt - PILOTS_AT - k * BEAT_BAR
+        val env = io(span(uu, 0f, 0.3f)) * (1f - io(span(uu, BEAT_BAR - 0.3f, BEAT_BAR)))
+        // 1. the phantom face: huge, faint, drifting in
+        phantom(p.tFace, 1.25f - 0.35f * uu / BEAT_BAR, 0.1f, 2.75f * (1f + 0.07f * uu / BEAT_BAR), p.col, 0.62f * env)
+        // 2. the home Sun flares at the edge
+        val flare = env * (0.6f + 0.4f * e(span(uu, 0.4f, 0.7f)))
+        glow(-3.45f, 1.55f, -0.5f, 1.3f, sunTint(p.sun), 0.7f * flare, 0f)
+        painter.draw(P, -3.45f, 1.55f, -7.5f, 0.42f, p.sun, com.metavitae.impossiblerace.engine.Cosmos.SUNS[p.sun].color, rt, 0f, flare, sunTex[0])
+        // 3. the ship streaks through, left to right, with its light trail (fast in, a breath in the middle, fast out)
+        val m = p.model
+        if (m != null) {
+            val f = span(uu, 0.05f, 1.9f); val x = -7.5f + 15f * (0.5f + 0.5f * kotlin.math.tanh((f - 0.5f) * 5f) / kotlin.math.tanh(2.5f))
+            val y = -0.35f + 0.25f * sin(f * 3f)
+            GLES20.glUseProgram(glowProg)
+            for (j in 1..10) glow(x - j * 0.32f, y, 0.4f, 0.42f - j * 0.03f, p.col, 0.5f * (1f - j / 11f) * env, 0f)
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y, 0.5f); Matrix.rotateM(M, 0, 22f - 8f * sin(f * 3f), 1f, 0f, 0f)
+            Matrix.scaleM(M, 0, 38f, 38f, 38f)
+            Matrix.multiplyMM(MV, 0, V, 0, M, 0); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
+            solid(m.hull, floatArrayOf(0.78f + 0.1f * p.col[0], 0.78f + 0.1f * p.col[1], 0.80f + 0.1f * p.col[2]), 0.5f, env)
+            solid(m.glow, p.col, 1.2f, env)
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+        }
+        // 4. the name hits on the brass (a beat in), with the ship and home Sun under it
+        GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+        val na = span(uu, 0.4f, 0.48f) * (1f - io(span(uu, BEAT_BAR - 0.3f, BEAT_BAR)))
+        if (na > 0f) {
+            val pop = 1f + 0.45f * (1f - e(span(uu, 0.4f, 0.6f)))
+            textQuad(p.tName, -1.15f, -1.45f, 0.8f, 0.30f * pop, na)
+            textQuad(p.tSub, -1.15f, -1.92f, 0.8f, 0.13f, span(uu, 0.6f, 0.8f) * na)
         }
     }
 

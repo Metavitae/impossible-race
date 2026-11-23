@@ -230,7 +230,7 @@ public final class Tests {
 
         newChecks(t, none);
         tutorialChecks();
-        rivalChecks(); togetherChecks();
+        rivalChecks(); togetherChecks(); smoothChecks();
         moonChecks();
         damageChecks();
 
@@ -634,5 +634,42 @@ public final class Tests {
         return false;
     }
 
+
+    /** The lag fix (Nov 23): a friend's phone fed 15 packets a second by a host racing at 60 frames. */
+    static void copyShips(Race from, Race to) {
+        to.time = from.time; to.s = from.s; to.off = from.off; to.v = from.v; to.lane = from.lane; to.speedStep = from.speedStep; to.spinT = from.spinT; to.falling = from.falling; to.out = from.out;
+        for (int i = 0; i < from.rivals.size(); i++) { Rival a = from.rivals.get(i), b = to.rivals.get(i); b.s = a.s; b.off = a.off; b.v = a.v; b.lane = a.lane; b.falling = a.falling; b.out = a.out; }
+    }
+    static void smoothChecks() {
+        Track t = Track.generate(5, 2f, 0.11f);
+        Race h = new Race(t); h.addRivals(5, 3, 5); Race j = new Race(t); j.addRivals(5, 3, 5);
+        Race.Input none = new Race.Input(); Smooth sm = new Smooth();
+        for (int i = 0; i < 120; i++) { h.events.clear(); h.autopilot(none); none.left = false; none.right = false; h.step(DT, none); }
+        int frozen = 0; float worst = 0;
+        for (int f = 0; f < 240; f++) {
+            h.events.clear(); h.autopilot(none); none.left = false; none.right = false; h.step(DT, none);
+            float before = j.s;
+            if (f % 4 == 0) { sm.beforePacket(j); copyShips(h, j); sm.afterPacket(j); }
+            sm.advance(j, DT);
+            if (f > 8 && j.v > 0.05f && j.s == before) frozen++;
+            if (f > 8) worst = Math.max(worst, Math.abs(j.dist(h.s, j.s)));
+        }
+        check("lag fix: between packets the ship keeps moving (no frozen frames)", frozen == 0, frozen + " frozen");
+        check("lag fix: the friend's picture stays close to the host's (under 1.5 cm of track)", worst < 0.015f, Race.fmt(worst));
+        // a big jump (a ship put back on the track) is taken as it is, not slid
+        sm.beforePacket(j); copyShips(h, j); j.s = t.wrap(h.s + 1f); sm.afterPacket(j); sm.advance(j, DT);
+        check("lag fix: a big jump is not slid across the track", Math.abs(j.dist(t.wrap(h.s + 1f), j.s)) < 0.02f, Race.fmt(j.dist(t.wrap(h.s + 1f), j.s)));
+        // my own lane tap shows at once, holds until the host agrees, then the host decides
+        sm.beforePacket(j); copyShips(h, j); j.lane = 1; j.spinT = 0; j.falling = 0; sm.afterPacket(j);
+        sm.steer(j, true);
+        check("lag fix: my lane tap shows at once", j.lane == 2, "lane " + j.lane);
+        sm.beforePacket(j); j.lane = 1; sm.afterPacket(j);
+        check("lag fix: my tap waits for the host's answer", j.lane == 2, "lane " + j.lane);
+        for (int i = 0; i < 40; i++) sm.advance(j, DT);
+        sm.beforePacket(j); j.lane = 1; sm.afterPacket(j);
+        check("lag fix: after half a second the host's lane wins", j.lane == 1, "lane " + j.lane);
+        sm.speed(j, true); int st = j.speedStep;
+        check("lag fix: my speed tap shows at once", st >= 2 || j.speedStep == Physics.STEP_V.length, "step " + st);
+    }
     static float[] area(Track t, int floor) { float[] b = t.floorBounds(floor); return new float[]{(b[2] - b[0]) * (b[3] - b[1])}; }
 }

@@ -265,7 +265,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)
 
     /** Watching another phone's race (the two-phone link): the race is never stepped here, only filled from the wifi. */
-    @Volatile var remoteApply: (() -> Unit)? = null
+    @Volatile var remoteApply: ((Float) -> Unit)? = null
     /** A spectator sees the whole track (the light is for pilots). */
     @Volatile var spectating = false
     /** Racing together, the host: the friends' taps go to their ships before each step. */
@@ -278,7 +278,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         scene.gravity = r.gravity()
         if (paused) return   // PAUSE (solo): the race stands still, the view still turns and resizes
         remoteApply?.let {
-            it()
+            it(dt)
             guestTaps?.let { send ->
                 val g = guestIn.clear()
                 if (tapUp) { g.up = true; tapUp = false }

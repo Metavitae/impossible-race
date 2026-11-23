@@ -31,7 +31,10 @@ object Link {
         private val io = Executors.newSingleThreadExecutor()
         private val sock = try { DatagramSocket().apply { broadcast = true } } catch (e: Exception) { null }
         private val to: InetAddress = broadcastAddress(ctx)
-        fun send(bytes: ByteArray) { val s = sock ?: return; io.execute { try { s.send(DatagramPacket(bytes, bytes.size, to, PORT)) } catch (e: Exception) { } } }
+        /** To every phone on the wifi (watchers), and straight to each friend racing (Nov 23: broadcasts lose 3 to 15 % of packets, direct ones none). */
+        fun send(bytes: ByteArray, direct: List<InetAddress> = emptyList()) { val s = sock ?: return; io.execute {
+            try { s.send(DatagramPacket(bytes, bytes.size, to, PORT)) } catch (e: Exception) { }
+            for (a in direct) try { s.send(DatagramPacket(bytes, bytes.size, a, PORT)) } catch (e: Exception) { } } }
         fun close() { io.shutdown(); try { sock?.close() } catch (e: Exception) { } }
     }
 
@@ -50,7 +53,10 @@ object Link {
             val buf = ByteArray(4096)
             while (running) {
                 try { val p = DatagramPacket(buf, buf.size); sock?.receive(p) ?: break
-                    if (p.length > 8 && ByteBuffer.wrap(p.data, 0, 4).int == MAGIC) { latest = p.data.copyOf(p.length); latestAt = System.currentTimeMillis(); from = p.address }
+                    if (p.length > 8 && ByteBuffer.wrap(p.data, 0, 4).int == MAGIC) {
+                        val got = p.data.copyOf(p.length)
+                        if (latest?.contentEquals(got) == true) continue   // the same packet twice (broadcast + direct)
+                        latest = got; latestAt = System.currentTimeMillis(); from = p.address }
                 } catch (e: Exception) { }
             }
         }.apply { isDaemon = true; start() }
@@ -144,7 +150,7 @@ object Link {
     fun started(bytes: ByteArray): Boolean = meta(bytes)?.started ?: true
 
     // ---------- racing together ----------
-    /** A friend's phone: sends its taps to the host 15 times a second (running totals, so a lost packet loses nothing). */
+    /** A friend's phone: sends its taps to the host 30 times a second (Nov 23; was 15) (running totals, so a lost packet loses nothing). */
     class Guest(private val host: InetAddress, val id: Int, private val name: String, private val speedX: Float = 1f, private val steerX: Float = 1f,
                 private val weaponX: Float = 1f, private val shieldX: Float = 1f) {
         private val io = Executors.newSingleThreadExecutor()
@@ -162,7 +168,7 @@ object Link {
 
     /** The host: friends who join get a rival's ship each (Kessa's first), and lose it to the computer after 5 s of silence. */
     class Seats(private val seatsMax: Int) {
-        class Friend(val id: Int, var name: String, val seat: Int) { var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
+        class Friend(val id: Int, var name: String, val seat: Int) { @Volatile var addr: InetAddress? = null; var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
         val friends = java.util.concurrent.ConcurrentHashMap<Int, Friend>()
         @Volatile private var running = true
         private val sock = try { DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(java.net.InetSocketAddress(SEAT_PORT)) } } catch (e: Exception) { null }
@@ -178,6 +184,7 @@ object Link {
                         f = Friend(id, String(nm), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
                     if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
                     if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }
+                    f.addr = p.address
                     synchronized(f) { f.up = up; f.down = dn; f.left = l; f.right = rt; f.use = us; f.seen = System.currentTimeMillis() }
                 } catch (e: Exception) { }
             }
@@ -204,6 +211,8 @@ object Link {
             }
             seatIds = ids
         }
+        /** Where each friend's phone is (the host's packets go straight there too). */
+        fun addresses(): List<InetAddress> { val now = System.currentTimeMillis(); return friends.values.filter { now - it.seen < 5000 }.mapNotNull { it.addr }.distinct() }
         /** Friends joined so far (the host's waiting card). */
         fun names(): List<String> = friends.values.filter { System.currentTimeMillis() - it.seen < 5000 }.sortedBy { it.seat }.map { it.name }
         fun stop() { running = false; try { sock?.close() } catch (e: Exception) { } }

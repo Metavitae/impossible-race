@@ -804,9 +804,18 @@ class RaceActivity : Activity() {
         val l: Link.Feed = intent.getStringExtra("replay")?.let { Replay.Player(java.io.File(it)) } ?: Link.Listener(this); listener = l
         view.spectating = !joined
         val hostName = intent.getStringExtra("host") ?: "HOST"
-        view.remoteApply = { l.latest?.let { Link.apply(it, race, if (joined) myId else 0, hostName) } }
+        // the lag fix (Nov 23): ships fly on between the host's packets and corrections fade in; my own taps show at once
+        val sm = com.metavitae.impossiblerace.engine.Smooth(); var seen: ByteArray? = null
+        view.remoteApply = { dt ->
+            val b = l.latest
+            if (b != null && b !== seen) { seen = b; sm.beforePacket(race); Link.apply(b, race, if (joined) myId else 0, hostName); sm.afterPacket(race) }
+            sm.advance(race, dt)
+        }
         if (joined) {
-            view.guestTaps = { g -> guest?.let { gu -> if (g.up) gu.up++; if (g.down) gu.down++; if (g.left) gu.left++; if (g.right) gu.right++; if (g.use) gu.use++; gu.send() } }
+            view.guestTaps = { g ->
+                if (g.left || g.right) sm.steer(race, g.left)
+                if (g.up || g.down) sm.speed(race, g.up)
+                guest?.let { gu -> if (g.up) gu.up++; if (g.down) gu.down++; if (g.left) gu.left++; if (g.right) gu.right++; if (g.use) gu.use++; gu.send() } }
             ui.post(guestTick)
         }
         started = true; view.running = true
@@ -829,7 +838,7 @@ class RaceActivity : Activity() {
             if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)
             if (st && !hostStarted) { hostStarted = true; sounds.play("go"); say("GO!", 1200) }
             if (race.finishTime >= 0 && !finishShown) showFinish()
-            ui.postDelayed(this, 66)
+            ui.postDelayed(this, 33)
         }
     }
     private val watchTick = object : Runnable {
@@ -863,8 +872,8 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing) return
             val s = sender ?: return; val m = linkMeta ?: return
-            if (started || together) s.send(Link.encode(race, m.copy(started = started)))
-            ui.postDelayed(this, 66)
+            if (started || together) s.send(Link.encode(race, m.copy(started = started)), seats?.addresses() ?: emptyList())
+            ui.postDelayed(this, if (together) 33 else 66)   // racing together: 30 a second (Nov 23)
         }
     }
 

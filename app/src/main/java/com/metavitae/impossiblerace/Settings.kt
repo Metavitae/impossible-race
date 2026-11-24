@@ -11,6 +11,11 @@ object Settings {
     fun voices(c: Context) = p(c).getFloat("voices", 1f)
     fun voicesOn(c: Context) = p(c).getBoolean("voicesOn", true)
     fun music(c: Context) = p(c).getBoolean("music", true)
+    /** The narrator's words on screen (films, story, ending): on by default; BIG = larger letters (an accessibility setting, Nov 23). */
+    fun subtitles(c: Context) = p(c).getBoolean("subtitles", true)
+    fun bigSubtitles(c: Context) = p(c).getBoolean("bigSubtitles", false)
+    /** The subtitle text size for a screen's normal size (sp). */
+    fun subSize(c: Context, normal: Float) = if (bigSubtitles(c)) normal * 1.45f else normal
     /** Effects that can be too much for some people: flashes on hits, the camera shake, the speed lines. */
     fun flashes(c: Context) = p(c).getBoolean("flashes", true)
     fun shake(c: Context) = p(c).getBoolean("shake", true)

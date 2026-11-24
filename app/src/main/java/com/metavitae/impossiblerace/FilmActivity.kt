@@ -72,6 +72,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var gl: GLSurfaceView
     private lateinit var flat: FlatLayer
     private lateinit var sub: TextView
+    private val subsOn by lazy { Settings.subtitles(this) }
     private lateinit var title: TextView
     private var voice: MediaPlayer? = null; private var music: MediaPlayer? = null
     private val cues = ArrayList<Triple<Float, Float, String>>()
@@ -88,7 +89,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         val dp = resources.displayMetrics.density
         title = Look.text(this, 30f, Color.WHITE, true).apply { gravity = Gravity.CENTER; letterSpacing = 0.5f; alpha = 0f; setShadowLayer(24f, 0f, 0f, Color.argb(0xCC, 255, 190, 80)) }
         root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-        sub = Look.text(this, 15f, Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (680 * dp).toInt(); alpha = 0f }
+        sub = Look.text(this, Settings.subSize(this, 15f), Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (680 * dp).toInt(); alpha = 0f }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (10 * dp).toInt() })
         val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SKIP  ›"; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { end() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
@@ -113,7 +114,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         val t = (SystemClock.uptimeMillis() - t0) / 1000f; now = t
         if (!voiceStarted && t >= PRE) { voiceStarted = true; voice?.start() }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
-        if (c != null) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
+        if (c != null && subsOn) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         val ts = plan.system + 3.7f
         title.alpha = if (t > ts) ((t - ts) / 1.6f).coerceIn(0f, 1f) * (1f - ((t - (plan.end - 1.4f)) / 1.2f).coerceIn(0f, 1f)) else 0f
         if (t > ts && title.text.isEmpty()) title.text = Cosmos.SUNS[sunIx].name.uppercase() + "\n" + SUBTITLES[sunIx] + " · ${sunIx + 1} OF 6"

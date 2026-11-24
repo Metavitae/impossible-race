@@ -80,7 +80,7 @@ class EndingActivity : Activity() {
         root.removeAllViews(); root.setOnClickListener(null)
         root.alpha = 0f; root.animate().alpha(1f).setDuration(1800).start()
         root.addView(RoomView(this), FrameLayout.LayoutParams(-1, -1))
-        sub = Look.text(this, 16f, Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (640 * dp).toInt(); alpha = 0f
+        sub = Look.text(this, Settings.subSize(this, 18f), Color.argb(0xEE, 255, 255, 255), true).apply { gravity = Gravity.CENTER; maxWidth = (640 * dp).toInt(); alpha = 0f
             background = Look.glass(this@EndingActivity, 14f, Color.argb(0x99, 0, 0, 0), Color.TRANSPARENT); setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt()) }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18 * dp).toInt() })
         root.postDelayed({ if (!isFinishing) speak("after") }, 3500)   // the narrator tells both roads (no choice)
@@ -105,7 +105,7 @@ class EndingActivity : Activity() {
             if (isFinishing) return
             val t = (SystemClock.uptimeMillis() - t0) / 1000f
             val c = cues.firstOrNull { t >= it.first && t < it.second + 0.4f }
-            if (c != null) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = 0f
+            if (c != null && Settings.subtitles(this@EndingActivity)) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = 0f
             root.postDelayed(this, 100)
         }
     }

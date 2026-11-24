@@ -55,7 +55,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (20 * dp).toInt(); topMargin = (16 * dp).toInt() })
         val skip = Look.text(this, 13f, Color.WHITE, true).apply { text = "SKIP  ›"; background = Look.glass(this@CinemaActivity, 16f); setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt()); setOnClickListener { end() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (20 * dp).toInt(); topMargin = (14 * dp).toInt() })
-        sub = Look.text(this, 17f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxWidth = (620 * dp).toInt(); setShadowLayer(12f, 0f, 0f, Color.BLACK)
+        sub = Look.text(this, Settings.subSize(this, 17f), Color.WHITE, true).apply { gravity = Gravity.CENTER; maxWidth = (620 * dp).toInt(); setShadowLayer(12f, 0f, 0f, Color.BLACK)
             background = Look.glass(this@CinemaActivity, 14f, Color.argb(0x88, 0, 0, 0), Color.TRANSPARENT); setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt()); alpha = 0f }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (22 * dp).toInt() })
         root.setOnClickListener { end() }
@@ -144,7 +144,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         place(img, cx, cy, z); place(img2, cx, cy, z)
         val c = cues.indexOfFirst { t >= it.first && t < it.second + 0.4f }
         if (c != shownCue) { shownCue = c
-            if (c >= 0) { sub.text = cues[c].third; sub.animate().alpha(1f).setDuration(220).start() } else sub.animate().alpha(0f).setDuration(260).start() }
+            if (c >= 0 && Settings.subtitles(this)) { sub.text = cues[c].third; sub.animate().alpha(1f).setDuration(220).start() } else sub.animate().alpha(0f).setDuration(260).start() }
         if (player == null && t > length + 1f) end()
         Choreographer.getInstance().postFrameCallback(this)
     }

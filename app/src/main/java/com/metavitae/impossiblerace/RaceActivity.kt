@@ -191,6 +191,7 @@ class RaceActivity : Activity() {
         view.race = race
         view.autopilot = (auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)) || selfFly
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
+        view.onWinner = { who -> ui.post { onWinner(who) } }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
         if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.POV) }
@@ -349,17 +350,17 @@ class RaceActivity : Activity() {
         meter.addView(dmgRow, LinearLayout.LayoutParams(-2, -2))
         meter.minimumWidth = (64 * dp).toInt()
         val pedals = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        upBtn = roundButton("▲", 56, 20f) { view.tapUp = true }
+        upBtn = roundButton("▲", 56, 20f) { hostTapped(); view.tapUp = true }
         pedals.addView(upBtn, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         pedals.addView(space(12))
-        downBtn = roundButton("▼", 56, 20f) { view.tapDown = true }
+        downBtn = roundButton("▼", 56, 20f) { hostTapped(); view.tapDown = true }
         pedals.addView(downBtn, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()))
         speed.addView(meter); speed.addView(View(this), LinearLayout.LayoutParams((12 * dp).toInt(), 1)); speed.addView(pedals)
         root.addView(speed, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 16, bt = 124)); hud.add(speed)   // above the right steering
 
         // bottom left: FIRE, showing what you hold
         val fire = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        fireBtn = roundButton("FIRE", 64, 13f) { view.tapUse = true }
+        fireBtn = roundButton("FIRE", 64, 13f) { hostTapped(); view.tapUse = true }
         fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = "empty" }
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 30, bt = 124)); hud.add(fire)   // above the left steering
@@ -509,6 +510,35 @@ class RaceActivity : Activity() {
         if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
     }
 
+    // ---------- the winners' celebration (founder, Nov 23, route 3): on the track, then the podium ----------
+    private var fanfare: android.media.MediaPlayer? = null
+    private val finalRace: Boolean get() = intent.getIntExtra("gp", -1) == Gp.RACES - 1
+    private fun winnerName(who: Int): String = if (who < 0) (if (watching) intent.getStringExtra("host") ?: "HOST" else "YOU") else race.rivals.getOrNull(who)?.name?.removePrefix("★") ?: ""
+    /** The moment the race has a winner (any ship, any phone): fireworks (RaceView), a brass fanfare, the name big. */
+    private fun onWinner(who: Int) {
+        if (isFinishing || testStep != null) return
+        fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.fx(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
+        val nm = winnerName(who)
+        say(if (who < 0 && !watching) "YOU WIN!" else "${nm.uppercase()} WINS!", 3200)
+        flash(if (who < 0) Palette.player else race.rivals[who].color, 0.6f)
+        // a watching phone never finishes a race of its own: its podium comes a moment after the winner crosses
+        if (remote && !joined) ui.postDelayed({ if (!isFinishing) showPodium() }, 3500)
+    }
+    /** The podium film: the top three as they stand (ships still racing by their place now). */
+    private fun showPodium() {
+        if (testStep != null || isFinishing) return
+        val ord = race.order().take(3)
+        val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
+        for ((i, rv) in ord.withIndex()) {
+            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else Settings.name(this).ifBlank { "YOU" }
+            faces[i] = if (rv == null) (if (watching) "" else if (Settings.avatarMan(this)) "player_m" else "player_w") else Faces.forName(rv.name)
+            ships[i] = rv?.ship ?: -1
+            val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
+        }
+        val where = view.sky.planet?.let { "${it.sun.name} · ${it.name}" } ?: view.sky.sun?.name ?: "Six Suns GP"
+        startActivity(PodiumActivity.intent(this, names, faces, ships, cols, finalRace, where))
+    }
+
     private fun showFinish() {
         if (finishShown || (remote && !joined)) return
         finishShown = true
@@ -519,8 +549,9 @@ class RaceActivity : Activity() {
         // a friend's Grand Prix race: it counts in MY season too, as my next race (founder's pick: each phone keeps its own season)
         if (joined && gpShared && Gp.race(this) < Gp.RACES) recordGp()
         val p = race.place()
-        if (p == 1) { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)) } else sounds.play("lap")
+        if (p != 1) sounds.play("lap")   // a win has its own fanfare (onWinner)
         if (testStep != null) return
+        ui.postDelayed({ if (!isFinishing) showPodium() }, 2600)   // the podium plays over the results; the results wait under it
         ui.postDelayed({
             val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
                 rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
@@ -532,8 +563,27 @@ class RaceActivity : Activity() {
         }, 1500)
     }
 
+    // ---------- racing together, the host's own ship (Nov 17: "the host's race never ends if nobody flies it") ----------
+    private var lastHostTap = 0L; private var hostAuto = false
+    private fun hostTapped() {
+        lastHostTap = System.currentTimeMillis()
+        if (hostAuto) { hostAuto = false; view.autopilot = selfFly; say("Your ship is yours again", 1200) }
+    }
+    /** After 12 s with no tap, while friends race, the host's ship flies itself (so the race always ends); any tap takes it back. */
+    private val hostIdleTick = object : Runnable {
+        override fun run() {
+            if (isFinishing) return
+            if (together && started && !hostAuto && !race.out && race.finishTime < 0 && (seats?.names()?.isNotEmpty() == true)) {
+                if (lastHostTap == 0L) lastHostTap = System.currentTimeMillis()
+                if (System.currentTimeMillis() - lastHostTap > 12000) { hostAuto = true; view.autopilot = true; say("Nobody is flying your ship: it flies itself. Tap to take it back.", 2600) }
+            }
+            ui.postDelayed(this, 1000)
+        }
+    }
+
     private fun steer(side: Int) {
         if (!started) return
+        hostTapped()
         if (race.out && race.rivals.isNotEmpty()) { val n = view.nextSpectate(race); if (n.isNotEmpty()) say("Watching $n", 900); measure.spectateSwitches++; return }
         view.steerScreen = side; lastSteerSide = side
         arrow(side, Color.WHITE)
@@ -865,6 +915,7 @@ class RaceActivity : Activity() {
         linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, Settings.shownName(this), together, gp = gpPlanet != null && together)
         if (together) { val st = Link.Seats(race.rivals.size); seats = st; view.beforeStep = { r -> st.apply(r) } }
         sender = Link.Sender(this); ui.post(shareTick)
+        if (together) ui.post(hostIdleTick)
         // watch by link: any browser on this wifi (iPhones, the bar's TV) can watch this race
         web = WebWatch(this, track, { race }, (view.sky.planet?.let { "${it.sun.name.uppercase()} · ${it.name.uppercase()}" } ?: "SIX SUNS GP").let { "SIX SUNS GP · $it" })
         if (web?.ok == true) linkBtn.visibility = View.VISIBLE

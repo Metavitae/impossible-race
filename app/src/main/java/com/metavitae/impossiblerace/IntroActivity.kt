@@ -136,13 +136,8 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         flatProg = prog(
             "uniform mat4 MVP; attribute vec3 p; void main(){ gl_Position=MVP*vec4(p,1.0); gl_PointSize=2.0; }",
             "precision mediump float; uniform vec4 col; void main(){ gl_FragColor=col; }")
-        // a phantom face: the portrait's light only, tinted, soft round edges, added like light (never a hard picture)
-        phantomProg = prog(
-            "uniform mat4 MVP; attribute vec2 q; varying vec2 uv; void main(){ uv=vec2(q.x*0.5+0.5,0.5-q.y*0.5); gl_Position=MVP*vec4(q,0.0,1.0); }",
-            """precision mediump float; uniform sampler2D s; uniform float a; uniform vec3 tint; varying vec2 uv;
-            void main(){ vec4 t=texture2D(s,uv); float l=dot(t.rgb,vec3(0.3,0.59,0.11)); vec2 d=uv-0.5;
-              float m=smoothstep(0.5,0.16,length(d*vec2(1.0,0.92)));
-              vec3 c=mix(vec3(l),tint*l*1.7,0.62); gl_FragColor=vec4(c*a*m,0.0); }""")
+        // a phantom face (Faces): the portrait's light only, tinted, soft edges; it blinks and breathes (Nov 23)
+        phantomProg = prog(Faces.PHANTOM_VS, Faces.PHANTOM_FS)
         quad = fb(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
         // a ring-shaped track (annulus), drawn as a triangle strip
         val rv = ArrayList<Float>(); val segs = 120
@@ -278,9 +273,10 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
     }
 
     // ---------- the six pilots (the Presentation, full version) ----------
-    private fun phantom(tex: Int, x: Float, y: Float, h: Float, tint: FloatArray, a: Float) {
+    private fun phantom(tex: Int, x: Float, y: Float, h: Float, tint: FloatArray, a: Float, face: String = "", blink: Float = 0f) {
         if (tex == 0 || a <= 0f) return
         GLES20.glUseProgram(phantomProg)
+        GLES20.glUniform4fv(loc(phantomProg, "eyes"), 1, Faces.eyes(face), 0); GLES20.glUniform1f(loc(phantomProg, "blink"), blink)
         Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y, -1.5f); Matrix.scaleM(M, 0, h, h, 1f); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
         u(phantomProg, "MVP", MVP); GLES20.glUniform1f(loc(phantomProg, "a"), a); GLES20.glUniform3fv(loc(phantomProg, "tint"), 1, tint, 0)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(loc(phantomProg, "s"), 0)
@@ -300,7 +296,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         // after the pilots: all six phantoms together, faint, behind the ring and the name
         if (rt > end - 0.3f) {
             val a = 0.16f * span(rt, end - 0.3f, end + 0.8f) * (1f - span(rt, LENGTH - 0.6f, LENGTH))
-            for ((i, p) in pilots.withIndex()) phantom(p.tFace, -5.2f + i * 2.08f, 0.25f + 0.25f * sin(i * 1.7f + rt * 0.3f), 1.5f, p.col, a)
+            for ((i, p) in pilots.withIndex()) phantom(p.tFace, -5.2f + i * 2.08f, 0.25f + 0.25f * sin(i * 1.7f + rt * 0.3f), 1.5f * (1f + 0.012f * sin(rt * 2.4f + i)), p.col, a, p.face, Faces.blink(rt, i * 0.7f))
             return
         }
         if (rt < PILOTS_AT) return
@@ -308,7 +304,8 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         val uu = rt - PILOTS_AT - k * BEAT_BAR
         val env = io(span(uu, 0f, 0.3f)) * (1f - io(span(uu, BEAT_BAR - 0.3f, BEAT_BAR)))
         // 1. the phantom face: huge, faint, drifting in
-        phantom(p.tFace, 1.25f - 0.35f * uu / BEAT_BAR, 0.1f, 2.75f * (1f + 0.07f * uu / BEAT_BAR), p.col, 0.62f * env)
+        val bl = if (uu in 1.2f..1.36f) sin((uu - 1.2f) / 0.16f * PI.toFloat()) else 0f   // one blink in each pilot's beat
+        phantom(p.tFace, 1.25f - 0.35f * uu / BEAT_BAR, 0.1f, 2.75f * (1f + 0.07f * uu / BEAT_BAR + 0.012f * sin(rt * 2.4f)), p.col, 0.62f * env, p.face, bl)
         // 2. the home Sun flares at the edge
         val flare = env * (0.6f + 0.4f * e(span(uu, 0.4f, 0.7f)))
         glow(-3.45f, 1.55f, -0.5f, 1.3f, sunTint(p.sun), 0.7f * flare, 0f)

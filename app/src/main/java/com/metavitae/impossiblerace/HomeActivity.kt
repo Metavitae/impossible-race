@@ -373,6 +373,8 @@ class HomeActivity : Activity() {
         row("Commentators", toggle("voicesOn", Settings.voicesOn(this)))
         row("Commentators' volume", slider("voices", Settings.voices(this)))
         row("Opening music", toggle("music", Settings.music(this)))
+        row("Subtitles (the narrator's words)", toggle("subtitles", Settings.subtitles(this)))
+        row("Big subtitles", toggle("bigSubtitles", Settings.bigSubtitles(this)))
         row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
         row("Screen shake", toggle("shake", Settings.shake(this)))
         row("Speed lines", toggle("speedLines", Settings.speedLines(this)))

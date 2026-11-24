@@ -275,12 +275,36 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     /** Racing together, a friend's phone: this phone's taps (the game's own sides) go to the host. */
     @Volatile var guestTaps: ((Race.Input) -> Unit)? = null
     private val guestIn = Race.Input()
+    // ---------- the winner's celebration on the track (founder, Nov 23: "a great celebration for the winners") ----------
+    /** Told once, the moment the race has a winner: -1 = this phone's own ship, i = rival ship i. (Every phone: host, friends, watchers.) */
+    @Volatile var onWinner: ((Int) -> Unit)? = null
+    private var winnerSeen = false; private var celebT = 0f; private var celebC = Palette.player; private var fwT = 0f; private var fwN = 0
+    private val fwRnd = java.util.Random(5)
+    private val GOLD = floatArrayOf(1f, 0.84f, 0.42f); private val WHITE = floatArrayOf(1f, 1f, 1f)
+    private fun celebrate(r: Race, dt: Float) {
+        if (!winnerSeen && r.time > 1f) {
+            var best = Float.MAX_VALUE; var who = -2
+            if (r.finishTime >= 0) { best = r.finishTime; who = -1 }
+            for ((i, rv) in r.rivals.withIndex()) if (rv.finishTime >= 0 && rv.finishTime < best) { best = rv.finishTime; who = i }
+            if (who != -2) { winnerSeen = true; celebT = 5f; celebC = if (who < 0) Palette.player else r.rivals[who].color; onWinner?.invoke(who) }
+        }
+        if (celebT <= 0f) return
+        celebT -= dt; fwT -= dt
+        if (fwT <= 0f) {
+            // fireworks over the finish line: the winner's colour, with gold and white, bursting high and wide
+            fwT = 0.18f + fwRnd.nextFloat() * 0.12f; fwN++
+            val q = track.pose(track.wrap(-0.06f + fwRnd.nextFloat() * 0.18f), (fwRnd.nextFloat() - 0.5f) * 0.22f)
+            val c = when (fwN % 4) { 1 -> GOLD; 3 -> WHITE; else -> celebC }
+            scene.burst(q[0], q[1] + 0.05f + fwRnd.nextFloat() * 0.07f, q[2], 40, 0.22f + fwRnd.nextFloat() * 0.1f, c)
+        }
+    }
     private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return
         scene.gravity = r.gravity()
         if (paused) return   // PAUSE (solo): the race stands still, the view still turns and resizes
         remoteApply?.let {
             it(dt)
+            celebrate(r, dt)
             guestTaps?.let { send ->
                 val g = guestIn.clear()
                 if (tapUp) { g.up = true; tapUp = false }
@@ -312,6 +336,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         tu?.after(r, ArrayList(r.events), dt)
         feel(r, dt); onFeelEvents(r, r.events)
         if (r.events.isNotEmpty()) { val ev = ArrayList(r.events); r.events.clear(); onEvents?.invoke(ev) }
+        celebrate(r, dt)
     }
 
     private val pv = FloatArray(4); private val pw = FloatArray(4); private val mvpTmp = FloatArray(16)

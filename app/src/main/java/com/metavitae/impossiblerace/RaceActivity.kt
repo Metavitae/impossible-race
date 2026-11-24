@@ -551,7 +551,7 @@ class RaceActivity : Activity() {
         val p = race.place()
         if (p != 1) sounds.play("lap")   // a win has its own fanfare (onWinner)
         if (testStep != null) return
-        ui.postDelayed({ if (!isFinishing) showPodium() }, 2600)   // the podium plays over the results; the results wait under it
+        ui.postDelayed({ if (!isFinishing) showPodium() }, 1200)   // the podium first; the results wait under it
         ui.postDelayed({
             val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
                 rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
@@ -560,7 +560,7 @@ class RaceActivity : Activity() {
             else if ((gpPlanet != null && !watching) || joined) Look.confirm(this, title, lines.joinToString("\n"), if (joined) "DONE" else "CONTINUE") { finish() }
             else Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
             if (selfFly) ui.postDelayed({ if (!isFinishing) { TrackChoice.nextWorld(this); recreate() } }, 12000)   // the next race on its own, on the next of the 30 worlds
-        }, 1500)
+        }, 1900)
     }
 
     // ---------- racing together, the host's own ship (Nov 17: "the host's race never ends if nobody flies it") ----------

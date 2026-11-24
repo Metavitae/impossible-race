@@ -452,6 +452,66 @@ class Scene(val track: Track) {
         GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
         trianglesDrawn += sd.triangles
     }
+    // ---------- the ship designs on the hulls (founder ruling: our sketches as textures) ----------
+    // Each ship's picture (assets/ships/<key>.webp, made by art/ship_textures.py) has three panels, nose to the right:
+    // top view (rows 0-199 of 512), underside (200-399), side view (400-511). The hull takes them by its bounding box:
+    // faces looking up take the top view, down the underside, sideways (and nose/tail) the side view. Paper is see-through,
+    // so where a sketch and the 3D shape differ, the old silver-and-team-colour hull shows.
+    private var skinProg = 0
+    private val skinTex = HashMap<String, Int>()
+    private val skinBox = HashMap<String, FloatArray>()
+    /** Give the ship pictures (drawing thread; after init), key = "ship" / "rival0".."rival4". They are freed here. */
+    fun shipSkins(pics: Map<String, android.graphics.Bitmap?>) {
+        for ((key, b) in pics) { if (b == null) continue
+            val id = IntArray(1); GLES20.glGenTextures(1, id, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+            android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle(); skinTex[key] = id[0]
+            solids[key]?.let { sd -> val lo = floatArrayOf(9f, 9f, 9f); val hi = floatArrayOf(-9f, -9f, -9f)
+                for (i in 0 until sd.count) for (a in 0..2) { val v = sd.buf.get(i * 6 + a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v }
+                sd.buf.position(0); skinBox[key] = floatArrayOf(lo[0], lo[1], lo[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) }
+        }
+        if (skinTex.isEmpty()) return
+        skinProg = Gl.program(
+            "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 on; varying vec3 op; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; on=n; op=p; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
+            """precision mediump float; uniform sampler2D tx; uniform vec3 lo; uniform vec3 sz; uniform vec3 c; uniform vec3 em; uniform vec4 gc; varying vec3 vn; varying vec3 on; varying vec3 op; varying vec3 wp;
+            void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard;
+              vec3 q=clamp((op-lo)/sz,0.0,1.0); vec3 o=normalize(on);
+              vec4 top=texture2D(tx,vec2(q.x, q.z*0.389));
+              vec4 bot=texture2D(tx,vec2(q.x, 0.393+(1.0-q.z)*0.389));
+              vec4 sid=texture2D(tx,vec2(q.x, 0.787+(1.0-q.y)*0.209));
+              float wt=max(o.y,0.0); wt*=wt; float wb=max(-o.y,0.0); wb*=wb; float ws=o.z*o.z+0.6*o.x*o.x;
+              vec4 s=(top*wt+bot*wb+sid*ws)/(wt+wb+ws+0.0001);
+              vec3 base=mix(c, s.rgb*1.08, s.a);
+              vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0);
+              gl_FragColor=vec4(base*(0.34+0.72*l)+em*(0.25+1.0*rim),1.0); }""")
+    }
+    /** A ship hull with its design on it; false = no picture for this ship (draw it plain). */
+    private fun skinned(key: String, sd: Solid?, model: FloatArray, vp: FloatArray, c: FloatArray, em: FloatArray): Boolean {
+        val tex = skinTex[key] ?: return false; val bx = skinBox[key] ?: return false
+        if (sd == null || skinProg == 0) return false
+        GLES20.glUseProgram(skinProg)
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true)
+        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(skinProg, "m"), 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(skinProg, "mv"), 1, false, mv, 0)
+        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(skinProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(GLES20.glGetUniformLocation(skinProg, "gc"), globe[0], globe[1], globe[2], globe[3])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "lo"), bx[0], bx[1], bx[2])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "sz"), bx[3], bx[4], bx[5])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "c"), c[0], c[1], c[2])
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "em"), em[0], em[1], em[2])
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(GLES20.glGetUniformLocation(skinProg, "tx"), 0)
+        val pa = GLES20.glGetAttribLocation(skinProg, "p"); val na = GLES20.glGetAttribLocation(skinProg, "n")
+        sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
+        sd.buf.position(3); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
+        GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(na)
+        GLES20.glDrawArrays(sd.mode, 0, sd.count)
+        GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(na)
+        GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
+        trianglesDrawn += sd.triangles
+        return true
+    }
     private val MOON_T = floatArrayOf(1.05f, 1.05f, 1.08f); private val ROCK_T = floatArrayOf(0.62f, 0.52f, 0.44f); private val NO_EM = floatArrayOf(0.03f, 0.03f, 0.04f)
 
     /** Total triangles of the solid models (for the frame-rate report). */
@@ -949,7 +1009,7 @@ class Scene(val track: Track) {
             val danger = race != null && race.overSpeed > 0
             val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
             val em = if (danger) floatArrayOf(1f, 0.15f + 0.15f * sin(t * 20f), 0.1f) else dim(c, 0.14f)
-            solid(solids[model], bodyCopy, vp, hull, em)
+            if (!skinned(model, solids[model], bodyCopy, vp, hull, em)) solid(solids[model], bodyCopy, vp, hull, em)
             // weapons damaged: the glow stutters
             val wg = if (dm != null && dm[2] > 0.25f && sin(t * 23f + dm[2] * 9f) > 0.2f) 0.35f else 1f
             solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.4f * wg), dim(c, wg))

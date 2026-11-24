@@ -185,6 +185,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         scene.init()
         scene.surfaces(try { act.assets.open("moon.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null },
             try { act.assets.open("rock.jpg").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null })
+        scene.shipSkins(listOf("ship", "rival0", "rival1", "rival2", "rival3", "rival4").associateWith { k -> try { act.assets.open("ships/$k.webp").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } })
         val bmp = try { sky.sun?.let { act.assets.open(it.texture()).use { st -> android.graphics.BitmapFactory.decodeStream(st) } } } catch (e: Exception) { null }
         sky.init(bmp)
         sky.sun?.let { scene.sunColor = it.color }

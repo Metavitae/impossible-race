@@ -98,6 +98,8 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
     private var phantomProg = 0
     private val P = FloatArray(16); private val V = FloatArray(16); private val PV = FloatArray(16)
     private val M = FloatArray(16); private val MVP = FloatArray(16); private val MV = FloatArray(16)
+    private val vKeep = FloatArray(16); private val pvKeep = FloatArray(16)
+    private val pa = FloatArray(3); private val pb = FloatArray(3); private val pc = FloatArray(3)
     private var t0 = 0L; private var ended = false; private var aspect = 2f
     // the Kithe logo: 4 parts (stem upper, stem lower, petal upper, petal lower)
     private class Part(val buf: FloatBuffer, val n: Int, val col: FloatArray)
@@ -296,7 +298,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         // after the pilots: all six phantoms together, faint, behind the ring and the name
         if (rt > end - 0.3f) {
             val a = 0.16f * span(rt, end - 0.3f, end + 0.8f) * (1f - span(rt, LENGTH - 0.6f, LENGTH))
-            for ((i, p) in pilots.withIndex()) phantom(p.tFace, -5.2f + i * 2.08f, 0.25f + 0.25f * sin(i * 1.7f + rt * 0.3f), 1.5f * (1f + 0.012f * sin(rt * 2.4f + i)), p.col, a, p.face, Faces.blink(rt, i * 0.7f))
+            for ((i, p) in pilots.withIndex()) phantom(p.tFace, -5.2f + i * 2.08f, 0.25f + 0.25f * sin(i * 1.7f + rt * 0.3f), 1.5f * (1f + 0.012f * sin(rt * 2.4f + i)), p.col, a, p.face, 0f)   // no blinking (founder, Nov 25)
             return
         }
         if (rt < PILOTS_AT) return
@@ -304,26 +306,54 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         val uu = rt - PILOTS_AT - k * BEAT_BAR
         val env = io(span(uu, 0f, 0.3f)) * (1f - io(span(uu, BEAT_BAR - 0.3f, BEAT_BAR)))
         // 1. the phantom face: huge, faint, drifting in
-        val bl = if (uu in 1.2f..1.36f) sin((uu - 1.2f) / 0.16f * PI.toFloat()) else 0f   // one blink in each pilot's beat
+        val bl = 0f   // no blinking on the pilots (founder, Nov 25)
         phantom(p.tFace, 1.25f - 0.35f * uu / BEAT_BAR, 0.1f, 2.75f * (1f + 0.07f * uu / BEAT_BAR + 0.012f * sin(rt * 2.4f)), p.col, 0.62f * env, p.face, bl)
         // 2. the home Sun flares at the edge
         val flare = env * (0.6f + 0.4f * e(span(uu, 0.4f, 0.7f)))
         glow(-3.45f, 1.55f, -0.5f, 1.3f, sunTint(p.sun), 0.7f * flare, 0f)
         painter.draw(P, -3.45f, 1.55f, -7.5f, 0.42f, p.sun, com.metavitae.impossiblerace.engine.Cosmos.SUNS[p.sun].color, rt, 0f, flare, sunTex[0])
-        // 3. the ship streaks through, left to right, with its light trail (fast in, a breath in the middle, fast out)
+        // 3. the ship FLIES (founder, Nov 25: "more movement", camera flies): out of deep space it comes at you, rolls once
+        //    close by, then peels away past the camera, while the camera swings round it. Mirrored every other pilot.
         val m = p.model
         if (m != null) {
-            val f = span(uu, 0.05f, 1.9f); val x = -7.5f + 15f * (0.5f + 0.5f * kotlin.math.tanh((f - 0.5f) * 5f) / kotlin.math.tanh(2.5f))
-            val y = -0.35f + 0.25f * sin(f * 3f)
+            val side = if (k % 2 == 0) 1f else -1f
+            val f = span(uu, 0.0f, 2.2f)
+            // fast in, a breath close to the camera, fast out
+            val ft = 0.5f + 0.5f * kotlin.math.tanh((f - 0.45f) * 4.2f) / kotlin.math.tanh(1.9f)
+            // the camera of this shot: it orbits the scene (side to side, a little up) and leans toward the ship
+            System.arraycopy(V, 0, vKeep, 0, 16); System.arraycopy(PV, 0, pvKeep, 0, 16)
+            val yaw = side * (24f - 46f * io(f)); val pitch = 9f - 13f * io(f)
+            val cy = Math.toRadians(yaw.toDouble()); val cp = Math.toRadians(pitch.toDouble())
+            val ex = (7.2 * sin(cy) * cos(cp)).toFloat(); val ey = (7.2 * sin(cp)).toFloat(); val ez = (7.2 * cos(cy) * cos(cp)).toFloat()
+            fun path(s: Float, out: FloatArray) {   // a cubic swoop: far back → close in front → off past the camera
+                val u1 = 1f - s
+                val b0 = u1 * u1 * u1; val b1 = 3f * u1 * u1 * s; val b2 = 3f * u1 * s * s; val b3 = s * s * s
+                out[0] = side * (b0 * 5.5f + b1 * 3.2f + b2 * -1.8f + b3 * -9.0f)
+                out[1] = b0 * 1.6f + b1 * 0.9f + b2 * -0.6f + b3 * -0.4f
+                out[2] = b0 * -16f + b1 * -3f + b2 * 3.2f + b3 * 3.4f
+            }
+            path(ft, pa); path((ft + 0.01f).coerceAtMost(1f), pb)
+            if (ft >= 0.99f) { path(ft - 0.01f, pb); for (q in 0..2) { val d = pa[q] - pb[q]; pb[q] = pa[q] + d } }
+            val lx = pa[0] * 0.35f; val ly = pa[1] * 0.35f; val lz = pa[2] * 0.2f
+            Matrix.setLookAtM(V, 0, ex, ey, ez, lx, ly, lz, 0f, 1f, 0f)
+            Matrix.multiplyMM(PV, 0, P, 0, V, 0)
+            // the light trail: glows along the path behind the ship
             GLES20.glUseProgram(glowProg)
-            for (j in 1..10) glow(x - j * 0.32f, y, 0.4f, 0.42f - j * 0.03f, p.col, 0.5f * (1f - j / 11f) * env, 0f)
+            for (j in 1..12) { path((ft - j * 0.018f).coerceAtLeast(0f), pc); glow(pc[0], pc[1], pc[2], 0.45f - j * 0.028f, p.col, 0.5f * (1f - j / 13f) * env, 0f) }
+            // the ship points along its path, banks into the turn, and does one barrel roll as it passes close
+            val dx = pb[0] - pa[0]; val dy = pb[1] - pa[1]; val dz = pb[2] - pa[2]
+            val head = Math.toDegrees(kotlin.math.atan2(-dz.toDouble(), dx.toDouble())).toFloat()
+            val climb = Math.toDegrees(kotlin.math.atan2(dy.toDouble(), kotlin.math.sqrt((dx * dx + dz * dz).toDouble()))).toFloat()
+            val roll = side * (-25f + 50f * io(f)) + 360f * side * io(span(f, 0.36f, 0.6f))
             GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-            Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y, 0.5f); Matrix.rotateM(M, 0, 22f - 8f * sin(f * 3f), 1f, 0f, 0f)
+            Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, pa[0], pa[1], pa[2])
+            Matrix.rotateM(M, 0, head, 0f, 1f, 0f); Matrix.rotateM(M, 0, climb, 0f, 0f, 1f); Matrix.rotateM(M, 0, roll, 1f, 0f, 0f)
             Matrix.scaleM(M, 0, 38f, 38f, 38f)
             Matrix.multiplyMM(MV, 0, V, 0, M, 0); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
             solid(m.hull, floatArrayOf(0.78f + 0.1f * p.col[0], 0.78f + 0.1f * p.col[1], 0.80f + 0.1f * p.col[2]), 0.5f, env)
             solid(m.glow, p.col, 1.2f, env)
             GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+            System.arraycopy(vKeep, 0, V, 0, 16); System.arraycopy(pvKeep, 0, PV, 0, 16)
         }
         // 4. the name hits on the brass (a beat in), with the ship and home Sun under it
         GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)

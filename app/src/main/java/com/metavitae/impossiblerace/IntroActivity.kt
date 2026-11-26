@@ -52,9 +52,8 @@ class IntroActivity : Activity() {
         gl = GLSurfaceView(this)
         gl.setEGLContextClientVersion(2)
         gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        val prefs = getSharedPreferences("intro", 0)
-        val full = !prefs.getBoolean("presented", false)
-        if (full) prefs.edit().putBoolean("presented", true).apply()
+        // the full Presentation plays on EVERY open, one tap skips it (founder, Nov 25; Kithe rule: openings always appear)
+        val full = true
         val you = (if (Settings.avatarMan(this)) "player_m" else "player_w")
         val r = IntroRenderer(this, full, you, Settings.name(this).ifBlank { "YOU" }) { runOnUiThread { next() } }
         gl.setRenderer(r)

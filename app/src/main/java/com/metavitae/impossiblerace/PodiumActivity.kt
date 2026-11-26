@@ -52,7 +52,7 @@ object Faces {
           float m=smoothstep(0.5,0.16,length(d*vec2(1.0,0.92)));
           vec3 c=mix(vec3(l),tint*l*1.7,0.62); gl_FragColor=vec4(c*a*m,0.0); }"""
     /** A blink every few seconds: 0 open .. 1 shut, 0.16 s long. */
-    fun blink(t: Float, seed: Float = 0f): Float { val p = (t + seed) % 3.1f; return if (p < 0.16f) sin(p / 0.16f * PI.toFloat()) else 0f }
+    fun blink(t: Float, seed: Float = 0f): Float = 0f   // no blinking anywhere (founder, Nov 25: "No blinking eyes.")
 }
 
 /**

@@ -240,8 +240,9 @@ public final class Tests {
     }
 
     /** One race against the 5 rivals; mode 0 = the autopilot, 1 = lazy (never step 3, never steers). {place, rivals finished, overlaps, rival fires, rival falls}. */
-    static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level) {
-        Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(5, 3, seed); r.rivalLevel = level;
+    static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level) { return rivalRace(t, g, seed, mode, level, 0f); }
+    static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level, float season) {
+        Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(5, 3, seed); r.rivalLevel = level; r.season = season;
         Race.Input in = new Race.Input(); int overlaps = 0, fires = 0, falls = 0;
         for (int i = 0; i < 60 * 600; i++) {   // 3 long laps (about 45-60 s each) and the last rival home
             boolean all = r.raceDone(); for (Rival x : r.rivals) all &= x.finished(); if (all) break;
@@ -301,6 +302,16 @@ public final class Tests {
             if (a[1] == 5 && a[0] != 9) planetsOk++;
         }
         check("rivals: a full race finishes on every planet (rivals harder Sun by Sun)", planetsOk == 30, planetsOk + "/30");
+        {   // founder 2026-12-02 "season grows": the last race of a Grand Prix is a real fight, the first stays as it was
+            int w0 = 0, w1 = 0, fin = 0, m = 20;
+            for (long seed = 1; seed <= m; seed++) {
+                Track t = Track.generate(seed, 2f, 0.11f);
+                if (rivalRace(t, null, seed, 0, 0f, 0f)[0] == 1) w0++;
+                int[] z = rivalRace(t, null, seed, 0, 1f, 1f); if (z[0] == 1) w1++; if (z[1] == 5 && z[0] != 9) fin++;
+            }
+            check("season grows: the last race is much harder than the first", w1 < w0 && w1 <= m * 0.6f, w0 + " wins first race, " + w1 + " last race, of " + m);
+            check("season grows: the last race still finishes and can be won", fin == m && w1 > 0, fin + " finished, " + w1 + " wins");
+        }
         {   // the ghost sits out, places add up, the finish order has everyone
             Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5);
             check("rivals: start grid, six pilots, the player is 3rd of 6, no ghost", r.place() == 3 && r.ghost() == null && r.order().size() == 6, "place " + r.place());

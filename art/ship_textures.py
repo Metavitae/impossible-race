@@ -24,6 +24,16 @@ SHIPS = {
   "rival4": dict(top=(MANTA, (112,45,828,485), "U"), side=(MANTA, (722,85,1250,215), "L"),
                  under=(SRC+"Manta - Mira Doshan - underside (front came out as top).png", (678,250,1320,720), "U")),
 }
+# 2026-12-02: Needle, Brick and Arrow now cut from the full-size Canva sheets (1680x944, same layout as the
+# 199x112 previews the boxes above were measured on): the same boxes, scaled up.
+FULL = {"rival0": "Needle - Kessa Vane", "rival1": "Brick - Bram Okoro", "rival2": "Arrow - Ilse Maru"}
+for key, name in FULL.items():
+    for view in ("top", "side"):
+        f, (x0, y0, x1, y1), nose = SHIPS[key][view]
+        sx, sy = 1680 / 199, 944 / 112
+        SHIPS[key][view] = (SRC + name + " - full sheet from Canva (1680x944).png", (round(x0*sx), round(y0*sy), round(x1*sx), round(y1*sy)), nose)
+# Arrow's side view runs further right on the full sheet than the preview box showed (its engines were cut off)
+f, b, n = SHIPS["rival2"]["side"]; SHIPS["rival2"]["side"] = (f, (b[0], b[1], 1500, b[3] + 20), n)
 W, ROWS = 1024, [(0,200), (200,400), (400,512)]
 
 def cut(spec, side_view):

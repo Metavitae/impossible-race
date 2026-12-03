@@ -84,7 +84,7 @@ class PodiumActivity : Activity() {
         setContentView(gl)
         player = try { MediaPlayer.create(this, if (final) R.raw.fanfare_final else R.raw.fanfare_podium)?.apply { val v = Settings.fx(this@PodiumActivity); setVolume(v, v); start() } } catch (e: Exception) { null }
     }
-    private fun end() { if (done) return; done = true; try { player?.stop(); player?.release() } catch (e: Exception) { }; player = null; finish(); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
+    private fun end() { if (done) return; done = true; ForNightlife.podiumDone(); try { player?.stop(); player?.release() } catch (e: Exception) { }; player = null; finish(); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
     override fun onPause() { super.onPause(); gl.onPause(); if (!done) player?.pause() }
     override fun onResume() { super.onResume(); gl.onResume(); if (!done) player?.start() }
     override fun onDestroy() { super.onDestroy(); player?.release(); player = null }
@@ -131,7 +131,9 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
         finalTex = tex(text("THE FINAL", 90f, Color.rgb(255, 214, 120), 0.28f))
         t0 = System.nanoTime()
     }
+    private var sw = 0; private var sh = 0
     override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) {
+        sw = w; sh = h
         GLES20.glViewport(0, 0, w, h)
         Matrix.perspectiveM(P, 0, 40f, w / h.toFloat(), 0.1f, 60f); Matrix.setLookAtM(V, 0, 0f, 0.3f, 7f, 0f, 0f, 0f, 0f, 1f, 0f); Matrix.multiplyMM(PV, 0, P, 0, V, 0)
     }
@@ -197,6 +199,7 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
             textQuad(whereTex, 0f, 1.6f, 0.5f, 0.12f, span(t, LAND[0] + 0.3f, LAND[0] + 0.6f) * fade) }
         for (i in 1..2) if (names[i].isNotEmpty()) textQuad(nameTex[i], STEP_X[i], STEP_Y[i] - 0.42f, 0.5f, 0.12f, span(t, LAND[i], LAND[i] + 0.2f) * fade)
         if (final) { val fa2 = span(t, 5.6f, 5.7f) * fade; if (fa2 > 0f) textQuad(finalTex, 0f, -2.15f, 0.6f, 0.26f * (1f + 0.35f * (1f - e(span(t, 5.6f, 5.85f)))), fa2) }
+        ForNightlife.afterFrame(sw, sh)   // our own celebration goes to the bar's TVs too (Nightlife, 12-02)
     }
 
     // ---------- helpers ----------

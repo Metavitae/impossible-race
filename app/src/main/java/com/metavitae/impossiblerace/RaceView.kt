@@ -80,6 +80,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     var tutorial: Tutorial? = null
     var onEvents: ((List<Race.Event>) -> Unit)? = null
     var onFrame: (() -> Unit)? = null
+    /** Right after a frame is drawn, on the GL thread, with the screen size (Nightlife's TVs read the picture here). */
+    var afterFrame: ((Int, Int) -> Unit)? = null
     @Volatile var boardSizeM = 0f
     /** The track's longest side in metres (from the size slider). */
     @Volatile var sizeM = 1f
@@ -230,6 +232,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             audio(race!!, dt, firstPerson = cam == Cam.POV)
             drawPip(t, dt, mainIsPov = true)
             onFrame?.invoke()
+            afterFrame?.invoke(w, h)
             return
         }
         if (ar && !arOk) return
@@ -263,6 +266,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         }
         if (snapWanted) { snapWanted = false; takeSnap() }
         onFrame?.invoke()
+        afterFrame?.invoke(w, h)
     }
 
     private fun ease(x: Float) = 1f - (1f - x) * (1f - x) * (1f - x)

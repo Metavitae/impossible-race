@@ -192,6 +192,11 @@ class RaceActivity : Activity() {
         view.autopilot = (auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)) || selfFly
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.onWinner = { who -> ui.post { onWinner(who) } }
+        // Nightlife (bar nights): this phone's own screen can go to the bar's TVs; nothing is sent without Nightlife on the wifi
+        if (testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay")) {
+            door = ForNightlife.door(this)
+            view.afterFrame = { w, h -> ForNightlife.afterFrame(w, h) }
+        }
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
         if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.POV) }
@@ -539,9 +544,40 @@ class RaceActivity : Activity() {
         startActivity(PodiumActivity.intent(this, names, faces, ships, cols, finalRace, where))
     }
 
+    // ---------- Nightlife's door (Nightlife CC, 2026-12-02) ----------
+    private var door: NightlifeDoor? = null
+    private var nlMatch = ""; private var nlStarted = false; private var nlPlace = 9
+    private fun nightlifeStart() {
+        val d = door ?: return
+        if (nlStarted) return
+        nlStarted = true
+        nlMatch = ForNightlife.matchId(d, track.seed)
+        val me = Settings.shownName(this)
+        d.phone = if (remote && !joined) "Watching · $me" else me
+        if (!remote || joined) { if (d.found) d.join(me) }
+        d.offer(nlMatch)
+    }
+    /** The race is over for this phone: say so on the TVs; the phone that runs the race sends the result. */
+    private fun nightlifeFinish() {
+        val d = door ?: return
+        d.moment()
+        if (remote || testStep != null || !d.found) return
+        val ord = race.order()
+        val people = ArrayList<Triple<String, Int, Float>>()
+        for ((i, rv) in ord.withIndex()) {
+            if (rv == null) people.add(Triple(Settings.shownName(this), i + 1, if (race.out) -1f else race.finishTime))
+            else if (rv.human) people.add(Triple(rv.name.removePrefix("★"), i + 1, if (rv.out) -1f else rv.finishTime))
+        }
+        val w = ord.firstOrNull()
+        val res = ForNightlife.result(nlMatch, people, w?.name?.removePrefix("★") ?: Settings.shownName(this), w == null || w.human)
+        d.send("/result", res.toString(), forMs = 60_000)
+        ForNightlife.pendingFree = org.json.JSONObject().put("match", nlMatch).put("result", res).toString()
+    }
+
     private fun showFinish() {
         if (finishShown || (remote && !joined)) return
         finishShown = true
+        nightlifeFinish()
         recordResult("finished")
         ui.postDelayed({ stopRecording() }, 5000)   // the saved race keeps 5 s after the line
         // the Grand Prix keeps the result the moment the race is over for you, however the screen is left afterwards
@@ -870,6 +906,7 @@ class RaceActivity : Activity() {
             ui.post(guestTick)
         }
         started = true; view.running = true
+        nightlifeStart()
         for (v in raceOnly) if (v !== timesPanel && v !== pipFrame) v.visibility = View.GONE
         say(if (intent.hasExtra("replay")) "SAVED RACE · it plays again at the end" else "LIVE · ${intent.getStringExtra("host") ?: "a race nearby"}", 3000)
         ui.post(watchTick)
@@ -950,6 +987,7 @@ class RaceActivity : Activity() {
     private fun stopRecording() { recorder?.close(); recorder = null; ui.removeCallbacks(recordTick) }
     private fun onStarted() {
         startRecording()
+        nightlifeStart()
         startSharing()
         if (testStep == null && tutorial == null) {
             makeCommentary()
@@ -1051,6 +1089,8 @@ class RaceActivity : Activity() {
             r.addRivals(5, 3, System.nanoTime() and 0xffff)
             // later Suns: harder rivals (Sun 1 kindest)
             r.rivalLevel = (if (testStep != null) 0 else gpPlanet?.sun?.index ?: TrackChoice.sunNo(this)) / 5f
+            // founder 2026-12-02 "season grows": each Grand Prix race after the first, rivals sharper (race 1 as before)
+            if (testStep == null && gpPlanet != null) r.season = intent.getIntExtra("gp", 0).coerceIn(0, Gp.RACES - 1) / (Gp.RACES - 1f)
             if (watching) r.watchOnly()
         }
         return r
@@ -1080,6 +1120,8 @@ class RaceActivity : Activity() {
 
     private fun updateHud() {
         val r = race
+        // Nightlife: I just took the lead in my own race: my screen to the TVs at once
+        if (door != null && !remote && r.rivals.isNotEmpty() && !r.raceDone()) { val p = r.place(); if (p == 1 && nlPlace > 1) door?.moment(); nlPlace = p }
         if (r.rivals.isEmpty() || r.out || r.raceDone()) { if (::rivalLine.isInitialized) rivalLine.visibility = View.GONE }
         lapTime.text = Race.fmt(r.lapTime())
         if (r.damageOn() && !r.out) {
@@ -1382,12 +1424,14 @@ class RaceActivity : Activity() {
         super.onPause()
         if (!::view.isInitialized) return
         if (isFinishing) recordResult("left the race")
+        if (isFinishing) door?.stopOffer()
         view.pauseAr(); sounds.keepOnly(emptySet()); diary.save(); stopLook()
     }
 
     override fun onDestroy() {
         super.onDestroy()
         if (RecService.running && isFinishing) RecService.end(this)
+        if (door != null) ForNightlife.close()   // the podium (above this screen) has always ended by now
         stopRecording(); listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()
         commentary?.stop()
         ui.removeCallbacksAndMessages(null)

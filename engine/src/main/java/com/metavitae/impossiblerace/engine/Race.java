@@ -112,6 +112,14 @@ public final class Race {
     /** How hard the rivals push, 0 (kindest) to 1 (harshest). Later Suns raise it. Sun 1 = 0. */
     public float rivalLevel = 0f;
     /**
+     * How far into the Grand Prix this race is, 0 (the first race: rivals as they always were) to 1 (the last race).
+     * Founder 2026-12-02, "season grows": each race after the first, rivals are a bit faster, make fewer mistakes,
+     * fight back harder when behind and fire more. Outside a Grand Prix it stays 0.
+     */
+    public float season = 0f;
+    /** A rival's skill this race: the season takes away up to 60% of its mistakes. */
+    float skillOf(Rival r) { return r.skill + (1f - r.skill) * 0.6f * season; }
+    /**
      * The player's bought parts (the Grand Prix marketplace), level 0..3 each:
      * 0 engine (top speed), 1 steering (lane change), 2 weapons (shot and rocket speed), 3 shield (how long), 4 radar (sphere size, drawn by the app).
      */
@@ -288,7 +296,7 @@ public final class Race {
         boolean air = seg.air();
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
         if (finishTime < 0 && !out && !r.human) {
-            float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f : diff < -0.5f * L ? -0.05f : 0f;
+            float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f + 0.045f * season : diff < -0.5f * L ? -0.05f * (1f - 0.7f * season) : 0f;
             r.catchUp += (want - r.catchUp) * Math.min(1f, dt * 0.5f);
         } else r.catchUp = 0;
         // speed: the highest step the corners ahead allow (now and then too bold), the ramp's step near a ramp
@@ -297,19 +305,20 @@ public final class Race {
             float sp = track.safeSpeed(r.s + a, r.off, r.cornerX * terrain.grip(track, r.s + a, time));
             limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * 0.6f * a));
         }
-        if (time > r.boldUntil + 2f && r.rnd.nextFloat() < (1 - r.skill) * 0.30f * dt) r.boldUntil = time + 1.0f;
+        float sk = skillOf(r);
+        if (time > r.boldUntil + 2f && r.rnd.nextFloat() < (1 - sk) * 0.30f * dt) r.boldUntil = time + 1.0f;
         float margin = time < r.boldUntil ? 1.15f : 0.96f;
         int want = 1;
         for (int i = 0; i < Physics.STEP_V.length; i++) if (Physics.STEP_V[i] * r.topX <= limit * margin) want = i + 1;
         Track.Segment ramp = rampAt(r.s, 0.6f);
         boolean rampMode = false;
         if (ramp != null) {
-            if (r.plannedRamp != ramp) { r.plannedRamp = ramp; r.plannedStep = r.rnd.nextFloat() < r.skill + 0.06f ? ramp.need : (ramp.need == 1 ? 2 : ramp.need - 1); }
+            if (r.plannedRamp != ramp) { r.plannedRamp = ramp; r.plannedStep = r.rnd.nextFloat() < sk + 0.06f ? ramp.need : (ramp.need == 1 ? 2 : ramp.need - 1); }
             want = r.plannedStep; rampMode = true;
         }
         if (r.human) { want = r.humanStep; rampMode = false; r.catchUp = 0; }
         r.step = want;
-        float pace = r.human ? r.humanSpeedX / r.topX : 0.975f + 0.04f * rivalLevel; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
+        float pace = r.human ? r.humanSpeedX / r.topX : 0.975f + 0.04f * rivalLevel + 0.05f * season; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
@@ -324,7 +333,7 @@ public final class Race {
         else r.skid = Math.max(0, r.skid - 2f * dt);
         // lanes: away from danger ahead (seen sooner by better pilots), around a slower ship ahead
         if (!r.human && !air && r.spinT <= 0 && Math.abs(r.off - Track.laneOffset(r.lane)) < 0.004f) {
-            float look = 0.08f + 0.17f * r.skill;
+            float look = 0.08f + 0.17f * sk;
             boolean danger = laneDanger(r.lane, r.s, look), slow = shipAhead(r.lane, r.s, 0.10f, r.v, r);
             if (danger || slow) {
                 int best = -1;
@@ -358,9 +367,9 @@ public final class Race {
             boolean drop = dropsBehind(r.held);
             float ahead = drop ? dist(s, r.s) : dist(r.s, s);   // a pool: the player must be just behind
             boolean inLine = (r.held != Item.ROCKET && !drop) || Math.abs(off - r.off) < Physics.HIT_DOFF * (drop ? 1.5f : 1f);
-            if (ahead > (drop ? 0.08f : 0.06f) && ahead < (drop ? 0.30f : 0.40f) && inLine && r.rnd.nextFloat() < r.aggression * 0.8f * dt) {
+            if (ahead > (drop ? 0.08f : 0.06f) && ahead < (drop ? 0.30f : 0.40f) && inLine && r.rnd.nextFloat() < r.aggression * (0.8f + 0.5f * season) * dt) {
                 fire(r.held, Owner.RIVAL, r.s, r.off, r.v, r.held == Item.ROCKET ? 0 : (r.rnd.nextBoolean() ? 1 : -1) * Physics.SHOT_LAT * 0.5f);
-                r.held = null; r.fireWait = 7f;
+                r.held = null; r.fireWait = 7f - 3f * season;
             }
         }
         // move, laps, the finish

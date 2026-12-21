@@ -61,12 +61,40 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
               vec3 col=base*(0.06+0.94*d)+mix(c,sc,0.5)*rim*0.55*(0.3+0.7*d);
               gl_FragColor=vec4(col,1.0);
             }""")
+        // Rings, Dec 21 (founder: the rings "don't look natural"): one dusty see-through disc instead of three neon stripes.
+        // Faint inner ring, a dense bright main ring (where the ring road runs, ~1.87 planet radii), a dark gap, a thinner outer
+        // ring with a fine gap of its own, hundreds of ringlets, lit by the Sun, the planet's shadow across it, the planet in front of its far side.
         ringProg = Gl.program(
-            "uniform mat4 M; attribute vec3 p; attribute float a; varying float va; varying vec2 q; void main(){ va=a; q=p.xz; gl_Position=M*vec4(p,1.0); }",
-            // flow > 0: the ring road's conveyor (Nov 23): bright bands run round the ring the way the ships go
-            """precision mediump float; uniform vec3 c; uniform float flow; uniform float ft; varying float va; varying vec2 q;
-            void main(){ float k=1.0; if(flow!=0.0){ float an=atan(q.y,q.x); float f=fract(an*7.0-ft*1.6*flow); k=0.55+1.3*smoothstep(0.0,0.12,f)*smoothstep(0.55,0.25,f); }
-              gl_FragColor=vec4(c*va*k,va); }""")
+            "uniform mat4 M; attribute vec3 p; varying vec2 q; void main(){ q=p.xz; gl_Position=M*vec4(p,1.0); }",
+            """#ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
+            precision mediump float;
+            #endif
+            uniform vec3 c; uniform vec3 L; uniform float flow; uniform float ft; uniform float e; varying vec2 q;
+            float h(float x){ return fract(sin(x*127.1)*43758.5453); }
+            float n1(float x){ float i=floor(x); float f=fract(x); f=f*f*(3.0-2.0*f); return mix(h(i),h(i+1.0),f); }
+            void main(){
+              float r=length(q); if(r<1.30||r>2.46) discard;
+              // the main shape: inner C ring, main B ring, the gap, outer A ring with its own thin gap, soft outer edge
+              float d=0.16*smoothstep(1.30,1.40,r)
+                     +0.62*smoothstep(1.53,1.62,r)*(1.0-smoothstep(2.03,2.07,r))
+                     +0.44*smoothstep(2.14,2.18,r)*(1.0-smoothstep(2.40,2.46,r));
+              d*=1.0-0.9*(1.0-smoothstep(0.004,0.012,abs(r-2.31)));
+              d*=1.0+0.25*smoothstep(1.62,1.90,r)*(1.0-smoothstep(1.90,2.03,r));
+              // ringlets: fine, finer, finest
+              float g=0.55*n1(r*41.0)+0.30*n1(r*163.0)+0.15*n1(r*611.0);
+              d*=0.45+0.95*g;
+              // the ring road: thin clumps drifting round the ring the way the ships go (no stripes)
+              if(flow!=0.0){ float an=atan(q.y,q.x); float band=smoothstep(1.66,1.76,r)*(1.0-smoothstep(1.98,2.06,r));
+                d*=1.0+0.35*band*(n1(an*38.0-ft*2.2*flow+r*90.0)-0.4); }
+              // the planet's shadow: from this point toward the Sun, does the ray cross the ball?
+              vec3 P=vec3(q.x,0.0,q.y); float t=dot(P,L); float sh=1.0;
+              if(t<0.0){ float m=length(P-t*L); sh=0.12+0.88*smoothstep(0.96,1.04,m); }
+              float lit=(0.6+0.5*abs(L.y))*(1.0-0.75*e)*sh;
+              vec3 dust=mix(vec3(0.80,0.74,0.64),c,0.35)*(0.85+0.3*smoothstep(1.4,2.0,r));
+              float a=clamp(d,0.0,0.92);
+              gl_FragColor=vec4(dust*lit*a,a); }""")
 
         quad = buf(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
         // a smooth ball (unit radius): 48 around x 32 up (founder, Nov 12: a big planet close to the camera showed its facets)
@@ -75,15 +103,14 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
             sp.add((cos(ph) * cos(th)).toFloat()); sp.add(sin(ph).toFloat()); sp.add((cos(ph) * sin(th)).toFloat()) }
         for (j in 0 until nv) for (i in 0 until nu) { v(i, j); v(i + 1, j); v(i + 1, j + 1); v(i, j); v(i + 1, j + 1); v(i, j + 1) }
         sphere = buf(sp.toFloatArray()); sphereN = sp.size / 3
-        // rings: flat bands, brighter in the middle (x, y, z, brightness)
-        val rg = ArrayList<Float>(); val n = 64
-        for (i in 0 until n) for (k in 0 until 3) {
-            val r0 = 1.45f + k * 0.28f; val r1 = r0 + 0.22f; val a0 = 2 * PI * i / n; val a1 = 2 * PI * (i + 1) / n
-            val br = floatArrayOf(0.35f, 0.55f, 0.25f)[k]
-            fun p(r: Float, a: Double, bb: Float) { rg.add(r * cos(a).toFloat()); rg.add(0f); rg.add(r * sin(a).toFloat()); rg.add(bb) }
-            p(r0, a0, br * 0.4f); p(r1, a0, br); p(r1, a1, br); p(r0, a0, br * 0.4f); p(r1, a1, br); p(r0, a1, br * 0.4f)
+        // rings: one flat disc 1.28..2.48 planet radii (x, y, z); the shader draws the bands, gaps and ringlets by radius
+        val rg = ArrayList<Float>(); val n = 128
+        for (i in 0 until n) {
+            val a0 = 2 * PI * i / n; val a1 = 2 * PI * (i + 1) / n; val r0 = 1.28f; val r1 = 2.48f / cos(PI / n).toFloat()
+            fun p(r: Float, a: Double) { rg.add(r * cos(a).toFloat()); rg.add(0f); rg.add(r * sin(a).toFloat()) }
+            p(r0, a0); p(r1, a0); p(r1, a1); p(r0, a0); p(r1, a1); p(r0, a1)
         }
-        ringBuf = buf(rg.toFloatArray()); ringN = rg.size / 4
+        ringBuf = buf(rg.toFloatArray()); ringN = rg.size / 3
 
         upload(bitmap)
     }
@@ -217,17 +244,25 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
             if (!road) { Matrix.rotateM(m2, 0, 18f, 0f, 0f, 1f); Matrix.rotateM(m2, 0, 12f, 1f, 0f, 0f) }   // the ring road lies flat, along the track
             Matrix.scaleM(m2, 0, planetR, planetR, planetR)
             Matrix.multiplyMM(mvp, 0, vp, 0, m2, 0)
-            GLES20.glUseProgram(ringProg); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+            // the Sun's direction in the ring's own frame (undo its tilt), for its light and the planet's shadow
+            Matrix.setIdentityM(bm, 0); if (!road) { Matrix.rotateM(bm, 0, 18f, 0f, 0f, 1f); Matrix.rotateM(bm, 0, 12f, 1f, 0f, 0f) }
+            Matrix.transposeM(m2, 0, bm, 0); Matrix.multiplyMV(l4, 0, m2, 0, lw, 0)
+            val ll = kotlin.math.sqrt(l4[0] * l4[0] + l4[1] * l4[1] + l4[2] * l4[2]).coerceAtLeast(1e-6f)
+            // the planet hides the ring's far side: depth tested against the ball, nothing written
+            GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false)
+            GLES20.glUseProgram(ringProg); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
+            GLES20.glUniform3f(GLES20.glGetUniformLocation(ringProg, "L"), l4[0] / ll, l4[1] / ll, l4[2] / ll)
+            GLES20.glUniform1f(GLES20.glGetUniformLocation(ringProg, "e"), eclipse)
             GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(ringProg, "M"), 1, false, mvp, 0)
             GLES20.glUniform3f(GLES20.glGetUniformLocation(ringProg, "c"), p.band[0] * 0.9f + 0.1f, p.band[1] * 0.9f + 0.1f, p.band[2] * 0.9f + 0.1f)
             GLES20.glUniform1f(GLES20.glGetUniformLocation(ringProg, "flow"), if (road) roadFlow else 0f)
             GLES20.glUniform1f(GLES20.glGetUniformLocation(ringProg, "ft"), t)
-            val ra = GLES20.glGetAttribLocation(ringProg, "p"); val rb = GLES20.glGetAttribLocation(ringProg, "a")
-            ringBuf.position(0); GLES20.glVertexAttribPointer(ra, 3, GLES20.GL_FLOAT, false, 16, ringBuf)
-            ringBuf.position(3); GLES20.glVertexAttribPointer(rb, 1, GLES20.GL_FLOAT, false, 16, ringBuf)
-            GLES20.glEnableVertexAttribArray(ra); GLES20.glEnableVertexAttribArray(rb)
+            val ra = GLES20.glGetAttribLocation(ringProg, "p")
+            ringBuf.position(0); GLES20.glVertexAttribPointer(ra, 3, GLES20.GL_FLOAT, false, 12, ringBuf)
+            GLES20.glEnableVertexAttribArray(ra)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, ringN)
-            GLES20.glDisableVertexAttribArray(ra); GLES20.glDisableVertexAttribArray(rb)
+            GLES20.glDisableVertexAttribArray(ra)
+            GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)   // as before for what draws next
         }
     }
 

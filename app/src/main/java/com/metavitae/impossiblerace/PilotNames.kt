@@ -23,7 +23,7 @@ import com.metavitae.impossiblerace.engine.Rival
  * The pilots' names (founder, Dec 22: "The character names are placeholders for the real player's names"). The five rivals carry
  * the names typed here everywhere: races, standings, podium, commentators, films, credits. An empty name = the character's own.
  */
-object Names {
+object PilotNames {
     const val MAX = 12
     private val OWN = Array(Rival.ROSTER_TEMPLATE.size) { Rival.ROSTER_TEMPLATE[it].name }
     private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -35,7 +35,7 @@ object Names {
 }
 
 /** The names are in place before any screen opens. */
-class SixSunsApp : Application() { override fun onCreate() { super.onCreate(); Names.apply(this) } }
+class SixSunsApp : Application() { override fun onCreate() { super.onCreate(); PilotNames.apply(this) } }
 
 /** PILOTS: six faces, six names to type. Saved as you type. */
 class NamesActivity : Activity() {
@@ -74,12 +74,12 @@ class NamesActivity : Activity() {
         val box = EditText(this).apply {
             // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            setText(if (who == 0) Settings.name(this@NamesActivity) else Names.typed(this@NamesActivity, who - 1)); hint = if (who == 0) "Your name" else Names.character(who - 1)
-            filters = arrayOf(InputFilter.LengthFilter(Names.MAX)); isSingleLine = true; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); minHeight = px(48)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your name" else "Name for " + Names.character(who - 1)
+            setText(if (who == 0) Settings.name(this@NamesActivity) else PilotNames.typed(this@NamesActivity, who - 1)); hint = if (who == 0) "Your name" else PilotNames.character(who - 1)
+            filters = arrayOf(InputFilter.LengthFilter(PilotNames.MAX)); isSingleLine = true; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); minHeight = px(48)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your name" else "Name for " + PilotNames.character(who - 1)
             imeOptions = if (who < 5) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
             addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(e: Editable?) { val v = e?.toString() ?: ""; if (who == 0) Settings.setName(this@NamesActivity, v) else Names.set(this@NamesActivity, who - 1, v) }
+                override fun afterTextChanged(e: Editable?) { val v = e?.toString() ?: ""; if (who == 0) Settings.setName(this@NamesActivity, v) else PilotNames.set(this@NamesActivity, who - 1, v) }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })
         }
         boxes.add(box); side.addView(box, LinearLayout.LayoutParams(-1, -2))

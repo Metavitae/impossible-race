@@ -63,7 +63,12 @@ class EndingActivity : Activity() {
         head("THE MUSIC"); line("Real orchestra samples: VSCO-2-CE, Versilian Studios (CC0)", 13f)
         head("THE NARRATOR'S VOICE"); line("Chatterbox, Resemble AI (MIT) · Kokoro-82M (Apache 2.0)", 13f)
         head("THANK YOU"); line("To every tester and every player who raced the Six Suns.")
-        root.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        // The list is taller than the screen: give it its full height. Left to the screen it was squeezed to one
+        // screenful, so everything after the pilots was cut off and the room came too early (founder, Dec 22).
+        val w = resources.displayMetrics.widthPixels
+        col.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        root.clipChildren = false
+        root.addView(col, FrameLayout.LayoutParams(-1, col.measuredHeight, Gravity.TOP))
         val h = resources.displayMetrics.heightPixels.toFloat()
         col.translationY = h
         col.post {

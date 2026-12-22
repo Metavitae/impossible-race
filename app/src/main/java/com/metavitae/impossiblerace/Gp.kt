@@ -71,7 +71,7 @@ object Gp {
     fun lastPrize(c: Context): Int = p(c).getInt("lastPrize", 0)
 
     /** Results shown and the market visited: on to the next race. */
-    fun advance(c: Context) { p(c).edit().remove("result").remove("resultNames").remove("resultEst").putInt("race", race(c) + 1).apply() }
+    fun advance(c: Context) { if (race(c) + 1 >= RACES) sceneReached(c, RACES); p(c).edit().remove("result").remove("resultNames").remove("resultEst").putInt("race", race(c) + 1).apply() }
 
     /** Buy the next level of a part, made under `sun`. False when there's no money or it is at the top level. */
     fun buy(c: Context, part: Int, sun: Int): Boolean {
@@ -90,12 +90,18 @@ object Gp {
     fun setAfter(c: Context, v: String) = p(c).edit().putString("after", v).apply()
     /** The ending (credits and the plain room) plays once per Grand Prix won. */
     fun endingSeen(c: Context) = p(c).getBoolean("endingSeen", false)
-    fun setEndingSeen(c: Context) = p(c).edit().putBoolean("endingSeen", true).apply()
-    fun reset(c: Context) { val a = after(c); p(c).edit().clear().apply(); if (a != null) setAfter(c, a) }
+    fun setEndingSeen(c: Context) { c.getSharedPreferences("scenes", Context.MODE_PRIVATE).edit().putBoolean("ending", true).apply(); p(c).edit().putBoolean("endingSeen", true).apply() }
+    fun reset(c: Context) { sceneReached(c, scenesTo(c)); val a = after(c); p(c).edit().clear().apply(); if (a != null) setAfter(c, a) }
 
     /** How many of a race's presentations have played (origin, the Sun, the planet): each plays once per race. */
     fun cineStage(c: Context, race: Int): Int = if (p(c).getInt("cineRace", -1) == race) p(c).getInt("cineStage", 0) else 0
-    fun setCineStage(c: Context, race: Int, st: Int) = p(c).edit().putInt("cineRace", race).putInt("cineStage", st).apply()
+    fun setCineStage(c: Context, race: Int, st: Int) { sceneReached(c, race); p(c).edit().putInt("cineRace", race).putInt("cineStage", st).apply() }
+
+    // ---------- the scenes a player has earned (founder, Dec 22: "earned by winning, players don't see them ahead of time") ----------
+    private fun sceneReached(c: Context, race: Int) { val s = c.getSharedPreferences("scenes", Context.MODE_PRIVATE); if (race > s.getInt("to", -1)) s.edit().putInt("to", race).apply() }
+    /** The farthest race whose films have played, over every Grand Prix on this phone: -1 none yet, RACES = the Final is won. */
+    fun scenesTo(c: Context): Int { val r = race(c); return maxOf(c.getSharedPreferences("scenes", Context.MODE_PRIVATE).getInt("to", -1), if (r >= RACES || cineStage(c, r) > 0) r else r - 1) }
+    fun endingEarned(c: Context) = endingSeen(c) || c.getSharedPreferences("scenes", Context.MODE_PRIVATE).getBoolean("ending", false)
 
     /** Short words for each Sun's story screen (its force and its planets come from the Cosmos). */
     val SUN_STORY = arrayOf(

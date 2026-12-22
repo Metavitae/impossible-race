@@ -42,10 +42,10 @@ jobs:
           mkdir -p out && python3 - <<'P'
           import json, os
           n, k = os.environ["NAME"], int(os.environ["TAKE"]); d = json.load(open("narration/band/pieces.json"))[n]; d.pop("takes")
-          d.update(lyrics="[Instrumental]", vocal_language="unknown", timesignature="4", seed=2200 + k * 17, output_format="wav16", lm_model="acestep-5Hz-lm-4B-Q5_K_M", synth_model="acestep-v15-xl-turbo-Q8_0")
+          d.update(lyrics="[Instrumental]", vocal_language="unknown", timesignature="4", seed=2200 + k * 17, output_format="wav16", lm_model="acestep-5Hz-lm-4B-Q5_K_M.gguf", synth_model="acestep-v15-xl-turbo-Q8_0.gguf")
           json.dump(d, open("/tmp/r.json", "w"))
           P
-          cd /tmp && time ./ace/build/ace-lm --models models --request r.json 2>&1 | tail -15
+          set -o pipefail; cd /tmp && time ./ace/build/ace-lm --models models --request r.json 2>&1 | tail -15
           time ./ace/build/ace-synth --models models --request r0.json 2>&1 | tail -15
           ls -la /tmp/r0*; W=$(ls /tmp/r0*.wav | head -1); ffmpeg -v error -i "$W" -c:a libvorbis -q:a 8 "$GITHUB_WORKSPACE/out/${NAME}_$TAKE.ogg"
       - uses: actions/upload-artifact@v4

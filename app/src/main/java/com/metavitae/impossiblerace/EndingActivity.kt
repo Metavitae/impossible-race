@@ -1,171 +1,108 @@
 package com.metavitae.impossiblerace
 
+import android.animation.ValueAnimator
 import android.app.Activity
-import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.media.MediaPlayer
 import android.os.Bundle
-import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
-import org.json.JSONObject
-import kotlin.math.cos
-import kotlin.math.sin
+import com.metavitae.impossiblerace.engine.Cosmos
 
 /**
- * After the last race, when the player is the Star Captain (story, clean version, Nov 12): the credits, then a quiet,
- * dim plain room: a table, a sheet of paper with two lines, a screen on the wall where far ships are only small spheres
- * of light. NO choice and NO buttons (founder, Nov 23): the narrator reveals why the Grand Prix exists, tells both roads
- * (stay in the light, or through the door), and the game ends on ADMIRALTY OF THE STARS, the next game. Calm: no flashes,
- * no music, nothing loud. (The narrator's line before the credits plays in CinemaActivity, mode "end".)
+ * The credits: after the Star Captain's celebration, before the two roads (founder, Dec 22). The band goes on playing, and
+ * each part of the list has its picture beside it. A tap goes on. (The plain room with the table that used to follow is gone:
+ * see RoadsActivity.) The list is given its full height: left to the screen it was squeezed to one screenful and cut off.
  */
 class EndingActivity : Activity() {
     private val dp get() = resources.displayMetrics.density
-    private lateinit var root: FrameLayout
-    private lateinit var sub: TextView
-    private var player: MediaPlayer? = null
-    private val cues = ArrayList<Triple<Float, Float, String>>()
-    private var t0 = 0L
+    private var player: MediaPlayer? = null; private var roll: ValueAnimator? = null; private var gone = false
+    private val heads = ArrayList<Pair<View, List<String>>>(); private var shown = -1; private var front = 0
+    private val pics by lazy { arrayOf(ImageView(this), ImageView(this)) }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); clipChildren = false }
         setContentView(root)
-        if (intent.getBooleanExtra("room", false)) showRoom() else showCredits()
-    }
-
-    // ---------- the credits ----------
-    private fun showCredits() {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        fun head(s: String) = col.addView(Look.text(this, 12f, Color.rgb(214, 190, 128), true).apply { text = s; letterSpacing = 0.3f; gravity = Gravity.CENTER; setPadding(0, (26 * dp).toInt(), 0, (6 * dp).toInt()) })
+        val w = resources.displayMetrics.widthPixels; val h = resources.displayMetrics.heightPixels
+        for (v in pics) { v.scaleType = ImageView.ScaleType.FIT_CENTER; v.alpha = 0f; root.addView(v, FrameLayout.LayoutParams((w * 0.40f).toInt(), (h * 0.82f).toInt(), Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = (w * 0.05f).toInt() }) }
+        val cw = (w * 0.50f).toInt(); val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         fun line(s: String, size: Float = 16f) = col.addView(Look.text(this, size, Color.argb(0xEE, 255, 255, 255)).apply { text = s; gravity = Gravity.CENTER })
-        line("KITHE PRESENTS", 13f)
+        fun head(s: String, vararg pic: String) { val v = Look.text(this, 12f, Color.rgb(214, 190, 128), true).apply { text = s; letterSpacing = 0.3f; gravity = Gravity.CENTER; setPadding(0, (34 * dp).toInt(), 0, (6 * dp).toInt()) }; col.addView(v); heads.add(v to pic.toList()) }
+        val me = if (Settings.avatarMan(this)) "player_m" else "player_w"
+        head("KITHE PRESENTS", "suns/${Cosmos.SUNS[0].texture().substringAfterLast('/')}")
         col.addView(Look.text(this, 34f, bold = true).apply { text = "SIX SUNS GP"; letterSpacing = 0.08f; gravity = Gravity.CENTER; setShadowLayer(18f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
         line("501 AGP", 13f)
-        head("YOUR STAR CAPTAIN"); line("You")
-        head("THE SIX SUNS"); line("Auren · Cobre · Brasa · Cian · Albor · Umbra")
-        head("THE PILOTS"); line("Kessa Vane · Bram Okoro · Ilse Maru"); line("Tavo Rennick · Mira Doshan")
-        head("IN THE COMMENTARY BOOTH"); line("Lyra and Dex")
-        head("THE SUNS IN THE SKY"); line("NOAA GOES-19 SUVI images (public domain). Not endorsed by NOAA.", 13f)
-        head("THE MOONS AND METEORITES"); line("NASA LRO Moon map, CGI Moon Kit (public domain). Not endorsed by NASA.", 13f)
-        head("THE MUSES"); line("Ennio Morricone · Vangelis · Nino Rota · John Williams")
-        line("Their music inspired ours. They had no part in this game and do not endorse it.", 13f)
-        head("THE MUSIC"); line("Real orchestra samples: VSCO-2-CE, Versilian Studios (CC0)", 13f)
-        head("THE NARRATOR'S VOICE"); line("Chatterbox, Resemble AI (MIT) · Kokoro-82M (Apache 2.0)", 13f)
-        head("THANK YOU"); line("To every tester and every player who raced the Six Suns.")
-        // The list is taller than the screen: give it its full height. Left to the screen it was squeezed to one
-        // screenful, so everything after the pilots was cut off and the room came too early (founder, Dec 22).
-        val w = resources.displayMetrics.widthPixels
-        col.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-        root.clipChildren = false
-        root.addView(col, FrameLayout.LayoutParams(-1, col.measuredHeight, Gravity.TOP))
-        val h = resources.displayMetrics.heightPixels.toFloat()
-        col.translationY = h
-        col.post {
-            col.animate().translationY(-col.height.toFloat()).setDuration(((h + col.height) / (38 * dp) * 1000).toLong())
-                .setInterpolator(android.view.animation.LinearInterpolator()).withEndAction { showRoom() }.start()
-        }
-        root.setOnClickListener { col.animate().cancel(); showRoom() }   // tap: on to the room
+        head("YOUR STAR CAPTAIN", "pilots/$me.jpg"); line(Settings.name(this).ifBlank { "You" }, 22f)
+        head("THE PILOTS", "pilots/kessa.jpg", "pilots/bram.jpg", "pilots/ilse.jpg", "pilots/tavo.jpg", "pilots/mira.jpg")
+        for (n in listOf("Kessa Vane", "Bram Okoro", "Ilse Maru", "Tavo Rennick", "Mira Doshan")) line(n)
+        head("THE SIX SUNS", "systems/auren.jpg", "systems/cobre.jpg", "systems/brasa.jpg", "systems/cian.jpg", "systems/albor.jpg", "systems/umbra.jpg")
+        for (s in Cosmos.SUNS) line(s.name)
+        head("IN THE COMMENTARY BOOTH", "systems/cian.jpg"); line("Lyra and Dex")
+        head("THE SUNS IN THE SKY", "suns/sun_304.jpg", "suns/sun_131.jpg"); line("NOAA GOES-19 SUVI images (public domain).\nNot endorsed by NOAA.", 13f)
+        head("THE MOONS AND METEORITES", "moon.jpg"); line("NASA LRO Moon map, CGI Moon Kit (public domain).\nNot endorsed by NASA.", 13f)
+        head("THE MUSES", "systems/umbra.jpg"); line("Ennio Morricone · Vangelis · Nino Rota\nJohn Williams · Yoko Kanno")
+        line("Their music inspired ours. They had no part in this game\nand do not endorse it.", 13f)
+        head("THE MUSIC", "suns/sun_094.jpg"); line("Made with ACE-Step 1.5 (MIT)\nOrchestra samples: VSCO-2-CE, Versilian Studios (CC0)", 13f)
+        head("THE NARRATOR'S VOICE", "systems/auren.jpg"); line("Chatterbox, Resemble AI (MIT) · Kokoro-82M (Apache 2.0)", 13f)
+        head("THANK YOU", "pilots/$me.jpg"); line("To every tester and every player\nwho raced the Six Suns.")
+        col.measure(View.MeasureSpec.makeMeasureSpec(cw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        val tall = col.measuredHeight
+        root.addView(col, FrameLayout.LayoutParams(cw, tall, Gravity.TOP or Gravity.END).apply { rightMargin = (w * 0.03f).toInt() })
+        // soft edges, so the list comes out of the dark and goes back into it
+        root.addView(object : View(this) { private val p = Paint(); override fun onDraw(cv: Canvas) { val e = height * 0.16f
+            p.shader = LinearGradient(0f, 0f, 0f, e, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, width.toFloat(), e, p)
+            p.shader = LinearGradient(0f, height - e, 0f, height.toFloat(), Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP); cv.drawRect(0f, height - e, width.toFloat(), height.toFloat(), p) } }, FrameLayout.LayoutParams(-1, -1))
+        player = try { MediaPlayer().apply { val fd = assets.openFd("film/credits_score.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
+            if (intent.getBooleanExtra("quiet", false)) setVolume(0f, 0f); prepare(); start() } } catch (e: Exception) { null }
+        // the last lines stop in the middle of the screen, stay, and fade: nothing runs out before it was read
+        col.translationY = h.toFloat(); val stop = -(tall - h * 0.62f); val ms = ((h - stop) / (44 * dp) * 1000).toLong(); val from = intent.getFloatExtra("from", 0f)
+        roll = ValueAnimator.ofFloat(h.toFloat(), stop).apply { duration = ms; interpolator = android.view.animation.LinearInterpolator()
+            addUpdateListener { val y = it.animatedValue as Float; col.translationY = y; picture(y, h) }
+            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { if (!gone) { root.postDelayed({ if (!gone) { root.animate().alpha(0f).setDuration(1600).start(); fade(1f) } }, 2200); root.postDelayed({ on() }, 3900) } } })
+            start(); if (from > 0f) currentPlayTime = (from * 1000).toLong() }
+        root.setOnClickListener { on() }
+        android.util.Log.i("ImpossibleRace", "credits: $tall px tall, screen $h, ${ms / 1000} s")
     }
+    private fun fade(v: Float) { val p = player ?: return; if (v <= 0f || intent.getBooleanExtra("quiet", false)) return; try { p.setVolume(v, v) } catch (e: Exception) { return }; pics[0].postDelayed({ fade(v - 0.07f) }, 100) }
 
-    // ---------- the plain room ----------
-    private var roomShown = false
-    private fun showRoom() {
-        if (roomShown) return; roomShown = true
-        root.removeAllViews(); root.setOnClickListener(null)
-        root.alpha = 0f; root.animate().alpha(1f).setDuration(1800).start()
-        root.addView(RoomView(this), FrameLayout.LayoutParams(-1, -1))
-        sub = Look.text(this, Settings.subSize(this, 18f), Color.argb(0xEE, 255, 255, 255), true).apply { gravity = Gravity.CENTER; maxWidth = (640 * dp).toInt(); alpha = 0f
-            background = Look.glass(this@EndingActivity, 14f, Color.argb(0x99, 0, 0, 0), Color.TRANSPARENT); setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt()) }
-        root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (18 * dp).toInt() })
-        root.postDelayed({ if (!isFinishing) speak("after") }, 3500)   // the narrator tells both roads (no choice)
+    /** The picture of the part that is now in the middle of the screen; parts with several share their time. */
+    private fun picture(y: Float, h: Int) {
+        val mid = h * 0.62f; val i = heads.indexOfLast { y + it.first.top < mid }; if (i < 0) return
+        val top = heads[i].first.top; val end = if (i + 1 < heads.size) heads[i + 1].first.top else top + (200 * dp).toInt()
+        val l = heads[i].second; val k = ((mid - y - top) / (end - top) * l.size).toInt().coerceIn(0, l.size - 1); val id = i * 10 + k
+        if (id == shown) return; shown = id
+        val bmp = load(l[k]) ?: return
+        front = 1 - front; pics[front].apply { setImageBitmap(bmp); animate().cancel(); scaleX = 1f; scaleY = 1f; animate().alpha(1f).scaleX(1.05f).scaleY(1.05f).setDuration(500).start() }
+        pics[1 - front].animate().cancel(); pics[1 - front].animate().alpha(0f).setDuration(500).start()
     }
+    /** The picture with its edges melted into the black. */
+    private fun load(path: String): Bitmap? = try {
+        val src = assets.open(path).use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { if (path.startsWith("systems") || path.startsWith("moon")) inSampleSize = 2 }) }!!
+        val b = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawBitmap(src, 0f, 0f, null); val w = b.width.toFloat(); val h = b.height.toFloat()
+        val p = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN); shader = RadialGradient(0f, 0f, 1f, intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT), floatArrayOf(0f, 0.62f, 1f), Shader.TileMode.CLAMP).apply { setLocalMatrix(android.graphics.Matrix().apply { setScale(w / 2, h / 2); postTranslate(w / 2, h / 2) }) } }
+        c.drawRect(0f, 0f, w, h, p); src.recycle(); b
+    } catch (e: Exception) { null }
 
-    /** The narrator's telling, with its subtitles; then the next game's name and a quiet BACK. */
-    private fun speak(key: String) {
-        try {
-            val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject(key)
-            val cj = tj.getJSONArray("cues")
-            for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat(), c.getDouble(1).toFloat(), c.getString(2))) }
-        } catch (e: Exception) { }
-        player = try { MediaPlayer().apply {
-            val fd = assets.openFd("narration/$key.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
-            val v = Settings.voices(this@EndingActivity); setVolume(v, v); prepare(); setOnCompletionListener { done() }; start() }
-        } catch (e: Exception) { null }
-        if (player == null) done()
-        t0 = SystemClock.uptimeMillis(); root.post(subTick)
+    private fun on() {
+        if (gone) return; gone = true; roll?.cancel(); player?.release(); player = null
+        if (!intent.getBooleanExtra("alone", false)) startActivity(android.content.Intent(this, RoadsActivity::class.java))
+        finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
-    private val subTick = object : Runnable {
-        override fun run() {
-            if (isFinishing) return
-            val t = (SystemClock.uptimeMillis() - t0) / 1000f
-            val c = cues.firstOrNull { t >= it.first && t < it.second + 0.4f }
-            if (c != null && Settings.subtitles(this@EndingActivity)) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = 0f
-            root.postDelayed(this, 100)
-        }
-    }
-    private fun done() {
-        sub.animate().alpha(0f).setDuration(800).start()
-        val title = Look.text(this, 30f, Color.rgb(214, 190, 128), true).apply { text = "ADMIRALTY OF THE STARS"; letterSpacing = 0.18f; gravity = Gravity.CENTER; alpha = 0f
-            setShadowLayer(16f, 0f, 0f, Color.argb(0x88, 150, 220, 255)) }
-        root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
-        root.getChildAt(0)?.animate()?.alpha(0.25f)?.setDuration(3000)?.start()
-        title.animate().alpha(1f).setStartDelay(1200).setDuration(3000).start()
-        val back = Look.text(this, 14f, Color.WHITE, true).apply { text = "BACK  ›"; gravity = Gravity.CENTER; background = Look.glass(this@EndingActivity, 18f)
-            setPadding((18 * dp).toInt(), (9 * dp).toInt(), (18 * dp).toInt(), (9 * dp).toInt()); alpha = 0f; setOnClickListener { finish() } }
-        root.addView(back, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { rightMargin = (22 * dp).toInt(); bottomMargin = (22 * dp).toInt() })
-        back.animate().alpha(1f).setStartDelay(1500).setDuration(1200).start()
-    }
-
-    override fun onPause() { super.onPause(); if (isFinishing) { try { player?.release() } catch (e: Exception) { }; player = null } else player?.pause() }
-    override fun onResume() { super.onResume(); player?.let { if (!it.isPlaying) try { it.start() } catch (e: Exception) { } } }
-
-    /** The room itself: dim wall, a screen with far ships as small spheres of light, a table and the sheet of paper. */
-    private class RoomView(c: Context) : View(c) {
-        private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(60, 52, 44); textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.SERIF }
-        private val t0 = SystemClock.uptimeMillis()
-        private val ships = Array(9) { i -> floatArrayOf((i * 0.137f + 0.07f) % 1f, (i * 0.311f + 0.2f) % 1f, 0.6f + (i % 3) * 0.25f, i * 1.7f) }
-        override fun onDraw(cv: Canvas) {
-            val w = width.toFloat(); val h = height.toFloat(); val t = (SystemClock.uptimeMillis() - t0) / 1000f
-            // the wall: dim, warm, a soft pool of light from above the table
-            p.shader = LinearGradient(0f, 0f, 0f, h, Color.rgb(22, 20, 19), Color.rgb(10, 9, 9), Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, w, h, p)
-            p.shader = RadialGradient(w * 0.5f, h * 0.62f, w * 0.42f, Color.argb(0x40, 255, 220, 170), Color.TRANSPARENT, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, w, h, p)
-            p.shader = null
-            // the screen on the wall: far ships, only spheres of light (the radar spheres' look)
-            val sx = w * 0.31f; val sy = h * 0.12f; val sw = w * 0.38f; val sh = h * 0.30f
-            p.color = Color.rgb(30, 30, 32); cv.drawRoundRect(sx - 6, sy - 6, sx + sw + 6, sy + sh + 6, 10f, 10f, p)
-            p.color = Color.rgb(4, 7, 12); cv.drawRoundRect(sx, sy, sx + sw, sy + sh, 6f, 6f, p)
-            for (s in ships) {
-                val x = sx + ((s[0] + t * 0.004f * s[2]) % 1f) * sw; val y = sy + (s[1] + 0.03f * sin(t * 0.2f + s[3])) * sh
-                val r = (3.2f + 1.2f * sin(t * 0.8f + s[3])) * resources.displayMetrics.density
-                p.shader = RadialGradient(x, y, r * 3.5f, Color.argb(0x90, 150, 220, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP); cv.drawCircle(x, y, r * 3.5f, p)
-                p.shader = null; p.color = Color.argb(0xDD, 210, 240, 255); cv.drawCircle(x, y, r * 0.7f, p)
-            }
-            // the table
-            val ty = h * 0.60f
-            val top = android.graphics.Path().apply { moveTo(w * 0.24f, ty); lineTo(w * 0.76f, ty); lineTo(w * 0.86f, h * 0.80f); lineTo(w * 0.14f, h * 0.80f); close() }
-            p.color = Color.rgb(48, 36, 28); cv.drawPath(top, p)
-            p.color = Color.rgb(34, 26, 20); cv.drawRect(w * 0.14f, h * 0.80f, w * 0.86f, h * 0.83f, p)
-            // the sheet of paper with two lines
-            cv.save(); cv.rotate(-2.5f, w * 0.5f, h * 0.69f)
-            val pw = w * 0.20f; val ph = h * 0.13f
-            p.color = Color.rgb(214, 204, 186); cv.drawRect(w * 0.5f - pw / 2, h * 0.625f, w * 0.5f + pw / 2, h * 0.625f + ph, p)
-            txt.textSize = ph * 0.20f
-            cv.drawText("The Grand Prix is yours.", w * 0.5f, h * 0.625f + ph * 0.40f, txt)
-            cv.drawText("Where will you go now?", w * 0.5f, h * 0.625f + ph * 0.72f, txt)
-            cv.restore()
-            postInvalidateOnAnimation()
-        }
-    }
+    override fun onPause() { super.onPause(); if (isFinishing) { gone = true; roll?.cancel(); player?.release(); player = null } else { roll?.pause(); player?.pause() } }
+    override fun onResume() { super.onResume(); if (!gone) { roll?.resume(); player?.start() } }
 }

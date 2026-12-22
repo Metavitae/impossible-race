@@ -1,0 +1,130 @@
+package com.metavitae.impossiblerace
+
+import android.graphics.Color
+import android.opengl.GLES20
+import android.opengl.GLSurfaceView
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.TextView
+import com.metavitae.impossiblerace.engine.Cosmos
+import com.metavitae.impossiblerace.engine.Rival
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * THE STAR CAPTAIN (founder, Dec 22: "needs more celebration", "something like Tank!"). The whole Grand Prix is won:
+ *  0. the narrator over the eclipse breaking; his last word, "You.", sets off the band;
+ *  1. the six Suns light up, one a bar, each with fireworks in its colour;  2. you fly with the five rivals in formation, and roll;
+ *  3. each rival salutes you: the face, the ship dipping its wings, the home Sun;  4. you, with the six Suns turning round you;
+ *  5. the stands, the fireworks, STAR CAPTAIN on the last hit. Every cut falls on a bar of the music. Then the credits.
+ */
+class StarCaptainActivity : EndFilm() {
+    companion object {
+        const val BEAT = 60f / 178f; const val BAR = BEAT * 4f
+        const val GO = 7.0f                               // the band comes in (on "You.")
+        fun bar(n: Float) = GO + n * BAR
+        val SUNS = bar(0f); val FLY = bar(7f); val SALUTE = bar(13f); val EACH = BAR * 1.5f; val YOU = SALUTE + 5 * EACH; val CROWN = YOU + 4 * BAR; val HIT = CROWN + 2 * BAR
+    }
+    override val narration = "end"; override val voiceAt = 0.4f
+    override val score = "film/captain_score.ogg"; override val scoreAt = GO
+    override val length = HIT + 12f
+    private lateinit var big: TextView; private lateinit var small: TextView
+    override fun stage(): GLSurfaceView.Renderer = Show(this)
+    override fun dress() {
+        big = words(46f, Color.rgb(255, 190, 70), 0.14f); root.addView(big, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        small = words(20f, Color.rgb(255, 190, 70), 0.24f); root.addView(small, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+    }
+    /** A word that lands on the beat: big, then settling; gone when its time is over. */
+    private fun land(v: TextView, s: String, t: Float, from: Float, to: Float, x: Float, y: Float) {
+        if (v.text != s) v.text = s
+        val u = ((t - from) / 0.28f).coerceIn(0f, 1f); val k = 1f + 0.45f * (1f - u) * (1f - u) * (1f - u)
+        v.scaleX = k; v.scaleY = k; v.alpha = (u * 2f).coerceAtMost(1f) * ((to - t) / 0.15f).coerceIn(0f, 1f); v.translationX = x * root.width; v.translationY = y * root.height
+    }
+    override fun tick(t: Float) { when {
+        t < SUNS -> { big.alpha = 0f; small.alpha = 0f }
+        t < FLY -> { val i = ((t - SUNS) / BAR).toInt(); big.alpha = 0f; if (i < 6) land(small, Cosmos.SUNS[i].name.uppercase(), t, bar(i.toFloat()), bar(i + 1f), 0f, 0.27f) else land(small, "SIX SUNS. ONE CAPTAIN.", t, bar(6f), FLY, 0f, 0.27f) }
+        t < SALUTE -> { big.alpha = 0f; small.alpha = 0f }
+        t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val a = SALUTE + i * EACH; val x = if (i % 2 == 0) 0.17f else -0.17f
+            land(big, Rival.ROSTER_TEMPLATE[i].name.substringBefore(' ').uppercase(), t, a, a + EACH, x, 0.12f); land(small, "SALUTES YOU", t, a + BEAT, a + EACH, x, 0.24f) }
+        t < CROWN -> { big.alpha = 0f; land(small, Settings.name(this).ifBlank { "YOU" }.uppercase(), t, YOU + BAR, CROWN, 0f, 0.29f) }
+        t < HIT -> { big.alpha = 0f; small.alpha = 0f }
+        else -> { land(big, "STAR CAPTAIN", t, HIT, length - 0.6f, 0f, -0.10f); land(small, Settings.name(this).ifBlank { "YOU" }.uppercase() + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.06f) }
+    } }
+    override fun black(t: Float) = maxOf(1f - t / 1.2f, (t - (length - 1.1f)) / 1f)
+    override fun next() { startActivity(android.content.Intent(this, EndingActivity::class.java)) }
+
+    private class Show(val act: StarCaptainActivity) : EndSpace(act), GLSurfaceView.Renderer {
+        private class Fw(val x: Float, val y: Float, val z: Float, val r: Float, val at: Float, val c: FloatArray)
+        private val fw = ArrayList<Fw>()
+        init {   // the fireworks are planned with the music, not thrown at random
+            val r = java.util.Random(501)
+            for (i in 0 until 6) for (k in 0 until 3) fw.add(Fw(sx(i) + (r.nextFloat() - 0.5f) * 3.4f, sy(i) + 0.6f + r.nextFloat() * 1.6f, -13f, 1.5f + r.nextFloat(), bar(i.toFloat()) + k * BEAT, Cosmos.SUNS[i].color))
+            for (k in 0 until 8) fw.add(Fw(-8f + k * 2.3f, 1.2f + (k % 3) * 1.1f, -13f, 2.2f, bar(6f) + k * BEAT / 2f, Cosmos.SUNS[k % 6].color))
+            var t = CROWN; while (t < act.length - 1.2f) { val loud = t >= HIT; val n = if (loud) 2 else 1
+                for (j in 0 until n) fw.add(Fw(-8.5f + r.nextFloat() * 17f, 1.4f + r.nextFloat() * 4.2f, -11f - r.nextFloat() * 4f, 1.6f + r.nextFloat() * 1.7f, t + j * 0.08f, if (r.nextInt(4) == 0) GOLD else Cosmos.SUNS[r.nextInt(6)].color))
+                t += if (loud) BEAT * 0.75f else BEAT }
+            for (k in 0 until 7) fw.add(Fw(-7.5f + k * 2.5f, 3.2f, -12f, 3.2f, HIT, Cosmos.SUNS[k % 6].color))
+        }
+        private fun sx(i: Int) = (i - 2.5f) * 3.5f
+        private fun sy(i: Int) = 0.9f - 0.16f * (i - 2.5f) * (i - 2.5f)
+        override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) = initStage()
+        override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { GLES20.glViewport(0, 0, w, h); aspect = w / h.toFloat().coerceAtLeast(1f) }
+        private fun works(t: Float, from: Float, to: Float) { for (f in fw) if (f.at >= from - 0.01f && f.at < to) firework(f.x, f.y, f.z, f.r, (t - f.at) / 1.5f, f.c) }
+        private fun kick(t: Float): Float { val b = ((t - GO) / BEAT) % 1f; return if (t < GO) 0f else (1f - b) * (1f - b) }   // 1 on each beat, dying away
+
+        override fun onDrawFrame(g: GL10?) {
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            val t = act.now
+            when {
+                // 0. Umbra's eclipse lets go ("The light returns."), and a small ship comes out of the light
+                t < SUNS -> { val u = t / SUNS; val e = 1f - ease((t - 2.0f) / 2.6f)
+                    cam(0.2f - 0.4f * u, 0.05f, 6.4f - 1.5f * ease(u), 0f, 0.1f, 0f, 42f); starsDraw(); sunAt(5, 0f, 0.15f, 0f, 1.25f, t, e)
+                    val ring = (1f - kotlin.math.abs(t - 2.7f) / 1.3f).coerceIn(0f, 1f); glow(1.0f, 0.95f, 0.3f, 2.6f, WHITE, ring * ring); glow(1.0f, 0.95f, 0.3f, 5f, GOLD, ring * 0.5f, 1f, 0.12f)
+                    glow(0f, 0.15f, -0.5f, 5f, GOLD, 0.35f * (1f - e))
+                    val s = ease((t - 4.0f) / 3f); if (s > 0f) racer(0, 0f, -0.35f - 0.2f * s, 1.2f + 2.6f * s, 4f + 6f * s, 90f - 180f, 0f, 0f, 0.25f + 0.75f * s) }
+                // 1. the six Suns, one a bar
+                t < FLY -> { val u = (t - SUNS) / (FLY - SUNS); val i = ((t - SUNS) / BAR).toInt(); val pan = sx(minOf(i, 5)) * (1f - ease((t - bar(5.6f)) / BAR))
+                    camX += (pan * 0.55f - camX) * 0.07f
+                    cam(camX, 0.2f, 2.5f + 3.5f * ease((t - bar(5.5f)) / (BAR * 1.2f)) - 0.12f * kick(t), camX * 1.1f, 0.6f, -13f, 46f - 0.6f * u); starsDraw()
+                    for (k in 0 until 6) { val on = t - bar(k.toFloat()); if (on < 0f) continue
+                        sunAt(k, sx(k), sy(k), -14f, 0.95f * (1f + 0.05f * kick(t)), t, 1f - ease(on / 0.25f)); glow(sx(k), sy(k), -13.5f, 4.5f, Cosmos.SUNS[k].color, 1.4f * (1f - on / 0.7f).coerceIn(0f, 1f)) }
+                    works(t, SUNS, FLY) }
+                // 2. the formation: the player in front, the five behind, the stars rushing by; one roll together
+                t < SALUTE -> { val u = (t - FLY) / (SALUTE - FLY); val a = -0.75f + 2.1f * ease(u); val d = 6.6f - 1.0f * sin(u * PI.toFloat())
+                    cam(1.2f + sin(a) * d, 0.5f + 1.3f * u, cos(a) * d, -0.7f, 0f, 0f, 44f); starsDraw()
+                    for (k in 0 until 6) { val b = 2.2f + k * 0.42f + a * 0.4f; sunAt(k, sin(b + 2.6f) * 34f, 4f + 2.5f * sin(k * 1.9f), cos(b + 2.6f) * 34f, 2.1f, t) }
+                    rush(t * 70f, 2.4f, FloatArray(3) { 0.6f }, 0.8f)
+                    val roll = 360f * ease((t - bar(10f)) / (BAR * 1.2f)); val bob = 0.05f
+                    for (k in 5 downTo 1) { val row = (k + 1) / 2; val side = if (k % 2 == 0) 1f else -1f; val mid = k == 5
+                        racer(k, if (mid) -2.9f else -1.25f * row - 0.1f, bob * sin(t * 3f + k), if (mid) 0f else side * 1.05f * row, 11f, 0f, 0f, -roll * side + 4f * sin(t * 2f + k), 1f, 1f + 0.4f * kick(t)) }
+                    racer(0, 0.35f, bob * sin(t * 2.6f), 0f, 13f, 0f, 0f, roll, 1.1f, 1.2f + 0.6f * kick(t)) }
+                // 3. every rival salutes: the face, the wings dipping, the home Sun behind
+                t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val u = ((t - SALUTE) - i * EACH) / EACH; val s = if (i % 2 == 0) -1f else 1f; val c = colour(i + 1); val home = Rival.HOME_SUN[i]
+                    cam(0.25f * s * (1f - u), 0.1f, 6.2f - 0.35f * u, 0f, 0f, 0f, 44f); starsDraw(); sunAt(home, -s * 5.2f, 1.9f, -9f, 1.7f, t)
+                    rush(t * 40f, 1.6f, c, 0.35f)
+                    val p = ease(u / 0.18f); glow(s * 2.0f, 0.15f, -1f, 3.4f, c, 0.5f); face(NAMES[i], s * (2.0f + 1.6f * (1f - p)), 0.1f, 0f, 1.85f * (1f + 0.02f * kick(t)), c, p)
+                    racer(i + 1, -s * (2.7f - 1.9f * u), 0.75f - 0.1f * u, 1.0f, 15f, if (s < 0) 180f else 0f, 8f, 26f * sin((u * 2.2f) * 2f * PI.toFloat()) * (1f - u * 0.4f), 1.1f) }
+                // 4. you: the ship turning in the middle of the six Suns, your face in the light
+                t < CROWN -> { val u = (t - YOU) / (CROWN - YOU)
+                    cam(0f, 0.9f - 0.5f * u, 6.6f - 1.2f * ease(u), 0f, 0.35f, 0f, 44f); starsDraw()
+                    for (k in 0 until 6) { val b = k * PI.toFloat() / 3f + t * 0.55f; sunAt(k, sin(b) * 7f, 1.3f + 0.5f * sin(b * 2f), -9f + cos(b) * 3.5f, 0.95f * (1f + 0.06f * kick(t)), t) }
+                    face(mine, 0f, 1.0f, -2.2f, 2.5f, GOLD, 0.85f * ease((t - YOU) / 0.5f)); glow(0f, -0.75f, 0f, 2.6f, GOLD, 0.8f + 0.4f * kick(t), 1f, 0.2f)
+                    racer(0, 0f, -0.45f + 0.05f * sin(t * 2f), 1.2f, 21f, -40f + 190f * u, 6f, 0f, 1.15f) }
+                // 5. the stands, the six Suns over them, everything the six peoples can throw at the sky
+                else -> { val u = ((t - CROWN) / (act.length - CROWN)); val rise = ease((t - CROWN) / (HIT - CROWN))
+                    cam(1.6f * sin(u * 2.4f), -0.4f + 1.0f * rise, 6.4f - 1.2f * ease(u) - 0.10f * kick(t), 0f, 0.7f, -4f, 50f); starsDraw()
+                    for (k in 0 until 6) sunAt(k, (k - 2.5f) * 4.1f, 5.6f - 0.22f * (k - 2.5f) * (k - 2.5f), -19f, 1.15f * (1f + 0.06f * kick(t)), t)
+                    works(t, CROWN, act.length); crowd(t, 0.30f, if (t < HIT) 0.75f else 1.1f)
+                    if (t >= HIT) glow(0f, 0.6f, -5f, 9f, GOLD, 1.3f * (1f - (t - HIT) / 0.8f).coerceIn(0f, 1f))
+                    glow(0f, -1.55f, -1f, 2.6f, GOLD, 0.9f + 0.4f * kick(t), 1f, 0.16f)
+                    for (k in 1..5) { val b = (k - 3) * 0.55f; racer(k, sin(b) * 4.6f, -1.35f + 0.05f * sin(t * 2f + k), -1.6f - cos(b) * 1.2f, 11f, -90f - b * 40f, 0f, 14f * sin(t * 3.1f + k) * rise, 0.95f) }
+                    racer(0, 0f, -2.6f + 1.75f * rise + 0.05f * sin(t * 2f), 0.4f, 19f, -60f + (t - CROWN) * 26f, 6f, 0f, 1.2f) }
+            }
+        }
+        private var camX = -4.8f
+        private companion object { val NAMES = arrayOf("kessa", "bram", "ilse", "tavo", "mira") }
+    }
+}

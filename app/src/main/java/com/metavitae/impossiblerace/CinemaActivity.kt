@@ -42,6 +42,8 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         val sun = intent.getIntExtra("sun", 0); val planet = intent.getIntExtra("planet", 0)
         // the Suns' films (founder, Nov 12: Auren approved, "keep on with the rest of them")
         if (mode == "sun") { startActivity(android.content.Intent(this, FilmActivity::class.java).putExtra("sun", sun)); finish(); return }
+        // the Grand Prix won: the Star Captain's celebration, then the credits, then the two roads (founder, Dec 22)
+        if (mode == "end") { startActivity(android.content.Intent(this, StarCaptainActivity::class.java)); finish(); return }
         // each planet, new 3D shots (founder's Grand Prix flow, step 6)
         if (mode == "planet") { startActivity(android.content.Intent(this, PlanetFilmActivity::class.java).putExtra("planet", planet)); finish(); return }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -159,8 +161,6 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         try { player?.stop(); player?.release() } catch (e: Exception) { }
         player = null
         setResult(RESULT_OK)
-        // the Grand Prix won: on to the credits and the plain room
-        if (intent.getStringExtra("mode") == "end") startActivity(android.content.Intent(this, EndingActivity::class.java))
         finish()
         @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }

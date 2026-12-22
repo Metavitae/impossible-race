@@ -30,7 +30,9 @@ class ScenesActivity : Activity() {
             Item("How it began", Palette.player, need = 0) { cinema("origin") },
             Item("The podium", GOLD, need = 1) { podium(false) },
             Item("The Final's podium", GOLD, need = Gp.RACES) { podium(true) },
-            Item("The ending", floatArrayOf(0.75f, 0.85f, 1f), need = ENDING) { cinema("end") }), 0)
+            Item("The Star Captain", GOLD, need = ENDING) { alone(StarCaptainActivity::class.java) },
+            Item("The credits", GOLD, need = ENDING) { alone(EndingActivity::class.java) },
+            Item("The two roads", floatArrayOf(0.75f, 0.85f, 1f), need = ENDING) { alone(RoadsActivity::class.java) }), 0)
         head(col, "THE SIX SUNS AND THEIR PLANETS", 26)
         for (s in Cosmos.SUNS) {
             val items = ArrayList<Item>()
@@ -64,6 +66,7 @@ class ScenesActivity : Activity() {
         col.addView(r, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(top) })
     }
 
+    private fun alone(c: Class<*>) = startActivity(Intent(this, c).putExtra("alone", true))
     private fun cinema(mode: String) = startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", mode))
     /** The podium with the player first and two of the rivals beside them. */
     private fun podium(final: Boolean) {

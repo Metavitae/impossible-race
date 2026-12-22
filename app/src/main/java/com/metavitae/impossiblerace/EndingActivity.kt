@@ -61,7 +61,7 @@ class EndingActivity : Activity() {
         head("THE MUSES"); line("Ennio Morricone · Vangelis · Nino Rota · John Williams")
         line("Their music inspired ours. They had no part in this game and do not endorse it.", 13f)
         head("THE MUSIC"); line("Real orchestra samples: VSCO-2-CE, Versilian Studios (CC0)", 13f)
-        head("THE NARRATOR'S VOICE"); line("Piper text to speech", 13f)
+        head("THE NARRATOR'S VOICE"); line("Chatterbox, Resemble AI (MIT) · Kokoro-82M (Apache 2.0)", 13f)
         head("THANK YOU"); line("To every tester and every player who raced the Six Suns.")
         root.addView(col, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         val h = resources.displayMetrics.heightPixels.toFloat()

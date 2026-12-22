@@ -5,3 +5,6 @@ local.properties
 engine/build/
 results/
 narration/work/
+narration/work_cb/
+__pycache__/
+save-backup-*/

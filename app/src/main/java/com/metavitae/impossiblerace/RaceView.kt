@@ -732,6 +732,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
      * Spectators (out or watching) also get a faint outline of the whole track.
      */
     private fun drawWorld(r: Race?, t: Float, rise: Float, hidePlayer: Boolean, pip: Boolean, beacon: Boolean, chase: Boolean, close: Boolean) {
+        scene.eye = if (close && !chase) eyeBoard else null
         if (r == null || rise < 0.98f || !lightOn(r)) {
             scene.globe[3] = 0f; scene.draw(model, view, vp, r, t, rise, hidePlayer = hidePlayer, pip = pip, beacon = beacon, drift = true, chase = chase)
             if (!pip && !close) tags = emptyList()

@@ -204,6 +204,8 @@ class Sky(private val sizeX: Float, private val width: Float = 1f) {
         fSun[0] = x; fSun[1] = y; fSun[2] = z
         painter.draw(proj, e4[0], e4[1], e4[2], r, s.index, s.color, t, eclipse, 1f, tex)
     }
+    /** Light the planets of the next drawPlanetWorld calls from here (a Sun behind the camera, so not drawn). */
+    fun lightFrom(x: Float, y: Float, z: Float) { fSun[0] = x; fSun[1] = y; fSun[2] = z }
     /** A planet of radius r at (x, y, z) in world units, lit from the Sun last drawn with drawSunWorld. */
     fun drawPlanetWorld(p: Cosmos.Planet, view: FloatArray, vp: FloatArray, x: Float, y: Float, z: Float, r: Float, t: Float) {
         val s = sun ?: return

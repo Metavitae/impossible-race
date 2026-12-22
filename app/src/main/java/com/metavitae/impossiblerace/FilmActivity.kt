@@ -25,8 +25,6 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import com.metavitae.impossiblerace.engine.Cosmos
 import org.json.JSONObject
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -106,7 +104,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         Choreographer.getInstance().postFrameCallback(this)
     }
     private fun load(path: String, vol: Float): MediaPlayer? = try { MediaPlayer().apply {
-        val fd = assets.openFd(path); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close(); setVolume(vol, vol); prepare() } } catch (e: Exception) { null }
+        val fd = assets.openFd(path); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close(); setVolume(vol, vol); if (intent.getBooleanExtra("quiet", false)) setVolume(0f, 0f); prepare() } } catch (e: Exception) { null }
     private fun play(path: String, vol: Float) = load(path, vol)?.apply { start() }
 
     override fun doFrame(frameTimeNanos: Long) {
@@ -136,41 +134,23 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
     fun movement(t: Float) = when { t < plan.table -> 0; t < plan.visits[0] -> 1; t < plan.system -> 2; else -> 3 }
 
     // ======================= the 3D shots =======================
-    private class Film3D(val act: FilmActivity) : GLSurfaceView.Renderer {
+    private class Film3D(val act: FilmActivity) : SpaceKit(), GLSurfaceView.Renderer {
         private val sky = Sky(1f, 1f)
         private val sun = Cosmos.SUNS[act.sunIx]
-        private val view = FloatArray(16); private val proj = FloatArray(16); private val vp = FloatArray(16); private val m = FloatArray(16); private val mvp = FloatArray(16); private val mv = FloatArray(16)
-        private var aspect = 1.7f
-        private var starProg = 0; private var shipProg = 0; private var lineProg = 0
-        private lateinit var stars: FloatBuffer; private var starN = 0
-        private val hull = Models.shipModel(-1).hull
+        private var lineProg = 0
         private lateinit var circle: FloatBuffer
         override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) {
             sky.sun = sun; sky.planet = sun.planets[0]; sky.around = false
             val bmp = try { act.assets.open(sun.texture()).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
             sky.init(bmp)   // (init uploads the picture and frees it)
-            starProg = Gl.program("uniform mat4 M; attribute vec4 p; varying float b; void main(){ b=p.w; gl_Position=M*vec4(p.xyz,1.0); gl_PointSize=1.0+2.2*p.w; }",
-                "precision mediump float; varying float b; void main(){ vec2 d=gl_PointCoord-0.5; float a=smoothstep(0.5,0.0,length(d)); gl_FragColor=vec4(vec3(0.75+0.25*b),a*(0.35+0.65*b)); }")
-            shipProg = Gl.program("uniform mat4 M; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=(MV*vec4(n,0.0)).xyz; gl_Position=M*vec4(p,1.0); }",
-                "precision mediump float; uniform vec3 rim; varying vec3 vn; void main(){ vec3 N=normalize(vn); float r=pow(1.0-abs(N.z),4.0); gl_FragColor=vec4(vec3(0.015)+rim*r*1.4,1.0); }")
+            initSpace()
             lineProg = Gl.program("uniform mat4 M; attribute vec3 p; void main(){ gl_Position=M*vec4(p,1.0); }",
                 "precision mediump float; uniform vec4 c; void main(){ gl_FragColor=c; }")
-            val rnd = java.util.Random(7); val st = ArrayList<Float>()
-            for (i in 0 until 1600) { val z = rnd.nextFloat() * 2 - 1; val a = rnd.nextFloat() * 6.2832f; val r = kotlin.math.sqrt(1 - z * z)
-                st.add(r * cos(a) * 300f); st.add(z * 300f); st.add(r * sin(a) * 300f); st.add(rnd.nextFloat().let { it * it * it }) }
-            stars = fb(st.toFloatArray()); starN = st.size / 4
             val cc = ArrayList<Float>(); for (i in 0..128) { val a = i / 128f * 6.2832f; cc.add(cos(a)); cc.add(0f); cc.add(sin(a)) }
             circle = fb(cc.toFloatArray())
             GLES20.glClearColor(0f, 0f, 0f, 1f)
         }
-        private fun fb(a: FloatArray) = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
         override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { GLES20.glViewport(0, 0, w, h); aspect = w / h.toFloat().coerceAtLeast(1f) }
-        private fun cam(ex: Float, ey: Float, ez: Float, lx: Float, ly: Float, lz: Float, fov: Float) {
-            Matrix.perspectiveM(proj, 0, fov, aspect, 0.05f, 800f)
-            Matrix.setLookAtM(view, 0, ex, ey, ez, lx, ly, lz, 0f, 1f, 0f)
-            Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
-        }
-        private fun ease(x: Float) = (x * x * (3 - 2 * x)).coerceIn(0f, 1f)
         override fun onDrawFrame(g: GL10?) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val t = act.now
@@ -200,13 +180,6 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
                 }
             }
         }
-        private fun starsDraw() {
-            GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
-            GLES20.glUseProgram(starProg); GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(starProg, "M"), 1, false, vp, 0)
-            val a = GLES20.glGetAttribLocation(starProg, "p"); stars.position(0); GLES20.glVertexAttribPointer(a, 4, GLES20.GL_FLOAT, false, 0, stars)
-            GLES20.glEnableVertexAttribArray(a); GLES20.glDrawArrays(GLES20.GL_POINTS, 0, starN); GLES20.glDisableVertexAttribArray(a)
-            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        }
         private fun orbit(r: Float) {
             GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE)
             Matrix.setIdentityM(m, 0); Matrix.scaleM(m, 0, r, r, r); Matrix.multiplyMM(mvp, 0, vp, 0, m, 0)
@@ -215,23 +188,6 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             val a = GLES20.glGetAttribLocation(lineProg, "p"); circle.position(0); GLES20.glVertexAttribPointer(a, 3, GLES20.GL_FLOAT, false, 0, circle)
             GLES20.glEnableVertexAttribArray(a); GLES20.glDrawArrays(GLES20.GL_LINE_STRIP, 0, 129); GLES20.glDisableVertexAttribArray(a)
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA)
-        }
-        /** A ship in silhouette against the Sun, a thin rim of gold light round it. */
-        private fun ship(x: Float, y: Float, z: Float, sc: Float) {
-            GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND)
-            Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); Matrix.rotateM(m, 0, -8f, 0f, 1f, 0f); Matrix.rotateM(m, 0, 4f, 1f, 0f, 0f); Matrix.scaleM(m, 0, sc, sc, sc)
-            Matrix.multiplyMM(mvp, 0, vp, 0, m, 0); Matrix.multiplyMM(mv, 0, view, 0, m, 0)
-            GLES20.glUseProgram(shipProg)
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(shipProg, "M"), 1, false, mvp, 0)
-            GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(shipProg, "MV"), 1, false, mv, 0)
-            GLES20.glUniform3f(GLES20.glGetUniformLocation(shipProg, "rim"), 1f, 0.75f, 0.3f)
-            val ap = GLES20.glGetAttribLocation(shipProg, "p"); val an = GLES20.glGetAttribLocation(shipProg, "n")
-            hull.buf.position(0); GLES20.glVertexAttribPointer(ap, 3, GLES20.GL_FLOAT, false, 24, hull.buf)
-            hull.buf.position(3); GLES20.glVertexAttribPointer(an, 3, GLES20.GL_FLOAT, false, 24, hull.buf)
-            GLES20.glEnableVertexAttribArray(ap); GLES20.glEnableVertexAttribArray(an)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, hull.count)
-            GLES20.glDisableVertexAttribArray(ap); GLES20.glDisableVertexAttribArray(an); hull.buf.position(0)
-            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         }
     }
 

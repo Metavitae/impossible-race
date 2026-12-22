@@ -33,6 +33,8 @@
         <activity android:name=".TestActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".GpActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".FilmActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity android:name=".PlanetFilmActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity android:name=".ScenesActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".EndingActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity android:name=".PodiumActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity android:name=".CinemaActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />

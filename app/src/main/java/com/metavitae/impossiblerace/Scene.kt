@@ -528,6 +528,9 @@ class Scene(val track: Track) {
     /** Total triangles of the solid models (for the frame-rate report). */
     fun modelTriangles(): Int = solids.values.sumOf { it.triangles } + jumpWedges.sumOf { it.triangles } + portals.sumOf { it.triangles }
 
+    /** 1st person only: where the pilot's eye is (board units), so a pickup right in front never covers the track. */
+    var eye: FloatArray? = null
+
     /** Draw one solid. `ghost` = see-through glow (no depth writing). */
     private fun solid(sd: Solid?, model: FloatArray, vp: FloatArray, c: FloatArray, em: FloatArray, a: Float = 1f, ghost: Boolean = false) {
         if (sd == null) return
@@ -881,14 +884,16 @@ class Scene(val track: Track) {
             if (p.taken) continue
             val q = track.pose(p.s, Track.laneOffset(p.lane)); val c = Palette.item(p.kind)
             // pickups stay small so they never hide the track (founder): about 60% of their old size
-            val PK = 0.6f
-            val bob = 0.013f + 0.003f * sin(t * 3f + p.s * 10)
+            // 1st person: smaller and lower still, and it thins out as you reach it (founder's rule: never hide the track)
+            val near = eye?.let { e -> val dx = q[0] - e[0]; val dy = q[1] - e[1]; val dz = q[2] - e[2]; ((kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) - 0.06f) / 0.30f).coerceIn(0f, 1f) } ?: 1f
+            val PK = if (eye == null) 0.6f else 0.26f + 0.20f * near
+            val bob = (0.013f + 0.003f * sin(t * 3f + p.s * 10)) * (if (eye == null) 1f else 0.6f)
             val spin = t * 90f + p.s * 100
             val shape = pickupShape(p.kind)
             // a soft glow around it and a glowing pad on the floor under it, so pickups read from far away
             val pulse = 0.75f + 0.25f * sin(t * 4f + p.s * 7f)
             floorRing(m, vp, q, 0.013f, 0.003f, c, 0.5f * pulse)
-            solid(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 1.5f), vp, dim(c, 0.05f), dim(c, 0.20f * pulse), 1f, true)
+            solid(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.5f * PK), vp, dim(c, 0.05f * near), dim(c, 0.20f * pulse * near), 1f, true)
             if (p.kind.ammo) {
                 solid(solids["crate"], place(m, q[0], q[1] + bob, q[2], -spin * 0.5f, 0f, PK), vp, dim(c, 0.3f), dim(c, 0.9f), 0.9f, true)
                 val sc = (if (shape == "rocket") 1.1f else 0.9f) * PK

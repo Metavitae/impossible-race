@@ -22,7 +22,7 @@ import java.text.Normalizer
  * The cinematic presentations (founder, Nov 11): instead of text to read, the narrator tells the story while the camera
  * travels across the founder's concept sheet of each Sun's system: the Sun, ruler of its domain, then each planet and the
  * danger it holds. Modes: "origin" (the Grand Prix's origin, over all six systems), "sun" (a Sun and its five planets),
- * "planet" (a close look at the next race's planet). Tap or SKIP to leave; it ends by itself when the narrator is done.
+ * "planet" (the next race's planet: PlanetFilmActivity). Tap or SKIP to leave; it ends by itself when the narrator is done.
  */
 class CinemaActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var img: ImageView; private lateinit var img2: ImageView
@@ -42,6 +42,8 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         val sun = intent.getIntExtra("sun", 0); val planet = intent.getIntExtra("planet", 0)
         // the Suns' films (founder, Nov 12: Auren approved, "keep on with the rest of them")
         if (mode == "sun") { startActivity(android.content.Intent(this, FilmActivity::class.java).putExtra("sun", sun)); finish(); return }
+        // each planet, new 3D shots (founder's Grand Prix flow, step 6)
+        if (mode == "planet") { startActivity(android.content.Intent(this, PlanetFilmActivity::class.java).putExtra("planet", planet)); finish(); return }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         img = ImageView(this).apply { scaleType = ImageView.ScaleType.MATRIX }
         img2 = ImageView(this).apply { scaleType = ImageView.ScaleType.MATRIX; alpha = 0f }
@@ -50,7 +52,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         root.addView(View(this).apply { background = GradientDrawable().apply { gradientType = GradientDrawable.RADIAL_GRADIENT
             gradientRadius = resources.displayMetrics.widthPixels * 0.62f; colors = intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(0xC0, 0, 0, 0)) } }, FrameLayout.LayoutParams(-1, -1))
         val title = Look.text(this, 13f, Color.argb(0xDD, 255, 255, 255), true).apply { letterSpacing = 0.2f
-            text = when (mode) { "origin" -> "THE SIX SUNS GRAND PRIX"; "end" -> "UMBRA · FINAL · THE ECLIPSE PASSES"; "planet" -> Cosmos.planet(planet).let { "${it.sun.name.uppercase()} · PLANET ${it.index + 1} OF 5 · ${it.name.uppercase()}" }; else -> "SUN ${sun + 1} OF 6 · ${Cosmos.SUNS[sun].name.uppercase()}" }
+            text = when (mode) { "origin" -> "THE SIX SUNS GRAND PRIX"; "end" -> "UMBRA · FINAL · THE ECLIPSE PASSES"; else -> "SUN ${sun + 1} OF 6 · ${Cosmos.SUNS[sun].name.uppercase()}" }
             setShadowLayer(10f, 0f, 0f, Color.BLACK) }
         root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (20 * dp).toInt(); topMargin = (16 * dp).toInt() })
         val skip = Look.text(this, 13f, Color.WHITE, true).apply { text = "SKIP  ›"; background = Look.glass(this@CinemaActivity, 16f); setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt()); setOnClickListener { end() } }
@@ -61,7 +63,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         root.setOnClickListener { end() }
         setContentView(root)
 
-        val key = when (mode) { "origin" -> "origin"; "end" -> "end"; "planet" -> "p$planet"; else -> "sun$sun" }
+        val key = when (mode) { "origin" -> "origin"; "end" -> "end"; else -> "sun$sun" }
         try {
             val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject(key)
             length = tj.getDouble("length").toFloat()
@@ -71,7 +73,6 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         when (mode) {
             "origin" -> { sheets = intArrayOf(0, 1, 2, 3, 4, 5); showSheet(0) }
             "end" -> { sheets = intArrayOf(5); showSheet(0); sunShots(5) }
-            "planet" -> { val pl = Cosmos.planet(planet); sheets = intArrayOf(pl.sun.index); showSheet(0); planetShots(pl.sun.index, pl.index) }
             else -> { sheets = intArrayOf(sun); showSheet(0); sunShots(sun) }
         }
         player = try { MediaPlayer().apply {
@@ -117,12 +118,6 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
                 keys.add(floatArrayOf(start + (end - start) * 0.45f, nx(p[2]), ny(p[3]), 2.8f)); last = i }
             else if (i < 0 && last >= 4) { keys.add(floatArrayOf(start, 0.5f, 0.5f, 1.05f)); last = 99 }
         }
-    }
-    /** A planet: close on the planet, then across to its danger scene, then a little wider. */
-    private fun planetShots(sun: Int, i: Int) {
-        val p = PLANET_AT[sun][i]
-        keys.add(floatArrayOf(0f, nx(p[0]), ny(p[1]), 1.6f)); keys.add(floatArrayOf(0.8f, nx(p[0]), ny(p[1]), 3.0f))
-        keys.add(floatArrayOf(length * 0.45f, nx(p[2]), ny(p[3]), 3.0f)); keys.add(floatArrayOf(length * 0.9f, nx(p[2]), ny(p[3]), 2.4f))
     }
 
     // ---------- every frame: the camera eases from key to key; the subtitle follows the narrator ----------

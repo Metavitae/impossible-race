@@ -257,6 +257,7 @@ class HomeActivity : Activity() {
             "PRACTICE · any track, no points" to { swap(1) },
             "GUIDED LAP · learn every piece" to { startTutorial() },
             "WATCH · live and saved races" to { swap(3) },
+            "SCENES · the story, the Suns, the ending" to { startActivity(Intent(this, ScenesActivity::class.java)) },
             "SETTINGS" to { swap(2) })) {
             col.addView(small(label) { act() }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
             col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))

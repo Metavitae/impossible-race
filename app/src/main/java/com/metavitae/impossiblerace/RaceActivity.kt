@@ -589,12 +589,14 @@ class RaceActivity : Activity() {
         if (testStep != null) return
         ui.postDelayed({ if (!isFinishing) showPodium() }, 1200)   // the podium first; the results wait under it
         ui.postDelayed({
-            val lines = race.order().filter { it != null || !watching }.mapIndexed { i, rv -> "${i + 1}.  " + (rv?.name ?: "YOU") + when {
-                rv == null && race.out -> "  OUT"; rv == null -> "  " + Race.fmt(race.finishTime) + " s"; rv.out -> "  OUT"; rv.finished() -> "  " + Race.fmt(rv.finishTime) + " s"; else -> "  (still racing)" } }
+            val rows = race.order().filter { it != null || !watching }.map { rv ->
+                val who = if (rv == null) 0 else race.rivals.indexOf(rv) + 1
+                ResultCard.Row(if (rv == null || (who in 1..5 && rv.name == Gp.pilotName(who))) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
+                    if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.fmt(race.finishTime) + " s"; rv.finished() -> Race.fmt(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
-            if (joined && gpShared) Look.confirm(this, title, lines.joinToString("\n") + "\n\nThis race counts in your own Grand Prix.", "CONTINUE") { startActivity(Intent(this, GpActivity::class.java)); finish() }
-            else if ((gpPlanet != null && !watching) || joined) Look.confirm(this, title, lines.joinToString("\n"), if (joined) "DONE" else "CONTINUE") { finish() }
-            else Look.confirm(this, title, lines.joinToString("\n"), "RACE AGAIN") { newRace() }
+            if (joined && gpShared) ResultCard.show(this, title, rows, "This race counts in your own Grand Prix.", "CONTINUE", { startActivity(Intent(this, GpActivity::class.java)); finish() })
+            else if ((gpPlanet != null && !watching) || joined) ResultCard.show(this, title, rows, "", if (joined) "DONE" else "CONTINUE", { finish() })
+            else ResultCard.show(this, title, rows, "", "RACE AGAIN", { newRace() }, "HOME", { finish() })
             if (selfFly) ui.postDelayed({ if (!isFinishing) { TrackChoice.nextWorld(this); recreate() } }, 12000)   // the next race on its own, on the next of the 30 worlds
         }, 1900)
     }

@@ -321,7 +321,18 @@ object Models {
     /** Engine flame: a cone pointing backwards (-x), length 1. */
     fun flame(): Solid = Builder().apply { tube(0.005f, 0f, 0f, 1f, 8) }.build()
 
-    fun crystal(): Solid = Builder().apply { octa(0.009f, 0.017f) }.build()
+    /** The ice crystal: cut like a gem (8 sides, a tilted crown, a girdle and a pavilion: 48 facets that flash as it turns; it was 8 flat sides). */
+    fun crystal(): Solid = Builder().apply {
+        val hy = 0.017f; val n = 8
+        fun ring(r: Float, y: Float, half: Float) = Array(n) { i -> val a = 2 * PI.toFloat() * (i + half) / n; floatArrayOf(r * cos(a), y, r * sin(a)) }
+        val top = floatArrayOf(0f, hy, 0f); val bot = floatArrayOf(0f, -hy, 0f)
+        val crown = ring(0.0052f, 0.0105f, 0f); val girdle = ring(0.0092f, 0.0025f, 0.5f); val low = ring(0.0062f, -0.0070f, 0f)
+        for (i in 0 until n) { val j = (i + 1) % n
+            tri(top, crown[j], crown[i])
+            tri(crown[i], crown[j], girdle[i]); tri(crown[j], girdle[j], girdle[i])
+            tri(girdle[i], low[j], low[i]); tri(girdle[i], girdle[j], low[j])
+            tri(bot, low[i], low[j]) }
+    }.build()
     fun ball(): Solid = Builder().apply { roundBall(0.011f, 1) }.build()   // the bubbles: round, not cut
     fun ring(): Solid = Builder().apply { torus(0.010f, 0.0035f, 14, 6) }.build()
     fun cube(): Solid = Builder().apply { box(0f, 0f, 0f, 0.015f, 0.015f, 0.015f) }.build()

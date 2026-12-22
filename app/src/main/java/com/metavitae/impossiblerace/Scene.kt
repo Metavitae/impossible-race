@@ -573,7 +573,10 @@ class Scene(val track: Track) {
             val q = track.pose(a[0], a[1])
             val y = q[1] + a[2] + 0.004f * sin(t * 0.7f + a[7])
             val x = q[0] + 0.003f * cos(t * 0.5f + a[7]); val z = q[2] + 0.003f * sin(t * 0.6f + a[7] * 1.3f)
-            textured(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3]), vp, rockTex, ROCK_T, NO_EM, ROCK, ROCK_EM)
+            // 1st person: a rock right in front of the pilot's eye shrinks away (Dec 22: one filled half the screen)
+            val near = eye?.let { e -> val dx = x - e[0]; val dy = y - e[1]; val dz = z - e[2]; ((kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) - 0.05f) / 0.10f).coerceIn(0f, 1f) } ?: 1f
+            if (near < 0.02f) continue
+            textured(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3] * near), vp, rockTex, ROCK_T, NO_EM, ROCK, ROCK_EM)
         }
     }
     private val MOON = floatArrayOf(0.46f, 0.47f, 0.52f); private val MOON_EM = floatArrayOf(0.10f, 0.10f, 0.13f); private val MOON_HALO = floatArrayOf(0.55f, 0.7f, 1f)

@@ -9,7 +9,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** What every 3D film shares (the Suns' films and the planets' presentations): the camera, the stars, the ship in silhouette. */
-open class SpaceKit {
+open class SpaceKit(private val starSize: Float = 1f) {
     protected val view = FloatArray(16); protected val proj = FloatArray(16); protected val vp = FloatArray(16)
     protected val m = FloatArray(16); protected val mvp = FloatArray(16); protected val mv = FloatArray(16)
     protected var aspect = 1.7f
@@ -18,7 +18,7 @@ open class SpaceKit {
     private val hull = Models.shipModel(-1).hull
 
     protected fun initSpace() {
-        starProg = Gl.program("uniform mat4 M; attribute vec4 p; varying float b; void main(){ b=p.w; gl_Position=M*vec4(p.xyz,1.0); gl_PointSize=1.0+2.2*p.w; }",
+        starProg = Gl.program("uniform mat4 M; attribute vec4 p; varying float b; void main(){ b=p.w; gl_Position=M*vec4(p.xyz,1.0); gl_PointSize=(1.0+2.2*p.w)*${"%.1f".format(java.util.Locale.US, starSize)}; }",
             "precision mediump float; varying float b; void main(){ vec2 d=gl_PointCoord-0.5; float a=smoothstep(0.5,0.0,length(d)); gl_FragColor=vec4(vec3(0.75+0.25*b),a*(0.35+0.65*b)); }")
         shipProg = Gl.program("uniform mat4 M; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=(MV*vec4(n,0.0)).xyz; gl_Position=M*vec4(p,1.0); }",
             "precision mediump float; uniform vec3 rim; varying vec3 vn; void main(){ vec3 N=normalize(vn); float r=pow(1.0-abs(N.z),4.0); gl_FragColor=vec4(vec3(0.015)+rim*r*1.4,1.0); }")

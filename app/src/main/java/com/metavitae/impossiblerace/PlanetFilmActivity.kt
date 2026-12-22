@@ -66,6 +66,8 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
             val s = planet.name.uppercase() + "\n" + planet.sun.name.uppercase() + " · PLANET ${planet.index + 1} OF 5"
             text = android.text.SpannableString(s).apply { setSpan(android.text.style.RelativeSizeSpan(0.42f), planet.name.length, s.length, 0) } }
         root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        // the name stands beside the planet, under its Sun
+        title.translationX = resources.displayMetrics.widthPixels * (if (planet.index % 2 == 0) -0.18f else 0.18f); title.translationY = 34 * dp
         sub = Look.text(this, Settings.subSize(this, 15f), Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (680 * dp).toInt(); alpha = 0f; setShadowLayer(8f, 0f, 0f, Color.BLACK) }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (10 * dp).toInt() })
         val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SKIP  ›"; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
@@ -107,7 +109,7 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
     }
 
     // ======================= the 3D shots (1, 2 and 4) =======================
-    private class Shots(val act: PlanetFilmActivity) : SpaceKit(), GLSurfaceView.Renderer {
+    private class Shots(val act: PlanetFilmActivity) : SpaceKit(2.4f), GLSurfaceView.Renderer {
         private val sky = Sky(1f, 1f)
         private val pl = act.planet; private val sun = pl.sun
         private val side = if (pl.index % 2 == 0) 1f else -1f
@@ -141,7 +143,8 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
                 else -> { val u = ease((t - act.cut4) / (act.end - act.cut4))
                     cam(0f, 0.5f, (5.4f + 0.8f * u) * far, 0f, 0.1f, 0f, 40f)
                     starsDraw(); sky.drawSunWorld(view, vp, -side * 15f, 6.5f, -30f, 2.4f, t)
-                    sky.drawPlanetWorld(pl, view, vp, side * (1.3f + 0.2f * u) * far, -0.25f, 0f, 1f, t) }
+                    sky.lightFrom(-side * 20f, 9f, 7f)   // lit from its Sun's side, but from the front: the planet shows its colours
+                    sky.drawPlanetWorld(pl, view, vp, side * (1.75f + 0.2f * u) * far, -0.1f, 0f, 1f, t) }
             }
         }
     }
@@ -158,15 +161,18 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         private fun sheet(cv: Canvas, b: Bitmap, sx: Float, sy: Float, z: Float, alpha: Float) {
             val w = width.toFloat(); val h = height.toFloat(); val k = maxOf(w / b.width, h / b.height) * z
             gm.reset(); gm.postScale(k, k)
-            gm.postTranslate((w / 2 - sx * b.width * k).coerceIn(w - b.width * k, 0f), (h / 2 - sy * b.height * k).coerceIn(h - b.height * k, 0f))
+            gm.postTranslate(w / 2 - sx * b.width * k, h / 2 - sy * b.height * k)
             p.alpha = (255 * alpha).toInt(); cv.drawBitmap(b, gm, p); p.alpha = 255
         }
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat(); val sh = sharp; val so = soft
             if (t >= act.cut3 && t < act.cut4) {
                 cv.drawColor(Color.BLACK)
-                if (sh != null && so != null) { val u = (t - act.cut3) / (act.cut4 - act.cut3); val z = 2.5f + 0.35f * u
-                    sheet(cv, so, at[2] / 900f, at[3] / 514f, z, 1f); sheet(cv, sh, at[2] / 900f, at[3] / 514f, z, ease(u / 0.35f)) }
+                if (sh != null && so != null) { val u = (t - act.cut3) / (act.cut4 - act.cut3); val z = 3.7f + 0.35f * u   // close on the danger itself: the sheet's paper and notes round it fall into the dark
+                    sheet(cv, so, at[2] / 900f, at[3] / 514f, z, 1f); sheet(cv, sh, at[2] / 900f, at[3] / 514f, z, ease(u / 0.35f))
+                    p.shader = android.graphics.RadialGradient(0f, 0f, 1f, intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.BLACK), floatArrayOf(0f, 0.55f, 1f), android.graphics.Shader.TileMode.CLAMP).apply {
+                        setLocalMatrix(GMatrix().apply { setScale(w * 0.48f, h * 0.60f); postTranslate(w / 2, h / 2) }) }
+                    cv.drawRect(0f, 0f, w, h, p); p.shader = null }
             }
             val bar = ((h - w / 2.39f) / 2f).coerceAtLeast(h * 0.08f)
             p.color = Color.BLACK; cv.drawRect(0f, 0f, w, bar, p); cv.drawRect(0f, h - bar, w, h, p)

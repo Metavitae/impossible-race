@@ -34,7 +34,7 @@ class ScenesActivity : Activity() {
         head(col, "THE SIX SUNS AND THEIR PLANETS", 26)
         for (s in Cosmos.SUNS) {
             val items = ArrayList<Item>()
-            items.add(Item("☀  ${s.name}", s.color, true) { startActivity(Intent(this, FilmActivity::class.java).putExtra("sun", s.index)) })
+            items.add(Item(s.name, s.color, true) { startActivity(Intent(this, FilmActivity::class.java).putExtra("sun", s.index)) })
             for (p in s.planets) items.add(Item(p.name, p.color) { startActivity(Intent(this, PlanetFilmActivity::class.java).putExtra("planet", s.index * 5 + p.index)) })
             row(col, items, 12)
         }

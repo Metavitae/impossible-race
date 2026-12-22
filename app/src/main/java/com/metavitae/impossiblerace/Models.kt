@@ -6,6 +6,7 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -86,6 +87,44 @@ class Builder {
         }
     }
 
+    /** Triangles (9 numbers each) that share light at their corners: every corner takes the average direction of the
+     *  faces around it, so the surface looks round instead of cut (as Camufauna's animals; founder, Dec 21). */
+    private fun smooth(t: FloatArray) {
+        fun key(i: Int) = Triple((t[i] * 1e5f).roundToInt(), (t[i + 1] * 1e5f).roundToInt(), (t[i + 2] * 1e5f).roundToInt())
+        var big = 0f; for (x in t) big = maxOf(big, kotlin.math.abs(x))
+        val k = if (big > 0f) 1f / big else 1f; for (i in t.indices) t[i] *= k   // keys at one scale, whatever the size
+        val sum = HashMap<Triple<Int, Int, Int>, FloatArray>()
+        for (i in t.indices step 9) {
+            val ux = t[i + 3] - t[i]; val uy = t[i + 4] - t[i + 1]; val uz = t[i + 5] - t[i + 2]
+            val vx = t[i + 6] - t[i]; val vy = t[i + 7] - t[i + 1]; val vz = t[i + 8] - t[i + 2]
+            val nx = uy * vz - uz * vy; val ny = uz * vx - ux * vz; val nz = ux * vy - uy * vx
+            for (j in 0 until 3) { val s = sum.getOrPut(key(i + j * 3)) { FloatArray(3) }; s[0] += nx; s[1] += ny; s[2] += nz }
+        }
+        for (i in t.indices step 3) {
+            val s = sum[key(i)]!!; val l = sqrt(s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).coerceAtLeast(1e-9f)
+            d.add(t[i] / k); d.add(t[i + 1] / k); d.add(t[i + 2] / k); d.add(s[0] / l); d.add(s[1] / l); d.add(s[2] / l)
+        }
+    }
+    /** The low-poly ball's 80 triangles, each split in 4 `level` times, all on the round surface (radius 1). */
+    private fun finePoints(level: Int): FloatArray {
+        val b = Builder(); b.ball(1f); val s = b.build(); val fb = FloatArray(s.count * 6); s.buf.get(fb)
+        var t = FloatArray(s.count * 3) { fb[it / 3 * 6 + it % 3] }
+        repeat(level) {
+            val o = FloatArray(t.size * 4); var w = 0
+            fun put(p: FloatArray) { o[w++] = p[0]; o[w++] = p[1]; o[w++] = p[2] }
+            fun mid(a: FloatArray, c: FloatArray): FloatArray { val x = a[0] + c[0]; val y = a[1] + c[1]; val z = a[2] + c[2]; val l = sqrt(x * x + y * y + z * z); return floatArrayOf(x / l, y / l, z / l) }
+            for (i in t.indices step 9) {
+                val a = t.copyOfRange(i, i + 3); val c = t.copyOfRange(i + 3, i + 6); val e = t.copyOfRange(i + 6, i + 9)
+                val ac = mid(a, c); val ce = mid(c, e); val ea = mid(e, a)
+                for (p in arrayOf(a, ac, ea, c, ce, ac, e, ea, ce, ac, ce, ea)) put(p)
+            }
+            t = o
+        }
+        return t
+    }
+    /** A truly round ball: 80 x 4^level triangles with blended light (level 1 = 320, 2 = 1,280, 3 = 5,120). */
+    fun roundBall(r: Float, level: Int) { val t = finePoints(level); for (i in t.indices) t[i] *= r; smooth(t) }
+
     /** A ring around the y axis. */
     fun torus(big: Float, small: Float, n: Int, m: Int) {
         fun p(i: Int, j: Int): FloatArray {
@@ -109,20 +148,16 @@ class Builder {
     }
 
     /** A lumpy rock: a ball whose radius changes with direction (same seed = same rock). */
-    fun rock(r: Float, seed: Float, lumpy: Float = 0.28f, cx: Float = 0f, cy: Float = 0f, cz: Float = 0f) {
-        val tmp = Builder(); tmp.ball(1f)
-        val s = tmp.build(); val fb = FloatArray(s.count * 6); s.buf.get(fb)
+    fun rock(r: Float, seed: Float, lumpy: Float = 0.28f, cx: Float = 0f, cy: Float = 0f, cz: Float = 0f, level: Int = 1) {
+        val t = finePoints(level)
         fun f(x: Float, y: Float, z: Float): Float {
             val l = sqrt(x * x + y * y + z * z)
             val nx = x / l; val ny = y / l; val nz = z / l
             val k = 1f + lumpy * (0.5f * sin(3.1f * nx + seed) * cos(2.7f * ny - seed) + 0.35f * sin(5.3f * nz + 1.7f * seed) + 0.25f * cos(4.1f * (nx + ny) + seed * 0.5f))
             return r * k
         }
-        var i = 0
-        while (i < fb.size) {
-            val pts = Array(3) { j -> val x = fb[i + j * 6]; val y = fb[i + j * 6 + 1]; val z = fb[i + j * 6 + 2]; val k = f(x, y, z); floatArrayOf(cx + x * k, cy + y * k, cz + z * k) }
-            tri(pts[0], pts[1], pts[2]); i += 18
-        }
+        for (i in t.indices step 3) { val x = t[i]; val y = t[i + 1]; val z = t[i + 2]; val k = f(x, y, z); t[i] = cx + x * k; t[i + 1] = cy + y * k; t[i + 2] = cz + z * k }
+        smooth(t)
     }
 
     /** A thin bar from a to b (for frames and strands). */
@@ -287,7 +322,7 @@ object Models {
     fun flame(): Solid = Builder().apply { tube(0.005f, 0f, 0f, 1f, 8) }.build()
 
     fun crystal(): Solid = Builder().apply { octa(0.009f, 0.017f) }.build()
-    fun ball(): Solid = Builder().apply { ball(0.011f) }.build()
+    fun ball(): Solid = Builder().apply { roundBall(0.011f, 1) }.build()   // the bubbles: round, not cut
     fun ring(): Solid = Builder().apply { torus(0.010f, 0.0035f, 14, 6) }.build()
     fun cube(): Solid = Builder().apply { box(0f, 0f, 0f, 0.015f, 0.015f, 0.015f) }.build()
 
@@ -305,8 +340,8 @@ object Models {
             arm(1f); arm(-1f)
         }
     }.build()
-    /** Shield: a faceted bubble around a small core. */
-    fun shield(): Solid = Builder().apply { ball(0.012f); octa(0.005f, 0.005f) }.build()
+    /** Shield: a round bubble around a small core. */
+    fun shield(): Solid = Builder().apply { roundBall(0.012f, 1); octa(0.005f, 0.005f) }.build()
     /** Grip tires: a tyre with tread blocks around it (standing up, rolling along x). */
     fun tyre(): Solid = Builder().apply {
         torus(0.009f, 0.0045f, 16, 6)
@@ -337,8 +372,10 @@ object Models {
         while (i < fb.size) { tri(floatArrayOf(-fb[i + 1], fb[i], fb[i + 2]), floatArrayOf(-fb[i + 7], fb[i + 6], fb[i + 8]), floatArrayOf(-fb[i + 13], fb[i + 12], fb[i + 14])); i += 18 }
     }.build()
     fun goo(): Solid = Builder().apply { rock(0.008f, 2.1f, 0.35f) }.build()
-    /** A Moon (radius 1): a nearly round, slightly lumpy ball (the craters are in its lumps). */
-    fun moon(): Solid = Builder().apply { rock(1f, 5.3f, 0.09f) }.build()
+    /** A Moon (radius 1): round, 5,120 triangles (it was 80 flat ones); its craters come from NASA's map, in Scene's light. */
+    fun moon(): Solid = Builder().apply { rock(1f, 5.3f, 0.018f, level = 3) }.build()
+    /** The Moon's halo of gravity: the pickups' bubble, rounder because it is seen big. */
+    fun halo(): Solid = Builder().apply { roundBall(0.011f, 2) }.build()
     fun meteor(seed: Float = 1.3f, r: Float = 0.010f): Solid = Builder().apply { rock(r, seed, 0.32f) }.build()
 
     // ---------- perils floating in the lanes (space: no puddles, they hang in the way as blobs) ----------

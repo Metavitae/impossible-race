@@ -384,7 +384,7 @@ class Scene(val track: Track) {
             "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 gc; varying vec3 wp; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
         for (k in -1 until 5) { val sm = Models.shipModel(k); val key = if (k < 0) "ship" else "rival$k"; solids[key] = sm.hull; solids[key + "_glow"] = sm.glow; engines[key] = sm.engines }
-        solids["moon"] = Models.moon()
+        solids["moon"] = Models.moon(); solids["halo"] = Models.halo()
         solids["flame"] = Models.flame(); solids["crystal"] = Models.crystal(); solids["ball"] = Models.ball()
         solids["ring"] = Models.ring(); solids["hourglass"] = Models.hourglass(); solids["cube"] = Models.cube(); solids["rocket"] = Models.rocket()
         solids["warp"] = Models.warp(); solids["shield"] = Models.shield(); solids["tyre"] = Models.tyre(); solids["crate"] = Models.crate()
@@ -421,11 +421,21 @@ class Scene(val track: Track) {
             android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); b.recycle(); return id[0] }
         moonTex = up(moon); rockTex = up(rock)
         texProg = Gl.program(
-            "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 op; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; op=p; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
-            """precision mediump float; uniform sampler2D tx; uniform vec3 tint; uniform vec3 em; uniform vec4 gc; varying vec3 vn; varying vec3 op; varying vec3 wp;
+            "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 op; varying vec3 wp; varying vec3 vt; varying vec3 vb; void main(){ vec3 d=normalize(p); vn=(mv*vec4(n,0.0)).xyz; vt=(mv*vec4(normalize(vec3(-d.z,0.0,d.x+0.0001)),0.0)).xyz; vb=(mv*vec4(normalize(d*d.y-vec3(0.0,1.0001,0.0)),0.0)).xyz; op=p; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
+            // relief: the picture's light and dark tilt the light a little, so craters look carved, not printed (px = one step on the picture)
+            """
+            #ifdef GL_FRAGMENT_PRECISION_HIGH
+            precision highp float;
+            #else
+            precision mediump float;
+            #endif
+            uniform sampler2D tx; uniform vec3 tint; uniform vec3 em; uniform vec4 gc; uniform vec3 px; varying vec3 vn; varying vec3 op; varying vec3 wp; varying vec3 vt; varying vec3 vb;
             void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard;
               vec3 d=normalize(op); vec2 uv=vec2(atan(d.z,d.x)*0.15915+0.5, 0.5-asin(clamp(d.y,-1.0,1.0))*0.31831);
-              vec3 tc=texture2D(tx,uv).rgb*tint; vec3 N=normalize(vn);
+              vec3 tc=texture2D(tx,uv).rgb*tint;
+              float hu=texture2D(tx,uv+vec2(px.x,0.0)).g-texture2D(tx,uv-vec2(px.x,0.0)).g; float hv=texture2D(tx,uv+vec2(0.0,px.y)).g-texture2D(tx,uv-vec2(0.0,px.y)).g;
+              float pole=1.0-smoothstep(0.90,0.99,abs(d.y));
+              vec3 N=normalize(normalize(vn)-px.z*pole*(hu*normalize(vt)+hv*normalize(vb)));
               float l=max(dot(N,normalize(vec3(0.45,0.75,0.5))),0.0); float rim=pow(1.0-abs(N.z),2.0);
               gl_FragColor=vec4(tc*(0.14+1.05*l)+em*(0.15+1.2*rim),1.0); }""")
     }
@@ -442,6 +452,7 @@ class Scene(val track: Track) {
         GLES20.glUniform4f(GLES20.glGetUniformLocation(texProg, "gc"), globe[0], globe[1], globe[2], globe[3])
         GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "tint"), tint[0], tint[1], tint[2])
         GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "em"), em[0], em[1], em[2])
+        if (tex == moonTex) GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "px"), 1.5f / 1024f, 1.5f / 512f, 2.2f) else GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "px"), 1.5f / 512f, 1.5f / 256f, 1.8f)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(GLES20.glGetUniformLocation(texProg, "tx"), 0)
         val pa = GLES20.glGetAttribLocation(texProg, "p"); val na = GLES20.glGetAttribLocation(texProg, "n")
         sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
@@ -550,7 +561,7 @@ class Scene(val track: Track) {
         for (mg in track.segments) if (mg.kind == Track.Kind.ORBIT) {
             textured(solids["moon"], place(m, mg.mx, mg.my, mg.mz, t * 6f, 8f, mg.mr), vp, moonTex, MOON_T, NO_EM, MOON, MOON_EM)
             val pulse = 0.75f + 0.25f * sin(t * 1.8f)
-            solid(solids["ball"], place(m, mg.mx, mg.my, mg.mz, 0f, 0f, mg.mr * 1.9f / 0.011f), vp, dim(MOON_HALO, 0.02f), dim(MOON_HALO, 0.16f * pulse), 1f, true)
+            solid(solids["halo"], place(m, mg.mx, mg.my, mg.mz, 0f, 0f, mg.mr * 1.9f / 0.011f), vp, dim(MOON_HALO, 0.02f), dim(MOON_HALO, 0.16f * pulse), 1f, true)
         }
     }
     /** The asteroid field: tumbling, slowly drifting rocks to fly through (nothing to hit). */

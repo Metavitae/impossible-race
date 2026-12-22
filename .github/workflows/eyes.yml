@@ -9,7 +9,7 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: NamesActivity, s: 4, t: names } ] } }
     steps:
       - uses: actions/checkout@v4
       - run: |

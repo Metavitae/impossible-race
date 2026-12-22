@@ -26,7 +26,8 @@ jobs:
           mkdir -p engine/build/main engine/build/test
           javac -d engine/build/main $(find engine/src/main -name "*.java")
           javac -cp engine/build/main -d engine/build/test engine/src/test/java/com/metavitae/impossiblerace/engine/Tests.java
-          java -cp engine/build/main:engine/build/test com.metavitae.impossiblerace.engine.Tests
+          # they run beside the APK build; the step before publishing waits for them, and a failure stops the release
+          (java -cp engine/build/main:engine/build/test com.metavitae.impossiblerace.engine.Tests > rules.log 2>&1; echo $? > rules.code) &
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -35,6 +36,12 @@ jobs:
 
       - name: Build APK
         run: gradle assembleDebug --no-daemon
+
+      - name: Race rules tests, the result
+        timeout-minutes: 20
+        run: |
+          while [ ! -s rules.code ]; do sleep 2; done
+          cat rules.log; exit $(cat rules.code)
 
       # A GitHub Release per build (the account's artifact storage is full and shared by all projects).
       - name: Publish APK as a release

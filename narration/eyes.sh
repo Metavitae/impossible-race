@@ -5,3 +5,15 @@ adb install -r apk/*beta*.apk | tail -1; adb shell settings put system accelerom
 adb logcat -c; adb shell am start -W -n $K/$C.$1 --ez quiet true --ez alone true $4 $5 $6; s=$(date +%s.%N)
 while :; do t=$(echo "$(date +%s.%N) - $s" | bc); [ "$(echo "$t > $2" | bc)" = 1 ] && break; adb exec-out screencap -p > "shots/$3_$(printf %05.1f $t).png"; sleep 0.6; done
 adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime|ImpossibleRace" | head -30
+if [ "$1" = NamesActivity ]; then   # type real names, then look where they must appear
+  shot(){ adb exec-out screencap -p > "shots/names_$1.png"; }
+  tapon(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null; b=$(adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -F "$1" | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]*' | tr '\n' ' '); set -- $b; echo "tap $b"; adb shell input tap $((($1+$3)/2)) $((($2+$4)/2)); sleep 1.5; }
+  tapon 'Name for Kessa Vane'; adb shell input text Ana; sleep 1; shot 90a_typing; adb shell input keyevent 4; sleep 1
+  tapon 'Your name'; adb shell input text Luis; sleep 1; adb shell input keyevent 4; sleep 1; shot 90b_typed
+  adb shell am force-stop $K   # a fresh start must still know them
+  adb shell am start -W -n $K/$C.StarCaptainActivity --ez quiet true --ez alone true --ef from 26 >/dev/null; sleep 2.5; shot 91_salute; sleep 13; shot 92_you
+  adb shell am force-stop $K; adb shell am start -W -n $K/$C.EndingActivity --ez quiet true --ez alone true --ef from 12 >/dev/null; sleep 2; shot 93_credits
+  adb shell am force-stop $K; adb shell am start -W -n $K/$C.HomeActivity >/dev/null; sleep 5; shot 94_home; tapon 'text="MORE'; shot 95_more; tapon 'PILOTS'; shot 96_pilots
+  tapon 'character names back'; shot 97_reset
+  adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" | head -20
+fi

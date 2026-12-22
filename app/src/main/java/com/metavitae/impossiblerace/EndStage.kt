@@ -40,6 +40,8 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
     protected val cues = ArrayList<Triple<Float, Float, String>>()
     private var t0 = 0L; private var pausedAt = 0L; private var done = false
     @Volatile var now = 0f
+    @Volatile var drawn = false                          // the clock waits for the first 3D picture: a slow phone misses nothing
+    private var waiting = 0L; protected open val duckTo = 0.5f; protected open val duckUntil = 1e9f
     protected val dp get() = resources.displayMetrics.density
     private val quiet by lazy { intent.getBooleanExtra("quiet", false) }
 
@@ -81,12 +83,17 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
 
     override fun doFrame(frameTimeNanos: Long) {
         if (done || pausedAt != 0L) return
+        if (!drawn) {
+            val ms = SystemClock.uptimeMillis(); if (waiting == 0L) waiting = ms
+            if (ms - waiting < 8000) { t0 = ms - (intent.getFloatExtra("from", 0f) * 1000).toLong(); now = intent.getFloatExtra("from", 0f); frame.dark = 1f; frame.invalidate(); Choreographer.getInstance().postFrameCallback(this); return }
+            drawn = true
+        }
         val t = (SystemClock.uptimeMillis() - t0) / 1000f; now = t
         if (!musicOn && t >= scoreAt) { musicOn = true; music?.start() }
         if (!voiceOn && t >= voiceAt) { voiceOn = true; voice?.start() }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
         // the narrator stays above the orchestra: the score steps back while he speaks
-        duck += ((if (c != null) 0.5f else 1f) - duck) * 0.06f; if (!quiet) music?.setVolume(duck, duck)
+        duck += ((if (c != null && t < duckUntil) duckTo else 1f) - duck) * 0.06f; if (!quiet) music?.setVolume(duck, duck)
         if (c != null && Settings.subtitles(this)) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         frame.dark = black(t).coerceIn(0f, 1f); frame.invalidate(); tick(t)
         if (t >= length) { leave(); return }

@@ -71,7 +71,8 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
             if (intent.getBooleanExtra("quiet", false)) setVolume(0f, 0f); prepare(); start() } } catch (e: Exception) { null }
         // The last lines stop in the middle of the screen, stay, and fade: nothing runs out before it was read. Its own clock, not
         // Android's animator: on a phone with animations switched off, that one jumped straight to the end.
-        top = h.toFloat(); stop = -(tall - h * 0.62f); dur = (top - stop) / (44 * dp); at = intent.getFloatExtra("from", 0f); col.translationY = top
+        top = h.toFloat(); stop = -(tall - h * 0.62f); dur = 45f;   // the last lines arrive as the band ends (its last hit is at 47.1 s)
+        at = intent.getFloatExtra("from", 0f); col.translationY = top
         android.view.Choreographer.getInstance().postFrameCallback(this)
         root.setOnClickListener { on() }
         android.util.Log.i("ImpossibleRace", "credits: $tall px tall, screen $h, ${dur.toInt()} s")
@@ -80,7 +81,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
         if (gone || away) { last = 0L; return }
         if (last != 0L) at += ((ns - last) / 1e9f).coerceAtMost(0.1f); last = ns
         val y = top + (stop - top) * (at / dur).coerceIn(0f, 1f); col.translationY = y; picture(y, resources.displayMetrics.heightPixels)
-        val out = ((at - dur - 2.2f) / 1.8f).coerceIn(0f, 1f); root.alpha = 1f - out
+        val out = ((at - dur - 3.4f) / 1.8f).coerceIn(0f, 1f); root.alpha = 1f - out
         if (out > 0f && !intent.getBooleanExtra("quiet", false)) player?.setVolume(1f - out, 1f - out)
         if (out >= 1f) { on(); return }
         android.view.Choreographer.getInstance().postFrameCallback(this)

@@ -510,7 +510,7 @@ class RaceActivity : Activity() {
         }
         // racing together: friends' (and the host's) real names on the ships they flew
         val names = HashMap<Int, String>()
-        for ((i, rv) in race.rivals.withIndex()) { val nm = rv.name.removePrefix("★"); if (nm.isNotBlank() && nm != Gp.pilotName(i + 1)) names[i + 1] = nm }
+        for ((i, rv) in race.rivals.withIndex()) { val nm = rv.name.removePrefix("★"); if (rv.friend && nm.isNotBlank() && nm != Gp.pilotName(i + 1)) names[i + 1] = nm }
         Gp.record(this, ord, race.leaps, names, est)
         if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
     }
@@ -536,7 +536,7 @@ class RaceActivity : Activity() {
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
             names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else Settings.name(this).ifBlank { "YOU" }
-            faces[i] = if (rv == null) (if (watching) "" else if (Settings.avatarMan(this)) "player_m" else "player_w") else Faces.forName(rv.name)
+            faces[i] = if (rv == null) (if (watching) "" else if (Settings.avatarMan(this)) "player_m" else "player_w") else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
             ships[i] = rv?.ship ?: -1
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
@@ -591,7 +591,7 @@ class RaceActivity : Activity() {
         ui.postDelayed({
             val rows = race.order().filter { it != null || !watching }.map { rv ->
                 val who = if (rv == null) 0 else race.rivals.indexOf(rv) + 1
-                ResultCard.Row(if (rv == null || (who in 1..5 && rv.name == Gp.pilotName(who))) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
+                ResultCard.Row(if (rv == null || (who in 1..5 && !rv.friend)) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
                     if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.fmt(race.finishTime) + " s"; rv.finished() -> Race.fmt(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
             if (joined && gpShared) ResultCard.show(this, title, rows, "This race counts in your own Grand Prix.", "CONTINUE", { startActivity(Intent(this, GpActivity::class.java)); finish() })

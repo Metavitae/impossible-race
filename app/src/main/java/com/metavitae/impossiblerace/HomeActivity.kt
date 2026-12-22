@@ -257,10 +257,11 @@ class HomeActivity : Activity() {
             "PRACTICE · any track, no points" to { swap(1) },
             "GUIDED LAP · learn every piece" to { startTutorial() },
             "WATCH · live and saved races" to { swap(3) },
+            "PILOTS · put in the players' names" to { startActivity(Intent(this, NamesActivity::class.java)) },
             "SCENES · the story, the Suns, the ending" to { startActivity(Intent(this, ScenesActivity::class.java)) },
             "SETTINGS" to { swap(2) })) {
             col.addView(small(label) { act() }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
-            col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
+            col.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
         }
         col.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
         col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
@@ -384,13 +385,7 @@ class HomeActivity : Activity() {
         avatarBtn = small(avatarText()) { Settings.set(this, "avatarMan", !Settings.avatarMan(this)); avatarBtn?.text = avatarText() }.apply { textSize = 12f }
         row("Your pilot", avatarBtn)
         row("Share my races on this wifi", toggle("share", Settings.share(this)))
-        val nameBox = android.widget.EditText(this).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO   // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
-            setText(Settings.name(this@HomeActivity)); hint = "seen by your friends"; isSingleLine = true; textSize = 14f
-            filters = arrayOf(android.text.InputFilter.LengthFilter(12)); setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x77, 255, 255, 255))
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            addTextChangedListener(object : android.text.TextWatcher { override fun afterTextChanged(e: android.text.Editable?) { Settings.setName(this@HomeActivity, e?.toString() ?: "") }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }) }
-        row("Your pilot name", nameBox)
+        row("The pilots' names", small("CHANGE  ›") { startActivity(Intent(this, NamesActivity::class.java)) }.apply { textSize = 12f })
         col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
         col.addView(small("‹ BACK") { swap(5) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         return col

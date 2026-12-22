@@ -35,9 +35,8 @@ object Faces {
         "mira" to floatArrayOf(0.21f, 0.50f, 0.41f, 0.48f), "player_m" to floatArrayOf(0.27f, 0.50f, 0.45f, 0.48f),
         "player_w" to floatArrayOf(0.23f, 0.60f, 0.50f, 0.60f))
     fun eyes(face: String) = EYES[face] ?: floatArrayOf(-1f, -1f, -1f, -1f)
-    /** The face file for a pilot's name (the five rivals), or "" (a friend: no portrait). */
-    fun forName(name: String): String = when (name.removePrefix("★").trim()) {
-        "Kessa Vane" -> "kessa"; "Bram Okoro" -> "bram"; "Ilse Maru" -> "ilse"; "Tavo Rennick" -> "tavo"; "Mira Doshan" -> "mira"; else -> "" }
+    /** The face file of a rival, by place in the roster (their names can be changed); "" = none (a friend). */
+    fun of(i: Int): String = arrayOf("kessa", "bram", "ilse", "tavo", "mira").getOrElse(i) { "" }
     /** The phantom face shader: the portrait's light only, tinted, soft round edges, added like light; it blinks and breathes. */
     const val PHANTOM_VS = "uniform mat4 MVP; attribute vec2 q; varying vec2 uv; void main(){ uv=vec2(q.x*0.5+0.5,0.5-q.y*0.5); gl_Position=MVP*vec4(q,0.0,1.0); }"
     const val PHANTOM_FS = """precision mediump float; uniform sampler2D s; uniform float a; uniform vec3 tint; uniform vec4 eyes; uniform float blink; varying vec2 uv;

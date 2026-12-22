@@ -49,6 +49,8 @@ public final class Rival {
      * Racing together (two phones): a friend on another phone flies this ship. Their taps set its speed step and lane
      * and fire its ammo; the same rules as everyone (corners, ramps' speed windows, hits). No catch-up help.
      */
+    /** A real friend's ship (or the host's), on any phone: their own name, no character's face. */
+    public boolean friend;
     public boolean human; public int humanStep = 2; boolean humanFire;
     /** A friend's ship racing together: their own Engine and Steering parts from their own Grand Prix (founder's pick, Nov 15: each phone keeps its own season). */
     public float humanSpeedX = 1f, humanSteerX = 1f;

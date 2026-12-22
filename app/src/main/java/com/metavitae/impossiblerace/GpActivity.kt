@@ -34,7 +34,7 @@ class GpActivity : Activity() {
     private var tintColor = Color.TRANSPARENT
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
     private var sunViews = ArrayList<SunCardView>()
-    private var shownRace = -2; private var shownResult = false
+    private var shownRace = -2; private var shownResult = false; private var shownNames = ""
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -50,6 +50,8 @@ class GpActivity : Activity() {
     override fun onResume() {
         super.onResume()
         for (s in sunViews) s.onResume()
+        // the names were changed on the PILOTS page: draw this screen again with them
+        val nms = (1..5).joinToString { Gp.pilotName(it) }; if (nms != shownNames) { shownNames = nms; shownRace = -2; shownResult = false }
         // where the Grand Prix stands decides the first screen: the results of the race just run, or the next race's way in
         val race = Gp.race(this); val res = Gp.result(this) != null
         if (res) { if (!(shownResult && race == shownRace && current != null)) { shownRace = race; shownResult = true; show(resultsPanel()) }; return }

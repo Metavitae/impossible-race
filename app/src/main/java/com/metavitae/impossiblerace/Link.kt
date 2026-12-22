@@ -86,7 +86,7 @@ object Link {
         if (nb > 0) b.put(bits.toByte())
         val bl = r.blasts.toTypedArray().take(8); b.put(bl.size.toByte()); for (x in bl) { b.putFloat(x[0]); b.putFloat(x[1]); b.putFloat(x[2]) }
         // racing together: who flies each rival ship (0 = the computer, else the friend's phone id) and their names
-        for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = (if (sid != 0) r.rivals[i].name else "").take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
+        for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = r.rivals[i].name.take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
         // shields up (Nov 16): the host's ship, then each rival ship (a friend's shield shows on every phone)
         b.put(if (r.shieldT > 0) 1 else 0); for (rv in r.rivals) b.put(if (rv.shieldT > 0) 1 else 0)
         return b.array().copyOf(b.position())
@@ -132,7 +132,7 @@ object Link {
             val nbl = b.get().toInt() and 0xff; r.blasts.clear(); for (k in 0 until nbl) r.blasts.add(floatArrayOf(b.float, b.float, b.float))
             for (i in 0 until n) { val sid = b.int; val nm = ByteArray(b.get().toInt()); b.get(nm)
                 val rv = r.rivals.getOrNull(i) ?: continue
-                if (sid != 0 && sid == myId) seat = i else if (sid != 0) rv.name = String(nm) }
+                if (sid != 0 && sid == myId) seat = i else { if (sid != 0) rv.friend = true; if (nm.isNotEmpty()) rv.name = String(nm) } }   // the computer's pilots too: the host may have named them
             if (b.remaining() >= n + 1) { r.shieldT = if (b.get().toInt() != 0) 1f else 0f; for (i in 0 until n) { val up = b.get().toInt() != 0; r.rivals.getOrNull(i)?.shieldT = if (up) 1f else 0f } }
             if (seat >= 0) {
                 // swap: my ship into the player's place, the host's ship into my seat
@@ -141,7 +141,7 @@ object Link {
                 r.s = rv.s; r.off = rv.off; r.v = rv.v; r.drop = rv.drop; r.spinT = rv.spinT; r.lane = rv.lane; r.lapsDone = rv.lapsDone; r.out = rv.out; r.finishTime = rv.finishTime
                 r.held = rv.held; r.speedStep = rv.step.coerceIn(1, 3)
                 val hsh = r.shieldT; r.shieldT = rv.shieldT; rv.shieldT = hsh
-                rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.name = "★" + hostName.ifBlank { "Host" }
+                rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.friend = true; rv.name = "★" + hostName.ifBlank { "Host" }
             }
             if (r.finishTime >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < r.finishTime }
         } catch (e: Exception) { }
@@ -197,7 +197,7 @@ object Link {
                 if (now - f.seen > 5000) { rv.human = false; continue }
                 if (!rv.human) { rv.human = true; rv.humanStep = rv.step.coerceIn(1, 3) }
                 rv.humanSpeedX = f.speedX; rv.humanSteerX = f.steerX; rv.humanWeaponX = f.weaponX; rv.humanShieldX = f.shieldX
-                if (f.name.isNotBlank()) rv.name = f.name   // the friend's own name on their ship, on every phone (Nov 15)
+                rv.friend = true; if (f.name.isNotBlank()) rv.name = f.name   // the friend's own name on their ship, on every phone (Nov 15)
                 ids[f.seat] = f.id   // keeps the pilot's name; the places strip marks it with a star (was the phone model, "231")
                 val inp = Race.Input()
                 synchronized(f) {

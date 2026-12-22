@@ -88,11 +88,11 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
     /** face file, name, ship (Models.shipModel), colour, home Sun, ship and Sun names */
     private class Pilot(val face: String, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tName = 0; var tSub = 0; var model: Models.ShipModel? = null }
     private val pilots = listOf(
-        Pilot("kessa", "KESSA VANE", 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "NEEDLE · CIAN"),
-        Pilot("bram", "BRAM OKORO", 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "BRICK · COBRE"),
-        Pilot("ilse", "ILSE MARU", 2, floatArrayOf(0.62f, 0.45f, 1.00f), 4, "ARROW · ALBOR"),
-        Pilot("tavo", "TAVO RENNICK", 3, floatArrayOf(0.55f, 0.95f, 0.30f), 5, "FORK · UMBRA"),
-        Pilot("mira", "MIRA DOSHAN", 4, floatArrayOf(0.88f, 0.90f, 1.00f), 2, "MANTA · BRASA"),
+        Pilot("kessa", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[0].name.uppercase(), 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "NEEDLE · CIAN"),
+        Pilot("bram", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[1].name.uppercase(), 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "BRICK · COBRE"),
+        Pilot("ilse", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[2].name.uppercase(), 2, floatArrayOf(0.62f, 0.45f, 1.00f), 4, "ARROW · ALBOR"),
+        Pilot("tavo", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[3].name.uppercase(), 3, floatArrayOf(0.55f, 0.95f, 0.30f), 5, "FORK · UMBRA"),
+        Pilot("mira", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[4].name.uppercase(), 4, floatArrayOf(0.88f, 0.90f, 1.00f), 2, "MANTA · BRASA"),
         Pilot(youFace, youName.uppercase().take(18), -1, floatArrayOf(1.0f, 0.32f, 0.62f), 0, "COMET · AUREN"))
     private var phantomProg = 0
     private val P = FloatArray(16); private val V = FloatArray(16); private val PV = FloatArray(16)

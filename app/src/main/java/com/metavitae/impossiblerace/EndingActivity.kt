@@ -49,7 +49,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
         line("501 AGP", 13f)
         head("YOUR STAR CAPTAIN", "pilots/$me.jpg"); line(Settings.name(this).ifBlank { "You" }, 22f)
         head("THE PILOTS", "pilots/kessa.jpg", "pilots/bram.jpg", "pilots/ilse.jpg", "pilots/tavo.jpg", "pilots/mira.jpg")
-        for (n in listOf("Kessa Vane", "Bram Okoro", "Ilse Maru", "Tavo Rennick", "Mira Doshan")) line(n)
+        for (r in com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE) line(r.name)
         head("THE SIX SUNS", "systems/auren.jpg", "systems/cobre.jpg", "systems/brasa.jpg", "systems/cian.jpg", "systems/albor.jpg", "systems/umbra.jpg")
         for (s in Cosmos.SUNS) line(s.name)
         head("IN THE COMMENTARY BOOTH", "systems/cian.jpg"); line("Lyra and Dex")

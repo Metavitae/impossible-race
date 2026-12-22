@@ -12,6 +12,7 @@
     <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
     <application
+        android:name=".SixSunsApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -34,6 +35,7 @@
         <activity android:name=".GpActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".FilmActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity android:name=".PlanetFilmActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
+        <activity android:name=".NamesActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".ScenesActivity" android:exported="true" android:screenOrientation="sensorLandscape" />
         <activity android:name=".EndingActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />
         <activity android:name=".StarCaptainActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" />

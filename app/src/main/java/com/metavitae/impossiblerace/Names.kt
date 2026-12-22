@@ -1,0 +1,89 @@
+package com.metavitae.impossiblerace
+
+import android.app.Activity
+import android.app.Application
+import android.content.Context
+import android.graphics.Color
+import android.os.Bundle
+import android.text.Editable
+import android.text.InputFilter
+import android.text.InputType
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import com.metavitae.impossiblerace.engine.Cosmos
+import com.metavitae.impossiblerace.engine.Rival
+
+/**
+ * The pilots' names (founder, Dec 22: "The character names are placeholders for the real player's names"). The five rivals carry
+ * the names typed here everywhere: races, standings, podium, commentators, films, credits. An empty name = the character's own.
+ */
+object Names {
+    const val MAX = 12
+    private val OWN = Array(Rival.ROSTER_TEMPLATE.size) { Rival.ROSTER_TEMPLATE[it].name }
+    private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    fun character(i: Int) = OWN[i]
+    fun typed(c: Context, i: Int): String = p(c).getString("rival$i", "") ?: ""
+    fun renamed(i: Int) = Rival.ROSTER_TEMPLATE[i].name != OWN[i]
+    fun set(c: Context, i: Int, v: String) { p(c).edit().putString("rival$i", v.trim().take(MAX)).apply(); Rival.ROSTER_TEMPLATE[i].name = v.trim().take(MAX).ifBlank { OWN[i] } }
+    fun apply(c: Context) { for (i in OWN.indices) Rival.ROSTER_TEMPLATE[i].name = typed(c, i).ifBlank { OWN[i] } }
+}
+
+/** The names are in place before any screen opens. */
+class SixSunsApp : Application() { override fun onCreate() { super.onCreate(); Names.apply(this) } }
+
+/** PILOTS: six faces, six names to type. Saved as you type. */
+class NamesActivity : Activity() {
+    private val dp get() = resources.displayMetrics.density
+    private fun px(v: Int) = (v * dp).toInt()
+    private val boxes = ArrayList<EditText>()
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val root = FrameLayout(this).apply { background = Look.space() }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(24), px(64), px(24), px(20)) }
+        for (r in 0 until 3) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (k in 0 until 2) row.addView(pilot(r * 2 + k), LinearLayout.LayoutParams(0, -2, 1f).apply { if (k > 0) marginStart = px(16) })
+            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (r == 0) 0 else 12) })
+        }
+        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Leave a name empty and the character's own name comes back. A friend who joins on their phone brings their own name." }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(14) })
+        root.addView(ScrollView(this).apply { addView(col) }, FrameLayout.LayoutParams(-1, -1))
+        val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(24), px(8)); setBackgroundColor(Color.argb(0xE6, 6, 5, 20)) }
+        bar.addView(button("‹ BACK") { finish() })
+        bar.addView(Look.text(this, 20f, bold = true).apply { text = "PILOTS"; letterSpacing = 0.1f; setPadding(px(16), 0, px(14), 0) })
+        bar.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = "Tap a name and type who is racing." }, LinearLayout.LayoutParams(0, -2, 1f))
+        bar.addView(button("CHARACTER NAMES") { for (i in 1 until boxes.size) boxes[i].setText("") }.apply { contentDescription = "Give the five rivals their character names back" })
+        root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
+        setContentView(root)
+    }
+    private fun button(t: String, go: () -> Unit) = Look.text(this, 13f, bold = true).apply { text = t; gravity = Gravity.CENTER; background = Look.glass(this@NamesActivity, 16f); setPadding(px(16), px(12), px(16), px(12)); setOnClickListener { go() } }
+
+    /** One pilot: the face, the home Sun in small letters, the name in a box. 0 = the player. */
+    private fun pilot(who: Int): View {
+        val c = Palette.argb(Gp.pilotColor(who), 1f)
+        val card = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(this@NamesActivity, 14f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(who), 0.65f)); setPadding(px(12), px(8), px(14), px(8)) }
+        card.addView(Pilots.face(this, who, 52), LinearLayout.LayoutParams(px(52), px(52)).apply { marginEnd = px(12) })
+        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        side.addView(Look.text(this, 10f, c, true).apply { text = (if (who == 0) "YOU · " else "") + Cosmos.SUNS[Gp.homeSun(who)].name.uppercase(); letterSpacing = 0.18f })
+        val box = EditText(this).apply {
+            // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            setText(if (who == 0) Settings.name(this@NamesActivity) else Names.typed(this@NamesActivity, who - 1)); hint = if (who == 0) "Your name" else Names.character(who - 1)
+            filters = arrayOf(InputFilter.LengthFilter(Names.MAX)); isSingleLine = true; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); minHeight = px(48)
+            backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your name" else "Name for " + Names.character(who - 1)
+            imeOptions = if (who < 5) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
+            addTextChangedListener(object : TextWatcher {
+                override fun afterTextChanged(e: Editable?) { val v = e?.toString() ?: ""; if (who == 0) Settings.setName(this@NamesActivity, v) else Names.set(this@NamesActivity, who - 1, v) }
+                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })
+        }
+        boxes.add(box); side.addView(box, LinearLayout.LayoutParams(-1, -2))
+        card.addView(side, LinearLayout.LayoutParams(0, -2, 1f))
+        return card
+    }
+}

@@ -125,8 +125,10 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
             when {
                 // 1. the Sun comes up over the dark planet's edge as the camera climbs
                 t < act.cut2 -> { val u = ease(t / act.cut2)
-                    cam(side * (0.5f - 0.3f * u), (0.35f + 1.55f * u) * far, 2.5f * far, side * 0.25f, (0.55f + 0.75f * u) * far, 0f, 42f)
-                    starsDraw(); sky.drawSunWorld(view, vp, -side * 7f, 3.2f, -42f, 3.0f, t)
+                    // it starts with the Sun already breaking the edge (Dec 22: from full dark it took 3 s to see anything), and stays in frame
+                    cam(side * (0.5f - 0.3f * u), (0.95f + 0.55f * u) * far, 2.5f * far, side * 0.25f, (0.85f + 0.40f * u) * far, 0f, 42f)
+                    starsDraw(); sky.drawSunWorld(view, vp, -side * 7f, 3.2f, -42f, 4.6f, t)
+                    sky.lightFrom(-side * 24f, 15f, -9f)   // a wide lit crescent, not only a thin rim
                     sky.drawPlanetWorld(pl, view, vp, 0f, 0f, 0f, 1f, t) }
                 // 2. round the lit side; a ship crosses in front
                 t < act.cut3 -> { val u = (t - act.cut2) / (act.cut3 - act.cut2); val a = side * (0.65f - 0.55f * ease(u)); val d = (3.5f - 0.35f * u) * far

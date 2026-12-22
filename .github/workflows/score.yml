@@ -41,8 +41,8 @@ jobs:
         run: |
           mkdir -p out && python3 - <<'P'
           import json, os
-          n, k = os.environ["NAME"], int(os.environ["TAKE"]); d = json.load(open("narration/band/pieces.json"))[n]; d.pop("takes")
-          d.update(lyrics="[Instrumental]", vocal_language="unknown", timesignature="4", seed=2200 + k * 17, output_format="wav16", lm_model="acestep-5Hz-lm-4B-Q5_K_M.gguf", synth_model="acestep-v15-xl-turbo-Q8_0.gguf")
+          n, k = os.environ["NAME"], int(os.environ["TAKE"]); d = json.load(open("narration/band/pieces.json"))[n]; d.pop("takes"); d.setdefault("timesignature", "4")
+          d.update(lyrics="[Instrumental]", vocal_language="unknown", seed=2200 + k * 17, output_format="wav16", lm_model="acestep-5Hz-lm-4B-Q5_K_M.gguf", synth_model="acestep-v15-xl-turbo-Q8_0.gguf")
           json.dump(d, open("/tmp/r.json", "w"))
           P
           set -o pipefail; cd /tmp && time ./ace/build/ace-lm --models models --request r.json 2>&1 | tail -15

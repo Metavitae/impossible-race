@@ -1,6 +1,94 @@
 {
- "captain": {"bpm": 178, "duration": 52, "keyscale": "C minor", "takes": 4, "caption": "Explosive instrumental big band jazz, live in the studio, the wild energy of a 1960s spy and crime caper title theme. Starts instantly at full power with a screaming trumpet fanfare. Growling baritone sax riff, punchy trombone stabs, very fast walking upright bass, bongos and hard-driving swing drums, a frantic alto saxophone solo, sudden stop-time breaks, a triumphant shout chorus with the whole band, and one huge final brass chord. Virtuoso human players, room sound, wide stereo, no synthesizers, no vocals."},
- "credits": {"bpm": 140, "duration": 60, "keyscale": "", "takes": 2, "caption": "Joyful instrumental big band swing for the end credits of an adventure film, live studio recording. Swaggering trumpet melody, warm saxophone section, trombone counter-line, walking upright bass, finger snaps, brushed then driving drum kit, piano comping, a playful muted trumpet solo, celebratory shout chorus and a confident final chord. Human players, room sound, wide stereo, no synthesizers, no vocals."},
- "roads": {"bpm": 60, "duration": 71, "keyscale": "D minor", "takes": 3, "caption": "Somber, menacing cinematic orchestral score, live symphony orchestra in a huge dark hall. Begins almost silent with a low cello and double bass drone, a lonely solo cello line, distant timpani like a slow heartbeat, cold high violin harmonics. Dread grows slowly: low french horns and trombones, bass drum, dissonant string clusters, an enormous dark brass theme near the end, then one low unresolved chord dying away. Expressive human players, wide stereo, no synthesizers, no vocals."},
- "auren": {"bpm": 76, "duration": 54, "keyscale": "D major", "takes": 2, "caption": "Grand cinematic orchestral score, live symphony orchestra in a large concert hall, the awe of a golden sun rising in deep space. Opens with a quiet solo french horn over soft strings and harp, woodwinds answer, the full string section sweeps in with a noble theme, bold brass chorale, thundering timpani and cymbal swells, a heroic climax, then a warm calm ending. Expressive human players, wide stereo, no synthesizers, no vocals."}
+ "captain": {
+  "bpm": 178,
+  "duration": 52,
+  "keyscale": "C minor",
+  "takes": 4,
+  "caption": "Explosive instrumental big band jazz, live in the studio, the wild energy of a 1960s spy and crime caper title theme. Starts instantly at full power with a screaming trumpet fanfare. Growling baritone sax riff, punchy trombone stabs, very fast walking upright bass, bongos and hard-driving swing drums, a frantic alto saxophone solo, sudden stop-time breaks, a triumphant shout chorus with the whole band, and one huge final brass chord. Virtuoso human players, room sound, wide stereo, no synthesizers, no vocals."
+ },
+ "credits": {
+  "bpm": 140,
+  "duration": 60,
+  "keyscale": "",
+  "takes": 2,
+  "caption": "Joyful instrumental big band swing for the end credits of an adventure film, live studio recording. Swaggering trumpet melody, warm saxophone section, trombone counter-line, walking upright bass, finger snaps, brushed then driving drum kit, piano comping, a playful muted trumpet solo, celebratory shout chorus and a confident final chord. Human players, room sound, wide stereo, no synthesizers, no vocals."
+ },
+ "roads": {
+  "bpm": 60,
+  "duration": 71,
+  "keyscale": "D minor",
+  "takes": 3,
+  "caption": "Somber, menacing cinematic orchestral score, live symphony orchestra in a huge dark hall. Begins almost silent with a low cello and double bass drone, a lonely solo cello line, distant timpani like a slow heartbeat, cold high violin harmonics. Dread grows slowly: low french horns and trombones, bass drum, dissonant string clusters, an enormous dark brass theme near the end, then one low unresolved chord dying away. Expressive human players, wide stereo, no synthesizers, no vocals."
+ },
+ "auren": {
+  "bpm": 76,
+  "duration": 54,
+  "keyscale": "D major",
+  "takes": 2,
+  "caption": "Grand cinematic orchestral score, live symphony orchestra in a large concert hall, the awe of a golden sun rising in deep space. Opens with a quiet solo french horn over soft strings and harp, woodwinds answer, the full string section sweeps in with a noble theme, bold brass chorale, thundering timpani and cymbal swells, a heroic climax, then a warm calm ending. Expressive human players, wide stereo, no synthesizers, no vocals."
+ },
+ "presentation": {
+  "bpm": 150,
+  "duration": 42,
+  "keyscale": "C major",
+  "takes": 4,
+  "caption": "Thrilling live symphony orchestra with a driving drum kit, the main title of a space racing championship. Opens with distant timpani and rising strings, a snare roll builds, then the whole orchestra bursts in with a proud, unforgettable trumpet and french horn theme over galloping strings, punchy trombone stabs and hard snare. It climbs step by step to one gigantic final chord with timpani and cymbals that rings out in the hall. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "cobre": {
+  "bpm": 84,
+  "duration": 48,
+  "keyscale": "D minor",
+  "takes": 2,
+  "caption": "Epic desert western film score, live orchestra. A lone trumpet calls across a wide empty sky, nylon and twangy electric baritone guitar, whistling-like ocarina, solo cello, harp, tambourine and slow galloping timpani. Wind and dust, patience and foresight. Strings swell to a noble, sweeping climax near the end, then the lone trumpet again. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "brasa": {
+  "bpm": 66,
+  "duration": 50,
+  "keyscale": "E minor",
+  "takes": 2,
+  "caption": "Majestic slow cinematic score for a giant sun of fire, live symphony orchestra. Immense warm low brass chorale, deep cellos and double basses breathing like lava, bass drum and gong, glowing french horns rising over long string chords, church organ underneath. Patient, enormous, burning; one colossal climax near the end that slowly cools. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "cian": {
+  "bpm": 132,
+  "duration": 48,
+  "keyscale": "A minor",
+  "takes": 2,
+  "caption": "Elegant, cold and precise waltz film score, live chamber orchestra. Celesta, pizzicato strings, a nimble solo clarinet and flute, glockenspiel like ice, a bittersweet circus-like melody with a sly smile, sharp solo violin. Delicate and exact, it spins faster and brighter into a sparkling full orchestra finish near the end. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals.",
+  "timesignature": "3"
+ },
+ "albor": {
+  "bpm": 72,
+  "duration": 55,
+  "keyscale": "B minor",
+  "takes": 2,
+  "caption": "Two storms turning around each other, live symphony orchestra film score. Two groups of strings answer each other in rolling waves, harp glissandos, cymbal swells, noble french horns that keep the peace between them, solo oboe, a wide romantic theme that rises and falls like the sea, a radiant climax near the end and a calm, balanced close. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "umbra": {
+  "bpm": 70,
+  "duration": 50,
+  "keyscale": "C minor",
+  "takes": 2,
+  "caption": "Dark sun, eternal eclipse, live symphony orchestra film score. Mysterious solo bass clarinet and low strings, a distant tolling bell, whispering tremolo violins, solo cello full of will, slow heartbeat timpani. In the last third heroic french horns and trumpets break through the darkness with a grand courageous theme, a huge climax, then one low chord in the dark. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "fanfare_podium": {
+  "bpm": 100,
+  "duration": 14,
+  "keyscale": "C major",
+  "takes": 3,
+  "caption": "Short victory fanfare for a winners' podium, live symphony orchestra brass section. A quick snare drum roll, two rising brass stabs, then a blazing triumphant trumpet and horn fanfare with timpani, cymbal crash and full strings, ending on one big ringing major chord. Joyful, immediate, no slow introduction. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "fanfare_final": {
+  "bpm": 100,
+  "duration": 18,
+  "keyscale": "C major",
+  "takes": 3,
+  "caption": "Grand victory fanfare for the champion of the whole season, live symphony orchestra. A quick snare drum roll, rising brass stabs, a blazing trumpet and french horn fanfare with timpani and cymbals, then it lifts one step higher, even more glorious, and lands on an enormous long final major chord. Triumphant, immediate, no slow introduction. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "fanfare_track": {
+  "bpm": 112,
+  "duration": 10,
+  "keyscale": "C major",
+  "takes": 3,
+  "caption": "Very short winner's fanfare, live symphony orchestra brass. Three quick trumpet pickup notes and one huge bright brass chord with timpani and cymbal crash, ringing out in the hall. Immediate, joyful, no introduction. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ }
 }

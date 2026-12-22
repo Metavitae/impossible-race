@@ -58,7 +58,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
         head("THE MUSES", "systems/umbra.jpg"); line("Ennio Morricone · Vangelis · Nino Rota\nJohn Williams · Yoko Kanno")
         line("Their music inspired ours. They had no part in this game\nand do not endorse it.", 13f)
         head("THE MUSIC", "suns/sun_094.jpg"); line("Made with ACE-Step 1.5 (MIT)\nOrchestra samples: VSCO-2-CE, Versilian Studios (CC0)", 13f)
-        head("THE NARRATOR'S VOICE", "systems/auren.jpg"); line("Chatterbox, Resemble AI (MIT) · Kokoro-82M (Apache 2.0)", 13f)
+        head("THE NARRATOR'S VOICE", "systems/auren.jpg"); line("Chatterbox, Resemble AI (MIT)\nKokoro-82M (Apache 2.0)", 13f)
         head("THANK YOU", "pilots/$me.jpg"); line("To every tester and every player\nwho raced the Six Suns.")
         col.measure(View.MeasureSpec.makeMeasureSpec(cw, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
         val tall = col.measuredHeight

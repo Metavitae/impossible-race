@@ -118,8 +118,8 @@ class StarCaptainActivity : EndFilm() {
                 // 4. you: the ship turning in the middle of the six Suns, your face in the light
                 t < CROWN -> { val u = (t - YOU) / (CROWN - YOU)
                     cam(0f, 0.9f - 0.5f * u, 6.6f - 1.2f * ease(u), 0f, 0.35f, 0f, 44f); starsDraw()
-                    // they wheel round you like a crown, never in front of the face
-                    for (k in 0 until 6) { val b = k * PI.toFloat() / 3f + t * 0.55f; sunAt(k, sin(b) * 5.0f, 0.75f + cos(b) * 1.75f, -3f, 0.42f * (1f + 0.08f * kick(t)), t) }
+                    // three on each side of you, swaying like a crown: none ever crosses the face
+                    for (k in 0 until 6) { val b = (if (k < 3) -1f else 1f) * (0.75f + (k % 3) * 0.72f) + 0.10f * sin(t * 1.1f); sunAt(k, sin(b) * 4.7f, 0.75f + cos(b) * 1.65f, -3f, 0.42f * (1f + 0.08f * kick(t)), t) }
                     face(mine, 0f, 0.75f, -2.2f, 1.95f, GOLD, 0.85f * ease((t - YOU) / 0.5f)); glow(0f, -0.75f, 0f, 2.6f, GOLD, 0.8f + 0.4f * kick(t), 1f, 0.2f)
                     racer(0, 0f, -0.45f + 0.05f * sin(t * 2f), 1.2f, 21f, -40f + 190f * u, 6f, 0f, 1.15f) }
                 // 5. the stands, the six Suns over them, everything the six peoples can throw at the sky

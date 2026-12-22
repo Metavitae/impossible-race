@@ -26,7 +26,7 @@ class RoadsActivity : EndFilm() {
     val cuts by lazy { FloatArray(LINES.size) { i -> if (LINES[i] < 0) 0f else (cues.getOrNull(LINES[i])?.first ?: (4f + i * 5f)) - 0.35f } }
     private lateinit var title: TextView
     override fun stage(): GLSurfaceView.Renderer = Roads(this)
-    override fun dress() { title = words(32f, Color.rgb(90, 160, 255), 0.2f).apply { text = "ADMIRALTY OF THE STARS" }; root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)) }
+    override fun dress() { title = words(29f, Color.rgb(90, 160, 255), 0.2f).apply { text = "ADMIRALTY OF THE STARS" }; root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)) }
     override fun tick(t: Float) { val a = (cues.lastOrNull()?.second ?: 61f) + 0.5f; title.alpha = ((t - a) / 2.2f).coerceIn(0f, 1f) * ((length - t) / 1.4f).coerceIn(0f, 1f); title.scaleX = 1f + 0.012f * (t - a).coerceAtLeast(0f); title.scaleY = title.scaleX; title.translationY = 0.16f * root.height }
     override fun black(t: Float): Float { var d = maxOf(1f - t / 2.5f, (t - (length - 1.6f)) / 1.4f); for (c in cuts) if (c > 0f) d = maxOf(d, 1f - kotlin.math.abs(t - c) / 0.30f); return d }
     override fun next() { }
@@ -51,12 +51,12 @@ class RoadsActivity : EndFilm() {
                         face(who[k], x * (if (me) 1f - 0.5f * end else 1f), 0.15f, if (me) end * 0.8f else 0f, 0.92f + if (me) 0.35f * end else 0f, if (me) GOLD else COLD, if (me) maxOf(0.22f + 0.7f * passing, end) else (0.22f + 0.7f * passing) * (1f - 0.8f * end)) }
                     sheet((scan - 2.5f) * 1.62f, 0.15f, 0.2f, 0.035f, 1.7f, COLD, 0.9f * (1f - ease((u - 0.68f) / 0.08f)), 0.9f, 0.4f) }
                 // "Two roads lie ahead": one gold and lit, one cold and dark, and a ship where they part
-                2 -> { cam(0f, 1.5f, 6f - 1.2f * u, 0f, 0.1f, -6f, 48f); starsDraw(); sunAt(0, -11f, 2.6f, -24f, 2.6f, t)
+                2 -> { cam(0f, 1.7f, 6.4f - 1.0f * u, 0f, -0.1f, -4f, 48f); starsDraw(); sunAt(0, -11f, 2.6f, -24f, 2.6f, t)
                     val grow = ease(u / 0.6f)
                     for (k in 0 until 26) { val q = k / 26f; if (q > grow) break; val z = 2.5f - 20f * q; val x = 6.5f * q * q
                         glow(-x, -1.1f + 0.7f * q, z, 0.62f - 0.3f * q, GOLD, 0.75f, 1.2f, 0.4f); glow(x, -1.1f + 0.2f * q, z, 0.62f - 0.3f * q, COLD, 0.55f, 1.2f, 0.4f) }
                     sheet(7.6f, 0.4f, -19f, 0.55f, 1.7f, COLD, 0.8f * grow, 0.4f, 0.1f)
-                    racer(0, 0f, -0.65f, 2.6f, 8.5f, 90f, 0f, 0f, 0.8f) }
+                    racer(0, 0f, -0.35f, 2.0f - 0.8f * u, 10f, 90f, 0f, 0f, 0.8f) }
                 // "One stays in the light. The six peoples will cheer your name": the stands, the Suns, your ship over them
                 3 -> { cam(-3.0f + 5f * u, 0.4f + 0.5f * u, 5.6f, 0.3f, 0.6f, -4f, 50f); starsDraw()
                     for (k in 0 until 6) sunAt(k, (k - 2.5f) * 4.1f, 5.2f - 0.2f * (k - 2.5f) * (k - 2.5f), -19f, 1.1f, t)
@@ -85,8 +85,9 @@ class RoadsActivity : EndFilm() {
                 9 -> { val th = 0.5f * u; cam(sin(th) * 5.2f, 2.0f - 0.7f * u, cos(th) * 5.2f, 0f, 0.1f, 0f, 46f); screen(t, 1f, 12, (9 * ease((u - 0.45f) / 0.5f)).toInt()) }
                 // "The enemy is not one of ours. It is bigger than any race.": it comes between us and the stars. The fleet is dust in front of it
                 10 -> { cam(0f, -0.5f + 0.5f * u, 9f, 0f, 0.4f, 0f, 48f); starsDraw(); glow(2f, 1f, -40f, 26f, BLOOD, 0.20f + 0.16f * u, 1.5f, 0.7f)
-                    val x = 17f - 13.5f * ease(u); hull(giant, x, 1.2f, -16f, 13f, 184f + 5f * u, BLOOD, 10f * u, -0.4f, 0.3f, -0.85f)
-                    val beat = 0.5f + 0.5f * sin(t * 2.2f); for (k in 0 until 7) glow(x - 9.5f + k * 2.3f, 1.2f + 0.5f * sin(k * 1.7f), -11.5f, 0.55f + 0.2f * (k % 3), BLOOD, (0.4f + 0.5f * beat) * ease(u * 2f - k * 0.1f))
+                    // it comes nearer and nearer, until the frame cannot hold it
+                    val x = 19f - 15f * ease(u); val near = -17f + 8f * u; hull(giant, x, 1.0f, near, 13f + 3f * u, 178f + 8f * u, BLOOD, 10f * u, -0.4f, 0.35f, -0.85f)
+                    val beat = 0.5f + 0.5f * sin(t * 2.2f); for (k in 0 until 7) glow(x - 8.5f + k * 2.3f, 1.0f + 0.5f * sin(k * 1.7f), near + 3.6f, 0.55f + 0.2f * (k % 3), BLOOD, (0.4f + 0.5f * beat) * ease(u * 2f - k * 0.1f))
                     for (k in 0 until 9) hull(cruiser, -5.5f + (k % 3) * 0.9f + 0.4f * u, -1.5f + 0.42f * k * 0.5f, -1.5f - k * 0.8f, 0.24f, 0f, COLD); racer(0, -2.7f + 0.3f * u, -1.0f, 2.2f, 3.2f, 0f, 0f, 0f, 0.7f) }
                 // "The Admiralty of the Stars is waiting.": the fleet's lights gather round your ship, facing the red dark; the name
                 else -> { val q = ease(u); cam(0f, 0.7f, 5.2f + 3.5f * q, 0f, 0.6f, -6f, 46f); starsDraw(); glow(0f, 1.6f, -40f, 26f, BLOOD, 0.22f * (0.7f + 0.3f * sin(t * 1.3f)), 1.8f, 0.5f)

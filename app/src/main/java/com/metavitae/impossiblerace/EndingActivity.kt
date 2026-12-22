@@ -1,6 +1,5 @@
 package com.metavitae.impossiblerace
 
-import android.animation.ValueAnimator
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -27,20 +26,21 @@ import com.metavitae.impossiblerace.engine.Cosmos
  * each part of the list has its picture beside it. A tap goes on. (The plain room with the table that used to follow is gone:
  * see RoadsActivity.) The list is given its full height: left to the screen it was squeezed to one screenful and cut off.
  */
-class EndingActivity : Activity() {
+class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
     private val dp get() = resources.displayMetrics.density
-    private var player: MediaPlayer? = null; private var roll: ValueAnimator? = null; private var gone = false
+    private var player: MediaPlayer? = null; private var gone = false; private var away = false
+    private lateinit var root: FrameLayout; private lateinit var col: LinearLayout; private var last = 0L; private var at = 0f; private var top = 0f; private var stop = 0f; private var dur = 1f
     private val heads = ArrayList<Pair<View, List<String>>>(); private var shown = -1; private var front = 0
     private val pics by lazy { arrayOf(ImageView(this), ImageView(this)) }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); clipChildren = false }
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK); clipChildren = false }
         setContentView(root)
         val w = resources.displayMetrics.widthPixels; val h = resources.displayMetrics.heightPixels
         for (v in pics) { v.scaleType = ImageView.ScaleType.FIT_CENTER; v.alpha = 0f; root.addView(v, FrameLayout.LayoutParams((w * 0.40f).toInt(), (h * 0.82f).toInt(), Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = (w * 0.05f).toInt() }) }
-        val cw = (w * 0.50f).toInt(); val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+        val cw = (w * 0.50f).toInt(); col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         fun line(s: String, size: Float = 16f) = col.addView(Look.text(this, size, Color.argb(0xEE, 255, 255, 255)).apply { text = s; gravity = Gravity.CENTER })
         fun head(s: String, vararg pic: String) { val v = Look.text(this, 12f, Color.rgb(214, 190, 128), true).apply { text = s; letterSpacing = 0.3f; gravity = Gravity.CENTER; setPadding(0, (34 * dp).toInt(), 0, (6 * dp).toInt()) }; col.addView(v); heads.add(v to pic.toList()) }
         val me = if (Settings.avatarMan(this)) "player_m" else "player_w"
@@ -69,16 +69,22 @@ class EndingActivity : Activity() {
             p.shader = LinearGradient(0f, height - e, 0f, height.toFloat(), Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP); cv.drawRect(0f, height - e, width.toFloat(), height.toFloat(), p) } }, FrameLayout.LayoutParams(-1, -1))
         player = try { MediaPlayer().apply { val fd = assets.openFd("film/credits_score.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
             if (intent.getBooleanExtra("quiet", false)) setVolume(0f, 0f); prepare(); start() } } catch (e: Exception) { null }
-        // the last lines stop in the middle of the screen, stay, and fade: nothing runs out before it was read
-        col.translationY = h.toFloat(); val stop = -(tall - h * 0.62f); val ms = ((h - stop) / (44 * dp) * 1000).toLong(); val from = intent.getFloatExtra("from", 0f)
-        roll = ValueAnimator.ofFloat(h.toFloat(), stop).apply { duration = ms; interpolator = android.view.animation.LinearInterpolator()
-            addUpdateListener { val y = it.animatedValue as Float; col.translationY = y; picture(y, h) }
-            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(a: android.animation.Animator) { if (!gone) { root.postDelayed({ if (!gone) { root.animate().alpha(0f).setDuration(1600).start(); fade(1f) } }, 2200); root.postDelayed({ on() }, 3900) } } })
-            start(); if (from > 0f) currentPlayTime = (from * 1000).toLong() }
+        // The last lines stop in the middle of the screen, stay, and fade: nothing runs out before it was read. Its own clock, not
+        // Android's animator: on a phone with animations switched off, that one jumped straight to the end.
+        top = h.toFloat(); stop = -(tall - h * 0.62f); dur = (top - stop) / (44 * dp); at = intent.getFloatExtra("from", 0f); col.translationY = top
+        android.view.Choreographer.getInstance().postFrameCallback(this)
         root.setOnClickListener { on() }
-        android.util.Log.i("ImpossibleRace", "credits: $tall px tall, screen $h, ${ms / 1000} s")
+        android.util.Log.i("ImpossibleRace", "credits: $tall px tall, screen $h, ${dur.toInt()} s")
     }
-    private fun fade(v: Float) { val p = player ?: return; if (v <= 0f || intent.getBooleanExtra("quiet", false)) return; try { p.setVolume(v, v) } catch (e: Exception) { return }; pics[0].postDelayed({ fade(v - 0.07f) }, 100) }
+    override fun doFrame(ns: Long) {
+        if (gone || away) { last = 0L; return }
+        if (last != 0L) at += ((ns - last) / 1e9f).coerceAtMost(0.1f); last = ns
+        val y = top + (stop - top) * (at / dur).coerceIn(0f, 1f); col.translationY = y; picture(y, resources.displayMetrics.heightPixels)
+        val out = ((at - dur - 2.2f) / 1.8f).coerceIn(0f, 1f); root.alpha = 1f - out
+        if (out > 0f && !intent.getBooleanExtra("quiet", false)) player?.setVolume(1f - out, 1f - out)
+        if (out >= 1f) { on(); return }
+        android.view.Choreographer.getInstance().postFrameCallback(this)
+    }
 
     /** The picture of the part that is now in the middle of the screen; parts with several share their time. */
     private fun picture(y: Float, h: Int) {
@@ -99,10 +105,10 @@ class EndingActivity : Activity() {
     } catch (e: Exception) { null }
 
     private fun on() {
-        if (gone) return; gone = true; roll?.cancel(); player?.release(); player = null
+        if (gone) return; gone = true; player?.release(); player = null
         if (!intent.getBooleanExtra("alone", false)) startActivity(android.content.Intent(this, RoadsActivity::class.java))
         finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
-    override fun onPause() { super.onPause(); if (isFinishing) { gone = true; roll?.cancel(); player?.release(); player = null } else { roll?.pause(); player?.pause() } }
-    override fun onResume() { super.onResume(); if (!gone) { roll?.resume(); player?.start() } }
+    override fun onPause() { super.onPause(); if (isFinishing) { gone = true; player?.release(); player = null } else { away = true; player?.pause() } }
+    override fun onResume() { super.onResume(); if (away && !gone) { away = false; last = 0L; player?.start(); android.view.Choreographer.getInstance().postFrameCallback(this) } }
 }

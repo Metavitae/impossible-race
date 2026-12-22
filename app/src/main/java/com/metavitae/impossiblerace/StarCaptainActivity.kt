@@ -34,14 +34,14 @@ class StarCaptainActivity : EndFilm() {
     private lateinit var big: TextView; private lateinit var small: TextView
     override fun stage(): GLSurfaceView.Renderer = Show(this)
     override fun dress() {
-        big = words(46f, Color.rgb(255, 190, 70), 0.14f); root.addView(big, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
+        big = words(50f, Color.rgb(255, 150, 30), 0.14f); root.addView(big, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         small = words(20f, Color.rgb(255, 190, 70), 0.24f); root.addView(small, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
     }
     /** A word that lands on the beat: big, then settling; gone when its time is over. */
     private fun land(v: TextView, s: String, t: Float, from: Float, to: Float, x: Float, y: Float) {
         if (v.text != s) v.text = s
         val u = ((t - from) / 0.28f).coerceIn(0f, 1f); val k = 1f + 0.45f * (1f - u) * (1f - u) * (1f - u)
-        v.scaleX = k; v.scaleY = k; v.alpha = (u * 2f).coerceAtMost(1f) * ((to - t) / 0.15f).coerceIn(0f, 1f); v.translationX = x * root.width; v.translationY = y * root.height
+        v.setTextColor(if (s == "STAR CAPTAIN") Color.rgb(255, 214, 110) else Color.WHITE); v.scaleX = k; v.scaleY = k; v.alpha = (u * 2f).coerceAtMost(1f) * ((to - t) / 0.15f).coerceIn(0f, 1f); v.translationX = x * root.width; v.translationY = y * root.height
     }
     override fun tick(t: Float) { when {
         t < SUNS -> { big.alpha = 0f; small.alpha = 0f }
@@ -93,14 +93,15 @@ class StarCaptainActivity : EndFilm() {
                         sunAt(k, sx(k), sy(k), -14f, 0.95f * (1f + 0.05f * kick(t)), t, 1f - ease(on / 0.25f)); glow(sx(k), sy(k), -13.5f, 4.5f, Cosmos.SUNS[k].color, 1.4f * (1f - on / 0.7f).coerceIn(0f, 1f)) }
                     works(t, SUNS, FLY) }
                 // 2. the formation: the player in front, the five behind, the stars rushing by; one roll together
-                t < SALUTE -> { val u = (t - FLY) / (SALUTE - FLY); val a = -0.75f + 2.1f * ease(u); val d = 6.6f - 1.0f * sin(u * PI.toFloat())
-                    cam(1.2f + sin(a) * d, 0.5f + 1.3f * u, cos(a) * d, -0.7f, 0f, 0f, 44f); starsDraw()
-                    for (k in 0 until 6) { val b = 2.2f + k * 0.42f + a * 0.4f; sunAt(k, sin(b + 2.6f) * 34f, 4f + 2.5f * sin(k * 1.9f), cos(b + 2.6f) * 34f, 2.1f, t) }
+                t < SALUTE -> { val u = (t - FLY) / (SALUTE - FLY); val a = -0.75f + 2.1f * ease(u); val d = 4.3f - 0.7f * sin(u * PI.toFloat())
+                    cam(0.4f + sin(a) * d, 0.5f + 0.9f * u, cos(a) * d, -0.45f, 0f, 0f, 46f); starsDraw()
+                    // the Suns pass behind them all the way round: always some of them in sight
+                    for (k in 0 until 6) { val b = a + PI.toFloat() + (k - 2.5f) * 0.30f; sunAt(k, sin(b) * 34f, 4.6f - 0.4f * kotlin.math.abs(k - 2.5f) - 2f * u, cos(b) * 34f, 2.0f * (1f + 0.05f * kick(t)), t) }
                     rush(t * 70f, 2.4f, FloatArray(3) { 0.6f }, 0.8f)
                     val roll = 360f * ease((t - bar(10f)) / (BAR * 1.2f)); val bob = 0.05f
                     for (k in 5 downTo 1) { val row = (k + 1) / 2; val side = if (k % 2 == 0) 1f else -1f; val mid = k == 5
-                        racer(k, if (mid) -2.9f else -1.25f * row - 0.1f, bob * sin(t * 3f + k), if (mid) 0f else side * 1.05f * row, 11f, 0f, 0f, -roll * side + 4f * sin(t * 2f + k), 1f, 1f + 0.4f * kick(t)) }
-                    racer(0, 0.35f, bob * sin(t * 2.6f), 0f, 13f, 0f, 0f, roll, 1.1f, 1.2f + 0.6f * kick(t)) }
+                        racer(k, if (mid) -2.3f else -0.95f * row - 0.1f, bob * sin(t * 3f + k), if (mid) 0f else side * 0.95f * row, 13f, 0f, 0f, -roll * side + 4f * sin(t * 2f + k), 1f, 1f + 0.4f * kick(t)) }
+                    racer(0, 0.45f, bob * sin(t * 2.6f), 0f, 16f, 0f, 0f, roll, 1.1f, 1.2f + 0.6f * kick(t)) }
                 // 3. every rival salutes: the face, the wings dipping, the home Sun behind
                 t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val u = ((t - SALUTE) - i * EACH) / EACH; val s = if (i % 2 == 0) -1f else 1f; val c = colour(i + 1); val home = Rival.HOME_SUN[i]
                     cam(0.25f * s * (1f - u), 0.1f, 6.2f - 0.35f * u, 0f, 0f, 0f, 44f); starsDraw(); sunAt(home, -s * 5.2f, 1.9f, -9f, 1.7f, t)
@@ -110,8 +111,9 @@ class StarCaptainActivity : EndFilm() {
                 // 4. you: the ship turning in the middle of the six Suns, your face in the light
                 t < CROWN -> { val u = (t - YOU) / (CROWN - YOU)
                     cam(0f, 0.9f - 0.5f * u, 6.6f - 1.2f * ease(u), 0f, 0.35f, 0f, 44f); starsDraw()
-                    for (k in 0 until 6) { val b = k * PI.toFloat() / 3f + t * 0.55f; sunAt(k, sin(b) * 7f, 1.3f + 0.5f * sin(b * 2f), -9f + cos(b) * 3.5f, 0.95f * (1f + 0.06f * kick(t)), t) }
-                    face(mine, 0f, 1.0f, -2.2f, 2.5f, GOLD, 0.85f * ease((t - YOU) / 0.5f)); glow(0f, -0.75f, 0f, 2.6f, GOLD, 0.8f + 0.4f * kick(t), 1f, 0.2f)
+                    // they wheel round you like a crown, never in front of the face
+                    for (k in 0 until 6) { val b = k * PI.toFloat() / 3f + t * 0.55f; sunAt(k, sin(b) * 5.0f, 0.75f + cos(b) * 1.75f, -3f, 0.42f * (1f + 0.08f * kick(t)), t) }
+                    face(mine, 0f, 0.75f, -2.2f, 1.95f, GOLD, 0.85f * ease((t - YOU) / 0.5f)); glow(0f, -0.75f, 0f, 2.6f, GOLD, 0.8f + 0.4f * kick(t), 1f, 0.2f)
                     racer(0, 0f, -0.45f + 0.05f * sin(t * 2f), 1.2f, 21f, -40f + 190f * u, 6f, 0f, 1.15f) }
                 // 5. the stands, the six Suns over them, everything the six peoples can throw at the sky
                 else -> { val u = ((t - CROWN) / (act.length - CROWN)); val rise = ease((t - CROWN) / (HIT - CROWN))
@@ -120,8 +122,8 @@ class StarCaptainActivity : EndFilm() {
                     works(t, CROWN, act.length); crowd(t, 0.30f, if (t < HIT) 0.75f else 1.1f)
                     if (t >= HIT) glow(0f, 0.6f, -5f, 9f, GOLD, 1.3f * (1f - (t - HIT) / 0.8f).coerceIn(0f, 1f))
                     glow(0f, -1.55f, -1f, 2.6f, GOLD, 0.9f + 0.4f * kick(t), 1f, 0.16f)
-                    for (k in 1..5) { val b = (k - 3) * 0.55f; racer(k, sin(b) * 4.6f, -1.35f + 0.05f * sin(t * 2f + k), -1.6f - cos(b) * 1.2f, 11f, -90f - b * 40f, 0f, 14f * sin(t * 3.1f + k) * rise, 0.95f) }
-                    racer(0, 0f, -2.6f + 1.75f * rise + 0.05f * sin(t * 2f), 0.4f, 19f, -60f + (t - CROWN) * 26f, 6f, 0f, 1.2f) }
+                    for (k in 1..5) { val b = (k - 3) * 0.55f; racer(k, sin(b) * 4.0f, -1.25f + 0.05f * sin(t * 2f + k), -0.6f - cos(b) * 1.2f, 17f, -90f - b * 40f, 0f, 14f * sin(t * 3.1f + k) * rise, 0.95f) }
+                    racer(0, 0f, -2.6f + 1.75f * rise + 0.05f * sin(t * 2f), 0.6f, 22f, -60f + (t - CROWN) * 26f, 6f, 0f, 1.2f) }
             }
         }
         private var camX = -4.8f

@@ -111,7 +111,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         if (voiceOn && voice != null && now < (cues.lastOrNull()?.second ?: 0f)) voice?.start()
         Choreographer.getInstance().postFrameCallback(this)
     }
-    protected fun words(size: Float, glow: Int, spacing: Float) = Look.text(this, size, Color.WHITE, true).apply { gravity = Gravity.CENTER; letterSpacing = spacing; alpha = 0f; setShadowLayer(24f, 0f, 0f, glow) }
+    protected fun words(size: Float, glow: Int, spacing: Float) = Look.text(this, size, Color.WHITE, true).apply { gravity = Gravity.CENTER; letterSpacing = spacing; alpha = 0f; setShadowLayer(24f, 0f, 0f, glow); setPadding(0, (22 * dp).toInt(), 0, (22 * dp).toInt()) }
 
     private class Letterbox(c: Context) : View(c) {
         var dark = 0f; private val p = Paint()
@@ -178,8 +178,8 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         fun dir(): FloatArray { val z = r.nextFloat() * 2 - 1; val a = r.nextFloat() * 6.2832f; val k = sqrt(1 - z * z); return floatArrayOf(k * cos(a), z, k * sin(a)) }
         rays = fb(FloatArray(RAYS * 4).also { for (i in 0 until RAYS) { dir().copyInto(it, i * 4); it[i * 4 + 3] = r.nextFloat() } })
         val cr = ArrayList<Float>()
-        for (tier in 0 until 16) for (i in 0 until 190) { val a = (i + r.nextFloat() * 0.7f) / 190f * 3.5f - 1.75f; val rad = 9f + tier * 0.75f; val c = Cosmos.SUNS[(a / 0.32f + 60).toInt() % 6].color
-            cr.add(sin(a) * rad); cr.add(-2.2f + tier * 0.52f + r.nextFloat() * 0.1f); cr.add(-cos(a) * rad); cr.add(r.nextFloat()); for (k in 0..2) cr.add(0.35f + 0.65f * c[k]) }
+        for (tier in 0 until 16) for (i in 0 until 190) { val a = (i + r.nextFloat() * 1.8f) / 190f * 3.5f - 1.75f; val rad = 9f + tier * 0.75f; val c = Cosmos.SUNS[(a / 0.32f + 60).toInt() % 6].color
+            cr.add(sin(a) * rad); cr.add(-2.2f + tier * 0.52f + r.nextFloat() * 0.42f); cr.add(-cos(a) * rad); cr.add(r.nextFloat()); for (k in 0..2) cr.add(0.35f + 0.65f * c[k]) }
         crowd = fb(cr.toFloatArray()); crowdN = cr.size / 7
         streaks = fb(FloatArray(STREAKS * 8).also { for (i in 0 until STREAKS) { val x = r.nextFloat() * 60f; val y = (r.nextFloat() - 0.5f) * 14f; val z = (r.nextFloat() - 0.5f) * 22f - 3f
             for (e in 0..1) { it[i * 8 + e * 4] = x; it[i * 8 + e * 4 + 1] = y; it[i * 8 + e * 4 + 2] = z; it[i * 8 + e * 4 + 3] = e.toFloat() } } })
@@ -268,11 +268,11 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         b.box(-0.7f, 0.0f, 0.36f, 0.5f, 0.08f, 0.08f); b.box(-0.7f, 0.0f, -0.36f, 0.5f, 0.08f, 0.08f); return b.build() }
     /** What waits past the edge: a huge spine of black blades, no two alike (about 2 long). Nothing the six peoples would build. */
     private fun giant(): Solid { val b = Builder(); val r = java.util.Random(41); val n = 34; val sides = 9
-        fun rad(i: Int): Float { val u = i / (n - 1f); return 0.02f + 0.17f * sin(3.1416f * u.coerceIn(0f, 1f)) * (0.75f + 0.25f * sin(u * 17f)) }
+        fun rad(i: Int): Float { val u = i / (n - 1f); return 0.03f + 0.27f * sin(3.1416f * u.coerceIn(0f, 1f)) * (0.75f + 0.25f * sin(u * 17f)) }
         fun pt(i: Int, j: Int, k: Float): FloatArray { val a = j * 6.2832f / sides; val x = 1f - 2f * i / (n - 1f); return floatArrayOf(x, sin(a) * k + 0.07f * sin(x * 2.4f), cos(a) * k) }
         for (i in 0 until n - 1) for (j in 0 until sides) b.quad(pt(i, j, rad(i)), pt(i, j + 1, rad(i)), pt(i + 1, j + 1, rad(i + 1)), pt(i + 1, j, rad(i + 1)))
-        for (i in 1 until n - 1) for (j in 0 until sides) { if (r.nextFloat() < 0.35f) continue
-            val k = rad(i); val a = pt(i, j, k * 0.9f); val c = pt(i + 1, j, k * 0.9f); val tip = pt(i, j, k * (1.7f + 2.3f * r.nextFloat())); tip[0] -= 0.10f + 0.28f * r.nextFloat(); val w = pt(i, j + 1, k * 0.75f)
+        for (i in 1 until n - 1) for (j in 0 until sides) { if (r.nextFloat() < 0.45f) continue
+            val k = rad(i); val a = pt(i, j, k * 0.9f); val c = pt(i + 1, j, k * 0.9f); val tip = pt(i, j, k * (1.25f + 1.0f * r.nextFloat() * r.nextFloat())); tip[0] -= 0.10f + 0.28f * r.nextFloat(); val w = pt(i, j + 1, k * 0.75f)
             b.tri(a, tip, c); b.tri(a, w, tip); b.tri(w, c, tip) }
         return b.build() }
 

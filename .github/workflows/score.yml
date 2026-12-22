@@ -1,0 +1,52 @@
+name: Score (the band)
+# Makes the game's music with ACE-Step 1.5 (MIT) through acestep.cpp (MIT, pinned). Every take is its own machine.
+on:
+  workflow_dispatch:
+    inputs:
+      pieces: { description: "names from narration/band/pieces.json, space separated", required: true }
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { list: "${{ steps.p.outputs.list }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        env: { PIECES: "${{ inputs.pieces }}" }
+        run: |
+          python3 - <<'P' >> "$GITHUB_OUTPUT"
+          import json, os
+          d = json.load(open("narration/band/pieces.json"))
+          print("list=" + json.dumps([{"name": n, "take": k + 1} for n in os.environ["PIECES"].split() for k in range(d[n]["takes"])]))
+          P
+  play:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy: { fail-fast: false, matrix: { p: "${{ fromJson(needs.plan.outputs.list) }}" } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the player
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libopenblas-dev pkg-config ffmpeg
+          git clone -q https://github.com/ServeurpersoCom/acestep.cpp.git /tmp/ace && cd /tmp/ace && git checkout -q dea01b490beb0a58dfd6d4b8d37bfb8392236176 && git submodule update -q --init --depth 1
+          cmake -B build -DGGML_BLAS=ON -DCMAKE_BUILD_TYPE=Release > /dev/null && cmake --build build -j4 --target ace-lm ace-synth 2>&1 | tail -3
+      - name: Fetch the model
+        run: |
+          mkdir -p /tmp/models && cd /tmp/models
+          for f in acestep-5Hz-lm-4B-Q5_K_M acestep-v15-xl-turbo-Q8_0 Qwen3-Embedding-0.6B-Q8_0 vae-BF16; do curl -sfL --retry 3 -o $f.gguf "https://huggingface.co/Serveurperso/ACE-Step-1.5-GGUF/resolve/main/$f.gguf" & done; wait; ls -la; df -h / | tail -1
+      - name: Play
+        env: { NAME: "${{ matrix.p.name }}", TAKE: "${{ matrix.p.take }}" }
+        run: |
+          mkdir -p out && python3 - <<'P'
+          import json, os
+          n, k = os.environ["NAME"], int(os.environ["TAKE"]); d = json.load(open("narration/band/pieces.json"))[n]; d.pop("takes")
+          d.update(lyrics="[Instrumental]", vocal_language="unknown", timesignature="4", seed=2200 + k * 17, output_format="wav16", lm_model="acestep-5Hz-lm-4B-Q5_K_M", synth_model="acestep-v15-xl-turbo-Q8_0")
+          json.dump(d, open("/tmp/r.json", "w"))
+          P
+          cd /tmp && time ./ace/build/ace-lm --models models --request r.json 2>&1 | tail -15
+          time ./ace/build/ace-synth --models models --request r0.json 2>&1 | tail -15
+          ls -la /tmp/r0*; W=$(ls /tmp/r0*.wav | head -1); ffmpeg -v error -i "$W" -c:a libvorbis -q:a 8 "$GITHUB_WORKSPACE/out/${NAME}_$TAKE.ogg"
+      - uses: actions/upload-artifact@v4
+        with: { name: "${{ matrix.p.name }}_${{ matrix.p.take }}", path: out/*.ogg, retention-days: 7 }

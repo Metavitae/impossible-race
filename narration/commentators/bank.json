@@ -1,0 +1,706 @@
+{
+"start": [
+{
+"w": "L",
+"p": [
+"Lights out! Six ships, and one winner on {pl}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Here we go, {pl}! Nobody wants to be last into turn one."
+]
+}
+],
+"start_any": [
+{
+"w": "L",
+"p": [
+"Green light! And they're away!"
+]
+},
+{
+"w": "D",
+"p": [
+"Engines lit. Six pilots, one winner. This should be good."
+]
+}
+],
+"start_ghost": [
+{
+"w": "L",
+"p": [
+"Just you and your ghost. Beat your best lap!"
+]
+},
+{
+"w": "D",
+"p": [
+"A ghost run. The only rival is your own best time."
+]
+}
+],
+"lead": [
+{
+"w": "L",
+"p": [
+"And you take the lead!"
+]
+},
+{
+"w": "L",
+"p": [
+"Into first place! Now hold it!"
+]
+},
+{
+"w": "D",
+"p": [
+"You're leading the Six Suns Grand Prix! The light is yours!"
+]
+},
+{
+"w": "D",
+"p": [
+"First place. Everyone else is looking at your engines now."
+]
+}
+],
+"up": [
+{
+"w": "L",
+"p": [
+"Nice move!",
+"P{n} now!"
+]
+},
+{
+"w": "D",
+"p": [
+"Clean overtake.",
+"That's P{n}."
+]
+},
+{
+"w": "L",
+"p": [
+"{s} is next!"
+]
+},
+{
+"w": "D",
+"p": [
+"{s}, look out behind you!"
+]
+}
+],
+"down": [
+{
+"w": "L",
+"p": [
+"Oh no! {s} slips past!",
+"Down to P{n}!"
+]
+},
+{
+"w": "L",
+"p": [
+"{s} goes through!",
+"Down to P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"You lost a place to {s}.",
+"P{n} now. Fight back."
+]
+},
+{
+"w": "D",
+"p": [
+"{s} found a gap there.",
+"P{n} now. Fight back."
+]
+}
+],
+"hit_them": [
+{
+"w": "L",
+"p": [
+"Direct hit on {s}!"
+]
+},
+{
+"w": "L",
+"p": [
+"Bang! {s} is spinning!"
+]
+},
+{
+"w": "D",
+"p": [
+"Got {s}. That will slow them down."
+]
+},
+{
+"w": "D",
+"p": [
+"{s} takes the hit. Ruthless."
+]
+}
+],
+"hit_oil": [
+{
+"w": "L",
+"p": [
+"Oil plasma! No grip at all!"
+]
+},
+{
+"w": "L",
+"p": [
+"Straight through the oil! Careful now!"
+]
+},
+{
+"w": "D",
+"p": [
+"Slippery! Somebody left a gift on the track."
+]
+}
+],
+"hit_ice": [
+{
+"w": "L",
+"p": [
+"Ice bomb! Sliding a lane!"
+]
+},
+{
+"w": "D",
+"p": [
+"Frozen out. That's an ice bomb."
+]
+},
+{
+"w": "D",
+"p": [
+"Ice on the track, and you found it."
+]
+}
+],
+"hit_glue": [
+{
+"w": "L",
+"p": [
+"Sticky! Get out of that lane!"
+]
+},
+{
+"w": "D",
+"p": [
+"Glue. Stuck like a fly."
+]
+},
+{
+"w": "D",
+"p": [
+"Into the glue pool! That hurts the speed."
+]
+}
+],
+"hit_rock": [
+{
+"w": "L",
+"p": [
+"Meteor rock! Knocked sideways!"
+]
+},
+{
+"w": "L",
+"p": [
+"Rock hit! Hold it together!"
+]
+},
+{
+"w": "D",
+"p": [
+"That meteorite had your name on it."
+]
+}
+],
+"too_fast": [
+{
+"w": "L",
+"p": [
+"Too hot into that corner!"
+]
+},
+{
+"w": "L",
+"p": [
+"Way too fast there! Spinning!"
+]
+},
+{
+"w": "D",
+"p": [
+"Brakes. You need brakes before the turns."
+]
+}
+],
+"rocketed": [
+{
+"w": "L",
+"p": [
+"Rocket hit! You're spinning!"
+]
+},
+{
+"w": "L",
+"p": [
+"Boom! Somebody fired a rocket at you!"
+]
+},
+{
+"w": "D",
+"p": [
+"Rocket. That's going to cost a place or two."
+]
+}
+],
+"knocked_out": [
+{
+"w": "L",
+"p": [
+"You knocked {s} out of the race!"
+]
+},
+{
+"w": "D",
+"p": [
+"{s} is done! And it was you!"
+]
+}
+],
+"rival_down": [
+{
+"w": "L",
+"p": [
+"Oh! {s} is out of the race!"
+]
+},
+{
+"w": "D",
+"p": [
+"We lose {s}. Too much damage."
+]
+},
+{
+"w": "D",
+"p": [
+"{s} has had enough."
+]
+}
+],
+"you_out": [
+{
+"w": "L",
+"p": [
+"Out of the race! Stay and watch, it's not over for them!"
+]
+},
+{
+"w": "D",
+"p": [
+"That's it. The ship can't take any more. You're out."
+]
+},
+{
+"w": "D",
+"p": [
+"Your ship is done for today. Watch and learn."
+]
+}
+],
+"leap": [
+{
+"w": "L",
+"p": [
+"What a leap! And a clean landing!"
+]
+},
+{
+"w": "L",
+"p": [
+"Leap and land! The crowd loves that!"
+]
+},
+{
+"w": "D",
+"p": [
+"Look at that hang time. And down clean."
+]
+}
+],
+"warp": [
+{
+"w": "L",
+"p": [
+"Warp! Look at that speed!"
+]
+},
+{
+"w": "L",
+"p": [
+"Warp drive! Hold on to something!"
+]
+},
+{
+"w": "D",
+"p": [
+"There goes the Warp."
+]
+}
+],
+"moon": [
+{
+"w": "L",
+"p": [
+"Moon pass made! Beautiful orbit!"
+]
+},
+{
+"w": "L",
+"p": [
+"What a Moon pass!"
+]
+},
+{
+"w": "D",
+"p": [
+"Around the Moon and down again. Perfect."
+]
+}
+],
+"fall": [
+{
+"w": "L",
+"p": [
+"Off the ramp and into the dark!"
+]
+},
+{
+"w": "L",
+"p": [
+"Oh, missed the landing!"
+]
+},
+{
+"w": "D",
+"p": [
+"Wrong step for that ramp. Down they go."
+]
+}
+],
+"rival_wins": [
+{
+"w": "L",
+"p": [
+"{s} takes the flag! Fight for the rest!"
+]
+},
+{
+"w": "D",
+"p": [
+"{s} wins it! But the places still count."
+]
+}
+],
+"last_lap": [
+{
+"w": "L",
+"p": [
+"Final lap!",
+"You're P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"One lap to go.",
+"You're P{n}."
+]
+}
+],
+"win": [
+{
+"w": "L",
+"p": [
+"You win! What a race!"
+]
+},
+{
+"w": "L",
+"p": [
+"First across the line! The Star Captain is watching!"
+]
+},
+{
+"w": "D",
+"p": [
+"Victory under the Six Suns. Take a bow."
+]
+},
+{
+"w": "D",
+"p": [
+"You won it! Incredible driving!"
+]
+}
+],
+"podium": [
+{
+"w": "L",
+"p": [
+"P{n}! On the podium!"
+]
+},
+{
+"w": "D",
+"p": [
+"A podium in P{n}. Well raced."
+]
+}
+],
+"finished": [
+{
+"w": "L",
+"p": [
+"Across the line in P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"P{n}. There's always the next planet."
+]
+}
+],
+"ramp_slow": [
+{
+"w": "L",
+"p": [
+"Ramp ahead! Speed up, step {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Too slow for that ramp! Step {n}!"
+]
+}
+],
+"ramp_fast": [
+{
+"w": "L",
+"p": [
+"Ramp ahead! Slow down, step {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Too fast for that ramp! Step {n}!"
+]
+}
+],
+"moon_slow": [
+{
+"w": "L",
+"p": [
+"Moon pass! Faster, step {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Too slow for the Moon! Step {n}!"
+]
+}
+],
+"moon_fast": [
+{
+"w": "L",
+"p": [
+"Moon pass! Brake, step {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Easy! The Moon wants step {n}!"
+]
+}
+],
+"moon_ok": [
+{
+"w": "L",
+"p": [
+"Moon pass coming! Perfect speed, hold it there!"
+]
+},
+{
+"w": "D",
+"p": [
+"There's the Moon. You're set. Don't touch anything."
+]
+}
+],
+"ramp_locked": [
+{
+"w": "L",
+"p": [
+"That's the step!"
+]
+},
+{
+"w": "D",
+"p": [
+"Right speed now."
+]
+}
+],
+"moon_locked": [
+{
+"w": "L",
+"p": [
+"Locked in! Around the Moon you go!"
+]
+},
+{
+"w": "D",
+"p": [
+"Perfect. You'll make the Moon pass."
+]
+}
+],
+"reply": [
+{
+"w": "L",
+"p": [
+"Unbelievable!"
+]
+},
+{
+"w": "L",
+"p": [
+"I did not see that coming!"
+]
+},
+{
+"w": "L",
+"p": [
+"Oh, come on!"
+]
+},
+{
+"w": "L",
+"p": [
+"That's racing!"
+]
+},
+{
+"w": "L",
+"p": [
+"Love it!"
+]
+},
+{
+"w": "L",
+"p": [
+"Brave. Very brave."
+]
+},
+{
+"w": "D",
+"p": [
+"Steady now."
+]
+},
+{
+"w": "D",
+"p": [
+"I've seen that before. Not often."
+]
+},
+{
+"w": "D",
+"p": [
+"That'll leave a mark."
+]
+},
+{
+"w": "D",
+"p": [
+"Classic."
+]
+},
+{
+"w": "D",
+"p": [
+"Don't mind if I do."
+]
+},
+{
+"w": "D",
+"p": [
+"Hmm. Bold."
+]
+}
+],
+"shout_excited": [
+{
+"w": "L",
+"p": [
+"{s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"{s}!"
+]
+}
+],
+"shout_worried": [
+{
+"w": "L",
+"p": [
+"Oh no, {s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Oh no, {s}!"
+]
+}
+],
+"shout_amazed": [
+{
+"w": "L",
+"p": [
+"Wow! {s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Would you look at {s}!"
+]
+}
+]
+}

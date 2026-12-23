@@ -1,5 +1,5 @@
 name: Voice (the narrator)
-# Branch commentator-samples: Lyra and Dex, two voices each. Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
+# Branch commentator-samples: Lyra (bf_emma) and Dex (am_fenrir), the whole line bank. Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
 on:
   workflow_dispatch: {}
 permissions:
@@ -7,8 +7,8 @@ permissions:
 jobs:
   speak:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { who: [lyra_af_bella, lyra_bf_emma, dex_am_fenrir, dex_bm_george] } }
+    timeout-minutes: 75
+    strategy: { fail-fast: false, matrix: { i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -20,24 +20,12 @@ jobs:
           /tmp/k/bin/python - <<'P'
           import soundfile as sf
           from kokoro_onnx import Kokoro
-          v="${{ matrix.who }}".split("_",1)[1]
-          a,r=Kokoro("/tmp/k.onnx","/tmp/v.bin").create("Welcome back, everyone! What a day for racing! The ships are on the line, the crowd is on its feet, and I honestly cannot wait to see who gets away first!", voice=v, speed=1.05, lang="en-gb" if v[0]=="b" else "en-us")
-          sf.write("/tmp/ref.wav",a,r); print(len(a)/r)
+          K=Kokoro("/tmp/k.onnx","/tmp/v.bin")
+          for w,v in (("L","bf_emma"),("D","am_fenrir")):
+           a,r=K.create("Welcome back, everyone! What a day for racing! The ships are on the line, the crowd is on its feet, and I honestly cannot wait to see who gets away first!", voice=v, speed=1.05, lang="en-gb" if v[0]=="b" else "en-us")
+           sf.write(f"/tmp/ref_{w}.wav",a,r); print(w,len(a)/r)
           P
-      - run: pip install -q "setuptools<80" chatterbox-tts soundfile
-      - run: |
-          mkdir -p out && python - <<'P'
-          import json, torch, soundfile as sf
-          from chatterbox.tts import ChatterboxTTS
-          M = {"hype": (0.85, 0.35, 0.80), "shout": (1.10, 0.30, 0.80), "tense": (0.70, 0.35, 0.75), "dry": (0.55, 0.40, 0.75), "warm": (0.75, 0.35, 0.80)}
-          who = "${{ matrix.who }}"; L = json.load(open("narration/commentators/samples.json"))[who.split("_")[0]]
-          m = ChatterboxTTS.from_pretrained(device="cpu")
-          for i, (n, mood, text) in enumerate(L):
-              e, c, t = M[mood]
-              for k in (1, 2):
-                  torch.manual_seed(9100 + i * 10 + k)
-                  w = m.generate(text, audio_prompt_path="/tmp/ref.wav", exaggeration=e, cfg_weight=c, temperature=t)
-                  sf.write(f"out/{who}_{i}{n}_{k}.wav", w.squeeze(0).cpu().numpy(), m.sr); print(n, k, w.shape[-1] / m.sr, flush=True)
-          P
+      - run: pip install -q "setuptools<80" chatterbox-tts soundfile faster-whisper && (which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg))
+      - run: python narration/commentators/record.py ${{ matrix.i }} 20
       - uses: actions/upload-artifact@v4
-        with: { name: "${{ matrix.who }}", path: out/*.wav, retention-days: 7 }
+        with: { name: "bank_${{ matrix.i }}", path: out/*, retention-days: 7 }

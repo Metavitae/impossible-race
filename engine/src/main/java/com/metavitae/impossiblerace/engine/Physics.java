@@ -16,6 +16,8 @@ public final class Physics {
     public static final float STEER_WAIT = 0.6f;
     /** Ramps: how far below / above the step's own speed still counts as the right speed. */
     public static final float RAMP_LOW = 0.025f, RAMP_HIGH = 0.025f;
+    /** A ramp always lands (founder, Dec 23: too many things to watch). Taken on its own step it gives a push for a moment. */
+    public static final float BOOST_T = 1.2f, BOOST_X = 1.18f;
     /** A Moon pass is stricter: how far below / above the step's speed still makes the orbit. */
     public static final float MOON_LOW = 0.02f, MOON_HIGH = 0.04f;
     /** Nothing lies on the last stretch before a Moon pass (from where a fallen ship is put back to the launch). */
@@ -33,6 +35,8 @@ public final class Physics {
 
     public static final float WARP_T = 2.0f;
     public static final float SHIELD_T = 8f, GRIP_T = 6f, GRIP_X = 1.6f;
+    /** The hourglass in a race with rivals: how long time runs slow for them, and how slow. */
+    public static final float SLOW_TIME_T = 5f, SLOW_TIME_X = 0.65f;
     public static final float SLOW_GHOST_T = 2.5f, SLOW_GHOST_RATE = 0.6f;
     public static final float SLICK_T = 1.6f, GLUE_T = 1.8f, GLUE_X = 0.55f, ICE_T = 1.2f;
     public static final float SPIN_T = 1.0f;

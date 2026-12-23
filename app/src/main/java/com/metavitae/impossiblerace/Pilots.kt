@@ -13,34 +13,25 @@ import com.metavitae.impossiblerace.engine.Cosmos
 
 /**
  * The pilots' faces (from the founder's sketches, assets/pilots) and their one line each (story, clean version, Nov 12).
- * Pilot 0 = the player (the woman or the man, Settings), 1..5 = the rivals in roster order.
+ * Pilot 0 = the player, 1..5 = the rivals in roster order. Each ship has a crew of two, a woman and a man (founder, Dec 23).
  */
 object Pilots {
-    private val FILES = arrayOf("", "kessa", "bram", "ilse", "tavo", "mira")
+    /** One line for the two of them. */
     private val LINES = arrayOf(
-        "",
-        "She has never taken a corner she hadn't measured twice.",
-        "He reads the wind before it blows, then outruns it.",
-        "She has never picked a side, and has never lost her balance.",
-        "Raised in the dark, he races as if the light were a rumor.",
-        "She waits, and waits, and then brakes later than anyone alive.")
+        "Two dreamers from the golden Sun, and the fastest little ship on Auren.",
+        "They have never taken a corner they hadn't measured twice.",
+        "They read the wind before it blows, then outrun it.",
+        "They never pick a side, and never lose their balance.",
+        "Raised in the dark, they race as if the light were a rumor.",
+        "They wait, and wait, and then brake later than anyone alive.")
 
-    /** The same lines for a real person's name: they say neither he nor she. */
-    private val OPEN = arrayOf(
-        "",
-        "Never takes a corner without measuring it twice.",
-        "Reads the wind before it blows, then outruns it.",
-        "Never picks a side, and never loses balance.",
-        "Raised in the dark, races as if the light were a rumor.",
-        "Waits, and waits, and then brakes later than anyone alive.")
-
-    private fun file(a: Activity, who: Int) = if (who == 0) (if (Settings.avatarMan(a)) "player_m" else "player_w") else FILES.getOrElse(who) { "" }
+    private fun file(who: Int) = if (who == 0) Faces.MINE else Faces.of(who - 1)
 
     /** A round face, `size` dp across, with a ring in the pilot's colour. */
-    fun face(a: Activity, who: Int, size: Int): View {
+    fun face(a: Activity, who: Int, size: Int): View = round(a, who, file(who), size)
+    private fun round(a: Activity, who: Int, f: String, size: Int): View {
         val dp = a.resources.displayMetrics.density
         val ring = Palette.argb(Gp.pilotColor(who))
-        val f = file(a, who)
         val bmp = if (f.isEmpty()) null else try { a.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
         val frame = FrameLayout(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0xFF, 30, 30, 40)); setStroke((1.5f * dp).toInt().coerceAtLeast(1), ring) }; clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }
@@ -53,10 +44,14 @@ object Pilots {
     fun card(a: Activity, who: Int) {
         val dp = a.resources.displayMetrics.density
         val col = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((22 * dp).toInt(), (18 * dp).toInt(), (22 * dp).toInt(), (6 * dp).toInt()) }
-        col.addView(face(a, who, 120), LinearLayout.LayoutParams((120 * dp).toInt(), (120 * dp).toInt()))
-        col.addView(Look.text(a, 20f, Palette.argb(Gp.pilotColor(who)), true).apply { text = if (who == 0) "YOU" else Gp.pilotName(who); gravity = Gravity.CENTER; setPadding(0, (10 * dp).toInt(), 0, 0) })
+        // the two pilots, side by side
+        val two = LinearLayout(a).apply { gravity = Gravity.CENTER }
+        for ((k, f) in listOf(Faces.one(who), Faces.two(who)).withIndex()) two.addView(round(a, who, f, 112), LinearLayout.LayoutParams((112 * dp).toInt(), (112 * dp).toInt()).apply { if (k > 0) marginStart = (10 * dp).toInt() })
+        col.addView(two)
+        col.addView(Look.text(a, 20f, Palette.argb(Gp.pilotColor(who)), true).apply { text = if (who == 0) "YOU" else if (PilotNames.renamed(who - 1)) Gp.pilotName(who) else PilotNames.both(who); gravity = Gravity.CENTER; setPadding(0, (10 * dp).toInt(), 0, 0) })
         col.addView(Look.text(a, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "HOME SUN · " + Cosmos.SUNS[Gp.homeSun(who)].name.uppercase(); letterSpacing = 0.2f; gravity = Gravity.CENTER })
-        val line = (if (who > 0 && PilotNames.renamed(who - 1)) OPEN else LINES).getOrElse(who) { "" }
+        if (who == 0 || PilotNames.renamed(who - 1)) col.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = PilotNames.both(who); gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, 0) })
+        val line = LINES.getOrElse(who) { "" }
         if (line.isNotEmpty()) col.addView(Look.text(a, 15f).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (10 * dp).toInt(), 0, 0); maxWidth = (360 * dp).toInt() })
         android.app.AlertDialog.Builder(a).setView(col).setPositiveButton("OK", null).setNeutralButton("Change the names") { _, _ -> a.startActivity(android.content.Intent(a, NamesActivity::class.java)) }.show()
     }

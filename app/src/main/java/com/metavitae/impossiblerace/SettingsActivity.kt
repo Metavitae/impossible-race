@@ -38,7 +38,7 @@ class Buzz(ctx: Context, private val room: Boolean) {
     /** What each race event feels like. */
     fun event(type: String) { when (type) {
         "HIT" -> hit(180, 0.8f); "SPIN" -> hit(320, 1f); "CRASH" -> hit(240, 0.9f); "FALL" -> hit(380, 1f); "OUT" -> hit(500, 1f)
-        "SHIELD" -> hit(120, 0.6f); "SKID" -> hit(80, 0.5f); "RAIL" -> hit(60, 0.6f); "LAND" -> hit(70, 0.5f)
+        "SHIELD" -> hit(120, 0.6f); "SKID" -> hit(80, 0.5f); "RAIL" -> hit(60, 0.6f); "WIND", "TWINS" -> hit(110, 0.6f); "OVERHEAT" -> hit(300, 0.9f); "LAND" -> hit(70, 0.5f)
         "PICKUP" -> touch(35, 0.7f); "FIRE" -> touch(45, 0.8f); "USE" -> touch(90, 0.9f); "LANE" -> touch(15, 0.4f); "STEP" -> touch(20, 0.5f)
         "LAP" -> touch(80, 0.7f); "FINISH" -> touch(250, 1f)
     } }
@@ -75,10 +75,6 @@ class SettingsActivity : Activity() {
             for (k in 0 until 2) row.addView(pilotCard(this, r * 2 + k, boxes), LinearLayout.LayoutParams(0, -2, 1f).apply { if (k > 0) marginStart = px(16) })
             col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
         }
-        val who = Look.text(this, 13f, bold = true).apply { gravity = Gravity.CENTER; background = Look.glass(this@SettingsActivity, 16f); setPadding(px(16), px(12), px(16), px(12)) }
-        fun paint() { who.text = if (Settings.avatarMan(this)) "THE MAN  ⇄" else "THE WOMAN  ⇄" }
-        paint(); who.setOnClickListener { Settings.set(this, "avatarMan", !Settings.avatarMan(this)); paint() }
-        row("Your pilot", who, -2)
 
         head("VOLUME", "Let go of a slider to hear it. The phone's own volume buttons still change everything together.")
         slider("Music", "musicVol", Settings.musicVol(this)) { v -> hear(v) { MediaPlayer.create(this, R.raw.fanfare_track) } }

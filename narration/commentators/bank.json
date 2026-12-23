@@ -25,6 +25,18 @@
 "p": [
 "Engines lit. Six pilots, one winner. This should be good."
 ]
+},
+{
+"w": "L",
+"p": [
+"Go, go, go! They're off!"
+]
+},
+{
+"w": "D",
+"p": [
+"Three laps, six ships. Let's see who wants it most."
+]
 }
 ],
 "start_ghost": [
@@ -65,6 +77,24 @@
 "p": [
 "First place. Everyone else is looking at your engines now."
 ]
+},
+{
+"w": "L",
+"p": [
+"Yes! You're out in front!"
+]
+},
+{
+"w": "D",
+"p": [
+"The lead is yours. Now comes the hard part."
+]
+},
+{
+"w": "L",
+"p": [
+"Nobody ahead of you but the stars!"
+]
 }
 ],
 "up": [
@@ -92,6 +122,20 @@
 "w": "D",
 "p": [
 "{s}, look out behind you!"
+]
+},
+{
+"w": "L",
+"p": [
+"Straight past!",
+"P{n} now!"
+]
+},
+{
+"w": "D",
+"p": [
+"One more behind you.",
+"That's P{n}."
 ]
 }
 ],
@@ -121,6 +165,20 @@
 "w": "D",
 "p": [
 "{s} found a gap there.",
+"P{n} now. Fight back."
+]
+},
+{
+"w": "L",
+"p": [
+"They got you!",
+"Down to P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Don't panic.",
 "P{n} now. Fight back."
 ]
 }
@@ -169,6 +227,18 @@
 "p": [
 "Slippery! Somebody left a gift on the track."
 ]
+},
+{
+"w": "D",
+"p": [
+"Just wait. The grip comes back."
+]
+},
+{
+"w": "L",
+"p": [
+"Slipping and sliding! Whose oil was that?"
+]
 }
 ],
 "hit_ice": [
@@ -188,6 +258,12 @@
 "w": "D",
 "p": [
 "Ice on the track, and you found it."
+]
+},
+{
+"w": "L",
+"p": [
+"Frozen solid for a second there!"
 ]
 }
 ],
@@ -209,6 +285,12 @@
 "p": [
 "Into the glue pool! That hurts the speed."
 ]
+},
+{
+"w": "L",
+"p": [
+"Stuck! Come on, pull free!"
+]
 }
 ],
 "hit_rock": [
@@ -229,6 +311,36 @@
 "p": [
 "That meteorite had your name on it."
 ]
+},
+{
+"w": "L",
+"p": [
+"Bang! Right into a rock!"
+]
+},
+{
+"w": "D",
+"p": [
+"Space is full of rocks. You found another one."
+]
+},
+{
+"w": "D",
+"p": [
+"Ouch. Shake it off, keep going."
+]
+},
+{
+"w": "L",
+"p": [
+"That rock came out of nowhere!"
+]
+},
+{
+"w": "D",
+"p": [
+"One day that rock will tell its friends about you."
+]
 }
 ],
 "too_fast": [
@@ -248,6 +360,24 @@
 "w": "D",
 "p": [
 "Brakes. You need brakes before the turns."
+]
+},
+{
+"w": "D",
+"p": [
+"That corner was smaller than you thought."
+]
+},
+{
+"w": "L",
+"p": [
+"Whoa! Round you go!"
+]
+},
+{
+"w": "D",
+"p": [
+"Slow in, fast out. Try it next time."
 ]
 }
 ],
@@ -343,6 +473,18 @@
 "p": [
 "Look at that hang time. And down clean."
 ]
+},
+{
+"w": "D",
+"p": [
+"Up, over and down. As if it were easy."
+]
+},
+{
+"w": "L",
+"p": [
+"Flying! And you stick the landing!"
+]
 }
 ],
 "warp": [
@@ -403,6 +545,18 @@
 "p": [
 "Wrong step for that ramp. Down they go."
 ]
+},
+{
+"w": "D",
+"p": [
+"Down you go. We'll put you back, don't worry."
+]
+},
+{
+"w": "L",
+"p": [
+"Oh no! Right off the edge!"
+]
 }
 ],
 "rival_wins": [
@@ -458,6 +612,18 @@
 "w": "D",
 "p": [
 "You won it! Incredible driving!"
+]
+},
+{
+"w": "D",
+"p": [
+"First. Not bad. Not bad at all."
+]
+},
+{
+"w": "L",
+"p": [
+"Victory! Listen to that crowd!"
 ]
 }
 ],
@@ -659,6 +825,72 @@
 "p": [
 "Hmm. Bold."
 ]
+},
+{
+"w": "L",
+"p": [
+"This is why I love this job!"
+]
+},
+{
+"w": "L",
+"p": [
+"My heart can't take this!"
+]
+},
+{
+"w": "L",
+"p": [
+"Oh, wow!"
+]
+},
+{
+"w": "L",
+"p": [
+"Never give up out there."
+]
+},
+{
+"w": "L",
+"p": [
+"Did you see that, Dex?"
+]
+},
+{
+"w": "D",
+"p": [
+"I saw it, Lyra. I'm still not sure I believe it."
+]
+},
+{
+"w": "D",
+"p": [
+"That's a proper pilot."
+]
+},
+{
+"w": "D",
+"p": [
+"I need a biscuit."
+]
+},
+{
+"w": "D",
+"p": [
+"Now that was worth the ticket."
+]
+},
+{
+"w": "D",
+"p": [
+"My grandmother drives like that."
+]
+},
+{
+"w": "D",
+"p": [
+"Interesting choice."
+]
 }
 ],
 "shout_excited": [
@@ -700,6 +932,828 @@
 "w": "D",
 "p": [
 "Would you look at {s}!"
+]
+}
+],
+"sun_0": [
+{
+"w": "L",
+"p": [
+"Welcome to Auren, the golden Sun! Calm skies, fair race!"
+]
+},
+{
+"w": "D",
+"p": [
+"Auren is the kind one. If you lose here, don't blame the weather."
+]
+},
+{
+"w": "L",
+"p": [
+"Good grip everywhere under Auren. Trust your ship!"
+]
+}
+],
+"sun_1": [
+{
+"w": "L",
+"p": [
+"Cobre spins fast, and so does its wind! Watch where it blows!"
+]
+},
+{
+"w": "D",
+"p": [
+"Cobre. Hold on to your helmet. The wind bites here."
+]
+},
+{
+"w": "D",
+"p": [
+"Under Cobre you race five rivals and the wind."
+]
+}
+],
+"sun_2": [
+{
+"w": "L",
+"p": [
+"Brasa is burning! Watch that engine heat!"
+]
+},
+{
+"w": "D",
+"p": [
+"Brasa. Go flat out here and you'll cook your own engine."
+]
+},
+{
+"w": "D",
+"p": [
+"The winner under Brasa is the one who knows when to breathe."
+]
+}
+],
+"sun_3": [
+{
+"w": "L",
+"p": [
+"Cian, the frozen Sun! Everything slides here!"
+]
+},
+{
+"w": "D",
+"p": [
+"Cian. Brake early. Then brake a little earlier than that."
+]
+},
+{
+"w": "L",
+"p": [
+"It's ice cold out there! The brakes are half asleep!"
+]
+}
+],
+"sun_4": [
+{
+"w": "L",
+"p": [
+"Two Suns, two pulls! Welcome to Albor!"
+]
+},
+{
+"w": "D",
+"p": [
+"Albor can't make up its mind. Left, right, left, right."
+]
+},
+{
+"w": "D",
+"p": [
+"The twins pull one way, then the other. Learn the beat."
+]
+}
+],
+"sun_5": [
+{
+"w": "L",
+"p": [
+"Umbra, the dying Sun. The light won't last!"
+]
+},
+{
+"w": "D",
+"p": [
+"Umbra. Remember where the corners are. You won't always see them."
+]
+},
+{
+"w": "L",
+"p": [
+"Lights on, everybody! It gets dark under Umbra!"
+]
+}
+],
+"mid_0": [
+{
+"w": "D",
+"p": [
+"Auren gives everybody the same chance. Now it's all in your hands."
+]
+},
+{
+"w": "L",
+"p": [
+"No excuses under the golden Sun! This is pure racing!"
+]
+}
+],
+"mid_1": [
+{
+"w": "L",
+"p": [
+"The wind is turning! What helped you before will fight you now!"
+]
+},
+{
+"w": "D",
+"p": [
+"I've seen that wind steal more races than any pilot."
+]
+}
+],
+"mid_2": [
+{
+"w": "D",
+"p": [
+"I can smell the engines from up here."
+]
+},
+{
+"w": "L",
+"p": [
+"It's getting hotter and hotter out there!"
+]
+}
+],
+"mid_3": [
+{
+"w": "L",
+"p": [
+"Nobody dares to brake late on this ice!"
+]
+},
+{
+"w": "D",
+"p": [
+"My coffee has frozen. Lovely place, Cian."
+]
+}
+],
+"mid_4": [
+{
+"w": "D",
+"p": [
+"Dance with the twins. Don't fight them."
+]
+},
+{
+"w": "L",
+"p": [
+"Back and forth, back and forth! I'm getting dizzy!"
+]
+}
+],
+"mid_5": [
+{
+"w": "D",
+"p": [
+"Every pilot out here is a little afraid. The good ones use it."
+]
+},
+{
+"w": "L",
+"p": [
+"I can only see little lights moving down there!"
+]
+}
+],
+"wind_soon": [
+{
+"w": "L",
+"p": [
+"Side wind coming!"
+]
+},
+{
+"w": "D",
+"p": [
+"Here comes the wind. Hold your line."
+]
+},
+{
+"w": "L",
+"p": [
+"Get ready, it's about to blow!"
+]
+},
+{
+"w": "D",
+"p": [
+"You can hear that gust coming."
+]
+}
+],
+"wind": [
+{
+"w": "L",
+"p": [
+"The wind takes the ship!"
+]
+},
+{
+"w": "L",
+"p": [
+"Whoa! Blown a whole lane!"
+]
+},
+{
+"w": "D",
+"p": [
+"That's Cobre for you. Pushed sideways."
+]
+},
+{
+"w": "D",
+"p": [
+"The wind said move over. So you moved over."
+]
+},
+{
+"w": "L",
+"p": [
+"What a gust! Steer back!"
+]
+}
+],
+"wind_rail": [
+{
+"w": "L",
+"p": [
+"Blown into the rail!"
+]
+},
+{
+"w": "D",
+"p": [
+"Nowhere to go. The wind pins you to the rail."
+]
+}
+],
+"tail": [
+{
+"w": "L",
+"p": [
+"The wind is right behind you! Fly!"
+]
+},
+{
+"w": "D",
+"p": [
+"A tailwind. Free speed. Take it."
+]
+},
+{
+"w": "L",
+"p": [
+"Look at that! The wind is pushing you on!"
+]
+}
+],
+"head": [
+{
+"w": "L",
+"p": [
+"Straight into the wind! It's like racing through soup!"
+]
+},
+{
+"w": "D",
+"p": [
+"Wind in your face. Everything is harder now."
+]
+},
+{
+"w": "D",
+"p": [
+"Patience. This wind will turn."
+]
+}
+],
+"wind_cost": [
+{
+"w": "L",
+"p": [
+"And the wind costs you a place!"
+]
+},
+{
+"w": "D",
+"p": [
+"One gust, one place gone. That's Cobre."
+]
+}
+],
+"tail_gain": [
+{
+"w": "L",
+"p": [
+"You used the wind to get past! Clever!"
+]
+},
+{
+"w": "D",
+"p": [
+"That's how you do it. Let the wind pass them for you."
+]
+}
+],
+"hot": [
+{
+"w": "L",
+"p": [
+"Your engine is running hot! Ease off!"
+]
+},
+{
+"w": "D",
+"p": [
+"Watch the heat. Slow down for a moment."
+]
+},
+{
+"w": "L",
+"p": [
+"Red hot! Give that engine a rest!"
+]
+},
+{
+"w": "D",
+"p": [
+"I'd let that engine breathe, if I were you."
+]
+}
+],
+"overheat": [
+{
+"w": "L",
+"p": [
+"Overheated! The engine gives up!"
+]
+},
+{
+"w": "D",
+"p": [
+"And it's cooked. I did say so."
+]
+},
+{
+"w": "L",
+"p": [
+"Oh no! Too hot! You've lost all your power!"
+]
+},
+{
+"w": "D",
+"p": [
+"Too greedy under Brasa. Now you wait."
+]
+}
+],
+"cooled": [
+{
+"w": "L",
+"p": [
+"Nice and cool again! Now push!"
+]
+},
+{
+"w": "D",
+"p": [
+"Smart. You cooled it in time. Now go."
+]
+},
+{
+"w": "D",
+"p": [
+"A cool engine and a cool head. Good."
+]
+}
+],
+"engine_back": [
+{
+"w": "L",
+"p": [
+"The engine is back! Go, go, go!"
+]
+},
+{
+"w": "D",
+"p": [
+"There. Power again. Be kinder to it this time."
+]
+}
+],
+"heat_cost": [
+{
+"w": "L",
+"p": [
+"That overheated engine costs you a place!"
+]
+},
+{
+"w": "D",
+"p": [
+"They flew past while you were cooling down."
+]
+}
+],
+"cool_gain": [
+{
+"w": "L",
+"p": [
+"You kept your engine cool, and now you're past!"
+]
+},
+{
+"w": "D",
+"p": [
+"See? Patience under Brasa pays."
+]
+}
+],
+"rival_hot": [
+{
+"w": "L",
+"p": [
+"Smoke from {s}! The engine is cooked!"
+]
+},
+{
+"w": "D",
+"p": [
+"{s} pushed too hard. Overheated."
+]
+}
+],
+"burst": [
+{
+"w": "L",
+"p": [
+"A heat burst! Right in your lane!"
+]
+},
+{
+"w": "D",
+"p": [
+"You drove into the oven. It was open."
+]
+}
+],
+"slide": [
+{
+"w": "L",
+"p": [
+"Sliding! Sliding! Brake earlier!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ice doesn't argue. It just lets you go."
+]
+},
+{
+"w": "L",
+"p": [
+"Whoa, look at that slide!"
+]
+},
+{
+"w": "D",
+"p": [
+"Easy. The brakes bite late out here."
+]
+}
+],
+"ice_spin": [
+{
+"w": "L",
+"p": [
+"Round and round on the ice!"
+]
+},
+{
+"w": "D",
+"p": [
+"Beautiful spin. Wrong sport."
+]
+},
+{
+"w": "L",
+"p": [
+"The ice wins that one! Spinning!"
+]
+}
+],
+"ice_cost": [
+{
+"w": "L",
+"p": [
+"One slip on the ice, and a place is gone!"
+]
+},
+{
+"w": "D",
+"p": [
+"The ice took a place from you. It keeps those."
+]
+}
+],
+"twins_soon": [
+{
+"w": "L",
+"p": [
+"The twins are turning! Here it comes!"
+]
+},
+{
+"w": "D",
+"p": [
+"Get ready. The pull is about to swap."
+]
+},
+{
+"w": "D",
+"p": [
+"Other side now. Wait for it."
+]
+}
+],
+"twins": [
+{
+"w": "L",
+"p": [
+"The twins pull you over!"
+]
+},
+{
+"w": "D",
+"p": [
+"There's the pull. Right on time."
+]
+},
+{
+"w": "L",
+"p": [
+"Whoop! Off you go to the other side!"
+]
+},
+{
+"w": "D",
+"p": [
+"Go with it, then steer back."
+]
+},
+{
+"w": "L",
+"p": [
+"Pulled a whole lane! Get back in line!"
+]
+}
+],
+"twins_rail": [
+{
+"w": "L",
+"p": [
+"Pulled right into the rail!"
+]
+},
+{
+"w": "D",
+"p": [
+"Wrong lane for that pull. You kissed the rail."
+]
+}
+],
+"twins_cost": [
+{
+"w": "L",
+"p": [
+"The twins just gave your place away!"
+]
+},
+{
+"w": "D",
+"p": [
+"You lost the beat, and a place with it."
+]
+}
+],
+"dark_soon": [
+{
+"w": "L",
+"p": [
+"The light is going! Remember this track!"
+]
+},
+{
+"w": "D",
+"p": [
+"Here comes the dark. Eyes on the rails."
+]
+},
+{
+"w": "L",
+"p": [
+"Umbra is closing its eye!"
+]
+}
+],
+"dark": [
+{
+"w": "L",
+"p": [
+"Total darkness! Follow your own lights!"
+]
+},
+{
+"w": "D",
+"p": [
+"Well. I can't see a thing. Can you?"
+]
+},
+{
+"w": "D",
+"p": [
+"Trust your lights. Trust your hands."
+]
+},
+{
+"w": "L",
+"p": [
+"It's pitch black, and nobody is slowing down!"
+]
+}
+],
+"light": [
+{
+"w": "L",
+"p": [
+"The light is back! Who is still on the track?"
+]
+},
+{
+"w": "D",
+"p": [
+"There's the Sun again. Good to see you all."
+]
+},
+{
+"w": "D",
+"p": [
+"Light. Let's count the ships."
+]
+}
+],
+"dark_cost": [
+{
+"w": "L",
+"p": [
+"Somebody passed you in the dark!"
+]
+},
+{
+"w": "D",
+"p": [
+"You never saw them coming. Literally."
+]
+}
+],
+"dark_gain": [
+{
+"w": "L",
+"p": [
+"You passed them in the dark! How did you see that?"
+]
+},
+{
+"w": "D",
+"p": [
+"A pass in total darkness. That takes nerve."
+]
+}
+],
+"pulled": [
+{
+"w": "L",
+"p": [
+"The pull has you! Steer back!"
+]
+},
+{
+"w": "D",
+"p": [
+"Follow the arrows and you see where it's taking you."
+]
+},
+{
+"w": "D",
+"p": [
+"A gentle tug. Steer back."
+]
+}
+],
+"gust": [
+{
+"w": "L",
+"p": [
+"A gust right across the track!"
+]
+},
+{
+"w": "D",
+"p": [
+"Crossed that wind line at the wrong moment."
+]
+}
+],
+"ice_zone": [
+{
+"w": "L",
+"p": [
+"Frost on the floor! Gently now!"
+]
+},
+{
+"w": "D",
+"p": [
+"Slippery bit. Hands soft."
+]
+}
+],
+"glue_zone": [
+{
+"w": "L",
+"p": [
+"Glue pool! Change lanes!"
+]
+},
+{
+"w": "D",
+"p": [
+"Green means glue. Not go."
+]
+}
+],
+"ring": [
+{
+"w": "L",
+"p": [
+"The ring carries you along!"
+]
+},
+{
+"w": "D",
+"p": [
+"Riding the ring. Beautiful."
+]
+},
+{
+"w": "L",
+"p": [
+"Ring boost! Look at you go!"
+]
+}
+],
+"slow_time": [
+{
+"w": "L",
+"p": [
+"Time slows down for everyone else!"
+]
+},
+{
+"w": "D",
+"p": [
+"Five ships in slow motion. Lovely trick."
+]
+},
+{
+"w": "D",
+"p": [
+"You bought yourself some time. Use it."
 ]
 }
 ]

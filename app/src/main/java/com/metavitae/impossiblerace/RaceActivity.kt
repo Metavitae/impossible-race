@@ -25,6 +25,7 @@ import com.metavitae.impossiblerace.engine.Cosmos
 import com.metavitae.impossiblerace.engine.Race
 import com.metavitae.impossiblerace.engine.Terrain
 import com.metavitae.impossiblerace.engine.Track
+import com.metavitae.impossiblerace.engine.Climate
 import com.metavitae.impossiblerace.engine.Tutorial
 import java.util.Locale
 
@@ -56,7 +57,7 @@ class RaceActivity : Activity() {
     // floating screen parts
     private lateinit var lapTime: TextView; private lateinit var bestTime: TextView; private lateinit var gap: TextView
     private lateinit var rivalLine: TextView; private var closingShown = false
-    private lateinit var floorChip: TextView; private lateinit var effects: TextView
+    private lateinit var floorChip: TextView; private lateinit var sunChip: TextView; private lateinit var effects: TextView
     private lateinit var banner: TextView; private lateinit var countdown: TextView
     private lateinit var steerL: TextView; private lateinit var steerR: TextView
     private lateinit var stepBars: Array<View>; private lateinit var stepLabel: TextView
@@ -165,10 +166,11 @@ class RaceActivity : Activity() {
         val guided = intent.getBooleanExtra("tutorial", false) || testStep?.id == "T15"
         if (remote) {
             sizeM = intent.getFloatExtra("sizeM", 1f)
-            track = TrackChoice.track(intent.getLongExtra("seed", 1L), sizeM)
+            track = TrackChoice.track(intent.getLongExtra("seed", 1L), sizeM, intent.getIntExtra("rules", Track.RULES))
             val pn = intent.getIntExtra("planet", -1)
             race = Race(track, if (pn >= 0) Terrain.make(track, Cosmos.planet(pn)) else Terrain.make(track, Cosmos.SUNS[intent.getIntExtra("sun", 0).coerceIn(0, 5)]))
             val n = intent.getIntExtra("rivals", 0); if (n > 0) race.addRivals(n, intent.getIntExtra("laps", 3), 0)
+            race.climate = intent.getIntExtra("sun", 0).coerceIn(0, 5)   // only drawn here: the wind and the twins come from the race clock
         } else if (guided) { track = Track.tutorial(); sizeM = TrackChoice.TEST_SIZE_M; race = Race(track); tutorial = Tutorial(race) }
         else { track = TrackChoice.track(seed, sizeM); race = makeRace() }
         ar = (!remote || (!joined && intent.getBooleanExtra("room", false))) && !wantSpace && !guided && testStep?.ar != false && RaceView.arAvailable(this) && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -346,6 +348,9 @@ class RaceActivity : Activity() {
         floorChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
         // the floor chip sits just above the small window (bottom centre); the right edge now holds the speed control
         root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() }); hud.add(floorChip)
+        // what this Sun is doing right now: the wind, the engine's heat, the next pull, the dark (placed under the floor chip)
+        sunChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
+        root.addView(sunChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = (16 * dp).toInt(); topMargin = (160 * dp).toInt() }); hud.add(sunChip)
 
         // centre: message banner and countdown
         banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (300 * dp).toInt() }
@@ -483,8 +488,8 @@ class RaceActivity : Activity() {
             if (testStep == null && tutorial == null && !Prefs.seenMoon(this)) {
                 Prefs.setSeenMoon(this)
                 view.slowMo = 0.3f; moonSlowUntil = System.currentTimeMillis() + 4200
-                say("MOON PASS: its gravity carries you round it to the far ramp. Be on STEP $need before the launch. Too slow: the Moon pulls you in. Too fast: you fly off into space.", 4200)
-            } else say("Moon pass ahead: STEP $need", 1600)
+                say("A MOON! Its gravity swings your ship round it. Be at FULL SPEED (step 3) before the launch, or it pulls you in.", 4200)
+            } else say("Moon ahead: full speed!", 1600)
         }
     }
 
@@ -562,7 +567,7 @@ class RaceActivity : Activity() {
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
             names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else PilotNames.me(this)
-            faces[i] = if (rv == null) (if (watching) "" else if (Settings.avatarMan(this)) "player_m" else "player_w") else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
+            faces[i] = if (rv == null) (if (watching) "" else Faces.MINE) else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
             ships[i] = rv?.ship ?: -1
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
@@ -669,6 +674,7 @@ class RaceActivity : Activity() {
         pipH = ph
         pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m }
         if (::floorChip.isInitialized) floorChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (8 * dp).toInt() }
+        if (::sunChip.isInitialized) sunChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (44 * dp).toInt() }
         // GL pixels count from the bottom left
         view.pip = intArrayOf(m, sh - m - ph, pw, ph)
         cardAtTop = null // re-place the test card
@@ -1025,8 +1031,8 @@ class RaceActivity : Activity() {
             ui.postDelayed({ commentary?.start(race, sn, pl) }, 600)
         }
         // the planet's name and twist, once, as the race starts
-        if (testStep == null) view.sky.planet?.let { p -> say("${p.title()} · ${p.twist.label}: ${p.twist.how}", 4500) }
-            ?: view.sky.sun?.let { sn -> say("Under ${sn.name}: free track · ${sn.signature.label}", 3500) }
+        if (testStep == null) view.sky.planet?.let { p -> say("${p.title()} · ${p.sun.force()}: ${p.sun.forceHow()}", 4500) }
+            ?: view.sky.sun?.let { sn -> say("Under ${sn.name}: ${sn.force()}. ${sn.forceHow()}", 3500) }
         val s = testStep ?: return
         if (s.id == "T17") for (i in 1 until 6) ui.postDelayed({ if (!isFinishing) { val sn = Cosmos.SUNS[i]; measure.sunShown(sn.name); swapSun(sn) } }, i * 6000L)
         if (s.id == "T17") measure.sunShown(Cosmos.SUNS[0].name)
@@ -1112,7 +1118,7 @@ class RaceActivity : Activity() {
     private fun makeRace(): Race {
         val r = Race(track, freshTerrain())
         // the Sun this race is under (home Suns and Sun-made parts count there); tests stay neutral
-        if (testStep == null) r.raceSun = (gpPlanet?.sun ?: TrackChoice.sun(this)).index
+        if (testStep == null) { r.raceSun = (gpPlanet?.sun ?: TrackChoice.sun(this)).index; r.climate = r.raceSun }   // and that Sun changes the whole race (Climate)
         // the Grand Prix: the parts bought in the marketplace
         if (gpPlanet != null) { val lv = Gp.parts(this); val ps = Gp.partSun(this); for (i in 0 until 5) { r.parts[i] = lv[i]; r.partSun[i] = ps[i] } }
         if (withRivals) {
@@ -1184,7 +1190,9 @@ class RaceActivity : Activity() {
         val f = track.drawFloorAt(r.s); val onLink = track.floorAt(r.s) < 0
         floorChip.text = if (onLink) track.segmentAt(r.s).name.uppercase() else "FLOOR ${f + 1}"
         floorChip.background = GradientDrawable().apply { setColor(Palette.argb(Palette.floors[f], 0.55f)); cornerRadius = 17 * dp; setStroke((1 * dp).toInt(), Palette.argb(Palette.floors[f], 0.9f)) }
+        showSun(r)
         val ef = ArrayList<String>()
+        if (r.slowTimeT > 0) ef.add("SLOW TIME"); if (r.overT > 0) ef.add("OVERHEATED")
         if (r.shieldT > 0) ef.add("SHIELD"); if (r.gripT > 0) ef.add("GRIP"); if (r.slickT > 0) ef.add("SLICK"); if (r.glueT > 0) ef.add("GLUE"); if (r.iceT > 0) ef.add("ICE"); if (r.spinT > 0) ef.add("SPIN!")
         effects.text = ef.joinToString("  ")
         val lvl = r.speedLevel()
@@ -1194,8 +1202,8 @@ class RaceActivity : Activity() {
         if (moonAhead == null) moonWarned = false
         val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK * 1.25f) else null   // the sign comes a little sooner since the ships fly 50% faster
         if (ramp != null) {
-            val need = ramp[1].toInt(); val on = lvl == need; val moon = ramp[2] > 0.5f
-            rampChip.text = if (moon) "MOON PASS · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ✗ ▲" else "  ✗ ▼"
+            val need = ramp[1].toInt(); val on = lvl == need || need >= 3 && lvl > need; val moon = ramp[2] > 0.5f
+            rampChip.text = if (moon) (if (need >= 3) "MOON · FULL SPEED" else "MOON · STEP $need") + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
                 else "RAMP · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
             rampChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) }
             if (moon) moonWarning(need, ramp[0])
@@ -1211,6 +1219,31 @@ class RaceActivity : Activity() {
         val h = r.held
         fireLabel.text = h?.label ?: "empty"
         fireBtn.background = GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) }
+    }
+
+    /** The Sun chip: one short word on what this Sun is doing to you, and when. */
+    private fun showSun(r: Race) {
+        val c = r.climate
+        val show = c >= 0 && started && !(ar && view.phase != RaceView.Phase.PLACED)
+        if (sunChip.visibility != (if (show) View.VISIBLE else View.GONE)) sunChip.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        val calm = Color.argb(0x99, 20, 26, 50); val warn = Color.argb(0xDD, 220, 120, 20); val bad = Color.argb(0xDD, 205, 40, 40); val good = Color.argb(0xCC, 30, 150, 85)
+        val inS = kotlin.math.ceil(Climate.untilPush(c, r.time) / Race.PACE).toInt()
+        val dir = Climate.nextDir(c, r.track, r.s, r.time)
+        val side = if (dir == 0) "" else if (onScreen(if (dir > 0) "left" else "right") == "left") "◀" else "▶"
+        val soon = Climate.untilPush(c, r.time) < Climate.WARN
+        val (t, bg) = when (c) {
+            Climate.CALM -> "CALM · GOOD GRIP" to calm
+            Climate.WIND -> { val k = Climate.tail(r.track, r.s, r.time)
+                when { dir != 0 && soon -> "SIDE WIND $side NOW" to warn; k > 0.6f -> "WIND BEHIND YOU · FASTER" to good; k < -0.6f -> "WIND IN YOUR FACE · SLOWER" to calm
+                    dir != 0 -> "SIDE WIND $side IN $inS" to calm; else -> "WIND TURNING" to calm } }
+            Climate.HEAT -> if (r.overT > 0) "OVERHEATED!" to bad else { val pc = (r.heat * 100).toInt(); if (r.heat >= Climate.HOT_AT) "ENGINE $pc% · EASE OFF ▼" to bad else "ENGINE HEAT $pc%" to if (r.heat > 0.45f) warn else calm }
+            Climate.COLD -> "ICE COLD · BRAKE EARLY" to calm
+            Climate.TWINS -> if (soon) "PULL $side NOW" to warn else "NEXT PULL $side IN $inS" to calm
+            else -> { val e = r.terrain.eclipseLevel(r.time); if (e >= 1f) "DARK · USE YOUR LIGHTS" to bad else if (e > 0f) "DARK COMING" to warn else "DIM LIGHT" to calm }
+        }
+        if (sunChip.text.toString() != t) sunChip.text = t
+        if (sunChip.tag != bg) { sunChip.tag = bg; sunChip.background = GradientDrawable().apply { setColor(bg); cornerRadius = 17 * dp } }
     }
 
     // ---------- race events: sound, colour, and vibration on the screen (never in the room) ----------
@@ -1230,12 +1263,12 @@ class RaceActivity : Activity() {
                 "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); say("Got: " + k.label + (if (k.ammo) " — tap FIRE" else " — tap FIRE to use"), 1800) }
                 "FIRE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.ROCKET) "rocket" else "shot"); flash(Palette.item(k), 0.7f) }
                 "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); say("Nothing to fire", 1200) }
-                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200) }
+                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200); if (k == Item.SLOW_GHOST && race.slowTimeT > 0) say("Slow time: the rivals crawl!", 1600) }
                 "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); say("Back to step ${race.speedStep}", 1200) }
                 "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); say(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Meteorite! Knocked a lane" }, 1600) }
                 "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); say(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
                 "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); say("Too fast! Tap ▼", 900) }
-                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); say("Shield took the hit", 1400) }
+                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); say(when (e.detail) { "WIND" -> "Shield held against the wind"; "TWINS" -> "Shield held against the pull"; else -> "Shield took the hit" }, 1400) }
                 "GRIP_SAVED" -> { sounds.play("shield", 0.6f, 1.3f); flash(Palette.item(Item.GRIP)) }
                 "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); say("Ghost hit! It lost 1.2 s", 1600) }
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
@@ -1245,11 +1278,12 @@ class RaceActivity : Activity() {
                 "MOON" -> { sounds.play("jump"); sounds.play("swish", 0.7f, 0.6f) }
                 "CRASH" -> { sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.5f, 0.3f), 0.6f) }
                 "LANE" -> { sounds.play("swish", 0.55f, if (e.detail == "left") 0.9f else 1.1f); sounds.play("beep", 0.15f, if (e.detail == "left") 0.85f else 1.05f) }
+                "BOOST" -> { sounds.play("sling", 0.7f, 1.2f); flash(Palette.player, 0.4f) }
                 "RAIL" -> { sounds.play("hit", 0.45f, 0.7f); arrow(lastSteerSide, Color.rgb(255, 90, 90)); say("Outer lane: steer the other way", 900) }
                 "SLIPPING" -> { sounds.play("skid", 0.5f, 1.3f); arrow(lastSteerSide, Color.rgb(200, 120, 255)); say("Slick! No steering for a moment", 900) }
                 "LOST" -> sounds.play("fizzle", 0.35f, 1.4f)
                 "FALL" -> if (e.detail.startsWith("moon")) { sounds.play("lose"); sounds.play("boom", 0.6f, 0.6f); flash(floatArrayOf(1f, 0.35f, 0.2f)); val need = track.segmentAt(race.s).need
-                    say(if (e.detail == "moon_in") "Too slow: the Moon pulled you in! It needs STEP $need" else "Too fast: you flew off into space! It needs STEP $need", 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
+                    say(if (e.detail == "moon_in") "Too slow for the Moon! It needs full speed" else "Too fast: you flew off into space! It needs STEP $need", 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
                     say(if (e.detail == "short") "Too slow for the ramp! It needs step $need" else "Too fast for the ramp! It needs step $need", 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
                 "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); say("Orbit made! Moon pass done", 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
@@ -1296,6 +1330,17 @@ class RaceActivity : Activity() {
                 "ECLIPSE_SOON" -> { sounds.play("eclipse", 0.7f, 1.2f); say("Eclipse coming: follow the rails", 2400) }
                 "ECLIPSE" -> sounds.play("eclipse", 0.8f, 0.8f)
                 "ECLIPSE_END" -> { sounds.play("power", 0.5f); say("Light again", 1000) }
+                // the Sun over the whole race (Climate)
+                "WIND_SOON" -> { sounds.play("gust", 0.35f, 1.3f); }
+                "WIND" -> { sounds.play("gust", 0.9f, 0.9f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say(if (e.detail == "rail") "Blown into the rail!" else "Wind! Blown ${onScreen(e.detail)}", 1100) }
+                "TAILWIND" -> { sounds.play("gust", 0.4f, 1.4f) }
+                "HEADWIND" -> { sounds.play("gust", 0.4f, 0.7f) }
+                "TWINS_SOON" -> { sounds.play("swish", 0.35f, 1.3f); }
+                "TWINS" -> { sounds.play("swish", 0.8f, 0.6f); flash(scColor(), 0.5f); say(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
+                "HOT" -> { sounds.play("heat", 0.5f, 1.4f); flash(floatArrayOf(1f, 0.45f, 0.1f), 0.5f); say("Engine hot! Tap ▼ to cool it", 1800) }
+                "OVERHEAT" -> { sounds.play("heat", 1f); sounds.play("lose", 0.7f); flash(floatArrayOf(1f, 0.25f, 0.05f)); say("OVERHEATED! Slow for a moment", 1800) }
+                "COOLED" -> { sounds.play("chime", 0.6f); say("Engine cool: push!", 1100) }
+                "ENGINE_BACK" -> { sounds.play("power", 0.6f); say("Engine back", 900) }
             }
         }
     }
@@ -1354,7 +1399,7 @@ class RaceActivity : Activity() {
         val lines = listOf(
             "1  " + (if (ar) "Pick the size on the home screen. Aim the + where the middle of the track goes and tap SET TRACK HERE. Big tracks go all around you." else "No camera on this phone: you stand next to the track. Two fingers turn the view and pinch closer."),
             "2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out.",
-            "3  Ramps: the chevrons say the step (1, 2 or 3 arrows). Too slow and you fall short, too fast and you fly off.",
+            "3  Ramps: just fly, you always land. Moons: be at full speed (step 3) before the launch.",
             "4  The small window (top left) shows the next view: tap it to go there. Track view, then CHASE just behind your ship, then 1ST PERSON from its nose.")
         for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2)); card.addView(space(8)) }
         card.addView(space(6))
@@ -1579,7 +1624,7 @@ class Measure {
                 val ok = seenCams.size >= 3 && fpsPov.isNotEmpty() && fpsTable.isNotEmpty() && fpsPov.average() >= 24 && wrongWay == 0
                 v(ok, "view switches $switches (seen: ${seenCams.joinToString()}); fps chase/1st person ${avgText(fpsPov)}, track view ${avgText(fpsTable)}; steering taps ${steersAt.sum()}, spins $spins, moved toward the tapped side ${rightWay}, the wrong way ${wrongWay}, too curved to judge ${skippedChecks}" + (if (wrongNotes.isNotEmpty()) "; WRONG: $wrongNotes" else ""))
             }
-            "T14" -> v(lands >= 1 && falls >= 1 && backs >= 1, "ramps landed $lands, falls $falls, put back $backs, jumps $jumps")
+            "T14" -> v(lands >= 2 && falls == 0, "ramps landed $lands, falls $falls, jumps $jumps")
             "T16" -> v(laps >= 1 && r.terrain.zones.isNotEmpty() && (pulled + glues) >= 1,
                 "planet ${r.terrain.planet?.title() ?: "-"}: ${r.terrain.zones.size} twist places; pulled $pulled, glue pools entered $glues, laps ${lapTimes.joinToString()}; ${fpsText()}")
             "T20" -> v(outSeen >= 1 && spectateSwitches >= 2 && (rivalFinishes + rivalOuts) >= 3 && fpsList.isNotEmpty() && fpsList.average() >= 24,

@@ -77,11 +77,11 @@ object TrackChoice {
 
     private var cacheKey = ""; private var cache: Track? = null
     /** The track for a number and size (made once, then kept). */
-    @Synchronized fun track(seed: Long, sizeM: Float): Track {
+    @Synchronized fun track(seed: Long, sizeM: Float, rules: Int = Track.RULES): Track {
         val gap = floorGap(seed, sizeM)
-        val key = seed.toString() + "/" + String.format(Locale.US, "%.3f", gap)
+        val key = seed.toString() + "/" + String.format(Locale.US, "%.3f", gap) + "/" + rules
         cache?.let { if (key == cacheKey) return it }
-        val t = Track.generate(seed, sizeX(seed), gap)
+        val t = Track.generate(seed, sizeX(seed), gap, rules)
         cache = t; cacheKey = key
         return t
     }

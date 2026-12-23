@@ -1,0 +1,105 @@
+# group | who | mood | sentence (parts split by " / ", each recorded on its own). {s} = a ship, {pl} = a planet, {n} = a number from the group's list
+start|L|hype|Lights out! Six ships, and one winner on {pl}!
+start|D|warm|Here we go, {pl}! Nobody wants to be last into turn one.
+start_any|L|hype|Green light! And they're away!
+start_any|D|dry|Engines lit. Six pilots, one winner. This should be good.
+start_ghost|L|hype|Just you and your ghost. Beat your best lap!
+start_ghost|D|dry|A ghost run. The only rival is your own best time.
+lead|L|shout|And you take the lead!
+lead|L|hype|Into first place! Now hold it!
+lead|D|hype|You're leading the Six Suns Grand Prix! The light is yours!
+lead|D|dry|First place. Everyone else is looking at your engines now.
+up 2-5|L|hype|Nice move! / P{n} now!
+up 2-5|D|warm|Clean overtake. / That's P{n}.
+up 1-1|L|hype|{s} is next!
+up 1-1|D|tense|{s}, look out behind you!
+down 2-6|L|tense|Oh no! {s} slips past! / Down to P{n}!
+down 2-6|L|tense|{s} goes through! / Down to P{n}!
+down 2-6|D|dry|You lost a place to {s}. / P{n} now. Fight back.
+down 2-6|D|dry|{s} found a gap there. / P{n} now. Fight back.
+hit_them|L|shout|Direct hit on {s}!
+hit_them|L|hype|Bang! {s} is spinning!
+hit_them|D|dry|Got {s}. That will slow them down.
+hit_them|D|dry|{s} takes the hit. Ruthless.
+hit_oil|L|tense|Oil plasma! No grip at all!
+hit_oil|L|tense|Straight through the oil! Careful now!
+hit_oil|D|dry|Slippery! Somebody left a gift on the track.
+hit_ice|L|shout|Ice bomb! Sliding a lane!
+hit_ice|D|dry|Frozen out. That's an ice bomb.
+hit_ice|D|dry|Ice on the track, and you found it.
+hit_glue|L|hype|Sticky! Get out of that lane!
+hit_glue|D|dry|Glue. Stuck like a fly.
+hit_glue|D|warm|Into the glue pool! That hurts the speed.
+hit_rock|L|shout|Meteor rock! Knocked sideways!
+hit_rock|L|tense|Rock hit! Hold it together!
+hit_rock|D|dry|That meteorite had your name on it.
+too_fast|L|shout|Too hot into that corner!
+too_fast|L|tense|Way too fast there! Spinning!
+too_fast|D|dry|Brakes. You need brakes before the turns.
+rocketed|L|shout|Rocket hit! You're spinning!
+rocketed|L|shout|Boom! Somebody fired a rocket at you!
+rocketed|D|dry|Rocket. That's going to cost a place or two.
+knocked_out|L|shout|You knocked {s} out of the race!
+knocked_out|D|hype|{s} is done! And it was you!
+rival_down|L|tense|Oh! {s} is out of the race!
+rival_down|D|warm|We lose {s}. Too much damage.
+rival_down|D|dry|{s} has had enough.
+you_out|L|tense|Out of the race! Stay and watch, it's not over for them!
+you_out|D|warm|That's it. The ship can't take any more. You're out.
+you_out|D|dry|Your ship is done for today. Watch and learn.
+leap|L|shout|What a leap! And a clean landing!
+leap|L|hype|Leap and land! The crowd loves that!
+leap|D|warm|Look at that hang time. And down clean.
+warp|L|shout|Warp! Look at that speed!
+warp|L|hype|Warp drive! Hold on to something!
+warp|D|dry|There goes the Warp.
+moon|L|hype|Moon pass made! Beautiful orbit!
+moon|L|shout|What a Moon pass!
+moon|D|warm|Around the Moon and down again. Perfect.
+fall|L|shout|Off the ramp and into the dark!
+fall|L|tense|Oh, missed the landing!
+fall|D|dry|Wrong step for that ramp. Down they go.
+rival_wins|L|hype|{s} takes the flag! Fight for the rest!
+rival_wins|D|warm|{s} wins it! But the places still count.
+last_lap 1-6|L|shout|Final lap! / You're P{n}!
+last_lap 1-6|D|tense|One lap to go. / You're P{n}.
+win|L|shout|You win! What a race!
+win|L|hype|First across the line! The Star Captain is watching!
+win|D|warm|Victory under the Six Suns. Take a bow.
+win|D|hype|You won it! Incredible driving!
+podium 2-3|L|hype|P{n}! On the podium!
+podium 2-3|D|warm|A podium in P{n}. Well raced.
+finished 4-6|L|warm|Across the line in P{n}!
+finished 4-6|D|dry|P{n}. There's always the next planet.
+ramp_slow 1-3|L|tense|Ramp ahead! Speed up, step {n}!
+ramp_slow 1-3|D|tense|Too slow for that ramp! Step {n}!
+ramp_fast 1-3|L|tense|Ramp ahead! Slow down, step {n}!
+ramp_fast 1-3|D|tense|Too fast for that ramp! Step {n}!
+moon_slow 1-3|L|tense|Moon pass! Faster, step {n}!
+moon_slow 1-3|D|tense|Too slow for the Moon! Step {n}!
+moon_fast 1-3|L|tense|Moon pass! Brake, step {n}!
+moon_fast 1-3|D|tense|Easy! The Moon wants step {n}!
+moon_ok|L|tense|Moon pass coming! Perfect speed, hold it there!
+moon_ok|D|warm|There's the Moon. You're set. Don't touch anything.
+ramp_locked|L|hype|That's the step!
+ramp_locked|D|warm|Right speed now.
+moon_locked|L|hype|Locked in! Around the Moon you go!
+moon_locked|D|warm|Perfect. You'll make the Moon pass.
+reply|L|shout|Unbelievable!
+reply|L|hype|I did not see that coming!
+reply|L|tense|Oh, come on!
+reply|L|hype|That's racing!
+reply|L|hype|Love it!
+reply|L|dry|Brave. Very brave.
+reply|D|dry|Steady now.
+reply|D|dry|I've seen that before. Not often.
+reply|D|dry|That'll leave a mark.
+reply|D|dry|Classic.
+reply|D|dry|Don't mind if I do.
+reply|D|dry|Hmm. Bold.
+shout_excited|L|shout|{s}!
+shout_worried|L|tense|Oh no, {s}!
+shout_amazed|L|hype|Wow! {s}!
+shout_excited|D|hype|{s}!
+shout_worried|D|tense|Oh no, {s}!
+shout_amazed|D|warm|Would you look at {s}!

@@ -30,11 +30,15 @@ object PilotNames {
     fun character(i: Int) = OWN[i]
     /** The player's pilot is a character too: this name stands wherever the player has not typed one (founder, Dec 22: never "You"). Works for both faces. */
     const val MINE = "Nica Aurel"
+    /** The second pilot of each ship (founder's yes, Dec 23): 0 = the player's ship, then the rivals in roster order. */
+    private val SECOND = arrayOf("Leo Aurel", "Ren Halvar", "Zuri Tamm", "Lio Serrat", "Vex Moray", "Idris Kohl")
+    fun second(who: Int) = SECOND.getOrElse(who) { "" }
+    /** Both characters of a ship: "Kessa Vane & Ren Halvar". */
+    fun both(who: Int) = (if (who == 0) MINE else OWN[who - 1]) + " & " + second(who)
     fun me(c: Context): String = Settings.name(c).ifBlank { MINE }
     fun typed(c: Context, i: Int): String = p(c).getString("rival$i", "") ?: ""
-    private val SELF = arrayOf("Herself", "Himself", "Herself", "Himself", "Herself")
     /** Who plays character i in the credits: the friends who flew it this Grand Prix, else the name typed for it, else the character as itself. */
-    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { SELF[i] }
+    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { "Themselves" }
     /** The pilot this phone asks for when it joins a friend's race (0..4). */
     fun wish(c: Context) = p(c).getInt("wishPilot", 0).coerceIn(0, OWN.size - 1)
     fun setWish(c: Context, i: Int) = p(c).edit().putInt("wishPilot", i).apply()

@@ -428,7 +428,7 @@ class HomeActivity : Activity() {
     private fun watchSaved(s: Replay.Saved) {
         val m = s.meta
         fun go(room: Boolean) = startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true)
-            .putExtra("replay", s.file.absolutePath).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
+            .putExtra("replay", s.file.absolutePath).putExtra("rules", m.rules).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
             .putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", "Saved race"))
         if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle(s.title)
             .setMessage("Watch it in the room (the race on the floor or table, walk round it) or on the screen? It plays again at the end.")
@@ -539,7 +539,7 @@ class HomeActivity : Activity() {
         sunPic.kind = sn.index
         if (::tint.isInitialized && current == 1) { paintTint(panelColor(1)); lightCrumb(1) }
         sunName.text = sn.name; sunName.setShadowLayer(16f, 0f, 0f, Palette.argb(sn.color, 0.9f))
-        sunLine.text = "Sun ${sn.index + 1} of 6 · ${arrayOf("", "kind", "fierce", "harsh")[sn.harshness]} · its force: ${sn.signature.label}"
+        sunLine.text = "Sun ${sn.index + 1} of 6 · ${arrayOf("", "kind", "fierce", "harsh")[sn.harshness]} · ${sn.force().lowercase()}"
         planetRow.removeAllViews()
         for (i in -1 until 5) {
             val on = i == pi
@@ -557,8 +557,8 @@ class HomeActivity : Activity() {
             planetRow.addView(chip, size)
         }
         val pl = TrackChoice.planet(this)
-        if (pl == null) { planetName.text = "Free track under ${sn.name}"; planetHow.text = "A new track from NEW TRACK. Only the Sun's force: ${sn.signature.how}" }
-        else { planetName.text = "${pl.index + 1} ${pl.name} · ${pl.twist.label}"; planetHow.text = pl.twist.how + if (pl.sun.signature != pl.twist) " Plus the Sun's ${pl.sun.signature.label.lowercase()}." else "" }
+        if (pl == null) { planetName.text = "Free track under ${sn.name}"; planetHow.text = "A new track from NEW TRACK. ${sn.forceHow()}" }
+        else { planetName.text = "${pl.index + 1} ${pl.name} · ${pl.twist.label}"; planetHow.text = sn.forceHow() + " " + pl.twist.how }
     }
 
     override fun onPause() { super.onPause(); sunPic.onPause() }

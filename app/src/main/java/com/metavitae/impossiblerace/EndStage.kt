@@ -148,7 +148,7 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
     /** The cast of this ending: role 0 = the Star Captain, roles 1..5 = the other five pilots. Any of the six can win. */
     private val role: IntArray by lazy { val w = (ctx as? EndFilm)?.who ?: 0; intArrayOf(w) + (0..5).filter { it != w } }
     protected fun pilot(r: Int) = role[r]
-    protected fun faceOf(r: Int): String = role[r].let { if (it == 0) (if (Settings.avatarMan(ctx)) "player_m" else "player_w") else Faces.of(it - 1) }
+    protected fun faceOf(r: Int): String = role[r].let { if (it == 0) Faces.MINE else Faces.of(it - 1) }
     protected val mine: String get() = faceOf(0)
     private val locs = HashMap<String, Int>()
     private fun u(p: Int, n: String) = locs.getOrPut("$p/$n") { GLES20.glGetUniformLocation(p, n) }

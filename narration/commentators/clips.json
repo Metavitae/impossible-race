@@ -2301,5 +2301,1195 @@
 "mood": "warm",
 "text": "Would you look at Salamandra!",
 "name": ""
+},
+{
+"id": "l_welcome_to_auren_the_golden_sun_calm_skies_fair_race",
+"who": "L",
+"mood": "hype",
+"text": "Welcome to Auren, the golden Sun! Calm skies, fair race!",
+"name": ""
+},
+{
+"id": "d_auren_is_the_kind_one_if_you_lose_here_don_t_blame_the_weather",
+"who": "D",
+"mood": "warm",
+"text": "Auren is the kind one. If you lose here, don't blame the weather.",
+"name": ""
+},
+{
+"id": "l_good_grip_everywhere_under_auren_trust_your_ship",
+"who": "L",
+"mood": "warm",
+"text": "Good grip everywhere under Auren. Trust your ship!",
+"name": ""
+},
+{
+"id": "l_cobre_spins_fast_and_so_does_its_wind_watch_where_it_blows",
+"who": "L",
+"mood": "hype",
+"text": "Cobre spins fast, and so does its wind! Watch where it blows!",
+"name": ""
+},
+{
+"id": "d_cobre_hold_on_to_your_helmet_the_wind_bites_here",
+"who": "D",
+"mood": "dry",
+"text": "Cobre. Hold on to your helmet. The wind bites here.",
+"name": ""
+},
+{
+"id": "d_under_cobre_you_race_five_rivals_and_the_wind",
+"who": "D",
+"mood": "warm",
+"text": "Under Cobre you race five rivals and the wind.",
+"name": ""
+},
+{
+"id": "l_brasa_is_burning_watch_that_engine_heat",
+"who": "L",
+"mood": "hype",
+"text": "Brasa is burning! Watch that engine heat!",
+"name": ""
+},
+{
+"id": "d_brasa_go_flat_out_here_and_you_ll_cook_your_own_engine",
+"who": "D",
+"mood": "dry",
+"text": "Brasa. Go flat out here and you'll cook your own engine.",
+"name": ""
+},
+{
+"id": "d_the_winner_under_brasa_is_the_one_who_knows_when_to_breathe",
+"who": "D",
+"mood": "warm",
+"text": "The winner under Brasa is the one who knows when to breathe.",
+"name": ""
+},
+{
+"id": "l_cian_the_frozen_sun_everything_slides_here",
+"who": "L",
+"mood": "hype",
+"text": "Cian, the frozen Sun! Everything slides here!",
+"name": ""
+},
+{
+"id": "d_cian_brake_early_then_brake_a_little_earlier_than_that",
+"who": "D",
+"mood": "dry",
+"text": "Cian. Brake early. Then brake a little earlier than that.",
+"name": ""
+},
+{
+"id": "l_it_s_ice_cold_out_there_the_brakes_are_half_asleep",
+"who": "L",
+"mood": "tense",
+"text": "It's ice cold out there! The brakes are half asleep!",
+"name": ""
+},
+{
+"id": "l_two_suns_two_pulls_welcome_to_albor",
+"who": "L",
+"mood": "hype",
+"text": "Two Suns, two pulls! Welcome to Albor!",
+"name": ""
+},
+{
+"id": "d_albor_can_t_make_up_its_mind_left_right_left_right",
+"who": "D",
+"mood": "dry",
+"text": "Albor can't make up its mind. Left, right, left, right.",
+"name": ""
+},
+{
+"id": "d_the_twins_pull_one_way_then_the_other_learn_the_beat",
+"who": "D",
+"mood": "warm",
+"text": "The twins pull one way, then the other. Learn the beat.",
+"name": ""
+},
+{
+"id": "l_umbra_the_dying_sun_the_light_won_t_last",
+"who": "L",
+"mood": "tense",
+"text": "Umbra, the dying Sun. The light won't last!",
+"name": ""
+},
+{
+"id": "d_umbra_remember_where_the_corners_are_you_won_t_always_see_them",
+"who": "D",
+"mood": "dry",
+"text": "Umbra. Remember where the corners are. You won't always see them.",
+"name": ""
+},
+{
+"id": "l_lights_on_everybody_it_gets_dark_under_umbra",
+"who": "L",
+"mood": "hype",
+"text": "Lights on, everybody! It gets dark under Umbra!",
+"name": ""
+},
+{
+"id": "d_auren_gives_everybody_the_same_chance_now_it_s_all_in_your_hands",
+"who": "D",
+"mood": "warm",
+"text": "Auren gives everybody the same chance. Now it's all in your hands.",
+"name": ""
+},
+{
+"id": "l_no_excuses_under_the_golden_sun_this_is_pure_racing",
+"who": "L",
+"mood": "hype",
+"text": "No excuses under the golden Sun! This is pure racing!",
+"name": ""
+},
+{
+"id": "l_the_wind_is_turning_what_helped_you_before_will_fight_you_now",
+"who": "L",
+"mood": "hype",
+"text": "The wind is turning! What helped you before will fight you now!",
+"name": ""
+},
+{
+"id": "d_i_ve_seen_that_wind_steal_more_races_than_any_pilot",
+"who": "D",
+"mood": "dry",
+"text": "I've seen that wind steal more races than any pilot.",
+"name": ""
+},
+{
+"id": "d_i_can_smell_the_engines_from_up_here",
+"who": "D",
+"mood": "dry",
+"text": "I can smell the engines from up here.",
+"name": ""
+},
+{
+"id": "l_it_s_getting_hotter_and_hotter_out_there",
+"who": "L",
+"mood": "tense",
+"text": "It's getting hotter and hotter out there!",
+"name": ""
+},
+{
+"id": "l_nobody_dares_to_brake_late_on_this_ice",
+"who": "L",
+"mood": "tense",
+"text": "Nobody dares to brake late on this ice!",
+"name": ""
+},
+{
+"id": "d_my_coffee_has_frozen_lovely_place_cian",
+"who": "D",
+"mood": "dry",
+"text": "My coffee has frozen. Lovely place, Cian.",
+"name": ""
+},
+{
+"id": "d_dance_with_the_twins_don_t_fight_them",
+"who": "D",
+"mood": "warm",
+"text": "Dance with the twins. Don't fight them.",
+"name": ""
+},
+{
+"id": "l_back_and_forth_back_and_forth_i_m_getting_dizzy",
+"who": "L",
+"mood": "hype",
+"text": "Back and forth, back and forth! I'm getting dizzy!",
+"name": ""
+},
+{
+"id": "d_every_pilot_out_here_is_a_little_afraid_the_good_ones_use_it",
+"who": "D",
+"mood": "warm",
+"text": "Every pilot out here is a little afraid. The good ones use it.",
+"name": ""
+},
+{
+"id": "l_i_can_only_see_little_lights_moving_down_there",
+"who": "L",
+"mood": "tense",
+"text": "I can only see little lights moving down there!",
+"name": ""
+},
+{
+"id": "l_side_wind_coming",
+"who": "L",
+"mood": "tense",
+"text": "Side wind coming!",
+"name": ""
+},
+{
+"id": "d_here_comes_the_wind_hold_your_line",
+"who": "D",
+"mood": "tense",
+"text": "Here comes the wind. Hold your line.",
+"name": ""
+},
+{
+"id": "l_get_ready_it_s_about_to_blow",
+"who": "L",
+"mood": "tense",
+"text": "Get ready, it's about to blow!",
+"name": ""
+},
+{
+"id": "d_you_can_hear_that_gust_coming",
+"who": "D",
+"mood": "dry",
+"text": "You can hear that gust coming.",
+"name": ""
+},
+{
+"id": "l_the_wind_takes_the_ship",
+"who": "L",
+"mood": "shout",
+"text": "The wind takes the ship!",
+"name": ""
+},
+{
+"id": "l_whoa_blown_a_whole_lane",
+"who": "L",
+"mood": "hype",
+"text": "Whoa! Blown a whole lane!",
+"name": ""
+},
+{
+"id": "d_that_s_cobre_for_you_pushed_sideways",
+"who": "D",
+"mood": "dry",
+"text": "That's Cobre for you. Pushed sideways.",
+"name": ""
+},
+{
+"id": "d_the_wind_said_move_over_so_you_moved_over",
+"who": "D",
+"mood": "warm",
+"text": "The wind said move over. So you moved over.",
+"name": ""
+},
+{
+"id": "l_what_a_gust_steer_back",
+"who": "L",
+"mood": "tense",
+"text": "What a gust! Steer back!",
+"name": ""
+},
+{
+"id": "l_blown_into_the_rail",
+"who": "L",
+"mood": "shout",
+"text": "Blown into the rail!",
+"name": ""
+},
+{
+"id": "d_nowhere_to_go_the_wind_pins_you_to_the_rail",
+"who": "D",
+"mood": "dry",
+"text": "Nowhere to go. The wind pins you to the rail.",
+"name": ""
+},
+{
+"id": "l_the_wind_is_right_behind_you_fly",
+"who": "L",
+"mood": "hype",
+"text": "The wind is right behind you! Fly!",
+"name": ""
+},
+{
+"id": "d_a_tailwind_free_speed_take_it",
+"who": "D",
+"mood": "warm",
+"text": "A tailwind. Free speed. Take it.",
+"name": ""
+},
+{
+"id": "l_look_at_that_the_wind_is_pushing_you_on",
+"who": "L",
+"mood": "shout",
+"text": "Look at that! The wind is pushing you on!",
+"name": ""
+},
+{
+"id": "l_straight_into_the_wind_it_s_like_racing_through_soup",
+"who": "L",
+"mood": "tense",
+"text": "Straight into the wind! It's like racing through soup!",
+"name": ""
+},
+{
+"id": "d_wind_in_your_face_everything_is_harder_now",
+"who": "D",
+"mood": "dry",
+"text": "Wind in your face. Everything is harder now.",
+"name": ""
+},
+{
+"id": "d_patience_this_wind_will_turn",
+"who": "D",
+"mood": "warm",
+"text": "Patience. This wind will turn.",
+"name": ""
+},
+{
+"id": "l_and_the_wind_costs_you_a_place",
+"who": "L",
+"mood": "tense",
+"text": "And the wind costs you a place!",
+"name": ""
+},
+{
+"id": "d_one_gust_one_place_gone_that_s_cobre",
+"who": "D",
+"mood": "dry",
+"text": "One gust, one place gone. That's Cobre.",
+"name": ""
+},
+{
+"id": "l_you_used_the_wind_to_get_past_clever",
+"who": "L",
+"mood": "hype",
+"text": "You used the wind to get past! Clever!",
+"name": ""
+},
+{
+"id": "d_that_s_how_you_do_it_let_the_wind_pass_them_for_you",
+"who": "D",
+"mood": "warm",
+"text": "That's how you do it. Let the wind pass them for you.",
+"name": ""
+},
+{
+"id": "l_your_engine_is_running_hot_ease_off",
+"who": "L",
+"mood": "tense",
+"text": "Your engine is running hot! Ease off!",
+"name": ""
+},
+{
+"id": "d_watch_the_heat_slow_down_for_a_moment",
+"who": "D",
+"mood": "tense",
+"text": "Watch the heat. Slow down for a moment.",
+"name": ""
+},
+{
+"id": "l_red_hot_give_that_engine_a_rest",
+"who": "L",
+"mood": "tense",
+"text": "Red hot! Give that engine a rest!",
+"name": ""
+},
+{
+"id": "d_i_d_let_that_engine_breathe_if_i_were_you",
+"who": "D",
+"mood": "dry",
+"text": "I'd let that engine breathe, if I were you.",
+"name": ""
+},
+{
+"id": "l_overheated_the_engine_gives_up",
+"who": "L",
+"mood": "shout",
+"text": "Overheated! The engine gives up!",
+"name": ""
+},
+{
+"id": "d_and_it_s_cooked_i_did_say_so",
+"who": "D",
+"mood": "dry",
+"text": "And it's cooked. I did say so.",
+"name": ""
+},
+{
+"id": "l_oh_no_too_hot_you_ve_lost_all_your_power",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Too hot! You've lost all your power!",
+"name": ""
+},
+{
+"id": "d_too_greedy_under_brasa_now_you_wait",
+"who": "D",
+"mood": "warm",
+"text": "Too greedy under Brasa. Now you wait.",
+"name": ""
+},
+{
+"id": "l_nice_and_cool_again_now_push",
+"who": "L",
+"mood": "hype",
+"text": "Nice and cool again! Now push!",
+"name": ""
+},
+{
+"id": "d_smart_you_cooled_it_in_time_now_go",
+"who": "D",
+"mood": "warm",
+"text": "Smart. You cooled it in time. Now go.",
+"name": ""
+},
+{
+"id": "d_a_cool_engine_and_a_cool_head_good",
+"who": "D",
+"mood": "dry",
+"text": "A cool engine and a cool head. Good.",
+"name": ""
+},
+{
+"id": "l_the_engine_is_back_go_go_go",
+"who": "L",
+"mood": "hype",
+"text": "The engine is back! Go, go, go!",
+"name": ""
+},
+{
+"id": "d_there_power_again_be_kinder_to_it_this_time",
+"who": "D",
+"mood": "warm",
+"text": "There. Power again. Be kinder to it this time.",
+"name": ""
+},
+{
+"id": "l_that_overheated_engine_costs_you_a_place",
+"who": "L",
+"mood": "tense",
+"text": "That overheated engine costs you a place!",
+"name": ""
+},
+{
+"id": "d_they_flew_past_while_you_were_cooling_down",
+"who": "D",
+"mood": "dry",
+"text": "They flew past while you were cooling down.",
+"name": ""
+},
+{
+"id": "l_you_kept_your_engine_cool_and_now_you_re_past",
+"who": "L",
+"mood": "hype",
+"text": "You kept your engine cool, and now you're past!",
+"name": ""
+},
+{
+"id": "d_see_patience_under_brasa_pays",
+"who": "D",
+"mood": "warm",
+"text": "See? Patience under Brasa pays.",
+"name": ""
+},
+{
+"id": "l_smoke_from_daybreak_the_engine_is_cooked",
+"who": "L",
+"mood": "hype",
+"text": "Smoke from Daybreak! The engine is cooked!",
+"name": ""
+},
+{
+"id": "l_smoke_from_icicle_the_engine_is_cooked",
+"who": "L",
+"mood": "hype",
+"text": "Smoke from Icicle! The engine is cooked!",
+"name": ""
+},
+{
+"id": "l_smoke_from_anvil_the_engine_is_cooked",
+"who": "L",
+"mood": "hype",
+"text": "Smoke from Anvil! The engine is cooked!",
+"name": ""
+},
+{
+"id": "l_smoke_from_twinspark_the_engine_is_cooked",
+"who": "L",
+"mood": "hype",
+"text": "Smoke from Twinspark! The engine is cooked!",
+"name": ""
+},
+{
+"id": "l_smoke_from_nightjar_the_engine_is_cooked",
+"who": "L",
+"mood": "hype",
+"text": "Smoke from Nightjar! The engine is cooked!",
+"name": ""
+},
+{
+"id": "l_smoke_from_salamandra_the_engine_is_cooked",
+"who": "L",
+"mood": "hype",
+"text": "Smoke from Salamandra! The engine is cooked!",
+"name": ""
+},
+{
+"id": "d_daybreak_pushed_too_hard_overheated",
+"who": "D",
+"mood": "dry",
+"text": "Daybreak pushed too hard. Overheated.",
+"name": ""
+},
+{
+"id": "d_icicle_pushed_too_hard_overheated",
+"who": "D",
+"mood": "dry",
+"text": "Icicle pushed too hard. Overheated.",
+"name": ""
+},
+{
+"id": "d_anvil_pushed_too_hard_overheated",
+"who": "D",
+"mood": "dry",
+"text": "Anvil pushed too hard. Overheated.",
+"name": ""
+},
+{
+"id": "d_twinspark_pushed_too_hard_overheated",
+"who": "D",
+"mood": "dry",
+"text": "Twinspark pushed too hard. Overheated.",
+"name": ""
+},
+{
+"id": "d_nightjar_pushed_too_hard_overheated",
+"who": "D",
+"mood": "dry",
+"text": "Nightjar pushed too hard. Overheated.",
+"name": ""
+},
+{
+"id": "d_salamandra_pushed_too_hard_overheated",
+"who": "D",
+"mood": "dry",
+"text": "Salamandra pushed too hard. Overheated.",
+"name": ""
+},
+{
+"id": "l_a_heat_burst_right_in_your_lane",
+"who": "L",
+"mood": "shout",
+"text": "A heat burst! Right in your lane!",
+"name": ""
+},
+{
+"id": "d_you_drove_into_the_oven_it_was_open",
+"who": "D",
+"mood": "dry",
+"text": "You drove into the oven. It was open.",
+"name": ""
+},
+{
+"id": "l_sliding_sliding_brake_earlier",
+"who": "L",
+"mood": "tense",
+"text": "Sliding! Sliding! Brake earlier!",
+"name": ""
+},
+{
+"id": "d_ice_doesn_t_argue_it_just_lets_you_go",
+"who": "D",
+"mood": "dry",
+"text": "Ice doesn't argue. It just lets you go.",
+"name": ""
+},
+{
+"id": "l_whoa_look_at_that_slide",
+"who": "L",
+"mood": "shout",
+"text": "Whoa, look at that slide!",
+"name": ""
+},
+{
+"id": "d_easy_the_brakes_bite_late_out_here",
+"who": "D",
+"mood": "warm",
+"text": "Easy. The brakes bite late out here.",
+"name": ""
+},
+{
+"id": "l_round_and_round_on_the_ice",
+"who": "L",
+"mood": "shout",
+"text": "Round and round on the ice!",
+"name": ""
+},
+{
+"id": "d_beautiful_spin_wrong_sport",
+"who": "D",
+"mood": "dry",
+"text": "Beautiful spin. Wrong sport.",
+"name": ""
+},
+{
+"id": "l_the_ice_wins_that_one_spinning",
+"who": "L",
+"mood": "tense",
+"text": "The ice wins that one! Spinning!",
+"name": ""
+},
+{
+"id": "l_one_slip_on_the_ice_and_a_place_is_gone",
+"who": "L",
+"mood": "tense",
+"text": "One slip on the ice, and a place is gone!",
+"name": ""
+},
+{
+"id": "d_the_ice_took_a_place_from_you_it_keeps_those",
+"who": "D",
+"mood": "dry",
+"text": "The ice took a place from you. It keeps those.",
+"name": ""
+},
+{
+"id": "l_the_twins_are_turning_here_it_comes",
+"who": "L",
+"mood": "tense",
+"text": "The twins are turning! Here it comes!",
+"name": ""
+},
+{
+"id": "d_get_ready_the_pull_is_about_to_swap",
+"who": "D",
+"mood": "tense",
+"text": "Get ready. The pull is about to swap.",
+"name": ""
+},
+{
+"id": "d_other_side_now_wait_for_it",
+"who": "D",
+"mood": "dry",
+"text": "Other side now. Wait for it.",
+"name": ""
+},
+{
+"id": "l_the_twins_pull_you_over",
+"who": "L",
+"mood": "shout",
+"text": "The twins pull you over!",
+"name": ""
+},
+{
+"id": "d_there_s_the_pull_right_on_time",
+"who": "D",
+"mood": "dry",
+"text": "There's the pull. Right on time.",
+"name": ""
+},
+{
+"id": "l_whoop_off_you_go_to_the_other_side",
+"who": "L",
+"mood": "hype",
+"text": "Whoop! Off you go to the other side!",
+"name": ""
+},
+{
+"id": "d_go_with_it_then_steer_back",
+"who": "D",
+"mood": "warm",
+"text": "Go with it, then steer back.",
+"name": ""
+},
+{
+"id": "l_pulled_a_whole_lane_get_back_in_line",
+"who": "L",
+"mood": "tense",
+"text": "Pulled a whole lane! Get back in line!",
+"name": ""
+},
+{
+"id": "l_pulled_right_into_the_rail",
+"who": "L",
+"mood": "shout",
+"text": "Pulled right into the rail!",
+"name": ""
+},
+{
+"id": "d_wrong_lane_for_that_pull_you_kissed_the_rail",
+"who": "D",
+"mood": "dry",
+"text": "Wrong lane for that pull. You kissed the rail.",
+"name": ""
+},
+{
+"id": "l_the_twins_just_gave_your_place_away",
+"who": "L",
+"mood": "tense",
+"text": "The twins just gave your place away!",
+"name": ""
+},
+{
+"id": "d_you_lost_the_beat_and_a_place_with_it",
+"who": "D",
+"mood": "dry",
+"text": "You lost the beat, and a place with it.",
+"name": ""
+},
+{
+"id": "l_the_light_is_going_remember_this_track",
+"who": "L",
+"mood": "tense",
+"text": "The light is going! Remember this track!",
+"name": ""
+},
+{
+"id": "d_here_comes_the_dark_eyes_on_the_rails",
+"who": "D",
+"mood": "tense",
+"text": "Here comes the dark. Eyes on the rails.",
+"name": ""
+},
+{
+"id": "l_umbra_is_closing_its_eye",
+"who": "L",
+"mood": "tense",
+"text": "Umbra is closing its eye!",
+"name": ""
+},
+{
+"id": "l_total_darkness_follow_your_own_lights",
+"who": "L",
+"mood": "tense",
+"text": "Total darkness! Follow your own lights!",
+"name": ""
+},
+{
+"id": "d_well_i_can_t_see_a_thing_can_you",
+"who": "D",
+"mood": "dry",
+"text": "Well. I can't see a thing. Can you?",
+"name": ""
+},
+{
+"id": "d_trust_your_lights_trust_your_hands",
+"who": "D",
+"mood": "warm",
+"text": "Trust your lights. Trust your hands.",
+"name": ""
+},
+{
+"id": "l_it_s_pitch_black_and_nobody_is_slowing_down",
+"who": "L",
+"mood": "hype",
+"text": "It's pitch black, and nobody is slowing down!",
+"name": ""
+},
+{
+"id": "l_the_light_is_back_who_is_still_on_the_track",
+"who": "L",
+"mood": "hype",
+"text": "The light is back! Who is still on the track?",
+"name": ""
+},
+{
+"id": "d_there_s_the_sun_again_good_to_see_you_all",
+"who": "D",
+"mood": "warm",
+"text": "There's the Sun again. Good to see you all.",
+"name": ""
+},
+{
+"id": "d_light_let_s_count_the_ships",
+"who": "D",
+"mood": "dry",
+"text": "Light. Let's count the ships.",
+"name": ""
+},
+{
+"id": "l_somebody_passed_you_in_the_dark",
+"who": "L",
+"mood": "tense",
+"text": "Somebody passed you in the dark!",
+"name": ""
+},
+{
+"id": "d_you_never_saw_them_coming_literally",
+"who": "D",
+"mood": "dry",
+"text": "You never saw them coming. Literally.",
+"name": ""
+},
+{
+"id": "l_you_passed_them_in_the_dark_how_did_you_see_that",
+"who": "L",
+"mood": "hype",
+"text": "You passed them in the dark! How did you see that?",
+"name": ""
+},
+{
+"id": "d_a_pass_in_total_darkness_that_takes_nerve",
+"who": "D",
+"mood": "warm",
+"text": "A pass in total darkness. That takes nerve.",
+"name": ""
+},
+{
+"id": "l_the_pull_has_you_steer_back",
+"who": "L",
+"mood": "tense",
+"text": "The pull has you! Steer back!",
+"name": ""
+},
+{
+"id": "d_follow_the_arrows_and_you_see_where_it_s_taking_you",
+"who": "D",
+"mood": "dry",
+"text": "Follow the arrows and you see where it's taking you.",
+"name": ""
+},
+{
+"id": "d_a_gentle_tug_steer_back",
+"who": "D",
+"mood": "warm",
+"text": "A gentle tug. Steer back.",
+"name": ""
+},
+{
+"id": "l_a_gust_right_across_the_track",
+"who": "L",
+"mood": "shout",
+"text": "A gust right across the track!",
+"name": ""
+},
+{
+"id": "d_crossed_that_wind_line_at_the_wrong_moment",
+"who": "D",
+"mood": "dry",
+"text": "Crossed that wind line at the wrong moment.",
+"name": ""
+},
+{
+"id": "l_frost_on_the_floor_gently_now",
+"who": "L",
+"mood": "tense",
+"text": "Frost on the floor! Gently now!",
+"name": ""
+},
+{
+"id": "d_slippery_bit_hands_soft",
+"who": "D",
+"mood": "dry",
+"text": "Slippery bit. Hands soft.",
+"name": ""
+},
+{
+"id": "l_glue_pool_change_lanes",
+"who": "L",
+"mood": "tense",
+"text": "Glue pool! Change lanes!",
+"name": ""
+},
+{
+"id": "d_green_means_glue_not_go",
+"who": "D",
+"mood": "dry",
+"text": "Green means glue. Not go.",
+"name": ""
+},
+{
+"id": "l_the_ring_carries_you_along",
+"who": "L",
+"mood": "hype",
+"text": "The ring carries you along!",
+"name": ""
+},
+{
+"id": "d_riding_the_ring_beautiful",
+"who": "D",
+"mood": "warm",
+"text": "Riding the ring. Beautiful.",
+"name": ""
+},
+{
+"id": "l_ring_boost_look_at_you_go",
+"who": "L",
+"mood": "shout",
+"text": "Ring boost! Look at you go!",
+"name": ""
+},
+{
+"id": "l_time_slows_down_for_everyone_else",
+"who": "L",
+"mood": "hype",
+"text": "Time slows down for everyone else!",
+"name": ""
+},
+{
+"id": "d_five_ships_in_slow_motion_lovely_trick",
+"who": "D",
+"mood": "dry",
+"text": "Five ships in slow motion. Lovely trick.",
+"name": ""
+},
+{
+"id": "d_you_bought_yourself_some_time_use_it",
+"who": "D",
+"mood": "warm",
+"text": "You bought yourself some time. Use it.",
+"name": ""
+},
+{
+"id": "l_bang_right_into_a_rock",
+"who": "L",
+"mood": "shout",
+"text": "Bang! Right into a rock!",
+"name": ""
+},
+{
+"id": "d_space_is_full_of_rocks_you_found_another_one",
+"who": "D",
+"mood": "dry",
+"text": "Space is full of rocks. You found another one.",
+"name": ""
+},
+{
+"id": "d_ouch_shake_it_off_keep_going",
+"who": "D",
+"mood": "warm",
+"text": "Ouch. Shake it off, keep going.",
+"name": ""
+},
+{
+"id": "l_that_rock_came_out_of_nowhere",
+"who": "L",
+"mood": "tense",
+"text": "That rock came out of nowhere!",
+"name": ""
+},
+{
+"id": "d_one_day_that_rock_will_tell_its_friends_about_you",
+"who": "D",
+"mood": "dry",
+"text": "One day that rock will tell its friends about you.",
+"name": ""
+},
+{
+"id": "d_just_wait_the_grip_comes_back",
+"who": "D",
+"mood": "warm",
+"text": "Just wait. The grip comes back.",
+"name": ""
+},
+{
+"id": "l_slipping_and_sliding_whose_oil_was_that",
+"who": "L",
+"mood": "shout",
+"text": "Slipping and sliding! Whose oil was that?",
+"name": ""
+},
+{
+"id": "l_stuck_come_on_pull_free",
+"who": "L",
+"mood": "tense",
+"text": "Stuck! Come on, pull free!",
+"name": ""
+},
+{
+"id": "l_frozen_solid_for_a_second_there",
+"who": "L",
+"mood": "tense",
+"text": "Frozen solid for a second there!",
+"name": ""
+},
+{
+"id": "d_that_corner_was_smaller_than_you_thought",
+"who": "D",
+"mood": "dry",
+"text": "That corner was smaller than you thought.",
+"name": ""
+},
+{
+"id": "l_whoa_round_you_go",
+"who": "L",
+"mood": "shout",
+"text": "Whoa! Round you go!",
+"name": ""
+},
+{
+"id": "d_slow_in_fast_out_try_it_next_time",
+"who": "D",
+"mood": "warm",
+"text": "Slow in, fast out. Try it next time.",
+"name": ""
+},
+{
+"id": "l_yes_you_re_out_in_front",
+"who": "L",
+"mood": "shout",
+"text": "Yes! You're out in front!",
+"name": ""
+},
+{
+"id": "d_the_lead_is_yours_now_comes_the_hard_part",
+"who": "D",
+"mood": "warm",
+"text": "The lead is yours. Now comes the hard part.",
+"name": ""
+},
+{
+"id": "l_nobody_ahead_of_you_but_the_stars",
+"who": "L",
+"mood": "hype",
+"text": "Nobody ahead of you but the stars!",
+"name": ""
+},
+{
+"id": "l_straight_past",
+"who": "L",
+"mood": "shout",
+"text": "Straight past!",
+"name": ""
+},
+{
+"id": "d_one_more_behind_you",
+"who": "D",
+"mood": "dry",
+"text": "One more behind you.",
+"name": ""
+},
+{
+"id": "l_they_got_you",
+"who": "L",
+"mood": "tense",
+"text": "They got you!",
+"name": ""
+},
+{
+"id": "d_don_t_panic",
+"who": "D",
+"mood": "warm",
+"text": "Don't panic.",
+"name": ""
+},
+{
+"id": "d_down_you_go_we_ll_put_you_back_don_t_worry",
+"who": "D",
+"mood": "warm",
+"text": "Down you go. We'll put you back, don't worry.",
+"name": ""
+},
+{
+"id": "l_oh_no_right_off_the_edge",
+"who": "L",
+"mood": "shout",
+"text": "Oh no! Right off the edge!",
+"name": ""
+},
+{
+"id": "d_up_over_and_down_as_if_it_were_easy",
+"who": "D",
+"mood": "dry",
+"text": "Up, over and down. As if it were easy.",
+"name": ""
+},
+{
+"id": "l_flying_and_you_stick_the_landing",
+"who": "L",
+"mood": "shout",
+"text": "Flying! And you stick the landing!",
+"name": ""
+},
+{
+"id": "l_go_go_go_they_re_off",
+"who": "L",
+"mood": "shout",
+"text": "Go, go, go! They're off!",
+"name": ""
+},
+{
+"id": "d_three_laps_six_ships_let_s_see_who_wants_it_most",
+"who": "D",
+"mood": "warm",
+"text": "Three laps, six ships. Let's see who wants it most.",
+"name": ""
+},
+{
+"id": "d_first_not_bad_not_bad_at_all",
+"who": "D",
+"mood": "dry",
+"text": "First. Not bad. Not bad at all.",
+"name": ""
+},
+{
+"id": "l_victory_listen_to_that_crowd",
+"who": "L",
+"mood": "shout",
+"text": "Victory! Listen to that crowd!",
+"name": ""
+},
+{
+"id": "l_this_is_why_i_love_this_job",
+"who": "L",
+"mood": "hype",
+"text": "This is why I love this job!",
+"name": ""
+},
+{
+"id": "l_my_heart_can_t_take_this",
+"who": "L",
+"mood": "tense",
+"text": "My heart can't take this!",
+"name": ""
+},
+{
+"id": "l_oh_wow",
+"who": "L",
+"mood": "shout",
+"text": "Oh, wow!",
+"name": ""
+},
+{
+"id": "l_never_give_up_out_there",
+"who": "L",
+"mood": "warm",
+"text": "Never give up out there.",
+"name": ""
+},
+{
+"id": "l_did_you_see_that_dex",
+"who": "L",
+"mood": "hype",
+"text": "Did you see that, Dex?",
+"name": ""
+},
+{
+"id": "d_i_saw_it_lyra_i_m_still_not_sure_i_believe_it",
+"who": "D",
+"mood": "dry",
+"text": "I saw it, Lyra. I'm still not sure I believe it.",
+"name": ""
+},
+{
+"id": "d_that_s_a_proper_pilot",
+"who": "D",
+"mood": "warm",
+"text": "That's a proper pilot.",
+"name": ""
+},
+{
+"id": "d_i_need_a_biscuit",
+"who": "D",
+"mood": "dry",
+"text": "I need a biscuit.",
+"name": ""
+},
+{
+"id": "d_now_that_was_worth_the_ticket",
+"who": "D",
+"mood": "warm",
+"text": "Now that was worth the ticket.",
+"name": ""
+},
+{
+"id": "d_my_grandmother_drives_like_that",
+"who": "D",
+"mood": "dry",
+"text": "My grandmother drives like that.",
+"name": ""
+},
+{
+"id": "d_interesting_choice",
+"who": "D",
+"mood": "dry",
+"text": "Interesting choice.",
+"name": ""
 }
 ]

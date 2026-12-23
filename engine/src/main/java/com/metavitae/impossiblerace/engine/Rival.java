@@ -28,6 +28,10 @@ public final class Rival {
     public final float[] dmg = new float[4]; public boolean out;
     /** The Sun this pilot comes from (founder: each is perfected for its own Sun): faster there. -1 = none. */
     public int homeSun = -1;
+    /** Brasa: this ship's engine heat, how long it is down after overheating, and whether its pilot is cooling it. */
+    public float heat, overT; boolean cool;
+    /** A push from a ramp taken on its own step. */
+    public float boostT; boolean cleanRamp;
     /** Home Suns of the roster, in order: Kessa Cian, Bram Cobre, Ilse Albor, Tavo Umbra, Mira Brasa (the player is from Auren). */
     public static final int[] HOME_SUN = {3, 1, 4, 5, 2};
     public float hull() { return dmg[0] + dmg[1] + dmg[2] + dmg[3]; }

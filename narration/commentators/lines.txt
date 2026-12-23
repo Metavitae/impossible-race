@@ -103,3 +103,173 @@ shout_amazed|L|hype|Wow! {s}!
 shout_excited|D|hype|{s}!
 shout_worried|D|tense|Oh no, {s}!
 shout_amazed|D|warm|Would you look at {s}!
+# --- 0.65 (founder, Dec 23): each Sun has its own words, what it did to you and what it cost or won; more everyday lines
+# the welcome under each Sun, just after the start
+sun_0|L|hype|Welcome to Auren, the golden Sun! Calm skies, fair race!
+sun_0|D|warm|Auren is the kind one. If you lose here, don't blame the weather.
+sun_0|L|warm|Good grip everywhere under Auren. Trust your ship!
+sun_1|L|hype|Cobre spins fast, and so does its wind! Watch where it blows!
+sun_1|D|dry|Cobre. Hold on to your helmet. The wind bites here.
+sun_1|D|warm|Under Cobre you race five rivals and the wind.
+sun_2|L|hype|Brasa is burning! Watch that engine heat!
+sun_2|D|dry|Brasa. Go flat out here and you'll cook your own engine.
+sun_2|D|warm|The winner under Brasa is the one who knows when to breathe.
+sun_3|L|hype|Cian, the frozen Sun! Everything slides here!
+sun_3|D|dry|Cian. Brake early. Then brake a little earlier than that.
+sun_3|L|tense|It's ice cold out there! The brakes are half asleep!
+sun_4|L|hype|Two Suns, two pulls! Welcome to Albor!
+sun_4|D|dry|Albor can't make up its mind. Left, right, left, right.
+sun_4|D|warm|The twins pull one way, then the other. Learn the beat.
+sun_5|L|tense|Umbra, the dying Sun. The light won't last!
+sun_5|D|dry|Umbra. Remember where the corners are. You won't always see them.
+sun_5|L|hype|Lights on, everybody! It gets dark under Umbra!
+# the middle of the race
+mid_0|D|warm|Auren gives everybody the same chance. Now it's all in your hands.
+mid_0|L|hype|No excuses under the golden Sun! This is pure racing!
+mid_1|L|hype|The wind is turning! What helped you before will fight you now!
+mid_1|D|dry|I've seen that wind steal more races than any pilot.
+mid_2|D|dry|I can smell the engines from up here.
+mid_2|L|tense|It's getting hotter and hotter out there!
+mid_3|L|tense|Nobody dares to brake late on this ice!
+mid_3|D|dry|My coffee has frozen. Lovely place, Cian.
+mid_4|D|warm|Dance with the twins. Don't fight them.
+mid_4|L|hype|Back and forth, back and forth! I'm getting dizzy!
+mid_5|D|warm|Every pilot out here is a little afraid. The good ones use it.
+mid_5|L|tense|I can only see little lights moving down there!
+# Cobre
+wind_soon|L|tense|Side wind coming!
+wind_soon|D|tense|Here comes the wind. Hold your line.
+wind_soon|L|tense|Get ready, it's about to blow!
+wind_soon|D|dry|You can hear that gust coming.
+wind|L|shout|The wind takes the ship!
+wind|L|hype|Whoa! Blown a whole lane!
+wind|D|dry|That's Cobre for you. Pushed sideways.
+wind|D|warm|The wind said move over. So you moved over.
+wind|L|tense|What a gust! Steer back!
+wind_rail|L|shout|Blown into the rail!
+wind_rail|D|dry|Nowhere to go. The wind pins you to the rail.
+tail|L|hype|The wind is right behind you! Fly!
+tail|D|warm|A tailwind. Free speed. Take it.
+tail|L|shout|Look at that! The wind is pushing you on!
+head|L|tense|Straight into the wind! It's like racing through soup!
+head|D|dry|Wind in your face. Everything is harder now.
+head|D|warm|Patience. This wind will turn.
+wind_cost|L|tense|And the wind costs you a place!
+wind_cost|D|dry|One gust, one place gone. That's Cobre.
+tail_gain|L|hype|You used the wind to get past! Clever!
+tail_gain|D|warm|That's how you do it. Let the wind pass them for you.
+# Brasa
+hot|L|tense|Your engine is running hot! Ease off!
+hot|D|tense|Watch the heat. Slow down for a moment.
+hot|L|tense|Red hot! Give that engine a rest!
+hot|D|dry|I'd let that engine breathe, if I were you.
+overheat|L|shout|Overheated! The engine gives up!
+overheat|D|dry|And it's cooked. I did say so.
+overheat|L|tense|Oh no! Too hot! You've lost all your power!
+overheat|D|warm|Too greedy under Brasa. Now you wait.
+cooled|L|hype|Nice and cool again! Now push!
+cooled|D|warm|Smart. You cooled it in time. Now go.
+cooled|D|dry|A cool engine and a cool head. Good.
+engine_back|L|hype|The engine is back! Go, go, go!
+engine_back|D|warm|There. Power again. Be kinder to it this time.
+heat_cost|L|tense|That overheated engine costs you a place!
+heat_cost|D|dry|They flew past while you were cooling down.
+cool_gain|L|hype|You kept your engine cool, and now you're past!
+cool_gain|D|warm|See? Patience under Brasa pays.
+rival_hot|L|hype|Smoke from {s}! The engine is cooked!
+rival_hot|D|dry|{s} pushed too hard. Overheated.
+burst|L|shout|A heat burst! Right in your lane!
+burst|D|dry|You drove into the oven. It was open.
+# Cian
+slide|L|tense|Sliding! Sliding! Brake earlier!
+slide|D|dry|Ice doesn't argue. It just lets you go.
+slide|L|shout|Whoa, look at that slide!
+slide|D|warm|Easy. The brakes bite late out here.
+ice_spin|L|shout|Round and round on the ice!
+ice_spin|D|dry|Beautiful spin. Wrong sport.
+ice_spin|L|tense|The ice wins that one! Spinning!
+ice_cost|L|tense|One slip on the ice, and a place is gone!
+ice_cost|D|dry|The ice took a place from you. It keeps those.
+# Albor
+twins_soon|L|tense|The twins are turning! Here it comes!
+twins_soon|D|tense|Get ready. The pull is about to swap.
+twins_soon|D|dry|Other side now. Wait for it.
+twins|L|shout|The twins pull you over!
+twins|D|dry|There's the pull. Right on time.
+twins|L|hype|Whoop! Off you go to the other side!
+twins|D|warm|Go with it, then steer back.
+twins|L|tense|Pulled a whole lane! Get back in line!
+twins_rail|L|shout|Pulled right into the rail!
+twins_rail|D|dry|Wrong lane for that pull. You kissed the rail.
+twins_cost|L|tense|The twins just gave your place away!
+twins_cost|D|dry|You lost the beat, and a place with it.
+# Umbra
+dark_soon|L|tense|The light is going! Remember this track!
+dark_soon|D|tense|Here comes the dark. Eyes on the rails.
+dark_soon|L|tense|Umbra is closing its eye!
+dark|L|tense|Total darkness! Follow your own lights!
+dark|D|dry|Well. I can't see a thing. Can you?
+dark|D|warm|Trust your lights. Trust your hands.
+dark|L|hype|It's pitch black, and nobody is slowing down!
+light|L|hype|The light is back! Who is still on the track?
+light|D|warm|There's the Sun again. Good to see you all.
+light|D|dry|Light. Let's count the ships.
+dark_cost|L|tense|Somebody passed you in the dark!
+dark_cost|D|dry|You never saw them coming. Literally.
+dark_gain|L|hype|You passed them in the dark! How did you see that?
+dark_gain|D|warm|A pass in total darkness. That takes nerve.
+# the ground
+pulled|L|tense|The pull has you! Steer back!
+pulled|D|dry|Follow the arrows and you see where it's taking you.
+pulled|D|warm|A gentle tug. Steer back.
+gust|L|shout|A gust right across the track!
+gust|D|dry|Crossed that wind line at the wrong moment.
+ice_zone|L|tense|Frost on the floor! Gently now!
+ice_zone|D|dry|Slippery bit. Hands soft.
+glue_zone|L|tense|Glue pool! Change lanes!
+glue_zone|D|dry|Green means glue. Not go.
+ring|L|hype|The ring carries you along!
+ring|D|warm|Riding the ring. Beautiful.
+ring|L|shout|Ring boost! Look at you go!
+slow_time|L|hype|Time slows down for everyone else!
+slow_time|D|dry|Five ships in slow motion. Lovely trick.
+slow_time|D|warm|You bought yourself some time. Use it.
+# more everyday lines
+hit_rock|L|shout|Bang! Right into a rock!
+hit_rock|D|dry|Space is full of rocks. You found another one.
+hit_rock|D|warm|Ouch. Shake it off, keep going.
+hit_rock|L|tense|That rock came out of nowhere!
+hit_rock|D|dry|One day that rock will tell its friends about you.
+hit_oil|D|warm|Just wait. The grip comes back.
+hit_oil|L|shout|Slipping and sliding! Whose oil was that?
+hit_glue|L|tense|Stuck! Come on, pull free!
+hit_ice|L|tense|Frozen solid for a second there!
+too_fast|D|dry|That corner was smaller than you thought.
+too_fast|L|shout|Whoa! Round you go!
+too_fast|D|warm|Slow in, fast out. Try it next time.
+lead|L|shout|Yes! You're out in front!
+lead|D|warm|The lead is yours. Now comes the hard part.
+lead|L|hype|Nobody ahead of you but the stars!
+up 2-5|L|shout|Straight past! / P{n} now!
+up 2-5|D|dry|One more behind you. / That's P{n}.
+down 2-6|L|tense|They got you! / Down to P{n}!
+down 2-6|D|warm|Don't panic. / P{n} now. Fight back.
+fall|D|warm|Down you go. We'll put you back, don't worry.
+fall|L|shout|Oh no! Right off the edge!
+leap|D|dry|Up, over and down. As if it were easy.
+leap|L|shout|Flying! And you stick the landing!
+start_any|L|shout|Go, go, go! They're off!
+start_any|D|warm|Three laps, six ships. Let's see who wants it most.
+win|D|dry|First. Not bad. Not bad at all.
+win|L|shout|Victory! Listen to that crowd!
+reply|L|hype|This is why I love this job!
+reply|L|tense|My heart can't take this!
+reply|L|shout|Oh, wow!
+reply|L|warm|Never give up out there.
+reply|L|hype|Did you see that, Dex?
+reply|D|dry|I saw it, Lyra. I'm still not sure I believe it.
+reply|D|warm|That's a proper pilot.
+reply|D|dry|I need a biscuit.
+reply|D|warm|Now that was worth the ticket.
+reply|D|dry|My grandmother drives like that.
+reply|D|dry|Interesting choice.

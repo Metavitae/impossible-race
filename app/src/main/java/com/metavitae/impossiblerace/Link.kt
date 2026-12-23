@@ -21,7 +21,7 @@ object Link {
     private const val MAGIC = 0x53534750   // "SSGP"
 
     /** What race it is: enough for the watching phone to build the same track and sky. */
-    data class Meta(val seed: Long, val sizeM: Float, val sun: Int, val planet: Int, val laps: Int, val rivals: Int, val host: String, val together: Boolean = false, val started: Boolean = true, val gp: Boolean = false)
+    data class Meta(val seed: Long, val sizeM: Float, val sun: Int, val planet: Int, val laps: Int, val rivals: Int, val host: String, val together: Boolean = false, val started: Boolean = true, val gp: Boolean = false, val rules: Int = com.metavitae.impossiblerace.engine.Track.RULES)
     /** Racing together: the friends' phones send their taps here (to the host's own address). */
     const val SEAT_PORT = 47612
     private const val TAPS = 0x5353474A   // "SSGJ"
@@ -75,7 +75,8 @@ object Link {
         b.putInt(MAGIC); b.put(2)
         b.putLong(m.seed); b.putFloat(m.sizeM); b.put(m.sun.toByte()); b.put(m.planet.toByte()); b.put(m.laps.toByte()); b.put(r.rivals.size.toByte())
         val hn = m.host.take(24).toByteArray(); b.put(hn.size.toByte()); b.put(hn)
-        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0)).toByte())   // 4: a Grand Prix race, it counts in every pilot's own season
+        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0) or 8).toByte())   // 8: tracks made by rules 2 (since 0.65; saved races from before play on their own old track)
+        //   // 4: a Grand Prix race, it counts in every pilot's own season
         b.putFloat(r.time)
         ship(b, r.s, r.off, r.v, r.drop, r.spinT, r.lane, r.lapsDone, r.out, r.finishTime, r.held, r.speedStep)
         for (rv in r.rivals) ship(b, rv.s, rv.off, rv.v, rv.drop, rv.spinT, rv.lane, rv.lapsDone, rv.out, rv.finishTime, rv.held, rv.step)
@@ -89,6 +90,9 @@ object Link {
         for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = r.rivals[i].name.take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
         // shields up (Nov 16): the host's ship, then each rival ship (a friend's shield shows on every phone)
         b.put(if (r.shieldT > 0) 1 else 0); for (rv in r.rivals) b.put(if (rv.shieldT > 0) 1 else 0)
+        // Brasa (0.65): the engines' heat, 0..100, or 101 = overheated
+        fun heat(h: Float, o: Float) = b.put(if (o > 0) 101 else (h * 100).toInt().coerceIn(0, 100).toByte())
+        heat(r.heat, r.overT); for (rv in r.rivals) heat(rv.heat, rv.overT)
         return b.array().copyOf(b.position())
     }
     private fun ship(b: ByteBuffer, s: Float, off: Float, v: Float, drop: Float, spin: Float, lane: Int, laps: Int, out: Boolean, fin: Float, held: Item?, step: Int) {
@@ -102,7 +106,7 @@ object Link {
         val b = ByteBuffer.wrap(bytes); b.int; b.get()
         val seed = b.long; val size = b.float; val sun = b.get().toInt(); val planet = b.get().toInt(); val laps = b.get().toInt(); val n = b.get().toInt()
         val hn = ByteArray(b.get().toInt()); b.get(hn); val fl = b.get().toInt()
-        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0)
+        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, if (fl and 8 != 0) 2 else 1)
     } catch (e: Exception) { null }
 
     /** Put what the racing phone sent into the watching phone's race (it is never stepped there, only drawn). */
@@ -134,6 +138,7 @@ object Link {
                 val rv = r.rivals.getOrNull(i) ?: continue
                 if (sid != 0 && sid == myId) seat = i else { if (sid != 0) rv.friend = true; if (nm.isNotEmpty()) rv.name = String(nm) } }   // the computer's pilots too: the host may have named them
             if (b.remaining() >= n + 1) { r.shieldT = if (b.get().toInt() != 0) 1f else 0f; for (i in 0 until n) { val up = b.get().toInt() != 0; r.rivals.getOrNull(i)?.shieldT = if (up) 1f else 0f } }
+            if (b.remaining() >= n + 1) { val h = b.get().toInt(); r.heat = h.coerceAtMost(100) / 100f; r.overT = if (h > 100) 1f else 0f; for (i in 0 until n) { val q = b.get().toInt(); r.rivals.getOrNull(i)?.let { it.heat = q.coerceAtMost(100) / 100f; it.overT = if (q > 100) 1f else 0f } } }
             if (seat >= 0) {
                 // swap: my ship into the player's place, the host's ship into my seat
                 val rv = r.rivals[seat]
@@ -141,6 +146,7 @@ object Link {
                 r.s = rv.s; r.off = rv.off; r.v = rv.v; r.drop = rv.drop; r.spinT = rv.spinT; r.lane = rv.lane; r.lapsDone = rv.lapsDone; r.out = rv.out; r.finishTime = rv.finishTime
                 r.held = rv.held; r.speedStep = rv.step.coerceIn(1, 3)
                 val hsh = r.shieldT; r.shieldT = rv.shieldT; rv.shieldT = hsh
+                val hh = r.heat; r.heat = rv.heat; rv.heat = hh; val hov = r.overT; r.overT = rv.overT; rv.overT = hov
                 rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.friend = true; rv.name = "★" + hostName.ifBlank { "Host" }
             }
             if (r.finishTime >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < r.finishTime }

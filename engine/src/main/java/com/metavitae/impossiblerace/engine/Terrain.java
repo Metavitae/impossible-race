@@ -56,7 +56,7 @@ public final class Terrain {
     public static final float GUST_PERIOD = 3.2f, GUST_T = 0.55f, GUST_WARN = 1.2f;
     public static final float HEAT_PERIOD = 4.0f, HEAT_WARN = 1.4f, HEAT_T = 0.7f, HEAT_SLOW = 0.72f;
     public static final float RING_BOOST_T = 0.7f;
-    public static final float ECLIPSE_PERIOD = 30f, ECLIPSE_FIRST = 14f, ECLIPSE_WARN = 3f, ECLIPSE_T = 6f, ECLIPSE_GRIP = 0.85f;
+    public static final float ECLIPSE_PERIOD = 30f, ECLIPSE_FIRST = 14f, ECLIPSE_WARN = 3f, ECLIPSE_T = 11f, ECLIPSE_GRIP = 0.85f;
     /** No twist this close after the start line (the portal and the run-up stay clean). */
     static final float CLEAN_START = 0.35f;
 
@@ -75,16 +75,19 @@ public final class Terrain {
             if (st != null) { free.remove(st); float mid = (st[0] + st[1]) / 2, half = Math.min(0.3f, (st[1] - st[0]) * 0.3f); zs.add(new Zone(Cosmos.Twist.RINGS, mid - half, mid + half, -1, 1, 0, 0, false)); road = true; }
         }
         if (!(road && p.twist == Cosmos.Twist.RINGS)) add(zs, t, r, free, p.twist, 1 + h, false);
-        if (p.sun.signature != p.twist) add(zs, t, r, free, p.sun.signature, h >= 3 ? 2 : 1, true);
+        if (p.sun.signature != p.twist && onTrack(p.sun)) add(zs, t, r, free, p.sun.signature, h >= 3 ? 2 : 1, true);
         return new Terrain(p, zs);
     }
+
+    /** Suns 2 to 5 work on the whole race now (Climate), so they no longer add places of their own: one thing per Sun (founder, Dec 23). */
+    static boolean onTrack(Cosmos.Sun s) { return s.index == Climate.CALM || s.index == Climate.DARK; }
 
     /** A free (random) track under a Sun: only the Sun's signature force, 1 to 2 places. */
     public static Terrain make(Track t, Cosmos.Sun sun) {
         List<Zone> zs = new ArrayList<>();
         if (sun == null) return new Terrain(null, null, zs);
         Random r = new Random(sun.index * 104729L + t.seed);
-        add(zs, t, r, freeStretches(t), sun.signature, sun.harshness >= 3 ? 2 : 1, true);
+        if (onTrack(sun)) add(zs, t, r, freeStretches(t), sun.signature, sun.harshness >= 3 ? 2 : 1, true);
         return new Terrain(null, sun, zs);
     }
 
@@ -108,7 +111,7 @@ public final class Terrain {
             float a = Math.max(g.s0, CLEAN_START), b = g.s1;
             // keep the ramp's own run-up clean (the speed window needs a clear head)
             for (Track.Segment j : t.segments) if (j.air() && j.s0 > a) {
-                float m = j.kind == Track.Kind.ORBIT ? Physics.MOON_CLEAN : Physics.RAMP_ASK;
+                float m = j.kind == Track.Kind.ORBIT ? Physics.MOON_CLEAN : 0.30f;
                 if (j.s0 - m < b) b = Math.min(b, j.s0 - m);
             }
             if (b > t.length() - 0.12f) b = t.length() - 0.12f;

@@ -57,7 +57,7 @@ class Commentary(private val ctx: Context) {
      * 1.1 s before a new line. An urgent line never cuts a sentence: it waits for it to end, jumps the queue and drops
      * the chatter behind it; an urgent line older than 4 s is stale and dropped. Chatter is skipped while anyone talks.
      */
-    private class Line(val who: Who, val text: String, val files: List<String>, val urgent: Boolean, val reply: Boolean, val at: Long, val ramp: Boolean = false, val expires: Long = 0)
+    private class Line(val who: Who, val text: String, val files: List<String>, val urgent: Boolean, val reply: Boolean, val at: Long, val ramp: Boolean = false, val expires: Long = 0, val key: String = "")
     private val queue = ArrayList<Line>()
     private var speaking = false
     /** Someone is speaking now (the race music steps back). */
@@ -83,7 +83,8 @@ class Commentary(private val ctx: Context) {
         val l = queue.first()
         if (now - lastEnd < (if (l.reply) 500 else 1100)) return
         queue.removeAt(0)
-        if (l.text == lastLine) return
+        if (l.text == lastLine || (l.key.isNotEmpty() && l.key in saidNow)) return
+        if (l.key.isNotEmpty()) remember(l.key)
         lastLine = l.text; lastSaid = "${l.who.name}: ${l.text}"; onLine?.invoke(lastSaid)
         speaking = true; play(l.files, 0)
     }
@@ -102,22 +103,31 @@ class Commentary(private val ctx: Context) {
 
     /** The recording's name for a sentence: the same rule as narration/commentators/make_bank.py. */
     private fun file(who: Who, t: String) = (if (who == Who.LYRA) "l_" else "d_") + Normalizer.normalize(t.lowercase(java.util.Locale.ROOT), Normalizer.Form.NFD).replace(Regex("[^\\x00-\\x7f]"), "").replace(Regex("[^a-z0-9]+"), "_").trim('_')
-    /** The lines of a group that can be said now: everything filled in, and every sentence recorded. */
+    /** Said in this race already: no line comes twice in one race (founder, Dec 23). The same words about another ship are another line. */
+    private val saidNow = HashSet<String>()
+    /** Lines of the last few races: others are picked first, so the next race sounds different too. */
+    private fun remember(key: String) { saidNow.add(key); RECENT.remove(key); RECENT.addLast(key); while (RECENT.size > 140) RECENT.removeFirst() }
+    private val keys = HashMap<String, String>()
+    private var sunNow = -1
+    /** The lines of a group that can be said now: everything filled in, every sentence recorded, and not said yet in this race. */
     private fun ready(group: String, ship: String?, n: Int?, planet: String?): List<Triple<Who, String, List<String>>> = (bank[group] ?: emptyList()).mapNotNull { v ->
+        val key = v.who.name + v.parts.joinToString(" ").replace("{s}", ship ?: "{s}")
+        if (key in saidNow || (sunNow != 5 && "Umbra" in key)) return@mapNotNull null
         val said = v.parts.map { it.replace("{s}", ship ?: "{s}").replace("{n}", n?.toString() ?: "{n}").replace("{pl}", planet ?: "{pl}") }
         val f = said.map { file(v.who, it) }
-        if (said.any { '{' in it } || f.any { it !in clips }) null else Triple(v.who, said.joinToString(" "), f)
+        if (said.any { '{' in it } || f.any { it !in clips }) null else Triple(v.who, said.joinToString(" "), f).also { keys[it.second] = key }
     }
+    private fun fresh(l: List<Triple<Who, String, List<String>>>) = l.filter { keys[it.second] !in RECENT }.randomOrNull() ?: l.minByOrNull { RECENT.indexOf(keys[it.second]) }
     /** One line, sometimes with a ship's name shouted first, and sometimes the other one answers (after a breath). */
-    private fun call(group: String, ship: String? = null, n: Int? = null, planet: String? = null, urgent: Boolean = false, reply: Float = 0.35f, shout: String? = null, mood: String = "excited", bad: Boolean = false) {
+    private fun call(group: String, ship: String? = null, n: Int? = null, planet: String? = null, urgent: Boolean = false, reply: Float = 0.35f, shout: String? = null, mood: String = "excited", bad: Boolean = false, within: Long = 0) {
         if (!on) return
-        val l = ready(group, ship, n, planet).filter { it.second != lastLine }.randomOrNull() ?: return
+        val l = fresh(ready(group, ship, n, planet)) ?: return
         val cry = if (shout != null && Random.nextFloat() < 0.35f) ready("shout_$mood", shout, null, null).firstOrNull { it.first == l.first } else null
         val before = queue.size
-        enqueue(Line(l.first, listOfNotNull(cry?.second, l.second).joinToString(" "), (cry?.third ?: emptyList()) + l.third, urgent, false, System.currentTimeMillis()))
+        enqueue(Line(l.first, listOfNotNull(cry?.second, l.second).joinToString(" "), (cry?.third ?: emptyList()) + l.third, urgent, false, System.currentTimeMillis(), expires = if (within > 0) System.currentTimeMillis() + within else 0, key = keys[l.second] ?: ""))
         if (queue.size > before && Random.nextFloat() < reply) {
-            val a = ready("reply", null, null, null).filter { it.first != l.first && !(bad && it.second in CHEERFUL) }.randomOrNull() ?: return
-            enqueue(Line(a.first, a.second, a.third, false, true, System.currentTimeMillis()))
+            val a = fresh(ready("reply", null, null, null).filter { it.first != l.first && !(bad && it.second in CHEERFUL) }) ?: return
+            enqueue(Line(a.first, a.second, a.third, false, true, System.currentTimeMillis(), key = keys[a.second] ?: ""))
         }
     }
     /** The ship a pilot flies (the race knows pilots by name). */
@@ -127,14 +137,60 @@ class Commentary(private val ctx: Context) {
 
     /** The lights go out. */
     fun start(r: Race, sun: String, planet: String) {
+        saidNow.clear(); sunNow = r.climate; hurtBy = ""; helpedBy = ""
         if (r.rivals.isEmpty()) call("start_ghost", urgent = true, reply = 0f)
-        else call(if (r.rivals.size == 5 && Random.nextFloat() < 0.75f && ready("start", null, null, planet).isNotEmpty()) "start" else "start_any", planet = planet, urgent = true, reply = 0.5f)
+        else call(if (r.rivals.size == 5 && Random.nextFloat() < 0.75f && ready("start", null, null, planet).isNotEmpty()) "start" else "start_any", planet = planet, urgent = true, reply = 0f)
+        // then the Sun they race under: a welcome and what to watch for
+        if (sunNow >= 0) fresh(ready("sun_$sunNow", null, null, null))?.let { enqueue(Line(it.first, it.second, it.third, false, true, System.currentTimeMillis(), key = keys[it.second] ?: "")) }
+    }
+
+    /** What the Sun just did to you: if a place is lost or won right after, they say why. */
+    private var hurtBy = ""; private var hurtAt = 0L; private var helpedBy = ""; private var helpedAt = 0L
+    private fun hurt(by: String) { hurtBy = by; hurtAt = System.currentTimeMillis() }
+    private fun helped(by: String) { helpedBy = by; helpedAt = System.currentTimeMillis() }
+    /** The Sun's part of the race. True = they had something to say (or chose to stay quiet) about it. */
+    private fun sunEvent(e: Race.Event, r: Race, me: String): Boolean {
+        val now = System.currentTimeMillis(); val dark = r.terrain.eclipseLevel(r.time) >= 1f
+        when (e.type) {
+            "PASS" -> { val by = if (dark) "dark_gain" else if (helpedBy.isNotEmpty() && now - helpedAt < 6000) helpedBy else return false
+                if (e.detail == "1" || ready(by, null, null, null).isEmpty()) return false
+                helpedBy = ""; call(by, reply = 0.2f) }
+            "PASSED" -> { val by = if (dark) "dark_cost" else if (hurtBy.isNotEmpty() && now - hurtAt < 5000) hurtBy else return false
+                if (ready(by, null, null, null).isEmpty()) return false
+                hurtBy = ""; call(by, reply = 0.2f, bad = true) }
+            "WIND_SOON", "TWINS_SOON" -> if (Random.nextFloat() < 0.4f) call(e.type.lowercase(), reply = 0f, within = 500)
+            "WIND" -> { hurt("wind_cost"); if (e.detail == "rail") call("wind_rail", bad = true) else if (Random.nextFloat() < 0.6f) call("wind", bad = true, reply = 0.2f) }
+            "TWINS" -> { hurt("twins_cost"); if (e.detail == "rail") call("twins_rail", bad = true) else if (Random.nextFloat() < 0.45f) call("twins", bad = true, reply = 0.2f) }
+            "TAILWIND" -> { helped("tail_gain"); call("tail", reply = 0.2f) }
+            "HEADWIND" -> call("head", bad = true, reply = 0.2f)
+            "HOT" -> if (Random.nextFloat() < 0.7f) call("hot", reply = 0f, bad = true)
+            "OVERHEAT" -> { hurt("heat_cost"); call("overheat", urgent = true, shout = me, mood = "worried", bad = true) }
+            "COOLED" -> { helped("cool_gain"); if (Random.nextFloat() < 0.5f) call("cooled", reply = 0.1f) }
+            "ENGINE_BACK" -> call("engine_back", reply = 0f)
+            "RIVAL_HOT" -> call("rival_hot", ship = shipOf(r, e.detail), reply = 0.2f)
+            "HEAT" -> call("burst", bad = true)
+            "SKID" -> if (r.climate == 3) { hurt("ice_cost"); if (Random.nextFloat() < 0.6f) call("slide", bad = true, reply = 0.2f) }
+            "SPIN" -> { if (e.detail != "corner" || r.climate != 3 || ready("ice_spin", null, null, null).isEmpty()) return false
+                hurt("ice_cost"); call("ice_spin", urgent = true, shout = me, mood = "worried", bad = true) }
+            "ECLIPSE_SOON" -> call("dark_soon", reply = 0f, within = 1500)
+            "ECLIPSE" -> call("dark", reply = 0.3f, bad = true)
+            "ECLIPSE_END" -> call("light", reply = 0.2f)
+            "PULLED" -> if (Random.nextFloat() < 0.6f) call("pulled", bad = true, reply = 0.2f)
+            "GUST" -> call("gust", bad = true)
+            "ICE_ZONE" -> if (Random.nextFloat() < 0.5f) call("ice_zone", reply = 0f)
+            "GLUE_ZONE" -> call("glue_zone", reply = 0f, bad = true)
+            "RING_ROAD", "SLING" -> call("ring", reply = 0.2f)
+            "LAP" -> { if (r.rivals.isEmpty() || r.finishTime >= 0 || r.climate < 0 || r.raceLaps - r.lapsDone < 2) return false; call("mid_${r.climate}", reply = 0.3f) }
+            else -> return false
+        }
+        return true
     }
 
     /** Every race event passes by here; most are left alone (the race is loud enough). */
     fun event(e: Race.Event, r: Race) {
         if (!on) return
         val me = mine(r)
+        if (sunEvent(e, r, me)) return
         when (e.type) {
             "PASS" -> { val n = e.detail.toIntOrNull() ?: return
                 if (n == 1) call("lead", urgent = true, shout = me) else call("up", ship = shipOf(r, r.neighbour(1)?.name), n = n) }
@@ -144,7 +200,7 @@ class Commentary(private val ctx: Context) {
             "SPIN" -> call(if (e.detail == "corner") "too_fast" else "rocketed", urgent = true, shout = me, mood = "worried", bad = true)
             "RIVAL_OUT" -> call(if (e.detail.endsWith("|you")) "knocked_out" else "rival_down", ship = shipOf(r, e.detail.substringBefore('|')), urgent = true, bad = true)
             "OUT" -> call("you_out", urgent = true, reply = 0.6f, bad = true)
-            "USE" -> if (e.detail == "WARP") call("warp", shout = me)
+            "USE" -> if (e.detail == "WARP") call("warp", shout = me) else if (e.detail == "SLOW_GHOST" && r.slowTimeT > 0) call("slow_time")
             "LAND" -> if (e.detail == "moon") call("moon", shout = me, mood = "amazed")
             "FALL" -> call("fall", shout = me, mood = "worried", bad = true)
             "LEAP" -> call("leap", reply = 0.4f, shout = me, mood = "amazed")
@@ -164,8 +220,8 @@ class Commentary(private val ctx: Context) {
     private var lastRampNeed = 0; private var lastRampWarn = 0L
     /** A ramp word is only useful before the ramp: it is said within 1.8 s or never (founder, Nov 12: ramps too close made them talk over each other). */
     private fun rampLine(group: String, need: Int, urgent: Boolean) {
-        val now = System.currentTimeMillis(); val l = ready(group, null, need, null).randomOrNull() ?: return
-        enqueue(Line(l.first, l.second, l.third, urgent, false, now, ramp = true, expires = now + 1800))
+        val now = System.currentTimeMillis(); val l = fresh(ready(group, null, need, null).filter { (keys[it.second] ?: "") + need !in saidNow }) ?: return
+        enqueue(Line(l.first, l.second, l.third, urgent, false, now, ramp = true, expires = now + 1800, key = (keys[l.second] ?: "") + need))
     }
     fun warnRamp(need: Int, moon: Boolean, step: Int) {
         warnedOnStep = step == need
@@ -188,5 +244,5 @@ class Commentary(private val ctx: Context) {
     fun hush() { ui.removeCallbacksAndMessages(null); queue.clear(); speaking = false; player?.let { player = null; it.release() } }
     fun stop() = hush()
 
-    private companion object { val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.") }
+    private companion object { val RECENT = ArrayDeque<String>(); val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.") }
 }

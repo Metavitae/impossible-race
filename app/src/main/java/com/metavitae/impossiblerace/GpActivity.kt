@@ -149,7 +149,7 @@ class GpActivity : Activity() {
         p.add(gap(4))
         p.add(body(Gp.SUN_STORY[sn.index]))
         p.add(gap(8))
-        p.add(body("Its force on every planet: ${sn.signature.label}. ${sn.signature.how}").apply { setTextColor(col(sn.color)) })
+        p.add(body("On every planet here: ${sn.force().lowercase()}. ${sn.forceHow()}").apply { setTextColor(col(sn.color)) })
         val home = (0 until 6).filter { Gp.homeSun(it) == sn.index }.joinToString(", ") { if (it == 0) "your" else Gp.pilotName(it).substringBefore(' ') + "'s" }
         if (home.isNotEmpty()) { p.add(gap(6)); p.add(body("Home Sun of $home ship: faster here.").apply { textSize = 12f }) }
         p.add(gap(16))
@@ -171,7 +171,7 @@ class GpActivity : Activity() {
         p.add(title(pl.name, col(pl.color)))
         p.add(label("UNDER ${pl.sun.name.uppercase()}", col(pl.sun.color)))
         p.add(gap(8))
-        p.add(body("${pl.twist.label}: ${pl.twist.how}" + if (pl.sun.signature != pl.twist) "\nPlus ${pl.sun.name}'s ${pl.sun.signature.label.lowercase()}." else ""))
+        p.add(body("${pl.twist.label}: ${pl.twist.how}\nUnder ${pl.sun.name}: ${pl.sun.forceHow()}"))
         p.add(gap(16))
         p.add(button("SEE THE TRACK  ›", pl.color) { show(trackPanel(pl)) })
         if (current == null) { paintTint(col(pl.color)); tintColor = col(pl.color) }

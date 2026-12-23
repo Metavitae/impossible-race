@@ -47,8 +47,8 @@ public final class Tutorial {
         lessons.add(new Lesson("rocket", st.at(0.62f), st.at(0.95f), Point.FIRE, "A rocket! Drive through it to grab it, then tap FIRE."));
         lessons.add(new Lesson("corner", st.at(0.955f), turn.at(0.15f), Point.DOWN, "Tight turn ahead! Tap ▼ down to STEP 2 or you will spin out."));
         lessons.add(new Lesson("slick", sl.at(0.05f), sl.at(0.75f), Point.STEER, "Purple slick on two lanes! Steer into the free lane in the middle."));
-        lessons.add(new Lesson("ramp", up.s0 - Physics.RAMP_ASK + 0.30f, seg("Landing").s1, Point.NONE, "RAMP! The arrows say STEP 2. Be on step 2 when you jump: too slow falls short, too fast flies off."));
-        lessons.add(new Lesson("warp", warp.at(0.04f), warp.at(0.95f), Point.FIRE, "This is WARP (blue). Grab it and tap FIRE: a burst faster than step 3. Never just before a ramp!"));
+        lessons.add(new Lesson("ramp", up.s0 - Physics.RAMP_ASK + 0.30f, seg("Landing").s1, Point.NONE, "RAMP! Just fly: you always land. Good speed gives you a push when you touch down."));
+        lessons.add(new Lesson("warp", warp.at(0.04f), warp.at(0.95f), Point.FIRE, "This is WARP (blue). Grab it and tap FIRE: a burst faster than step 3."));
         lessons.add(new Lesson("shield", met.at(0.02f), met.at(0.85f), Point.FIRE, "SHIELD: grab it and tap FIRE. It takes one hit, like the meteorite crossing ahead."));
         lessons.add(new Lesson("spiral", spi.at(0.05f), spi.at(0.60f), Point.NONE, "Spirals take you to another floor. The floor you are on glows brightest."));
         lessons.add(new Lesson("portal", end.at(0.10f), track.length(), Point.NONE, "The portal takes you back to the start line. Fly through it to finish the lap!"));

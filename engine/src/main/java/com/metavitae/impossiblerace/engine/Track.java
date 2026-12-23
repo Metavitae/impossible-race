@@ -25,6 +25,8 @@ public final class Track {
         public int need;
         /** A Moon pass (ORBIT): where its Moon floats and how big it is (board units). */
         public float mx, my, mz, mr;
+        /** A Moon pass straight up (founder, Dec 23): over the top of the Moon, half a roll, and down onto a higher floor, facing back. */
+        public boolean vertical; float th0;
         Segment(String name, Kind kind, int floor) { this.name = name; this.kind = kind; this.floor = floor; }
         /** No track under the ship here: a ramp's flight or a Moon pass. */
         public boolean air() { return kind == Kind.JUMP || kind == Kind.ORBIT; }
@@ -136,6 +138,34 @@ public final class Track {
         y = y1; s.s1 = length(); return this;
     }
 
+    /**
+     * A Moon pass straight up (founder, Dec 23: "the vertical pull-up"): the ship pulls up round the Moon until it is on its
+     * back over the run-up, makes half a roll so it is the right way up again, and glides down onto a higher floor,
+     * going back the way it came. Every sample also keeps how far the nose has pulled up (6) and the roll (7), in radians.
+     */
+    private Track pullUp(String name, int to, float r, float glide, int need) {
+        Segment s = seg(name, Kind.ORBIT, -1); s.need = need; s.vertical = true; s.th0 = th;
+        float x0 = x, z0 = z, y0 = y, y1 = floorY[to], fx = (float) Math.cos(th), fz = (float) Math.sin(th), pi = (float) Math.PI;
+        s.mx = x0; s.my = y0 + r; s.mz = z0; s.mr = r * 0.48f;
+        java.util.List<float[]> way = new ArrayList<>();   // forward, up, nose
+        int n = Math.round(pi * r / DS);
+        for (int i = 1; i <= n; i++) { float a = pi * i / n; way.add(new float[]{r * (float) Math.sin(a), y0 + r * (1 - (float) Math.cos(a)), a}); }
+        float top = y0 + 2 * r, g = 0;
+        while (g < glide) {
+            float u = g / glide, sl = (y1 - top) * 6 * u * (1 - u) / glide; g = Math.min(glide, g + DS / (float) Math.sqrt(1 + sl * sl));
+            u = g / glide; sl = (y1 - top) * 6 * u * (1 - u) / glide;
+            way.add(new float[]{-g, top + (y1 - top) * u * u * (3 - 2 * u), pi - (float) Math.atan(sl)});
+        }
+        int all = way.size(); float roll0 = n * 0.80f, roll1 = n + (all - n) * 0.55f;
+        for (int i = 0; i < all; i++) {
+            float[] w = way.get(i); float u = (i + 1) / (float) all, q = Math.max(0, Math.min(1, (i + 1 - roll0) / (roll1 - roll0)));
+            x = x0 + fx * w[0]; z = z0 + fz * w[0]; y = w[1];
+            // the heading turns round slowly over the whole pass: the camera swings with it
+            pts.add(new float[]{x, y, z, s.th0 + pi * u * u * (3 - 2 * u), 0, segments.size() - 1, w[2], pi * q * q * (3 - 2 * q)});
+        }
+        x = x0 - fx * glide; z = z0 - fz * glide; y = y1; th = s.th0 + pi; s.s1 = length(); return this;
+    }
+
     /** A jump pad: a straight flight up (or down) to floor `to`, over a gap with no rails. `need` = the step to take it at. */
     private Track jump(String name, int to, float len, float peak, int need) {
         Segment s = seg(name, Kind.JUMP, -1); s.need = need;
@@ -220,7 +250,10 @@ public final class Track {
      * spirals between floors, ramps); a piece that would leave the board or touch the track already laid
      * is taken back and another is tried. The end leads through the portal back to the start.
      */
-    public static Track generate(long seed, float sizeX, float floorGap) {
+    public static Track generate(long seed, float sizeX, float floorGap) { return generate(seed, sizeX, floorGap, RULES); }
+    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed. */
+    public static final int RULES = 2;
+    public static Track generate(long seed, float sizeX, float floorGap, int rules) {
         // make up to 3 tracks and keep the one whose end portal is closest to the start line
         // (AR: the player should not have to swing round to the far side); stop early when one ends close
         Track best = null; float bestD = 99; int found = 0;
@@ -230,7 +263,7 @@ public final class Track {
         z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L; z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL; z ^= z >>> 31;
         boolean noRamp = ((z >>> 40) / (float) (1L << 24)) < 0.22f;
         for (int attempt = 0; attempt < 240 && found < 3; attempt++) {
-            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX * CANVAS, floorGap, noRamp, CANVAS);
+            Track t = Gen.make(new java.util.Random(seed * 7919L + attempt * 104729L), seed, sizeX * CANVAS, floorGap, noRamp, CANVAS, rules);
             if (t == null) continue;
             found++;
             float d = t.portalGap();
@@ -253,12 +286,12 @@ public final class Track {
         final Track t; final java.util.Random r; final float gap;
         final java.util.HashMap<Long, java.util.ArrayList<Integer>> grid = new java.util.HashMap<>();
         int floor = 0, ramps = 0, spirals = 0, pieceN = 0, moons = 0;
-        boolean loop, noRamp;
+        boolean loop, noRamp; int rules = RULES;
         public static float share(Track t) { return fastShare(t); }
 
         Gen(Track t, java.util.Random r, float gap) { this.t = t; this.r = r; this.gap = gap; }
 
-        static Track make(java.util.Random r, long seed, float sizeX, float gap, boolean noRamp, float W) {
+        static Track make(java.util.Random r, long seed, float sizeX, float gap, boolean noRamp, float W, int rules) {
             int floors = r.nextFloat() < 0.7f ? 3 : 2;
             float[] fy = new float[floors];
             for (int i = 0; i < floors; i++) fy[i] = 0.05f + i * gap;
@@ -266,7 +299,7 @@ public final class Track {
             // the start line sits in the middle of the board: wherever the lap ends, the start portal is never far (AR: no swinging round)
             Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? W / 2 - Track.HALF_W - 0.06f : W / 2 + Track.HALF_W + 0.06f, 0f, sizeX, seed);
             t.width = W;
-            Gen g = new Gen(t, r, gap);
+            Gen g = new Gen(t, r, gap); g.rules = rules;
             // kinds of track: some close into a loop (no portal), some have no ramp, some cross an asteroid field
             g.loop = r.nextFloat() < 0.45f;
             g.noRamp = noRamp; r.nextFloat(); // (the draw that used to decide it stays, so the rest of the track is unchanged)
@@ -359,11 +392,12 @@ public final class Track {
             tight = false;
             float len0 = t.length();
             // now and then a Moon pass: the most dangerous piece (never two on one lap, not on small boards)
-            if (moons == 0 && !noRamp && t.sizeX >= 1.3f && r.nextFloat() < 0.022f) {
+            if (moons == 0 && !noRamp && t.sizeX >= 1.3f && r.nextFloat() < (rules >= 2 ? 0.05f : 0.022f)) {
+                if (canPullUp() && r.nextFloat() < 0.75f) { pullUp(otherFloor()); return; }
                 int to = canLink && r.nextFloat() < 0.5f ? otherFloor() : floor;
                 int need = r.nextFloat() < 0.6f ? 3 : 2;
                 t.straight(nm("Moon run-up"), floor, rnd(0.30f, 0.38f));
-                t.orbit(nm("Moon pass"), to, rnd(0.13f, 0.17f), sgn() * rnd(170f, 200f), need);
+                t.orbit(nm("Moon pass"), to, rnd(0.13f, 0.17f), sgn() * rnd(170f, 200f), rules >= 2 ? 3 : need);
                 floor = to; moons++;
                 t.straight(nm("Landing"), floor, 0.12f);
                 return;
@@ -375,6 +409,8 @@ public final class Track {
             else if (u < 0.80f) { float a = sgn() * rnd(20f, 40f), rr = rnd(0.22f, 0.28f); t.arc(nm("Chicane"), floor, rr, a); t.arc(nm("Chicane"), floor, rr, -a); }
             else if (u < 0.90f && canLink) {
                 int to = otherFloor();
+                // the way up is often a Moon pass straight up instead of a spiral (still one Moon a lap at most)
+                if (canPullUp() && r.nextFloat() < 0.6f) { pullUp(to); return; }
                 if (r.nextFloat() < 0.45f) { link(to); return; }
                 t.straight(nm("Into the spiral"), floor, 0.06f);
                 t.spiral(nm(to > floor ? "Spiral up" : "Spiral down"), to, rnd(0.11f, 0.14f), sgn() * (Math.abs(to - floor) > 1 ? 540f : 360f));
@@ -396,6 +432,16 @@ public final class Track {
                 t.straight(nm("Landing"), floor, 0.11f);
             }
             if (tight) tightLen += t.length() - len0;
+        }
+
+        /** Room for a Moon pass straight up: a floor above, the lap well under way and not yet heading home. */
+        boolean canPullUp() { return rules >= 2 && moons == 0 && !noRamp && t.floors() > floor + 1 && t.length() > 1.6f && !(loop && t.length() > target * 0.7f); }
+        void pullUp(int to) {
+            to = to > floor ? to : floor + 1;
+            t.straight(nm("Moon run-up"), floor, rnd(0.34f, 0.42f));
+            t.pullUp(nm("Moon pass"), to, rnd(0.13f, 0.155f), rnd(0.34f, 0.42f), 3);
+            floor = to; moons++; spirals++;
+            t.straight(nm("Landing"), floor, 0.14f);
         }
 
         /** A wide climb or dive to floor `to` (a sweeper that rises or falls, not a tight helix). */
@@ -588,7 +634,35 @@ public final class Track {
         float th = p[3];
         float[] q = sample(s + DS, new float[6]);
         float slope = (q[1] - p[1]) / DS;
+        Segment g = segments.get((int) p[5]);
+        if (g.vertical) {   // the three lanes roll over together: side by side all the way, the other way up at the top
+            float[] a = roll(s); float k = off * (float) Math.cos(a[1]), u = -off * (float) Math.sin(a[1]), f = -u * (float) Math.sin(a[0]);
+            float cx = (float) Math.cos(g.th0), cz = (float) Math.sin(g.th0);
+            return new float[]{p[0] - cz * k + cx * f, p[1] + u * (float) Math.cos(a[0]), p[2] + cx * k + cz * f, th, Math.max(-1f, Math.min(1f, slope))};
+        }
         return new float[]{p[0] - (float) Math.sin(th) * off, p[1], p[2] + (float) Math.cos(th) * off, th, slope};
+    }
+
+    /** In a Moon pass straight up: how far the nose has pulled up and the roll at s (radians). */
+    private float[] roll(float s) {
+        float f = wrap(s) / DS; int i = Math.min((int) f, pts.size() - 2); float u = f - i; float[] a = pts.get(i), b = pts.get(i + 1);
+        if (a.length < 8) return b.length < 8 ? new float[]{0, 0} : new float[]{b[6] * u, b[7] * u};
+        if (b.length < 8) return new float[]{a[6], a[7]};
+        return new float[]{a[6] + (b[6] - a[6]) * u, a[7] + (b[7] - a[7]) * u};
+    }
+    /** How a ship sits at s: heading, nose up, roll (radians). Only a Moon pass straight up differs from pose()'s heading and slope. */
+    public float[] attitude(float s) {
+        Segment g = segmentAt(s);
+        if (g.vertical) { float[] a = roll(s); return new float[]{g.th0, a[0], a[1]}; }
+        float[] q = pose(s, 0); return new float[]{q[3], (float) Math.atan(q[4]), 0};
+    }
+
+    /** Which way is up for a ship at s (straight up everywhere but in a Moon pass straight up). */
+    public float[] up(float s) {
+        Segment g = segmentAt(s); if (!g.vertical) return new float[]{0, 1, 0};
+        float[] a = roll(s); float c = (float) Math.cos(a[1]), n = (float) Math.sin(a[1]), f = -(float) Math.sin(a[0]) * c;
+        float cx = (float) Math.cos(g.th0), cz = (float) Math.sin(g.th0);
+        return new float[]{f * cx - n * cz, c * (float) Math.cos(a[0]), f * cz + n * cx};
     }
 
     /** Signed curvature at s (1/radius, positive = turning left). */

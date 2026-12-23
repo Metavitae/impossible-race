@@ -117,6 +117,8 @@ public final class Race {
      * fight back harder when behind and fire more. Outside a Grand Prix it stays 0.
      */
     public float season = 0f;
+    /** How fast the computer's pilots fly next to the player's ship (founder, Dec 23: "tougher rivals"; it was 0.975 and 0.04). */
+    static final float PACE_KIND = 1.015f, PACE_LEVEL = 0.017f;
     /** A rival's skill this race: the season takes away up to 60% of its mistakes. */
     float skillOf(Rival r) { return r.skill + (1f - r.skill) * 0.6f * season; }
     /**
@@ -133,6 +135,16 @@ public final class Race {
     public int raceSun = -1, homeSun = 0;
     /** Racing under your own Sun: +3% top speed, +10% steering. */
     public static final float HOME_SPEED = 1.03f, HOME_STEER = 1.10f;
+    /** What the Sun does to the whole race (Climate: 0 Auren .. 5 Umbra), or -1 = nothing (tests, the guided lap). */
+    public int climate = -1;
+    /** Brasa: the engine's heat, 0 to 1, and how long it is still down after overheating. */
+    public float heat, overT; private boolean hot, autoCool; private int pushSeen = -1; private boolean pushWarned; private float tailSaid = -99;
+    /** Grip here and now: the ground and the Sun. */
+    private float ground(float at, float when) { return terrain.grip(track, at, when) * Climate.grip(climate); }
+    /** Slow time (the hourglass) is running: every rival flies slower. */
+    public float slowTimeT;
+    /** The push of a ramp taken on its own step. */
+    public float boostT; private boolean cleanRamp;
     public boolean atHome() { return raceSun >= 0 && raceSun == homeSun; }
     public float partX(int i) { return 1f + PART_STEP[i] * parts[i] * (partSun[i] >= 0 && partSun[i] == raceSun ? 1.5f : 1f); }
     /** When the player crossed the line on the last lap (-1 = not yet), and in which place. */
@@ -176,7 +188,7 @@ public final class Race {
     /** The engine's top speed (no loss on the run-up to a ramp or Moon pass: a pass can always be made on its step). */
     private float engineX() {
         if (rampAhead(Physics.RAMP_ASK) != null || airborne()) return 1f;
-        return partX(0) * (atHome() ? HOME_SPEED : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[0] : 1f);
+        return Climate.speed(climate, track, s, time) * partX(0) * (atHome() ? HOME_SPEED : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[0] : 1f);
     }
     /** How long a ship is, nose to tail: ships in the same lane can't come closer than this. */
     public static final float SHIP_LEN = 0.040f;
@@ -250,7 +262,7 @@ public final class Race {
 
     private Track.Segment rampAt(float from, float within) {
         for (Track.Segment g : track.segments) {
-            if (!g.air() || g.need <= 0) continue;
+            if (g.kind != Track.Kind.ORBIT || g.need <= 0) continue;   // only a Moon asks for a speed; a ramp always lands
             if (from >= g.s0 - 1e-4f && from <= g.s1) return g;   // in it (or at its launch line): keep the plan
             float d = dist(from, g.s0); if (d < 0) d += track.length();
             if (d <= within && !(from >= g.s0 && from <= g.s1)) return g;
@@ -302,8 +314,8 @@ public final class Race {
         // speed: the highest step the corners ahead allow (now and then too bold), the ramp's step near a ramp
         float limit = Float.MAX_VALUE;
         for (float a = 0; a <= 0.25f; a += 0.02f) {
-            float sp = track.safeSpeed(r.s + a, r.off, r.cornerX * terrain.grip(track, r.s + a, time));
-            limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * 0.6f * a));
+            float sp = track.safeSpeed(r.s + a, r.off, r.cornerX * ground(r.s + a, time));
+            limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * Climate.brake(climate) * 0.6f * a));
         }
         float sk = skillOf(r);
         if (time > r.boldUntil + 2f && r.rnd.nextFloat() < (1 - sk) * 0.30f * dt) r.boldUntil = time + 1.0f;
@@ -317,18 +329,26 @@ public final class Race {
             want = r.plannedStep; rampMode = true;
         }
         if (r.human) { want = r.humanStep; rampMode = false; r.catchUp = 0; }
+        if (climate == Climate.HEAT) {   // Brasa: the computer's pilots watch their engines too (the less skilled notice late)
+            if (!r.human) { if (r.heat > 0.70f + 0.28f * sk) r.cool = true; else if (r.heat < Climate.COOL_AT) r.cool = false; if (r.cool && !rampMode) want = Math.min(want, 2); }
+            if (r.overT > 0) { r.overT = Math.max(0, r.overT - dt); r.heat = Math.max(Climate.COOL_AT, r.heat - dt / Climate.OVER_T); }
+            else { r.heat = Climate.heat(r.heat, r.v > 0.05f ? want : 1, dt); if (r.heat >= 1f && !air && ramp == null) { r.overT = Climate.OVER_T; r.dmg[0] = Math.min(1f, r.dmg[0] + 0.05f); ev("RIVAL_HOT", r.name); } }
+        }
         r.step = want;
-        float pace = r.human ? r.humanSpeedX / r.topX : 0.975f + 0.04f * rivalLevel + 0.05f * season; // kindest Sun: a touch slower than the player's ship; harshest: a touch faster
+        float pace = r.human ? r.humanSpeedX / r.topX : PACE_KIND + PACE_LEVEL * rivalLevel + 0.05f * season; // kindest Sun: a touch faster than a plain ship; harshest: a little more
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
+        if (!rampMode && rampAt(r.s, Physics.RAMP_ASK) == null) target *= Climate.speed(climate, track, r.s, time) * (r.overT > 0 ? Climate.OVER_X : 1f);
+        if (slowTimeT > 0 && ramp == null) target *= Physics.SLOW_TIME_X;
+        if (r.boostT > 0) { r.boostT -= dt; if (!rampMode) target *= Physics.BOOST_X; }
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
         if (r.spinT > 0) target = 0;
         if (!air) {
             if (r.v < target) r.v = Math.min(target, r.v + Physics.ACC * dt);
-            else if (r.v > target) r.v = Math.max(target, r.v - Physics.BRAKE * dt);
+            else if (r.v > target) r.v = Math.max(target, r.v - Physics.BRAKE * Climate.brake(climate) * dt);
         }
         // corners: too fast for too long and it spins, like the player
-        float safe = track.safeSpeed(r.s, r.off, r.cornerX * terrain.grip(track, r.s, time));
+        float safe = track.safeSpeed(r.s, r.off, r.cornerX * ground(r.s, time)) * (r.boostT > 0 ? Physics.BOOST_X : 1f);
         if (!air && r.spinT <= 0 && r.v > safe) { r.skid += (r.v - safe) / safe * Physics.SKID_RATE * dt; if (r.skid > 1f) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; r.skid = 0; } }
         else r.skid = Math.max(0, r.skid - 2f * dt);
         // lanes: away from danger ahead (seen sooner by better pilots), around a slower ship ahead
@@ -345,7 +365,7 @@ public final class Race {
                 if (best >= 0) r.lane = best;
             }
         }
-        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * (r.human ? r.humanSteerX : 1f) * dt;
+        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * Climate.steer(climate) * (r.human ? r.humanSteerX : 1f) * dt;
         r.off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
         // ammo: rolling over a pickup spot fills its hold (more likely when behind the player)
         if (r.human) {
@@ -381,8 +401,10 @@ public final class Race {
             if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = time; ev("RIVAL_FINISH", r.name); }
         }
         Track.Segment now = track.segmentAt(r.s);
-        if (!seg.air() && now.air() && now.need > 0 && !track.segmentAt(before).air()) {
-            float[] w = now.kind == Track.Kind.ORBIT ? moonWindow(now.need) : rampWindow(now.need);
+        if (r.cleanRamp && !now.air()) { r.cleanRamp = false; r.boostT = Physics.BOOST_T; }
+        if (!seg.air() && now.kind == Track.Kind.JUMP) { float[] w = rampWindow(now.need); r.cleanRamp = r.v >= w[0] && r.v <= w[1] && (r.human || r.rnd.nextFloat() < sk); }
+        if (!seg.air() && now.kind == Track.Kind.ORBIT && now.need > 0 && !track.segmentAt(before).air()) {
+            float[] w = moonWindow(now.need);
             if (r.v < w[0]) r.falling = 1; else if (r.v > w[1]) r.falling = 2;
             if (r.falling > 0) { r.fallT = 0; r.drop = 0; r.fallRamp = now; r.skid = 0; ev("RIVAL_FALL", r.name); }
         }
@@ -512,12 +534,12 @@ public final class Race {
         java.util.List<float[]> spots = new ArrayList<>(); // usable stretches: s0, s1
         for (Track.Segment g : track.segments) {
             if (g.kind != Track.Kind.FLOOR || g.s1 - g.s0 < 0.12f) continue;
-            if (g.name.startsWith("Run-up") || g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
+            if (g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
             float a = Math.max(g.s0 + 0.04f, 0.30f), b = g.s1 - 0.04f;
             // a Moon pass needs a clean run from where a fallen ship is put back to the launch: nothing lies there
-            // the same before a step 2 or 3 jump (Nov 12: a glue pool just before a long jump made the right step fall short)
-            for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT || (j.kind == Track.Kind.JUMP && j.need >= 2)) {
-                float c0 = j.s0 - (j.kind == Track.Kind.ORBIT ? Physics.MOON_CLEAN : 0.8f), c1 = j.s0;
+            // (before a ramp there are boxes since Dec 23: it asks for no speed any more; only traps stay away from it, below)
+            for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT) {
+                float c0 = j.s0 - Physics.MOON_CLEAN, c1 = j.s0;
                 if (b > c0 && a < c1) { if (a < c0) b = Math.min(b, c0); else a = Math.max(a, c1); }
             }
             if (b > a) spots.add(new float[]{a, b});
@@ -526,7 +548,7 @@ public final class Race {
         float total = 0; for (float[] sp : spots) total += sp[1] - sp[0];
         // founder, Nov 12: the same number of crates, power-ups and traps as before the tracks grew; only the space perils grow
         float before = track.width > 1.01f ? track.length() / Track.LONGER : track.length();
-        int nPick = Math.max(4, Math.round(before * 2.2f)), nHaz = Math.max(2, Math.round(before * 0.7f)), nCross = Math.max(2, Math.round(track.length() * 0.6f));
+        int nPick = Math.max(4, Math.round(before * 2.5f)), nHaz = Math.max(2, Math.round(before * 0.7f)), nCross = Math.max(2, Math.round(track.length() * 0.6f));
         java.util.List<Float> used = new ArrayList<>();
         // what goes where, mixed: 0 pickup, 1 hazard, 2 crossing
         java.util.List<Integer> kinds = new ArrayList<>();
@@ -543,6 +565,7 @@ public final class Race {
                 for (float[] sp : spots) { float len = sp[1] - sp[0]; if (u <= c + len) { s = sp[0] + (u - c); break; } c += len; }
                 float gap = tries < 20 ? 0.18f : 0.12f;   // crowded: a little closer together
                 for (float o : used) if (Math.abs(dist(o, s)) < gap) { s = -1; break; }
+                if (kind != 0 && s >= 0) for (Track.Segment j : track.segments) if (j.kind == Track.Kind.JUMP) { float d = dist(s, j.s0); if (d > 0 && d < 0.35f) { s = -1; break; } }
             }
             if (s < 0) continue;
             used.add(s);
@@ -582,6 +605,8 @@ public final class Race {
     /** The speed the ship is heading for: its step, or warp, slowed by glue. */
     public float targetSpeed() {
         float t = (warpT > 0 ? Physics.WARP_V : Physics.STEP_V[speedStep - 1]) * engineX();
+        if (overT > 0 && rampAhead(Physics.RAMP_ASK) == null) t *= Climate.OVER_X;
+        if (boostT > 0) t *= Physics.BOOST_X;
         if (glueT > 0) t *= Physics.GLUE_X;
         if (terrain.inGlue(track, s, lane)) t *= Terrain.GLUE_ZONE_X;
         return t;
@@ -591,10 +616,10 @@ public final class Race {
     public int speedLevel() { return warpT > 0 ? 4 : speedStep; }
     public boolean airborne() { return falling > 0 || track.segmentAt(s).air(); }
 
-    /** The next ramp ahead within `within` board units: {distance to it, the step it needs}, or null. */
+    /** The next Moon pass ahead within `within` board units: {distance to it, the step it needs, 1}, or null. (Ramps ask for nothing.) */
     public float[] rampAhead(float within) {
         for (Track.Segment g : track.segments) {
-            if (!g.air()) continue;
+            if (g.kind != Track.Kind.ORBIT) continue;
             // right at the launch line (or just past it) it still counts as ahead: no last-moment change of step
             if (s >= g.s0 - 1e-4f && s <= g.s0 + 0.03f) return new float[]{0f, g.need, g.kind == Track.Kind.ORBIT ? 1 : 0};
             float d = dist(s, g.s0);
@@ -666,7 +691,7 @@ public final class Race {
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.air();
         boolean control = spinT <= 0 && !air;
-        float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * terrain.grip(track, s, time) * (damageOn() ? 1f - 0.5f * Physics.DMG_EFFECT * dmg[1] : 1f);
+        float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * ground(s, time) * (damageOn() ? 1f - 0.5f * Physics.DMG_EFFECT * dmg[1] : 1f);
         boolean ice = terrain.onIce(track, s);
 
         // speed steps: taps change the step, the ship keeps it; warp is the only way above step 3
@@ -677,12 +702,12 @@ public final class Race {
         // in the air the ship keeps the speed it took off with
         if (!air) {
             if (v < target) v = Math.min(target, v + Physics.ACC * dt * (warpT > 0 ? 2.5f : 1f));
-            else if (v > target) v = Math.max(target, v - Physics.BRAKE * (iceT > 0 ? 0.4f : ice ? Terrain.ICE_BRAKE : 1f) * dt);
+            else if (v > target) v = Math.max(target, v - Physics.BRAKE * (iceT > 0 ? 0.4f : ice ? Terrain.ICE_BRAKE : Climate.brake(climate)) * dt);
         }
         if (v < 0) v = 0;
 
         // corners: too fast for too long and the ship spins out (slot racing)
-        float safe = track.safeSpeed(s, off, grip);
+        float safe = track.safeSpeed(s, off, grip) * (boostT > 0 ? Physics.BOOST_X : 1f);   // the push of a ramp never throws you off a corner
         overSpeed = v > safe ? (v - safe) / safe : 0;
         if (overSpeed > 0 && spinT <= 0 && !air) {
             float before0 = skid;
@@ -704,7 +729,7 @@ public final class Race {
                 steerWant = 0;
             } else if ((steerAge += dt) > Physics.STEER_WAIT) { ev("LOST", air ? "air" : "spin"); steerWant = 0; }
         }
-        float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * partX(1) * (atHome() ? HOME_STEER : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[1] : 1f) * dt;
+        float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * Climate.steer(climate) * partX(1) * (atHome() ? HOME_STEER : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[1] : 1f) * dt;
         off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
 
         // use the held item
@@ -719,10 +744,12 @@ public final class Race {
         if (falling == 0 && track.segmentAt(before).air() && !now.air()) {
             Track.Segment was = track.segmentAt(before);
             ev("LAND", was.kind == Track.Kind.ORBIT ? "moon" : "");
-            if (track.isLeap(was)) { leaps++; ev("LEAP", "" + leaps); }   // a clean leap: bonus credits in the Grand Prix
+            if (cleanRamp) { cleanRamp = false; boostT = Physics.BOOST_T; ev("BOOST", ""); }
+            if (track.isLeap(was) && boostT > 0) { leaps++; ev("LEAP", "" + leaps); }   // a clean leap: bonus credits in the Grand Prix
         }
 
         ground(dt, before, control);
+        climate(dt);
         timers(dt);
         record(dt);
         ghostFires();
@@ -753,7 +780,7 @@ public final class Race {
                         // the first push comes soon after you enter (you can see the arrows), then one every period
                         if (z.clock < 0) z.clock = per - Terrain.PULL_FIRST;
                         z.clock += dt;
-                        if (z.clock >= per) { z.clock = 0; shove(z.dir, "PULLED"); }
+                        if (z.clock >= per) { z.clock = 0; shove(pullDir(z), "PULLED"); }
                     } else z.clock = -1;
                     break;
                 case GUST: {
@@ -794,12 +821,51 @@ public final class Race {
             }
         }
     }
+    // ---------- the Sun over the whole race ----------
+    /** Wind, twins and heat for the player's ship, and the pushes on every other ship. */
+    private void climate(float dt) {
+        if (climate < 0) return;
+        if (climate == Climate.HEAT) {
+            if (overT > 0) { overT = Math.max(0, overT - dt); heat = Math.max(Climate.COOL_AT, heat - dt / Climate.OVER_T); if (overT == 0) { hot = false; ev("ENGINE_BACK", ""); } }
+            else {
+                heat = Climate.heat(heat, warpT > 0 ? 4 : speedStep, dt);
+                if (!hot && heat >= Climate.HOT_AT) { hot = true; ev("HOT", ""); }
+                else if (hot && heat <= Climate.COOL_AT) { hot = false; ev("COOLED", ""); }
+                // never on the way to a ramp: a pass can always be made on its step
+                if (heat >= 1f && !airborne() && rampAhead(Physics.RAMP_ASK) == null) { overT = Climate.OVER_T; ev("OVERHEAT", ""); damage(0, 0.06f); }
+            }
+        }
+        if (climate == Climate.WIND && !airborne()) {
+            float k = Climate.tail(track, s, time);
+            if (Math.abs(k) > 0.9f && speedStep == 3 && time - tailSaid > 24f) { tailSaid = time; ev(k > 0 ? "TAILWIND" : "HEADWIND", ""); }
+        }
+        if (Climate.beat(climate) == 0) return;
+        String what = climate == Climate.WIND ? "WIND" : "TWINS";
+        int n = Climate.push(climate, time);
+        if (pushSeen < 0) pushSeen = n;
+        boolean busy = airborne() || rampAhead(Physics.RAMP_ASK) != null || spinT > 0;
+        if (!pushWarned && Climate.untilPush(climate, time) < Climate.WARN) { pushWarned = true; int d = Climate.nextDir(climate, track, s, time); if (d != 0 && !busy) ev(what + "_SOON", d > 0 ? "left" : "right"); }
+        if (n == pushSeen) return;
+        pushSeen = n; pushWarned = false;
+        int dir = climate == Climate.TWINS ? Climate.twinDir(n) : Climate.nextDir(climate, track, s, time);
+        if (dir != 0 && !busy) { if (shieldT > 0) { shieldT = 0; ev("SHIELD", what); } else shove(dir, what); }
+        // the others feel it too: a friend always, the computer's pilots when they don't hold their line
+        for (Rival r : rivals) {
+            if (r.out || r.finished() || r.falling > 0 || r.spinT > 0 || track.segmentAt(r.s).air() || rampAt(r.s, Physics.RAMP_ASK) != null) continue;
+            if (!r.human && r.rnd.nextFloat() < 0.35f + 0.4f * skillOf(r)) continue;
+            int d = climate == Climate.TWINS ? Climate.twinDir(n) : Climate.nextDir(climate, track, r.s, time);
+            int nl = r.lane + d; if (d == 0) continue;
+            if (nl < 0 || nl >= Track.LANES) r.v *= 0.92f; else if (r.human || !laneTaken(nl, r.s, r)) r.lane = nl;
+        }
+    }
     /** Did the ship pass point p between `a` and `b` this frame (also across the start line)? */
     private boolean crossedPoint(float a, float b, float p) {
         if (b >= a) return a < p && p <= b;
         return p > a || p <= b;
     }
     /** A push one lane to the ship's left (+1) or right (-1); against the rail it just scrapes. */
+    /** Which way a pull zone pulls now: under Albor's twins every zone swaps with them. */
+    public int pullDir(Terrain.Zone z) { return climate == Climate.TWINS ? Climate.twinDir(Climate.push(climate, time)) : z.dir; }
     private void shove(int dir, String what) {
         int nl = lane + dir;
         if (nl < 0 || nl >= Track.LANES) { off += dir * 0.006f; v *= 0.92f; ev(what, "rail"); }
@@ -816,7 +882,7 @@ public final class Race {
     /** A Moon pass is stricter than a ramp: a narrower speed window round the step's own speed. */
     public static float[] moonWindow(int need) {
         float lo = Physics.STEP_V[need - 1] - Physics.MOON_LOW;
-        float hi = (need < Physics.STEP_V.length ? Physics.STEP_V[need] : Physics.WARP_V) - Physics.MOON_HIGH;
+        float hi = need < Physics.STEP_V.length ? Physics.STEP_V[need] - Physics.MOON_HIGH : 9f;   // full speed: nothing is too fast, not even Warp
         return new float[]{lo, hi};
     }
 
@@ -825,8 +891,9 @@ public final class Race {
         ev(moon ? "MOON" : "JUMP", ramp.need > 0 ? "step " + ramp.need : "");
         if (ramp.need <= 0) return;
         float[] w = moon ? moonWindow(ramp.need) : rampWindow(ramp.need);
-        if (v < w[0]) { falling = moon ? 3 : 1; ev("FALL", moon ? "moon_in" : "short"); }
-        else if (v > w[1]) { falling = moon ? 4 : 2; ev("FALL", moon ? "moon_out" : "long"); }
+        if (!moon) { cleanRamp = v >= w[0] && v <= w[1]; return; }   // a ramp always lands
+        if (v < w[0]) { falling = 3; ev("FALL", "moon_in"); }
+        else if (v > w[1]) { falling = 4; ev("FALL", "moon_out"); }
         if (falling > 0) { fallT = 0; drop = 0; fallRamp = ramp; steerWant = 0; skid = 0; autoMissRamp = false; if (moon) autoMissMoon = false; }
     }
 
@@ -839,7 +906,12 @@ public final class Race {
         if (falling >= 3) {
             // a Moon pass gone wrong. The Moon is on the inside of the turn (+off = the game's left)
             float inward = track.kappa(g.s0 + 0.01f) >= 0 ? 1f : -1f;
-            if (falling == 3) {
+            if (g.vertical) {
+                // straight up: too slow and the ship climbs a little, then drops back
+                float stopAt = g.s0 + (g.s1 - g.s0) * 0.22f;
+                if (s < stopAt) s = Math.min(stopAt, s + v * 0.8f * dt);
+                float t = Math.max(0, fallT - 0.45f); drop = 0.5f * Physics.FALL_G * 0.6f * t * t;
+            } else if (falling == 3) {
                 // too slow: the orbit shrinks, the ship spirals into the Moon
                 float stopAt = g.s0 + (g.s1 - g.s0) * 0.45f;
                 if (s < stopAt) s = Math.min(stopAt, s + v * 0.8f * dt);
@@ -906,7 +978,7 @@ public final class Race {
         spinT = Math.max(0, spinT - dt); slickT = Math.max(0, slickT - dt); glueT = Math.max(0, glueT - dt);
         iceT = Math.max(0, iceT - dt); gripT = Math.max(0, gripT - dt);
         if (warpT > 0) { warpT = Math.max(0, warpT - dt); if (warpT == 0) ev("WARP_END", ""); }
-        shieldT = Math.max(0, shieldT - dt);
+        shieldT = Math.max(0, shieldT - dt); slowTimeT = Math.max(0, slowTimeT - dt); boostT = Math.max(0, boostT - dt);
         if (ghostSlowT > 0) { ghostDelay += dt * Physics.SLOW_GHOST_RATE; ghostSlowT = Math.max(0, ghostSlowT - dt); }
         ghostSpinT = Math.max(0, ghostSpinT - dt);
     }
@@ -927,7 +999,7 @@ public final class Race {
             case WARP: warpT = Physics.WARP_T; ev("USE", k.name()); break;
             case SHIELD: shieldT = Physics.SHIELD_T * partX(3) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[3] : 1f); ev("USE", k.name()); break;
             case GRIP: gripT = Physics.GRIP_T; ev("USE", k.name()); break;
-            case SLOW_GHOST: if (best != null) ghostSlowT = Physics.SLOW_GHOST_T; ev("USE", k.name()); break;
+            case SLOW_GHOST: if (!rivals.isEmpty()) slowTimeT = Physics.SLOW_TIME_T; else if (best != null) ghostSlowT = Physics.SLOW_GHOST_T; ev("USE", k.name()); break;
             default: fire(k, Owner.PLAYER, s, off, v, (shotsFired++ % 2 == 0 ? 1 : -1) * Physics.SHOT_LAT);
         }
     }
@@ -1092,11 +1164,12 @@ public final class Race {
         in.clear();
         float grip0 = gripT > 0 ? Physics.GRIP_X : 1f, limit = Float.MAX_VALUE;
         for (float a = 0; a <= 0.25f; a += 0.02f) {
-            float sp = track.safeSpeed(s + a, off, grip0 * terrain.grip(track, s + a, time + a / Math.max(v, 0.1f)));
-            limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * 0.6f * a));
+            float sp = track.safeSpeed(s + a, off, grip0 * ground(s + a, time + a / Math.max(v, 0.1f)));
+            limit = Math.min(limit, (float) Math.sqrt(sp * sp + 2 * Physics.BRAKE * Climate.brake(climate) * 0.6f * a));
         }
         int want = 1;
-        for (int i = 0; i < Physics.STEP_V.length; i++) if (Physics.STEP_V[i] <= limit * 0.97f) want = i + 1;
+        for (int i = 0; i < Physics.STEP_V.length; i++) if (Physics.STEP_V[i] * Climate.speed(climate, track, s, time) <= limit * 0.97f) want = i + 1;
+        if (climate == Climate.HEAT) { if (heat > 0.9f) autoCool = true; else if (heat < Climate.COOL_AT) autoCool = false; if (autoCool) want = Math.min(want, 2); }
         // a ramp coming: be on its step in time
         float[] ramp = rampAhead(0.45f);
         if (ramp != null) { int need = (int) ramp[1]; boolean miss = autoMissRamp || (autoMissMoon && ramp.length > 2 && ramp[2] > 0.5f); want = miss ? (need == 1 ? 2 : need - 1) : need; }

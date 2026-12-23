@@ -2,6 +2,7 @@ package com.metavitae.impossiblerace
 
 import android.opengl.GLES20
 import android.opengl.Matrix
+import com.metavitae.impossiblerace.engine.Climate
 import com.metavitae.impossiblerace.engine.Cosmos
 import com.metavitae.impossiblerace.engine.Item
 import com.metavitae.impossiblerace.engine.Terrain
@@ -273,7 +274,7 @@ class Scene(val track: Track) {
         // ramps: as many chevrons as the step the ramp needs (1, 2 or 3), and a dotted flight line
         val jm = Strip()
         for (jg in track.segments.filter { it.air() }) {
-            val n = jg.need.coerceIn(1, 3)
+            val n = if (jg.kind == Track.Kind.ORBIT) jg.need.coerceIn(1, 3) else 0   // a ramp asks for no step (founder, Dec 23)
             for (k in 0 until n) {
                 val p = track.pose(jg.s0 - 0.10f + k * 0.03f, 0f); val nn = side(p[3]); val fw = floatArrayOf(cos(p[3]), 0f, sin(p[3]))
                 val w = Track.HALF_W * 0.8f
@@ -768,21 +769,58 @@ class Scene(val track: Track) {
     }
     private val PULL_C = floatArrayOf(0.75f, 0.5f, 1f); private val RING_C = floatArrayOf(1f, 0.82f, 0.45f); private val ICE_C = floatArrayOf(0.6f, 0.92f, 1f); private val GLUE_C = floatArrayOf(0.4f, 1f, 0.3f)
     private val GUST_C = floatArrayOf(0.85f, 0.93f, 1f); private val HEAT_C = floatArrayOf(1f, 0.45f, 0.1f); private val FLARE_C = floatArrayOf(1f, 0.9f, 0.6f)
+    /** What the Sun does to the whole track, drawn round your ship: the wind's streaks, the next push, the ships' lights in the dark. */
+    private fun drawClimate(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
+        val c = race.climate; if (c < 0 || race.falling > 0) return
+        if (c == Climate.WIND) {
+            val k = Climate.tail(race.track, race.s, race.time); val d = Climate.side(race.track, race.s, race.time)
+            val st = fs.reset(); val n = 12
+            for (i in 0 until n) {
+                val ph = (t * 0.9f + i * 0.377f) % 1f; val a = kotlin.math.sin(Math.PI * ph).toFloat()
+                val s = race.s + 0.03f + (i * 0.618f % 1f) * 0.40f + (ph - 0.5f) * 0.16f * k
+                val o = ((i * 0.37f % 1f) - 0.5f) * Track.HALF_W * 2f * (1f - 0.7f * kotlin.math.abs(d)) + (ph - 0.5f) * Track.HALF_W * 2.4f * d
+                floorSeg(st, s - 0.022f * k, o - 0.022f * d, s + 0.022f * k, o + 0.022f * d, 0.0022f, 0f, a, 0.008f)
+            }
+            lines(st.into(fm), m, vp, GUST_C, 0.40f, 1.2f)
+        }
+        // the next push: arrows across the floor just ahead, only when it is about to come
+        val dir = Climate.nextDir(c, race.track, race.s, race.time)
+        if (dir != 0 && Climate.untilPush(c, race.time) < Climate.WARN) {
+            val st = fs.reset(); var s = race.s + 0.06f
+            while (s < race.s + 0.34f) {
+                for (ln in 0 until Track.LANES) { val o = Track.laneOffset(ln); val a = 0.3f + 0.7f * (((t * 2.2f * dir + ln * 0.33f) % 1f + 1f) % 1f)
+                    floorSeg(st, s - 0.012f, o - dir * 0.013f, s, o + dir * 0.013f, 0.0045f, a, a); floorSeg(st, s + 0.012f, o - dir * 0.013f, s, o + dir * 0.013f, 0.0045f, a, a) }
+                s += 0.07f
+            }
+            lines(st.into(fm), m, vp, if (c == Climate.WIND) GUST_C else sunColor, 0.85f, 1.2f)
+        }
+        // the dark: every ship lights the road ahead of it, yours the furthest
+        if (eclipse > 0.05f) {
+            val st = fs.reset()
+            fun lamp(s: Float, off: Float, len: Float, w: Float) { val n = 5; for (i in 0 until n) { val a = 1f - i / n.toFloat(); val b = 1f - (i + 1) / n.toFloat()
+                for (side in intArrayOf(-1, 0, 1)) floorSeg(st, s + 0.02f + len * i / n, off + side * w * i / n, s + 0.02f + len * (i + 1) / n, off + side * w * (i + 1) / n, 0.007f + 0.004f * i, a * 0.5f, b * 0.5f) } }
+            lamp(race.s, race.off, 0.32f, 0.045f)
+            for (rv in race.rivals) if (!rv.out && rv.falling == 0) lamp(rv.s, rv.off, 0.10f, 0.014f)
+            lines(st.into(fm), m, vp, LAMP_C, 0.8f * eclipse, 1.6f)
+        }
+    }
+    private val LAMP_C = floatArrayOf(1f, 0.95f, 0.75f)
     /** The planet's twists on the track: every one has a sign you can read before it acts. */
     private fun drawTerrain(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
         val ter = race.terrain
+        drawClimate(m, vp, race, t)
         for (z in ter.zones) {
             when (z.kind) {
                 Cosmos.Twist.PULL -> {
                     // chevrons across the floor, pointing the way it pulls, running that way
                     val c = if (z.signature) sunColor else PULL_C
-                    val st = fs.reset(); var s = z.s0 + 0.02f
+                    val pd = race.pullDir(z); val st = fs.reset(); var s = z.s0 + 0.02f
                     while (s < z.s1 - 0.01f) {
                         for (ln in 0 until Track.LANES) {
-                            val o = Track.laneOffset(ln); val k = ((ln * 0.33f + (t * 1.6f) * z.dir * 0.5f) % 1f + 1f) % 1f
+                            val o = Track.laneOffset(ln); val k = ((ln * 0.33f + (t * 1.6f) * pd * 0.5f) % 1f + 1f) % 1f
                             val a = 0.35f + 0.65f * k
-                            floorSeg(st, s - 0.010f, o - z.dir * 0.011f, s, o + z.dir * 0.011f, 0.004f, a, a)
-                            floorSeg(st, s + 0.010f, o - z.dir * 0.011f, s, o + z.dir * 0.011f, 0.004f, a, a)
+                            floorSeg(st, s - 0.010f, o - pd * 0.011f, s, o + pd * 0.011f, 0.004f, a, a)
+                            floorSeg(st, s + 0.010f, o - pd * 0.011f, s, o + pd * 0.011f, 0.004f, a, a)
                         }
                         s += 0.055f
                     }
@@ -979,11 +1017,14 @@ val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.
             driftDeg = -sgn * (race.skid * 26f + kotlin.math.min(race.overSpeed, 0.5f) * 24f)
             if (sgn != 0f) { val out = -sgn * race.skid * 0.008f; q[0] += -sin(q[3]) * out; q[2] += cos(q[3]) * out }
         }
-        val yaw = Math.toDegrees(-q[3].toDouble()).toFloat() + driftDeg + if (spinning) (t * 900f) % 360f else 0f
-        val pitch = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
-        val bank = if (race != null) ((race.off - Track.laneOffset(race.lane)) * 900f).coerceIn(-25f, 25f) else 0f
+        // a Moon pass straight up: nose up and over, then half a roll, so it lands the right way up on the higher floor
+        val at = track.attitude(s); val over = track.segmentAt(s).vertical
+        val yaw = Math.toDegrees(-(if (over) at[0] else q[3]).toDouble()).toFloat() + driftDeg + if (spinning) (t * 900f) % 360f else 0f
+        val pitch = Math.toDegrees(if (over) at[1].toDouble() else kotlin.math.atan(q[4].toDouble())).toFloat()
+        val bank = if (over) Math.toDegrees(at[2].toDouble()).toFloat() else if (race != null) ((race.off - Track.laneOffset(race.lane)) * 900f).coerceIn(-25f, 25f) else 0f
         val tumble = if (drop > 0.005f) (drop * 900f).coerceAtMost(160f) else 0f
-        val body = place(m, q[0], q[1] + lift, q[2], yaw, pitch + tumble, shipScale); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)
+        val up = track.up(s)   // over a Moon the ship floats on its own up side
+        val body = place(m, q[0] + up[0] * lift, q[1] + up[1] * lift, q[2] + up[2] * lift, yaw, pitch + tumble, shipScale); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)
         val bodyCopy = body.clone()
         if (ghost) {
             val f = (0.55f + 0.15f * sin(t * 9f)) * fade

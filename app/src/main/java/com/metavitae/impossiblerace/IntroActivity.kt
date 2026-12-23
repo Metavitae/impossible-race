@@ -54,8 +54,7 @@ class IntroActivity : Activity() {
         gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         // the full Presentation plays on EVERY open, one tap skips it (founder, Nov 25; Kithe rule: openings always appear)
         val full = true
-        val you = (if (Settings.avatarMan(this)) "player_m" else "player_w")
-        val r = IntroRenderer(this, full, you, PilotNames.me(this)) { runOnUiThread { next() } }
+        val r = IntroRenderer(this, full, Settings.name(this)) { runOnUiThread { next() } }
         gl.setRenderer(r)
         gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) next(); true }
         setContentView(gl)
@@ -80,20 +79,22 @@ class IntroActivity : Activity() {
     override fun onDestroy() { super.onDestroy(); player?.release(); player = null }
 }
 
-private class IntroRenderer(private val c: Context, private val full: Boolean, private val youFace: String, private val youName: String, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
+private class IntroRenderer(private val c: Context, private val full: Boolean, private val youName: String, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
     companion object { const val SHORT = 15.4f; const val HOLD = 8.3f; const val PILOTS_AT = 8.6f; const val BEAT_BAR = 2.4f }
     /** The pilots' part (full version only): the old scene stands still at HOLD for D seconds while the pilots play. */
     private val D = if (full) 6 * BEAT_BAR + 0.15f else 0f   // the 0.15: SIX SUNS GP falls on the orchestra's last hit (27.0)
     private val LENGTH = SHORT + D
     /** face file, name, ship (Models.shipModel), colour, home Sun, ship and Sun names */
-    private class Pilot(val face: String, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tName = 0; var tSub = 0;  }
+    private class Pilot(val who: Int, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tTwo = 0; var tName = 0; var tSub = 0;  }
+    /** The two pilots of a ship; a name typed for them stands for both. */
+    private fun crew(who: Int): String = (if (who == 0) youName else if (PilotNames.renamed(who - 1)) com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[who - 1].name else "").ifBlank { PilotNames.both(who) }.uppercase()
     private val pilots = listOf(
-        Pilot("kessa", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[0].name.uppercase(), 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "ICICLE · CIAN"),
-        Pilot("bram", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[1].name.uppercase(), 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "ANVIL · COBRE"),
-        Pilot("ilse", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[2].name.uppercase(), 2, floatArrayOf(0.62f, 0.45f, 1.00f), 4, "TWINSPARK · ALBOR"),
-        Pilot("tavo", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[3].name.uppercase(), 3, floatArrayOf(0.55f, 0.95f, 0.30f), 5, "NIGHTJAR · UMBRA"),
-        Pilot("mira", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[4].name.uppercase(), 4, floatArrayOf(0.88f, 0.90f, 1.00f), 2, "SALAMANDRA · BRASA"),
-        Pilot(youFace, youName.uppercase().take(18), -1, floatArrayOf(1.0f, 0.32f, 0.62f), 0, "DAYBREAK · AUREN"))
+        Pilot(1, crew(1), 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "ICICLE · CIAN"),
+        Pilot(2, crew(2), 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "ANVIL · COBRE"),
+        Pilot(3, crew(3), 2, floatArrayOf(0.62f, 0.45f, 1.00f), 4, "TWINSPARK · ALBOR"),
+        Pilot(4, crew(4), 3, floatArrayOf(0.55f, 0.95f, 0.30f), 5, "NIGHTJAR · UMBRA"),
+        Pilot(5, crew(5), 4, floatArrayOf(0.88f, 0.90f, 1.00f), 2, "SALAMANDRA · BRASA"),
+        Pilot(0, crew(0), -1, floatArrayOf(1.0f, 0.32f, 0.62f), 0, "DAYBREAK · AUREN"))
     private val fleet = Fleet(c); private var phantomProg = 0
     private val P = FloatArray(16); private val V = FloatArray(16); private val PV = FloatArray(16)
     private val M = FloatArray(16); private val MVP = FloatArray(16); private val MV = FloatArray(16)
@@ -137,7 +138,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         flatProg = prog(
             "uniform mat4 MVP; attribute vec3 p; void main(){ gl_Position=MVP*vec4(p,1.0); gl_PointSize=2.0; }",
             "precision mediump float; uniform vec4 col; void main(){ gl_FragColor=col; }")
-        // a phantom face (Faces): the portrait's light only, tinted, soft edges; it blinks and breathes (Nov 23)
+        // a phantom face (Faces): the portrait's light only, tinted, soft edges; it breathes (Nov 23)
         phantomProg = prog(Faces.PHANTOM_VS, Faces.PHANTOM_FS)
         quad = fb(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
         // a ring-shaped track (annulus), drawn as a triangle strip
@@ -154,7 +155,8 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         texName = tex(textBitmap("SIX SUNS GP", 120f, Color.argb(255, 246, 241, 232), 0.16f))
         texYear = tex(textBitmap("501 AGP", 56f, Color.argb(255, 214, 190, 128), 0.42f))
         if (full) for (p in pilots) {
-            p.tFace = try { tex(c.assets.open("pilots/${p.face}.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
+            fun face(f: String) = try { tex(c.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
+            p.tFace = face(Faces.one(p.who)); p.tTwo = face(Faces.two(p.who))
             p.tName = tex(textBitmap(p.name, 110f, Color.argb(255, 250, 246, 238), 0.10f))
             p.tSub = tex(textBitmap(p.sub, 46f, Color.rgb((p.col[0] * 255).toInt(), (p.col[1] * 255).toInt(), (p.col[2] * 255).toInt()), 0.32f))
         }
@@ -289,7 +291,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         // after the pilots: all six phantoms together, faint, behind the ring and the name
         if (rt > end - 0.3f) {
             val a = 0.16f * span(rt, end - 0.3f, end + 0.8f) * (1f - span(rt, LENGTH - 0.6f, LENGTH))
-            for ((i, p) in pilots.withIndex()) phantom(p.tFace, -5.2f + i * 2.08f, 0.25f + 0.25f * sin(i * 1.7f + rt * 0.3f), 1.5f * (1f + 0.012f * sin(rt * 2.4f + i)), p.col, a, p.face, 0f)   // no blinking (founder, Nov 25)
+            for ((i, p) in pilots.withIndex()) { val x = -5.2f + i * 2.08f; val y = 0.12f * sin(i * 1.7f + rt * 0.3f); phantom(p.tFace, x - 0.2f, 1.25f + y, 1.15f, p.col, a); phantom(p.tTwo, x + 0.2f, -1.15f + y, 1.15f, p.col, a) }   // no blinking (founder, Nov 25)
             return
         }
         if (rt < PILOTS_AT) return
@@ -297,8 +299,10 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         val uu = rt - PILOTS_AT - k * BEAT_BAR
         val env = io(span(uu, 0f, 0.3f)) * (1f - io(span(uu, BEAT_BAR - 0.3f, BEAT_BAR)))
         // 1. the phantom face: huge, faint, drifting in
-        val bl = 0f   // no blinking on the pilots (founder, Nov 25)
-        phantom(p.tFace, 1.25f - 0.35f * uu / BEAT_BAR, 0.1f, 2.75f * (1f + 0.07f * uu / BEAT_BAR + 0.012f * sin(rt * 2.4f)), p.col, 0.62f * env, p.face, bl)
+        //    both pilots of this Sun, side by side, drifting toward each other (founder, Dec 23; no blinking)
+        val big = 2.3f * (1f + 0.06f * uu / BEAT_BAR + 0.012f * sin(rt * 2.4f)); val near = 0.25f * uu / BEAT_BAR
+        phantom(p.tFace, -1.35f + near, 0.25f, big, p.col, 0.62f * env)
+        phantom(p.tTwo, 2.75f - near, 0.25f, big, p.col, 0.62f * io(span(uu, 0.25f, 0.6f)) * env)
         // 2. the home Sun flares at the edge
         val flare = env * (0.6f + 0.4f * e(span(uu, 0.4f, 0.7f)))
         glow(-3.45f, 1.55f, -0.5f, 1.3f, sunTint(p.sun), 0.7f * flare, 0f)
@@ -350,8 +354,9 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         val na = span(uu, 0.4f, 0.48f) * (1f - io(span(uu, BEAT_BAR - 0.3f, BEAT_BAR)))
         if (na > 0f) {
             val pop = 1f + 0.45f * (1f - e(span(uu, 0.4f, 0.6f)))
-            textQuad(p.tName, -1.15f, -1.45f, 0.8f, 0.30f * pop, na)
-            textQuad(p.tSub, -1.15f, -1.92f, 0.8f, 0.13f, span(uu, 0.6f, 0.8f) * na)
+            val nh = minOf(0.30f, 0.80f * 2.05f * aspect / (texAspect[p.tName] ?: 1f))   // two names: as big as fits across
+            textQuad(p.tName, 0f, -1.45f, 0.8f, nh * pop, na)
+            textQuad(p.tSub, 0f, -1.92f, 0.8f, 0.13f, span(uu, 0.6f, 0.8f) * na)
         }
     }
 

@@ -228,11 +228,10 @@ public final class Tests {
         for (int k = 0; k < 10; k++) ok.step(DT, none);
         check("timing it right (speed up or slow down) gets you past a meteorite", !has(ok, "HIT", "METEOR") && ok.dist(c0.s, ok.s) > 0, "clear at " + Race.fmt(clear) + " s");
 
-        newChecks(t, none);
-        tutorialChecks();
-        rivalChecks(); togetherChecks(); smoothChecks();
-        moonChecks();
-        damageChecks();
+        String part = a.length > 0 ? a[0] : "";   // "a" to "e" = one part (they can run at the same time), nothing = everything
+        if (part.isEmpty() || part.equals("a")) newChecks(t, none);
+        for (String q : new String[]{"b", "d", "e"}) if (part.isEmpty() || part.equals(q)) rivalChecks(q);
+        if (part.isEmpty() || part.equals("c")) { tutorialChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
@@ -282,7 +281,8 @@ public final class Tests {
         }
         check("together: a friend's Weapons part makes their rockets faster", rv[0] > 0 && rv[1] > rv[0] * 1.15f, rv[0] + " -> " + rv[1]);
     }
-    static void rivalChecks() {
+    static void rivalChecks(String q) {
+        if (q.equals("b")) {
         int wins = 0, top2 = 0, lazyLast = 0, finishedAll = 0, overlaps = 0, fires = 0, falls = 0, n = 30;
         for (long seed = 1; seed <= n; seed++) {
             int[] a = rivalRace(Track.generate(seed, 2f, 0.11f), null, seed, 0, 0f);
@@ -294,7 +294,9 @@ public final class Tests {
         check("rivals: always beatable (a good driver wins most races on the kindest Sun)", wins >= n * 0.55f && top2 >= n * 0.65f, wins + " wins, " + top2 + " top-2 of " + n);
         check("rivals: not a pushover (a lazy driver, never on step 3, comes last)", lazyLast >= n * 0.8f, lazyLast + "/" + n);
         check("rivals: ships block, never drive through each other in a lane", overlaps == 0, overlaps + "");
-        check("rivals: they fire at the player and sometimes miss a ramp", fires > n && falls > 0 && falls < n * 8, fires + " shots, " + falls + " falls");
+        check("rivals: they fire at the player and sometimes miss a Moon pass", fires > n && falls > 0 && falls < n * 8, fires + " shots, " + falls + " falls");
+        }
+        if (q.equals("d")) {
         int planetsOk = 0;
         for (Cosmos.Sun sun : Cosmos.SUNS) for (Cosmos.Planet p : sun.planets) {
             Track t = Track.generate(p.seed, 2f, 0.11f);
@@ -302,6 +304,8 @@ public final class Tests {
             if (a[1] == 5 && a[0] != 9) planetsOk++;
         }
         check("rivals: a full race finishes on every planet (rivals harder Sun by Sun)", planetsOk == 30, planetsOk + "/30");
+        }
+        if (!q.equals("e")) return;
         {   // founder 2026-12-02 "season grows": the last race of a Grand Prix is a real fight, the first stays as it was
             int w0 = 0, w1 = 0, fin = 0, m = 20;
             for (long seed = 1; seed <= m; seed++) {
@@ -330,6 +334,60 @@ public final class Tests {
         }
     }
 
+    /** The Moon pass straight up: smooth all the way, higher floor, the other way, the right way up, lanes never cross or touch. */
+    static void pullUpChecks() {
+        int found = 0, smooth = 0, up = 0, back = 0, upright = 0, lanes = 0, land = 0, one = 0, falls = 0, tracks = 0;
+        for (long seed = 1; seed <= 40; seed++) {
+            Track t = Track.generate(seed, 2f, 0.11f); tracks++; int m = 0;
+            for (Track.Segment g : t.segments) if (g.kind == Track.Kind.ORBIT) m++;
+            if (m <= 1) one++;
+            for (Track.Segment g : t.segments) if (g.vertical) {
+                found++; boolean sm = true, ln = true;
+                for (float s = g.s0 - 0.05f; s < g.s1 + 0.05f; s += Track.DS) for (int l = 0; l < 3; l++) {
+                    float[] a = t.pose(s, Track.laneOffset(l)), b = t.pose(s + Track.DS, Track.laneOffset(l)); double d = Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+                    if (d > Track.DS * 2.2 ) sm = false;
+                    if (l < 2) { float[] c = t.pose(s, Track.laneOffset(l + 1)); double w = Math.sqrt((a[0] - c[0]) * (a[0] - c[0]) + (a[1] - c[1]) * (a[1] - c[1]) + (a[2] - c[2]) * (a[2] - c[2])); if (Math.abs(w - Track.LANE_W) > 0.003) ln = false; }
+                }
+                if (sm) smooth++; if (ln) lanes++;
+                float[] p = t.pose(g.s0 - 0.01f, 0), q = t.pose(g.s1 + 0.01f, 0), at = t.attitude(g.s1 - 0.0005f);
+                if (q[1] > p[1] + 0.05f) up++;
+                if (Math.cos(q[3] - p[3]) < -0.99) back++;
+                if (Math.cos(at[1]) < -0.98 && Math.cos(at[2]) < -0.98) upright++;   // turned right over twice: nose over and rolled = upright, facing back
+                Race r = new Race(t); r.s = g.s0 - 0.3f; r.speedStep = 3; r.v = Physics.STEP_V[2]; Race.Input in = new Race.Input();
+                for (int i = 0; i < 60 * 6 && !has(r, "LAND", "moon"); i++) r.step(DT, in);
+                if (has(r, "LAND", "moon") && !has(r, "FALL", null)) land++;
+            }
+        }
+        check("moon straight up: random tracks have them", found >= 8, found + " on " + tracks + " tracks");
+        check("moon: never more than one a lap", one == tracks, one + "/" + tracks);
+        check("moon straight up: smooth in every lane, no jumps", smooth == found, smooth + "/" + found);
+        check("moon straight up: the lanes stay side by side all the way over", lanes == found, lanes + "/" + found);
+        check("moon straight up: ends on a higher floor, facing back, right way up", up == found && back == found && upright == found, up + " " + back + " " + upright + " of " + found);
+        check("moon straight up: full speed lands it", land == found, land + "/" + found);
+    }
+
+    /** What each Sun does to the whole race. */
+    static void climateChecks() {
+        Track t = Track.generate(5, 2f, 0.11f); Race.Input in = new Race.Input();
+        String[] must = {null, "WIND", "HOT", null, "TWINS", null}; boolean all = true; StringBuilder info = new StringBuilder(); int done = 0;
+        for (int c = 0; c < 6; c++) {
+            Race r = new Race(t, Terrain.make(t, Cosmos.SUNS[c])); r.climate = c; r.addRivals(5, 3, 7); r.rivalLevel = c / 5f; boolean seen = must[c] == null; int push = 0;
+            for (int i = 0; i < 60 * 500 && !r.raceDone(); i++) { r.events.clear(); r.autopilot(in); r.step(DT, in); if (must[c] != null) seen |= has(r, must[c], null); if (has(r, "WIND", null) || has(r, "TWINS", null)) push++; }
+            if (r.raceDone()) done++; all &= seen; info.append(push).append(' ');
+        }
+        check("Suns: a full race comes to its end under each of the six", done == 6, done + "/6");
+        check("Suns: the wind blows, the engine heats, the twins pull", all, "pushes per race " + info);
+        check("Suns: the wind helps from behind and slows in the face, never more than 8%", Math.abs(Climate.speed(1, t, 0.5f, 3f) - 1) <= 0.081f && Climate.speed(0, t, 0.5f, 3f) == 1f, "");
+        float h = 0; int n = 0; while (h < 1 && n < 9999) { h = Climate.heat(h, 3, DT); n++; } float full = n * DT; n = 0; while (h > 0 && n < 9999) { h = Climate.heat(h, 1, DT); n++; }
+        check("Suns: full speed heats the engine in " + Climate.HEAT_FULL + " s, step 1 cools it in " + Climate.COOL_1, Math.abs(full - Climate.HEAT_FULL) < 0.1f && Math.abs(n * DT - Climate.COOL_1) < 0.1f, "");
+        Race hot = new Race(t); hot.climate = Climate.HEAT; hot.heat = 0.999f; hot.speedStep = 3; hot.s = 0.05f; hot.v = 0.3f; for (int i = 0; i < 20; i++) hot.step(DT, new Race.Input());
+        check("Suns: an overheated engine is slow, then comes back", has(hot, "OVERHEAT", null) && hot.targetSpeed() < Physics.STEP_V[2] * 0.7f, "");
+        Race a = new Race(t), b = new Race(t); a.addRivals(5, 3, 7); b.addRivals(5, 3, 7); b.held = Item.SLOW_GHOST; Race.Input use = new Race.Input(); use.use = true; b.step(DT, use); a.step(DT, new Race.Input());
+        for (int i = 0; i < 240; i++) { a.step(DT, new Race.Input()); b.step(DT, new Race.Input()); } float pa = 0, pb = 0; for (Rival x : a.rivals) pa += x.progress(t); for (Rival x : b.rivals) pb += x.progress(t);
+        check("the hourglass slows every rival", pb < pa * 0.9f, Race.fmt(pa) + " -> " + Race.fmt(pb));
+        Race pl = new Race(t); check("no Sun set: nothing changes (tests, the guided lap)", pl.climate == -1 && pl.heat == 0, "");
+    }
+
     /** Find a random track with a Moon pass (and its segment). */
     static Object[] moonTrack() {
         for (long seed = 1; seed <= 400; seed++) { Track t = Track.generate(seed, 2f, 0.11f); for (Track.Segment g : t.segments) if (g.kind == Track.Kind.ORBIT) return new Object[]{t, g}; }
@@ -349,7 +407,7 @@ public final class Tests {
             }
             if (has) withMoon++;
         }
-        check("moon pass: some random tracks have one, most don't", withMoon > 0 && withMoon < n * 0.6f, withMoon + "/" + n);
+        check("moon pass: many random tracks have one, not all", withMoon > n * 0.3f && withMoon < n * 0.85f, withMoon + "/" + n);
         check("moon pass: no other track comes near a Moon", clear == moons, clear + "/" + moons);
         Object[] mt = moonTrack();
         check("moon pass: a track with one can be found", mt != null, "");
@@ -368,7 +426,7 @@ public final class Tests {
             if (mode == 0) check("moon pass: on the right step the ship orbits the Moon and lands", landed && !in_ && !out, "step " + g.need);
             if (mode == 1) check("moon pass: too slow, the Moon pulls the ship in (then put back before it)", in_ && back && !landed, "");
             if (mode == 2 && g.need < 3) check("moon pass: too fast, the ship flies off into space (then put back)", out && back && !landed, "");
-            if (mode == 2 && g.need == 3) check("moon pass: Warp on a step-3 Moon pass still makes the orbit or flies off (never lands wrong)", !in_, "");
+            check("moon pass: Warp makes it too (full speed is never too fast)" , mode != 2 || landed && !in_ && !out, "");
         }
     }
 
@@ -387,9 +445,9 @@ public final class Tests {
             float after = r.targetSpeed();
             check("damage: rockets hurt the engine, the top speed drops", r.dmg[0] > 0.3f && after < before * 0.95f, "engine " + Math.round(r.dmg[0] * 100) + "%, top " + Race.fmt(before) + " -> " + Race.fmt(after));
             // on the run-up to a ramp or Moon pass the engine gives full power (a pass can always be made)
-            for (Track.Segment g : t.segments) if (g.air() && g.need > 0) { r.s = g.s0 - 0.2f; break; }
+            Object[] mt = moonTrack(); r = new Race((Track) mt[0]); r.addRivals(5, 3, 5); r.dmg[0] = 0.6f; r.s = ((Track.Segment) mt[1]).s0 - 0.2f;
             r.speedStep = 3;
-            check("damage: full power on a ramp's run-up (the pass stays possible)", Math.abs(r.targetSpeed() - Physics.STEP_V[2]) < 1e-4f, "");
+            check("damage: full power on a Moon pass's run-up (the pass stays possible)", Math.abs(r.targetSpeed() - Physics.STEP_V[2]) < 1e-4f, "");
         }
         {   // the repair strip: a lap repairs part of the damage
             Race r = new Race(t); r.addRivals(5, 3, 5); r.dmg[0] = 0.5f; r.dmg[1] = 0.4f; r.s = t.length() - 0.25f;   // just before the line
@@ -464,22 +522,14 @@ public final class Tests {
         for (int k = 0; k < 40; k++) sp2.step(DT, none);
         check("a tap during a spin happens right after it", sp2.lane == ln + 1 && has(sp2, "LANE", "left"), "lane " + sp2.lane);
 
-        // ---- ramps: the right step lands, the wrong one falls off ----
+        // ---- ramps: every step lands, the ramp's own step gives a push (founder, Dec 23) ----
         Track.Segment ramp = null; for (Track.Segment g : t.segments) if (g.kind == Track.Kind.JUMP) ramp = g;
         for (int stp = 1; stp <= 3; stp++) {
             Race j = new Race(t); j.s = ramp.s0 - 0.05f; j.speedStep = stp; j.v = Physics.STEP_V[stp - 1];
             for (int k = 0; k < 180; k++) j.step(DT, none);
-            boolean fell = has(j, "FALL", null);
-            if (stp == ramp.need) check("ramp needing step " + ramp.need + ": step " + stp + " lands", !fell && has(j, "LAND", null), "");
-            else {
-                check("ramp needing step " + ramp.need + ": step " + stp + " falls " + (stp < ramp.need ? "short" : "long") + " and is put back", has(j, "FALL", stp < ramp.need ? "short" : "long") && has(j, "BACK", null), "");
-                // put back before the ramp: drive the same seconds again from the moment it is back
-                Race b = new Race(t); b.s = ramp.s0 - 0.05f; b.speedStep = stp; b.v = Physics.STEP_V[stp - 1];
-                Race.Input bi = new Race.Input(); int guard = 0;
-                while (!has(b, "BACK", null) && guard++ < 600) b.step(DT, bi);
-                check("after a fall the ship is back before the ramp sign asks for a step", b.s <= ramp.s0 - Physics.RAMP_ASK && b.v == 0 && b.rampAhead(Physics.RAMP_ASK) == null, "at " + Race.fmt(b.s) + ", ramp at " + Race.fmt(ramp.s0) + ", sign from " + Race.fmt(ramp.s0 - Physics.RAMP_ASK));
-            }
+            check("a ramp always lands: step " + stp + (stp == ramp.need ? " with a push" : " without a push"), !has(j, "FALL", null) && has(j, "LAND", null) && has(j, "BOOST", null) == (stp == ramp.need), "");
         }
+        { Race j = new Race(t); check("a ramp asks for no speed (only a Moon does)", j.rampAhead(99f) == null, ""); }
 
         // ---- random tracks ----
         int made = 0, okIn = 0, okRamp = 0, okFloors = 0, okLaps = 0, okSame = 0, longer = 0, falls = 0;
@@ -532,7 +582,7 @@ public final class Tests {
         check("the same number makes the same track", okSame == made, okSame + "/" + made);
         check("long boards make long laps", longer > 0, "length " + Race.fmt(minL) + " to " + Race.fmt(maxL));
         check("the autopilot drives 2 laps on every random track", okLaps == made, okLaps + "/" + made + "  " + lapInfo);
-        check("the autopilot takes every ramp at the right step", falls == 0, falls + " tracks with a fall");
+        check("the autopilot takes every Moon pass at the right step", falls == 0, falls + " tracks with a fall");
         Track big = Track.generate(5, 2.4f, 0.05f);
         float shareMin = 1; for (long seed = 1; seed <= 30; seed++) shareMin = Math.min(shareMin, Track.Gen.share(Track.generate(seed, 1.4f + (seed % 4) * 0.35f, 0.11f)));
         check("no track is too twisty: at least 70% of every lap allows step 3", shareMin >= 0.70f, "lowest " + Math.round(shareMin * 100) + "%");
@@ -563,7 +613,7 @@ public final class Tests {
         }
         check("30 planets, 5 per Sun, each its own fixed track", made == 30 && seeds.size() == 30, made + " planets, " + seeds.size() + " numbers");
         check("every planet has its own twist on its track", twistSeen == 30, twistSeen + "/30");
-        check("every planet gets the Sun's signature force too", withZones == 30, withZones + "/30");
+        check("planets have ground twists (Auren's and Umbra's all, the other Suns work on the whole race)", withZones >= 24, withZones + "/30");
         check("the autopilot drives 2 laps on every planet (with twists)", okLaps == 30, okLaps + "/30 " + bad);
         check("the same planet always makes the same ground", Terrain.make(Track.generate(1003, 2f, 0.11f), Cosmos.planet(2)).zones.size() == Terrain.make(Track.generate(1003, 2f, 0.11f), Cosmos.planet(2)).zones.size(), "");
 

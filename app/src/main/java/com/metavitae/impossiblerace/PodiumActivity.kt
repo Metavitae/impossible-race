@@ -35,8 +35,12 @@ object Faces {
         "mira" to floatArrayOf(0.21f, 0.50f, 0.41f, 0.48f), "player_m" to floatArrayOf(0.27f, 0.50f, 0.45f, 0.48f),
         "player_w" to floatArrayOf(0.23f, 0.60f, 0.50f, 0.60f))
     fun eyes(face: String) = EYES[face] ?: floatArrayOf(-1f, -1f, -1f, -1f)
-    /** The face file of a rival, by place in the roster (their names can be changed); "" = none (a friend). */
-    fun of(i: Int): String = arrayOf("kessa", "bram", "ilse", "tavo", "mira").getOrElse(i) { "" }
+    /** Every ship has two pilots, a woman and a man, always shown together (founder, Dec 23). MINE and of(i) are the pictures of both;
+     *  one(who) and two(who) each on their own, 0 = the player's ship, 1..5 = the rivals in roster order. */
+    const val MINE = "player_2"
+    fun of(i: Int): String = arrayOf("kessa_2", "bram_2", "ilse_2", "tavo_2", "mira_2").getOrElse(i) { "" }   // "" = none (a friend)
+    fun one(who: Int): String = arrayOf("player_w", "kessa", "bram", "ilse", "tavo", "mira").getOrElse(who) { "" }
+    fun two(who: Int): String = arrayOf("player_m", "kessa_b", "bram_b", "ilse_b", "tavo_b", "mira_b").getOrElse(who) { "" }
     /** The phantom face shader: the portrait's light only, tinted, soft round edges, added like light; it blinks and breathes. */
     const val PHANTOM_VS = "uniform mat4 MVP; attribute vec2 q; varying vec2 uv; void main(){ uv=vec2(q.x*0.5+0.5,0.5-q.y*0.5); gl_Position=MVP*vec4(q,0.0,1.0); }"
     const val PHANTOM_FS = """precision mediump float; uniform sampler2D s; uniform float a; uniform vec3 tint; uniform vec4 eyes; uniform float blink; varying vec2 uv;

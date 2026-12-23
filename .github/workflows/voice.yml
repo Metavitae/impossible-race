@@ -1,0 +1,30 @@
+name: Voice (the narrator)
+# Speaks the lines in narration/lines.json with Chatterbox (MIT) in the narrator's timbre; several takes, the clean one is picked later.
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  speak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { line: [0, 1], part: [0, 1] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install -q "setuptools<80" chatterbox-tts soundfile && pip list 2>/dev/null | grep -i -E "chatterbox|^torch"
+      - run: |
+          mkdir -p out && python - <<'P'
+          import json, torch, soundfile as sf
+          from chatterbox.tts import ChatterboxTTS
+          MOODS = {"soft": (0.40, 0.50, 0.75), "narrate": (0.50, 0.45, 0.75), "brief": (0.60, 0.45, 0.75), "severe": (0.55, 0.30, 0.70), "assertive": (0.65, 0.45, 0.75), "pride": (0.90, 0.30, 0.80)}
+          l = json.load(open("narration/lines.json"))[${{ matrix.line }}]; e, c, t = MOODS[l["mood"]]
+          m = ChatterboxTTS.from_pretrained(device="cpu")
+          for k in range(3):
+              n = ${{ matrix.part }} * 3 + k + 1; torch.manual_seed(8800 + n)
+              w = m.generate(l["text"], audio_prompt_path="narration/onyx_reference.wav", exaggeration=e, cfg_weight=c, temperature=t)
+              sf.write(f"out/{l['name']}_take{n}.wav", w.squeeze(0).cpu().numpy(), m.sr); print("done", n, flush=True)
+          P
+      - uses: actions/upload-artifact@v4
+        with: { name: "voice_${{ matrix.line }}_${{ matrix.part }}", path: out/*.wav, retention-days: 7 }

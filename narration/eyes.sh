@@ -11,7 +11,7 @@ if [ "$1" = NamesActivity ]; then   # type real names, then look where they must
   tapon 'Name for Kessa Vane'; adb shell input text Ana; sleep 1; shot 90a_typing; adb shell input keyevent 4; sleep 1
   tapon 'Your name'; adb shell input text Luis; sleep 1; adb shell input keyevent 4; sleep 1; shot 90b_typed
   adb shell am force-stop $K   # a fresh start must still know them
-  adb shell am start -W -n $K/$C.StarCaptainActivity --ez quiet true --ez alone true --ef from 26 >/dev/null; sleep 2.5; shot 91_salute; sleep 13; shot 92_you
+  adb shell am start -W -n $K/$C.StarCaptainActivity --ez quiet true --ez alone true --ef from 26 >/dev/null; for k in 1 2 3 4 5 6 7 8; do sleep 1; shot 91_salute_$k; done
   adb shell am force-stop $K; adb shell am start -W -n $K/$C.EndingActivity --ez quiet true --ez alone true --ef from 12 >/dev/null; sleep 2; shot 93_credits
   adb shell am force-stop $K; adb shell am start -W -n $K/$C.HomeActivity >/dev/null; sleep 5; shot 94_home; tapon 'text="MORE'; shot 95_more; tapon 'PILOTS'; shot 96_pilots
   tapon 'character names back'; shot 97_reset

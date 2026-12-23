@@ -1,10 +1,6 @@
-# Six Suns GP - opening music, sources
+# Six Suns GP - music, sources
 
-The opening cue (res/raw/sixsuns_intro.ogg) is original music, composed and mixed by CC on 2026-11-11.
-It is played entirely by real recorded instruments (no synthesis), all CC0 1.0 (public domain dedication):
+All the music (res/raw/*.ogg, assets/film/*_score.ogg) was made for this game on 2026-12-22 with ACE-Step 1.5 (MIT licence), chosen by the founder,
+then cut to the picture (narration/band/pieces.json, make.sh, cut.py). The narrator: Chatterbox (Resemble AI, MIT licence).
 
-- Horns, trumpets, trombones, tuba, violin section, cello section, harp, timpani: VSCO-2-CE, Versilian Studios / Sam Gossner, https://github.com/sgossner/VSCO-2-CE (CC0 1.0)
-- One cymbal crash: Sonic Pi sample set, https://github.com/sonic-pi-net/sonic-pi (CC0 1.0)
-
-The samples were prepared (trimmed, mono, Ogg Vorbis) for The Sound Portrait; their full list with original file URLs is in that project's samples/LICENSES.md.
-Influences (feeling only, never melodies): John Williams, Vangelis, Morricone, Rota.
+Before version 0.56 the music was played with VSCO-2-CE samples (Versilian Studios, CC0 1.0); none of them is in the game any more.

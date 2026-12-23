@@ -81,7 +81,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         if (mode == "origin") score = try { MediaPlayer().apply { val fd = assets.openFd("film/origin_score.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close(); if (quiet) setVolume(0f, 0f); prepare(); start() } } catch (e: Exception) { null }
         player = try { MediaPlayer().apply {
             val fd = assets.openFd("narration/$key.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
-            val v = if (quiet) 0f else Settings.voices(this@CinemaActivity); setVolume(v, v); prepare(); setOnCompletionListener { img.postDelayed({ end() }, if (score != null) 3600L else 1200L) }; start() }
+            val v = if (quiet) 0f else Settings.voices(this@CinemaActivity); setVolume(v, v); prepare(); setOnCompletionListener { img.postDelayed({ end() }, if (score != null) 2200L else 1200L) }; start() }
         } catch (e: Exception) { null }
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
@@ -142,7 +142,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         }
         place(img, cx, cy, z); place(img2, cx, cy, z)
         val c = cues.indexOfFirst { t >= it.first && t < it.second + 0.4f }
-        if (score != null && !intent.getBooleanExtra("quiet", false)) { duck += ((if (c >= 0) 0.55f else 1f) - duck) * 0.06f; val out = ((length + 3.4f - t) / 1.2f).coerceIn(0f, 1f); score?.setVolume(duck * out, duck * out) }
+        if (score != null && !intent.getBooleanExtra("quiet", false)) { duck += ((if (c >= 0) 0.45f else 0.95f) - duck) * 0.06f; val out = ((length + 2.1f - t) / 0.8f).coerceIn(0f, 1f); score?.setVolume(duck * out, duck * out) }
         if (c != shownCue) { shownCue = c
             if (c >= 0 && Settings.subtitles(this)) { sub.text = cues[c].third; sub.animate().alpha(1f).setDuration(220).start() } else sub.animate().alpha(0f).setDuration(260).start() }
         if (player == null && t > length + 1f) end()

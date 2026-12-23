@@ -1,6 +1,6 @@
 # patch_lines.py: repairs to the finished narration without rendering everything again (founder, Dec 22).
 #  mute KEY LINE_START FROM : silence a stray sound at the end of a line, FROM seconds after the line begins (timing stays)
-#  swap KEY INDEX WAV TEXT  : put a new recording and text in place of line INDEX; everything after it moves
+#  swap KEY INDEX WAV TEXT [LIKE] : (as loud as line LIKE, else as the old one) put a new recording and text in place of line INDEX; everything after it moves
 import json, os, re, subprocess, sys
 import numpy as np, soundfile as sf
 R = os.path.expanduser("~/ImpossibleRace"); OUT = f"{R}/app/src/main/assets/narration"; W = f"{R}/narration/work_cb"; T = f"{OUT}/timing.json"
@@ -11,7 +11,7 @@ if cmd == "mute":
 else:
     i = int(sys.argv[3]); y, s2 = sf.read(sys.argv[4], dtype="float32"); assert s2 == sr
     k = np.where(np.abs(y) > .01)[0]; y = y[max(0, k[0] - int(.05 * sr)):k[-1] + int(.12 * sr)]
-    old = x[int(cues[i][0] * sr):int(cues[i][1] * sr)]; r = lambda v: np.sqrt((v[np.abs(v) > .02] ** 2).mean()); y = y * (r(old) / r(y))
+    q = int(sys.argv[6]) if len(sys.argv) > 6 else i; old = x[int(cues[q][0] * sr):int(cues[q][1] * sr)]; r = lambda v: np.sqrt((v[np.abs(v) > .02] ** 2).mean()); y = y * (r(old) / r(y))
     d = round(len(y) / sr - (cues[i][1] - cues[i][0]), 2); x = np.concatenate([x[:int(cues[i][0] * sr)], y, x[int(cues[i][1] * sr):]])
     cues[i][1] = round(cues[i][1] + d, 2); cues[i][2] = sys.argv[5]
     for c in cues[i + 1:]: c[0] = round(c[0] + d, 2); c[1] = round(c[1] + d, 2)

@@ -9,7 +9,7 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: NamesActivity, s: 4, t: names } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: NamesActivity, s: 4, t: names }, { a: IntroActivity, s: 33, t: intro }, { a: CinemaActivity, s: 40, t: origin, x: "--es mode origin" }, { a: FilmActivity, s: 52, t: brasa, x: "--ei sun 2" } ] } }
     steps:
       - uses: actions/checkout@v4
       - run: |
@@ -24,7 +24,7 @@ jobs:
           cores: 4
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash narration/eyes.sh ${{ matrix.a }} ${{ matrix.s }} ${{ matrix.t }}
+          script: bash narration/eyes.sh ${{ matrix.a }} ${{ matrix.s }} ${{ matrix.t }} ${{ matrix.x }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "eyes_${{ matrix.t }}", path: shots, retention-days: 3 }

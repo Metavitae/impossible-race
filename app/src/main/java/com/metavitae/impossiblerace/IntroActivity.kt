@@ -35,7 +35,7 @@ import kotlin.math.sin
  * Kithe's 3D logo glides in as a black silhouette and stops in front of the Sun: a total eclipse in the shape of a K,
  * the Sun's light blazing round its edges and through its gaps. Then it catches the light in its own colours
  * ("KITHE PRESENTS"), steps back, and the six real Suns (NOAA SUVI pictures) come out one by one in a ring
- * around an eclipse: the game's logo. Then the name. Music: original, played by real orchestral recordings (CC0).
+ * around an eclipse: the game's logo. Then the name. Music: the founder's pick, Dec 22 (Presentation, take 4; narration/band/cut.py).
  * THE PRESENTATION (founder, Nov 23): the first time, after KITHE PRESENTS, the six pilots, one per beat-bar: their face a
  * huge faint phantom behind, their ship streaking through, their name hitting on the brass, their home Sun flaring; then
  * all six phantoms behind the ring and the name. Muse: the feeling of a 1960s cartoon opening (nothing copied, never
@@ -83,7 +83,7 @@ class IntroActivity : Activity() {
 private class IntroRenderer(private val c: Context, private val full: Boolean, private val youFace: String, private val youName: String, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
     companion object { const val SHORT = 15.4f; const val HOLD = 8.3f; const val PILOTS_AT = 8.6f; const val BEAT_BAR = 2.4f }
     /** The pilots' part (full version only): the old scene stands still at HOLD for D seconds while the pilots play. */
-    private val D = if (full) 6 * BEAT_BAR else 0f
+    private val D = if (full) 6 * BEAT_BAR + 0.15f else 0f   // the 0.15: SIX SUNS GP falls on the orchestra's last hit (27.0)
     private val LENGTH = SHORT + D
     /** face file, name, ship (Models.shipModel), colour, home Sun, ship and Sun names */
     private class Pilot(val face: String, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tName = 0; var tSub = 0; var model: Models.ShipModel? = null }

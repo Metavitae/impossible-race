@@ -37,7 +37,7 @@ import kotlin.math.sin
  *  2. the briefing table: the founder's system sketch with each planet's real track as a see-through hologram;
  *  3. the planet visits: the sketch in layers (out of focus behind, the focus pulls in, the track floats in front);
  *  4. the system in 3D from its best angle (our Sun and its five planets on their orbits), then the title.
- * Letterboxed 2.39:1. Music: real recorded brass, cello and timpani (assets/film/auren_score.ogg, narration/film/score_auren.py).
+ * Letterboxed 2.39:1. Music: the founder's picks, Dec 22 (assets/film/*_score.ogg, narration/band/cut.py).
  */
 class FilmActivity : Activity(), Choreographer.FrameCallback {
     companion object {
@@ -76,6 +76,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
     private val cues = ArrayList<Triple<Float, Float, String>>()
     private var t0 = 0L; private var done = false; private var voiceStarted = false
     @Volatile var now = 0f
+    private var duck = 0.9f   // the orchestra steps back while the narrator speaks
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -98,7 +99,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat() + PRE, c.getDouble(1).toFloat() + PRE, c.getString(2))) }
             makePlan(tj.getDouble("length").toFloat())?.let { plan = it }
         } catch (e: Exception) { }
-        music = play("film/${FILES[sunIx]}_score.ogg", Settings.voices(this) * 0.8f)
+        music = play("film/${FILES[sunIx]}_score.ogg", Settings.voices(this) * duck)
         voice = load("narration/sun$sunIx.ogg", Settings.voices(this))
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
@@ -112,6 +113,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         val t = (SystemClock.uptimeMillis() - t0) / 1000f; now = t
         if (!voiceStarted && t >= PRE) { voiceStarted = true; voice?.start() }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
+        if (!intent.getBooleanExtra("quiet", false)) { duck += ((if (cues.any { t >= it.first - 0.3f && t < it.second + 0.7f }) 0.42f else 0.9f) - duck) * 0.05f; val m = Settings.voices(this) * duck; try { music?.setVolume(m, m) } catch (e: Exception) { } }
         if (c != null && subsOn) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         val ts = plan.system + 3.7f
         title.alpha = if (t > ts) ((t - ts) / 1.6f).coerceIn(0f, 1f) * (1f - ((t - (plan.end - 1.4f)) / 1.2f).coerceIn(0f, 1f)) else 0f

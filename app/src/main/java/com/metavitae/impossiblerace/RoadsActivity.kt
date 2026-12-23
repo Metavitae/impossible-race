@@ -36,7 +36,7 @@ class RoadsActivity : EndFilm() {
     private class Roads(val act: RoadsActivity) : EndSpace(act), GLSurfaceView.Renderer {
         override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) = initStage()
         override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { GLES20.glViewport(0, 0, w, h); aspect = w / h.toFloat().coerceAtLeast(1f) }
-        override fun onDrawFrame(g: GL10?) { act.drawn = true
+        override fun onDrawFrame(g: GL10?) { act.pictured()
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val t = act.now; val cuts = act.cuts; var i = 0; for (k in cuts.indices) if (t >= cuts[k]) i = k
             val a = cuts[i]; val b = if (i + 1 < cuts.size) cuts[i + 1] else act.length; val u = ((t - a) / (b - a)).coerceIn(0f, 1f); val s = t - a

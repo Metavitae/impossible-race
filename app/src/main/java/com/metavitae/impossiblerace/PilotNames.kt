@@ -58,6 +58,7 @@ private object Edges : Application.ActivityLifecycleCallbacks {
         val content = a.findViewById<View>(android.R.id.content) ?: return
         val typing = a is NamesActivity || a is GateActivity   // these two have boxes to type in: stay above the keyboard
         content.setBackgroundColor(Color.BLACK)
+        a.window.isNavigationBarContrastEnforced = false   // else Android lays a pale veil over the button strip
         content.setOnApplyWindowInsetsListener { v, w ->
             val t = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or (if (typing) android.view.WindowInsets.Type.ime() else 0)
             val i = w.getInsets(t); v.setPadding(i.left, i.top, i.right, i.bottom); w

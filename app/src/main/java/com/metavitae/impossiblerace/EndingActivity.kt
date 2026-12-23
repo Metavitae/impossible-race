@@ -52,7 +52,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
             r.addView(Look.text(this, 14f, Color.argb(0xB0, 255, 255, 255)).apply { text = who; gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).toInt() })
             r.addView(Look.text(this, 16f, Color.WHITE, true).apply { text = by; gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = (12 * dp).toInt() })
             col.addView(r, LinearLayout.LayoutParams(-1, -2)) }
-        val you = Settings.name(this).ifBlank { "You" }
+        val you = PilotNames.me(this)
         head("STARRING", "pilots/$me.jpg"); line(you, 24f); line("as the Star Captain", 14f)
         head("THE CAST", "pilots/kessa.jpg", "pilots/bram.jpg", "pilots/ilse.jpg", "pilots/tavo.jpg", "pilots/mira.jpg")
         for (k in 0 until 5) cast(PilotNames.character(k), PilotNames.actor(this, k))

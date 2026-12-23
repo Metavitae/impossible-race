@@ -54,9 +54,9 @@ class StarCaptainActivity : EndFilm() {
         t < SALUTE -> { big.alpha = 0f; small.alpha = 0f }
         t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val a = SALUTE + i * EACH; val x = if (i % 2 == 0) 0.17f else -0.17f
             land(big, Rival.ROSTER_TEMPLATE[i].name.substringBefore(' ').uppercase(), t, a, a + EACH, x, 0.12f); land(small, "SALUTES YOU", t, a + BEAT, a + EACH, x, 0.24f) }
-        t < CROWN -> { big.alpha = 0f; land(small, Settings.name(this).ifBlank { "YOU" }.uppercase(), t, YOU + 2 * BEAT, CROWN, 0f, 0.345f) }
+        t < CROWN -> { big.alpha = 0f; land(small, PilotNames.me(this).uppercase(), t, YOU + 2 * BEAT, CROWN, 0f, 0.345f) }
         t < HIT -> { big.alpha = 0f; small.alpha = 0f }
-        else -> { land(big, "STAR CAPTAIN", t, HIT, length - 0.6f, 0f, 0.02f); land(small, Settings.name(this).ifBlank { "YOU" }.uppercase() + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.155f) }
+        else -> { land(big, "STAR CAPTAIN", t, HIT, length - 0.6f, 0f, 0.02f); land(small, PilotNames.me(this).uppercase() + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.155f) }
     } }
     override fun black(t: Float) = maxOf(1f - t / 1.2f, (t - (length - 1.1f)) / 1f)
     override fun next() { startActivity(android.content.Intent(this, EndingActivity::class.java)) }

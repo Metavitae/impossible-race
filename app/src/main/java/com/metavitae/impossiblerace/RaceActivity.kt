@@ -535,7 +535,7 @@ class RaceActivity : Activity() {
         val ord = race.order().take(3)
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
-            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else Settings.name(this).ifBlank { "YOU" }
+            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else PilotNames.me(this)
             faces[i] = if (rv == null) (if (watching) "" else if (Settings.avatarMan(this)) "player_m" else "player_w") else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
             ships[i] = rv?.ship ?: -1
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]

@@ -44,7 +44,34 @@ object PilotNames {
 }
 
 /** The names are in place before any screen opens. */
-class SixSunsApp : Application() { override fun onCreate() { super.onCreate(); PilotNames.apply(this) } }
+class SixSunsApp : Application() {
+    override fun onCreate() { super.onCreate(); PilotNames.apply(this); if (android.os.Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(Edges) }
+}
+
+/**
+ * Android 15 and later draw every app under the camera hole and the phone's own bars. This keeps each screen clear of them,
+ * exactly where it sat before. A race hides the bars, so only the camera hole counts there.
+ */
+@androidx.annotation.RequiresApi(35)
+private object Edges : Application.ActivityLifecycleCallbacks {
+    override fun onActivityPostCreated(a: Activity, b: Bundle?) {
+        val content = a.findViewById<View>(android.R.id.content) ?: return
+        val typing = a is NamesActivity || a is GateActivity   // these two have boxes to type in: stay above the keyboard
+        content.setBackgroundColor(Color.BLACK)
+        content.setOnApplyWindowInsetsListener { v, w ->
+            val t = android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or (if (typing) android.view.WindowInsets.Type.ime() else 0)
+            val i = w.getInsets(t); v.setPadding(i.left, i.top, i.right, i.bottom); w
+        }
+        content.requestApplyInsets()
+    }
+    override fun onActivityCreated(a: Activity, b: Bundle?) {}
+    override fun onActivityStarted(a: Activity) {}
+    override fun onActivityResumed(a: Activity) {}
+    override fun onActivityPaused(a: Activity) {}
+    override fun onActivityStopped(a: Activity) {}
+    override fun onActivitySaveInstanceState(a: Activity, b: Bundle) {}
+    override fun onActivityDestroyed(a: Activity) {}
+}
 
 /** PILOTS: six faces, six names to type. Saved as you type. */
 class NamesActivity : Activity() {

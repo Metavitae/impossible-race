@@ -5,12 +5,12 @@ plugins {
 
 android {
     namespace = "com.metavitae.impossiblerace"
-    compileSdk = 34
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 105
         versionName = "0.58"
     }
@@ -70,7 +70,7 @@ android {
 }
 
 dependencies {
-    implementation("com.google.ar:core:1.44.0")
+    implementation("com.google.ar:core:1.58.0")
     // QR codes for the watch-by-link address
     implementation("com.google.zxing:core:3.5.3")
     // FileProvider, so the testers' UPDATE can hand the downloaded app to Android's installer

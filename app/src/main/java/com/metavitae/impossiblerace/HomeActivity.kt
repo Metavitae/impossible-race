@@ -427,7 +427,7 @@ class HomeActivity : Activity() {
         // the colour of the new panel washes in behind it
         val from = tintColor; val target = panelColor(to)
         android.animation.ValueAnimator.ofArgb(from, target).apply { duration = 420; interpolator = easeOut; addUpdateListener { paintTint(it.animatedValue as Int) } }.start()
-        current = to; lightCrumb(to)
+        current = to; lightCrumb(to); listenBack(to != 0)
     }
     /** How deep a panel sits: HOME, then RACE A FRIEND / MORE, then what MORE opens. */
     private fun depth(i: Int) = when (i) { 0 -> 0; 4, 5 -> 1; else -> 2 }
@@ -437,6 +437,13 @@ class HomeActivity : Activity() {
             v.alpha = 0f; v.translationY = 16 * dp
             v.animate().alpha(1f).translationY(0f).setStartDelay((120 + i * 40).toLong()).setDuration(320).setInterpolator(easeOut).start()
         }
+    }
+    // Android 16 no longer calls onBackPressed: it asks for a listener, held only while a panel is open (on HOME, back leaves the game)
+    private var backListener: Any? = null
+    private fun listenBack(on: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT < 36 || on == (backListener != null)) return
+        if (on) backListener = android.window.OnBackInvokedCallback { if (current != 0) swap(if (depth(current) == 2) 5 else 0) }.also { onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, it) }
+        else { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backListener as android.window.OnBackInvokedCallback); backListener = null }
     }
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { if (current != 0) swap(if (depth(current) == 2) 5 else 0) else @Suppress("DEPRECATION") super.onBackPressed() }

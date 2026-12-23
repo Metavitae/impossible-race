@@ -26,6 +26,7 @@ class GateActivity : Activity() {
         super.onCreate(b)
         stage = FrameLayout(this).apply { background = Look.space() }
         setContentView(stage)
+        if (android.os.Build.VERSION.SDK_INT >= 36) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { finishAffinity() }   // Android 16 no longer calls onBackPressed
         if (Tester.code(this).isEmpty() || Tester.off(this)) showCode() else showConsent()
     }
 

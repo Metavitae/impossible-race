@@ -3,6 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       tag: { description: "release to look at, e.g. b98", required: true }
+      only: { description: "one scene only, e.g. names", default: "" }
 permissions:
   contents: read
 jobs:
@@ -12,11 +13,14 @@ jobs:
     strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: NamesActivity, s: 4, t: names }, { a: IntroActivity, s: 33, t: intro }, { a: CinemaActivity, s: 40, t: origin, x: "--es mode origin" }, { a: FilmActivity, s: 52, t: brasa, x: "--ei sun 2" } ] } }
     steps:
       - uses: actions/checkout@v4
-      - run: |
+        if: ${{ inputs.only == '' || inputs.only == matrix.t }}
+      - if: ${{ inputs.only == '' || inputs.only == matrix.t }}
+        run: |
           gh release download "$TAG" -D apk -p '*beta*'
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }
       - uses: reactivecircus/android-emulator-runner@v2
+        if: ${{ inputs.only == '' || inputs.only == matrix.t }}
         with:
           api-level: 34
           arch: x86_64
@@ -26,5 +30,5 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash narration/eyes.sh ${{ matrix.a }} ${{ matrix.s }} ${{ matrix.t }} ${{ matrix.x }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ always() && (inputs.only == '' || inputs.only == matrix.t) }}
         with: { name: "eyes_${{ matrix.t }}", path: shots, retention-days: 3 }

@@ -37,7 +37,7 @@ import kotlin.math.sin
  *  2. the briefing table: the founder's system sketch with each planet's real track as a see-through hologram;
  *  3. the planet visits: the sketch in layers (out of focus behind, the focus pulls in, the track floats in front);
  *  4. the system in 3D from its best angle (our Sun and its five planets on their orbits), then the title.
- * Letterboxed 2.39:1. Music: the founder's picks, Dec 22 (assets/film/*_score.ogg, narration/band/cut.py).
+ * Letterboxed 2.39:1. Music: the founder's picks, Dec 22 (narration/band/cut.py).
  */
 class FilmActivity : Activity(), Choreographer.FrameCallback {
     companion object {

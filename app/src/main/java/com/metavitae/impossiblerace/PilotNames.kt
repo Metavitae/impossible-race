@@ -29,7 +29,7 @@ object PilotNames {
     private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun character(i: Int) = OWN[i]
     /** The player's pilot is a character too: this name stands wherever the player has not typed one (founder, Dec 22: never "You"). Works for both faces. */
-    const val MINE = "Remy Solano"
+    const val MINE = "Nica Aurel"
     fun me(c: Context): String = Settings.name(c).ifBlank { MINE }
     fun typed(c: Context, i: Int): String = p(c).getString("rival$i", "") ?: ""
     private val SELF = arrayOf("Herself", "Himself", "Herself", "Himself", "Herself")

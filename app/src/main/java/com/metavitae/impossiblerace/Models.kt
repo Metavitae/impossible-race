@@ -16,6 +16,7 @@ import kotlin.math.sqrt
  */
 class Solid(data: FloatArray) {
     val count = data.size / 6          // x, y, z, nx, ny, nz
+    val reach = reach(data, 6)
     val buf: FloatBuffer = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(data); position(0) }
     val triangles get() = count / 3
     val mode = GLES20.GL_TRIANGLES

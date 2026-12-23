@@ -43,10 +43,13 @@ object Palette {
 /** A vertex list: x, y, z, v (across a ribbon, -1..1), a (alpha). */
 class Mesh(val mode: Int, data: FloatArray, n: Int = data.size) {
     var count = n / 5; private set
+    /** Refilled while racing: sent fresh each time. All others stay on the chip. */
+    var changes = false; private set
     var buf: FloatBuffer = alloc(maxOf(n, 5)).apply { put(data, 0, n); position(0) }; private set
     private fun alloc(n: Int) = ByteBuffer.allocateDirect(n * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
     /** Refill (used for the meshes made every frame: trails, sparks, speed lines; no new memory once big enough). */
     fun set(data: FloatArray, n: Int): Mesh {
+        changes = true
         if (buf.capacity() < n) buf = alloc(n * 3 / 2 + 64)
         buf.clear(); buf.put(data, 0, n); buf.position(0); count = n / 5; return this
     }
@@ -342,19 +345,21 @@ class Scene(val track: Track) {
     private fun lines(m: Mesh?, model: FloatArray, vp: FloatArray, c: FloatArray, a: Float, sharp: Float, additive: Boolean = true) {
         if (m == null || m.count == 0) return
         GLES20.glUseProgram(lineProg)
-        if (lM < 0) { lM = GLES20.glGetUniformLocation(lineProg, "m"); lC = GLES20.glGetUniformLocation(lineProg, "c"); lSharp = GLES20.glGetUniformLocation(lineProg, "sharp")
-            lP = GLES20.glGetAttribLocation(lineProg, "p"); lVa = GLES20.glGetAttribLocation(lineProg, "va") }
+        if (lM < 0) { lM = toon.where(lineProg, "m"); lC = toon.where(lineProg, "c"); lSharp = toon.where(lineProg, "sharp")
+            lP = toon.whereIn(lineProg, "p"); lVa = toon.whereIn(lineProg, "va") }
         if (additive) GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE) else GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0)
         GLES20.glUniformMatrix4fv(lM, 1, false, mvp, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(lineProg, "wm"), 1, false, model, 0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(lineProg, "gc"), globe[0], globe[1], globe[2], globe[3])
+        GLES20.glUniformMatrix4fv(toon.where(lineProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(toon.where(lineProg, "gc"), globe[0], globe[1], globe[2], globe[3])
         val fa0 = if (mode == 2) a * 0.14f else a
         GLES20.glUniform4f(lC, c[0], c[1], c[2], fa0)
         GLES20.glUniform1f(lSharp, sharp)
         val pa = lP; val va = lVa
-        m.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, m.buf)
-        m.buf.position(3); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, m.buf)
+        if (m.changes) {
+            m.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, m.buf)
+            m.buf.position(3); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, m.buf)
+        } else { toon.store.on(m.buf); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, 0); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, 12); toon.store.off() }
         GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(va)
         GLES20.glDrawArrays(m.mode, 0, m.count)
         GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(va)
@@ -365,10 +370,12 @@ class Scene(val track: Track) {
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
         GLES20.glUseProgram(starProg)
         val id = FloatArray(16); Matrix.setIdentityM(id, 0); Matrix.multiplyMM(mvp, 0, vp, 0, id, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(starProg, "m"), 1, false, mvp, 0)
-        val pa = GLES20.glGetAttribLocation(starProg, "p"); val va = GLES20.glGetAttribLocation(starProg, "va")
-        m.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, m.buf)
-        m.buf.position(3); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, m.buf)
+        GLES20.glUniformMatrix4fv(toon.where(starProg, "m"), 1, false, mvp, 0)
+        val pa = toon.whereIn(starProg, "p"); val va = toon.whereIn(starProg, "va")
+        if (m.changes) {
+            m.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, m.buf)
+            m.buf.position(3); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, m.buf)
+        } else { toon.store.on(m.buf); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 20, 0); GLES20.glVertexAttribPointer(va, 2, GLES20.GL_FLOAT, false, 20, 12); toon.store.off() }
         GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(va)
         GLES20.glDrawArrays(GLES20.GL_POINTS, 0, m.count)
         GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(va)
@@ -458,17 +465,16 @@ class Scene(val track: Track) {
         GLES20.glUseProgram(texProg)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true)
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(texProg, "m"), 1, false, mvp, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(texProg, "mv"), 1, false, mv, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(texProg, "wm"), 1, false, model, 0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(texProg, "gc"), globe[0], globe[1], globe[2], globe[3])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "tint"), tint[0], tint[1], tint[2])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "em"), em[0], em[1], em[2])
-        if (tex == moonTex) GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "px"), 1.5f / 1024f, 1.5f / 512f, 2.2f) else GLES20.glUniform3f(GLES20.glGetUniformLocation(texProg, "px"), 1.5f / 512f, 1.5f / 256f, 1.8f)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(GLES20.glGetUniformLocation(texProg, "tx"), 0)
-        val pa = GLES20.glGetAttribLocation(texProg, "p"); val na = GLES20.glGetAttribLocation(texProg, "n")
-        sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
-        sd.buf.position(3); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
+        GLES20.glUniformMatrix4fv(toon.where(texProg, "m"), 1, false, mvp, 0)
+        GLES20.glUniformMatrix4fv(toon.where(texProg, "mv"), 1, false, mv, 0)
+        GLES20.glUniformMatrix4fv(toon.where(texProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(toon.where(texProg, "gc"), globe[0], globe[1], globe[2], globe[3])
+        GLES20.glUniform3f(toon.where(texProg, "tint"), tint[0], tint[1], tint[2])
+        GLES20.glUniform3f(toon.where(texProg, "em"), em[0], em[1], em[2])
+        if (tex == moonTex) GLES20.glUniform3f(toon.where(texProg, "px"), 1.5f / 1024f, 1.5f / 512f, 2.2f) else GLES20.glUniform3f(toon.where(texProg, "px"), 1.5f / 512f, 1.5f / 256f, 1.8f)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(toon.where(texProg, "tx"), 0)
+        val pa = toon.whereIn(texProg, "p"); val na = toon.whereIn(texProg, "n")
+        toon.store.on(sd.buf); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, 0); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, 12); toon.store.off()
         GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(na)
         GLES20.glDrawArrays(sd.mode, 0, sd.count)
         GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(na)
@@ -505,22 +511,21 @@ class Scene(val track: Track) {
     private fun solid(sd: Solid?, model: FloatArray, vp: FloatArray, c: FloatArray, em: FloatArray, a: Float = 1f, ghost: Boolean = false) {
         if (sd == null) return
         GLES20.glUseProgram(solidProg)
-        if (sM < 0) { sM = GLES20.glGetUniformLocation(solidProg, "m"); sMv = GLES20.glGetUniformLocation(solidProg, "mv"); sC = GLES20.glGetUniformLocation(solidProg, "c")
-            sEm = GLES20.glGetUniformLocation(solidProg, "em"); sA = GLES20.glGetUniformLocation(solidProg, "a"); sP = GLES20.glGetAttribLocation(solidProg, "p"); sN = GLES20.glGetAttribLocation(solidProg, "n") }
+        if (sM < 0) { sM = toon.where(solidProg, "m"); sMv = toon.where(solidProg, "mv"); sC = toon.where(solidProg, "c")
+            sEm = toon.where(solidProg, "em"); sA = toon.where(solidProg, "a"); sP = toon.whereIn(solidProg, "p"); sN = toon.whereIn(solidProg, "n") }
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         if (ghost) { GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE); GLES20.glDepthMask(false) }
         else { GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true) }
         Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
         GLES20.glUniformMatrix4fv(sM, 1, false, mvp, 0)
         GLES20.glUniformMatrix4fv(sMv, 1, false, mv, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(solidProg, "wm"), 1, false, model, 0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(solidProg, "gc"), globe[0], globe[1], globe[2], globe[3])
+        GLES20.glUniformMatrix4fv(toon.where(solidProg, "wm"), 1, false, model, 0)
+        GLES20.glUniform4f(toon.where(solidProg, "gc"), globe[0], globe[1], globe[2], globe[3])
         GLES20.glUniform3f(sC, c[0], c[1], c[2])
         GLES20.glUniform3f(sEm, em[0], em[1], em[2])
         GLES20.glUniform1f(sA, a)
         val pa = sP; val na = sN
-        sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
-        sd.buf.position(3); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
+        toon.store.on(sd.buf); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, 0); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, 12); toon.store.off()
         GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(na)
         GLES20.glDrawArrays(sd.mode, 0, sd.count)
         GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(na)

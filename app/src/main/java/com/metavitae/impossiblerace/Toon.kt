@@ -16,6 +16,9 @@ import kotlin.math.sqrt
  */
 private fun fbuf(a: FloatArray): FloatBuffer = ByteBuffer.allocateDirect(a.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(a); position(0) }
 
+/** How far a shape reaches from its own middle point, with a little room for the ink. */
+fun reach(d: FloatArray, stride: Int): Float { var m = 0f; for (i in 0 until d.size / stride) { val x = d[i * stride]; val y = d[i * stride + 1]; val z = d[i * stride + 2]; m = maxOf(m, x * x + y * y + z * z) }; return sqrt(m) * 1.05f + 0.003f }
+
 /** The outline's own copy of a shape: x, y, z and a normal averaged over every face that meets there, so the ink has no gaps. */
 private fun ink(d: FloatArray, stride: Int): FloatBuffer {
     val n = d.size / stride; val sum = HashMap<Long, FloatArray>(n)
@@ -28,11 +31,11 @@ private fun ink(d: FloatArray, stride: Int): FloatBuffer {
 }
 
 /** A coloured object: x, y, z, nx, ny, nz, r, g, b, glow (0 = shaded, 1 = shines on its own). */
-class Toy(d: FloatArray) { val count = d.size / 10; val buf = fbuf(d); val edge = ink(d, 10); val triangles get() = count / 3 }
+class Toy(d: FloatArray) { val count = d.size / 10; val reach = reach(d, 10); val buf = fbuf(d); val edge = ink(d, 10); val triangles get() = count / 3 }
 
 /** A ship's body with its painted drawing: x, y, z, nx, ny, nz and which way it broadly faces (made by art/ship_bodies.py); size = its height and width. */
 class ShipBody(d: FloatArray, val high: Float, val wide: Float) {
-    val count = d.size / 9; val buf = fbuf(d); val edge = ink(d, 9); val triangles get() = count / 3
+    val count = d.size / 9; val reach = reach(d, 9); val buf = fbuf(d); val edge = ink(d, 9); val triangles get() = count / 3
     /** The bare shape, for the see-through ghost. */
     val plain = Solid(FloatArray(count * 6) { i -> d[i / 6 * 9 + i % 6] })
     companion object {
@@ -161,9 +164,14 @@ object Toys {
 /** Draws toys and ship bodies. One per Scene; init() on the drawing thread. */
 class Toon {
     private var toyProg = 0; private var shipProg = 0; private var inkProg = 0; private var bubProg = 0
-    private val loc = HashMap<String, Int>(); private val mvp = FloatArray(16); private val mv = FloatArray(16)
-    private fun u(p: Int, n: String) = loc.getOrPut("$p$n") { GLES20.glGetUniformLocation(p, n) }
-    private fun at(p: Int, n: String) = loc.getOrPut("@$p$n") { GLES20.glGetAttribLocation(p, n) }
+    /** Shapes on the chip (shared with the Scene that owns this). */
+    val store = Store()
+    private val loc = HashMap<Int, HashMap<String, Int>>(); private val mvp = FloatArray(16); private val mv = FloatArray(16)
+    /** Where a drawing program keeps a setting: asked once, then remembered (asking for every shape is slow). */
+    fun where(p: Int, n: String) = u(p, n)
+    fun whereIn(p: Int, n: String) = at(p, n)
+    private fun u(p: Int, n: String) = loc.getOrPut(p) { HashMap() }.getOrPut(n) { GLES20.glGetUniformLocation(p, n) }
+    private fun at(p: Int, n: String) = loc.getOrPut(-p) { HashMap() }.getOrPut(n) { GLES20.glGetAttribLocation(p, n) }
     var triangles = 0
     /** The thickest the ink may get, in the race's own size; the films are far bigger, so they lift it. */
     var inkCap = 0.0021f
@@ -171,7 +179,7 @@ class Toon {
     var aspect = 1.7f
 
     fun init() {
-        loc.clear()
+        loc.clear(); store.clear()
         val top = "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; "
         val main = "vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }"
         // two steps of light, the edge between them softened by a hair so it never crawls
@@ -197,10 +205,11 @@ class Toon {
     }
     private fun feed(p: Int, b: FloatBuffer, stride: Int, extra: Int, count: Int) {
         val a = at(p, "p"); val n = at(p, "n"); val k = if (extra > 0) at(p, "k") else -1
-        b.position(0); GLES20.glVertexAttribPointer(a, 3, GLES20.GL_FLOAT, false, stride, b); GLES20.glEnableVertexAttribArray(a)
-        b.position(3); GLES20.glVertexAttribPointer(n, 3, GLES20.GL_FLOAT, false, stride, b); GLES20.glEnableVertexAttribArray(n)
-        if (k >= 0) { b.position(6); GLES20.glVertexAttribPointer(k, extra, GLES20.GL_FLOAT, false, stride, b); GLES20.glEnableVertexAttribArray(k) }
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count); b.position(0); triangles += count / 3
+        store.on(b)
+        GLES20.glVertexAttribPointer(a, 3, GLES20.GL_FLOAT, false, stride, 0); GLES20.glEnableVertexAttribArray(a)
+        GLES20.glVertexAttribPointer(n, 3, GLES20.GL_FLOAT, false, stride, 12); GLES20.glEnableVertexAttribArray(n)
+        if (k >= 0) { GLES20.glVertexAttribPointer(k, extra, GLES20.GL_FLOAT, false, stride, 24); GLES20.glEnableVertexAttribArray(k) }
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count); store.off(); triangles += count / 3
         GLES20.glDisableVertexAttribArray(a); GLES20.glDisableVertexAttribArray(n); if (k >= 0) GLES20.glDisableVertexAttribArray(k)
     }
     private fun begin() { GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true) }
@@ -212,20 +221,30 @@ class Toon {
         GLES20.glEnable(GLES20.GL_CULL_FACE); GLES20.glCullFace(GLES20.GL_FRONT); feed(inkProg, edge, 24, 0, count); GLES20.glCullFace(GLES20.GL_BACK); GLES20.glDisable(GLES20.GL_CULL_FACE)
     }
     private val NONE = FloatArray(4)
+    /** Nothing of it can be on the screen: behind the camera, or past an edge. `radius` = its reach in its own units. */
+    private fun unseen(model: FloatArray, vp: FloatArray, radius: Float): Boolean {
+        val x = model[12]; val y = model[13]; val z = model[14]; var big = 0f
+        for (c in 0..2) big = maxOf(big, sqrt(model[c * 4] * model[c * 4] + model[c * 4 + 1] * model[c * 4 + 1] + model[c * 4 + 2] * model[c * 4 + 2]))
+        val r = radius * big
+        fun at(k: Int) = vp[k] * x + vp[k + 4] * y + vp[k + 8] * z + vp[k + 12]
+        fun len(k: Int) = sqrt(vp[k] * vp[k] + vp[k + 4] * vp[k + 4] + vp[k + 8] * vp[k + 8])
+        val w = at(3); val rw = r * len(3)
+        return w < -rw || kotlin.math.abs(at(0)) > w + rw + r * len(0) || kotlin.math.abs(at(1)) > w + rw + r * len(1)
+    }
     /** em = a colour laid over it (r, g, b, how much): danger red and the like. */
     fun toy(t: Toy?, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, em: FloatArray = NONE, line: Float = 1f) {
-        if (t == null) return; begin(); if (line > 0f) outline(t.edge, t.count, model, view, vp, gc, line)
+        if (t == null || unseen(model, vp, t.reach)) return; begin(); if (line > 0f) outline(t.edge, t.count, model, view, vp, gc, line)
         use(toyProg, model, view, vp, gc); GLES20.glUniform4f(u(toyProg, "em"), em[0], em[1], em[2], em[3]); feed(toyProg, t.buf, 40, 4, t.count); end()
     }
     fun ship(s: ShipBody, tex: Int, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, em: FloatArray = NONE) {
-        begin(); outline(s.edge, s.count, model, view, vp, gc, 1f)
+        if (unseen(model, vp, s.reach)) return; begin(); outline(s.edge, s.count, model, view, vp, gc, 1f)
         use(shipProg, model, view, vp, gc); GLES20.glUniform4f(u(shipProg, "em"), em[0], em[1], em[2], em[3])
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(u(shipProg, "tx"), 0)
         GLES20.glUniform2f(u(shipProg, "sz"), s.high, s.wide); feed(shipProg, s.buf, 36, 3, s.count); end()
     }
     /** A clear bubble: a bright rim, a shine, and nothing in the middle, so what it holds is easy to see. */
     fun bubble(s: Solid?, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, c: FloatArray, a: Float) {
-        if (s == null) return; GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glDepthMask(false)
+        if (s == null || unseen(model, vp, s.reach)) return; GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glDepthMask(false)
         use(bubProg, model, view, vp, gc); GLES20.glUniform4f(u(bubProg, "c"), c[0], c[1], c[2], a)
         GLES20.glEnable(GLES20.GL_CULL_FACE); GLES20.glCullFace(GLES20.GL_BACK); feed(bubProg, s.buf, 24, 0, s.count); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glDepthMask(true); end()
     }

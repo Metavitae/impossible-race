@@ -34,8 +34,8 @@ import kotlin.math.sin
 /**
  * A Sun's film (founder, Nov 12: "I was expecting Villeneuve!"). Sample: Auren. Four movements, cut to the narrator:
  *  1. the Sun in 3D (wide, low angle with a planet in the foreground, a ship crossing its face, the surface close);
- *  2. the briefing table: the founder's system sketch with each planet's real track as a see-through hologram;
- *  3. the planet visits: the sketch in layers (out of focus behind, the focus pulls in, the track floats in front);
+ *  2. the briefing table: the founder's system sketch with each planet's real track painted beside it;
+ *  3. the planet visits: the sketch in layers (out of focus behind, the focus pulls in);
  *  4. the system in 3D from its best angle (our Sun and its five planets on their orbits), then the title.
  * Letterboxed 2.39:1. Music: the founder's picks, Dec 22 (narration/band/cut.py).
  */
@@ -201,37 +201,12 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         private val soft: Bitmap? = sharp?.let { Bitmap.createScaledBitmap(it, (it.width / 14).coerceAtLeast(8), (it.height / 14).coerceAtLeast(8), true) }
         /** Where each planet sits on the 900 x 514 sheet: planet x, y, its danger vignette x, y. */
         private val at = AT[sunIx]
-        private val tracks: List<FloatArray> = (0 until 5).map { i -> trackShape(Cosmos.SUNS[sunIx].planets[i].seed) }
         private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
         private val gm = GMatrix()
         private val bokeh: Bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).also { b ->
             Canvas(b).drawCircle(48f, 48f, 47f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(48f, 48f, 47f, intArrayOf(Color.argb(0x90, 255, 225, 170), Color.argb(0x50, 255, 210, 150), Color.TRANSPARENT), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP) }) }
 
-        /** A planet's real track, seen from above and a little in front (floors lift it), as points 0..1. */
-        private fun trackShape(seed: Long): FloatArray {
-            val tr = try { TrackChoice.track(seed, 1.5f) } catch (e: Exception) { return FloatArray(0) }
-            val n = 360; val pts = FloatArray(n * 2); var x0 = 1e9f; var x1 = -1e9f; var y0 = 1e9f; var y1 = -1e9f
-            for (i in 0 until n) { val q = tr.pose(tr.length() * i / n, 0f); val x = q[0]; val y = q[2] * 0.62f - q[1] * 2.2f
-                pts[i * 2] = x; pts[i * 2 + 1] = y; x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y) }
-            val s = maxOf(x1 - x0, y1 - y0).coerceAtLeast(0.001f)
-            for (i in 0 until n) { pts[i * 2] = (pts[i * 2] - (x0 + x1) / 2) / s; pts[i * 2 + 1] = (pts[i * 2 + 1] - (y0 + y1) / 2) / s }
-            return pts
-        }
-        /** The hologram: a see-through glowing line, a light running along it. */
-        private fun hologram(cv: Canvas, pts: FloatArray, cx: Float, cy: Float, size: Float, alpha: Float, glow: Int) {
-            if (pts.isEmpty() || alpha <= 0.01f) return
-            val path = Path(); val n = pts.size / 2
-            for (i in 0 until n) { val x = cx + pts[i * 2] * size; val y = cy + pts[i * 2 + 1] * size; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-            path.close()
-            line.color = glow; line.alpha = (60 * alpha).toInt(); line.strokeWidth = size * 0.05f; cv.drawPath(path, line)
-            line.alpha = (120 * alpha).toInt(); line.strokeWidth = size * 0.018f; cv.drawPath(path, line)
-            line.color = Color.WHITE; line.alpha = (200 * alpha).toInt(); line.strokeWidth = size * 0.006f; cv.drawPath(path, line)
-            val k = ((t * 0.35f) % 1f * n).toInt().coerceIn(0, n - 1)   // a light running along the lap
-            p.alpha = (255 * alpha).toInt(); p.shader = null
-            cv.drawBitmap(bokeh, null, android.graphics.RectF(cx + pts[k * 2] * size - size * 0.05f, cy + pts[k * 2 + 1] * size - size * 0.05f, cx + pts[k * 2] * size + size * 0.05f, cy + pts[k * 2 + 1] * size + size * 0.05f), p)
-            p.alpha = 255
-        }
         /** The sheet at zoom z, centred on sheet point (sx, sy) (0..1). */
         private fun sheet(cv: Canvas, b: Bitmap, sx: Float, sy: Float, z: Float, alpha: Float, dim: Float) {
             val w = width.toFloat(); val h = height.toFloat()
@@ -240,31 +215,22 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             p.alpha = (255 * alpha).toInt(); p.colorFilter = android.graphics.LightingColorFilter(Color.rgb((255 * dim).toInt(), (240 * dim).toInt(), (215 * dim).toInt()), 0)
             cv.drawBitmap(b, gm, p); p.colorFilter = null; p.alpha = 255
         }
-        private fun sheetXY(sx: Float, sy: Float, cx: Float, cy: Float, z: Float, b: Bitmap): FloatArray {
-            val w = width.toFloat(); val h = height.toFloat(); val base = maxOf(w / b.width, h / b.height) * z
-            return floatArrayOf(w / 2 + (sx - cx) * b.width * base, h / 2 + (sy - cy) * b.height * base)
-        }
         private fun ease(x: Float) = (x * x * (3 - 2 * x)).coerceIn(0f, 1f)
 
         override fun onDraw(cv: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
             val sh = sharp; val so = soft
-            val gold = Color.rgb(255, 205, 120)
             val pl = act.plan
             if (t >= pl.table && t < pl.system && sh != null && so != null) {
                 cv.drawColor(Color.BLACK)
                 if (t < pl.visits[0]) {
-                    // 2. THE BRIEFING TABLE: the sketch on a dim table, the five tracks floating over it as holograms
+                    // 2. THE BRIEFING TABLE: the map on a dim table (each planet's real track is painted on it since Dec 23)
                     val tt = pl.table; val u = ease((t - tt) / (pl.visits[0] - tt)); val z = 1.02f + 0.10f * u
                     sheet(cv, so, 0.5f, 0.5f, z * 1.05f, 1f, 0.35f)
                     sheet(cv, sh, 0.5f, 0.5f, z, ((t - tt) / 0.8f).coerceIn(0f, 1f), 0.62f)
-                    for (i in 0 until 5) {
-                        val q = sheetXY(at[i][0] / 900f, at[i][1] / 514f, 0.5f, 0.5f, z, sh)
-                        hologram(cv, tracks[i], q[0], q[1] - h * 0.07f, h * 0.17f, ((t - tt - 0.4f - i * 0.35f) / 0.6f).coerceIn(0f, 1f), gold)
-                    }
                     pool(cv, w, h)
                 } else {
-                    // 3. THE VISITS: out of focus behind, the focus pulls in, the planet's track floats in front
+                    // 3. THE VISITS: out of focus behind, the focus pulls in
                     val starts = floatArrayOf(pl.visits[0], pl.visits[1], pl.visits[2], pl.visits[3], pl.visits[4], pl.system)
                     var i = 0; while (i < 4 && t >= starts[i + 1]) i++
                     val u = ease((t - starts[i]) / (starts[i + 1] - starts[i]))
@@ -273,7 +239,6 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
                     sheet(cv, so, sx - 0.02f * u, sy, z * 0.9f, 1f, 0.55f)                                   // far layer: soft, slower
                     val focus = ((t - starts[i] - 0.25f) / 1.0f).coerceIn(0f, 1f)
                     sheet(cv, sh, sx, sy, z, ease(focus), 0.9f)                                              // the focus pulls in
-                    hologram(cv, tracks[i], w * (0.70f - 0.04f * u), h * 0.50f, h * 0.46f, ((t - starts[i] - 0.6f) / 0.8f).coerceIn(0f, 0.95f), gold)   // near layer
                     dust(cv, w, h, i, u)                                                                        // nearest: out-of-focus dust
                     label(cv, Cosmos.SUNS[sunIx].name.uppercase() + " · ${i + 1} OF 5 · " + Cosmos.SUNS[sunIx].planets[i].name.uppercase(), w, h)
                 }

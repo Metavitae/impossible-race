@@ -29,6 +29,12 @@ object PilotNames {
     private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun character(i: Int) = OWN[i]
     fun typed(c: Context, i: Int): String = p(c).getString("rival$i", "") ?: ""
+    private val SELF = arrayOf("Herself", "Himself", "Herself", "Himself", "Herself")
+    /** Who plays character i in the credits: the friends who flew it this Grand Prix, else the name typed for it, else the character as itself. */
+    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { SELF[i] }
+    /** The pilot this phone asks for when it joins a friend's race (0..4). */
+    fun wish(c: Context) = p(c).getInt("wishPilot", 0).coerceIn(0, OWN.size - 1)
+    fun setWish(c: Context, i: Int) = p(c).edit().putInt("wishPilot", i).apply()
     fun renamed(i: Int) = Rival.ROSTER_TEMPLATE[i].name != OWN[i]
     fun set(c: Context, i: Int, v: String) { p(c).edit().putString("rival$i", v.trim().take(MAX)).apply(); Rival.ROSTER_TEMPLATE[i].name = v.trim().take(MAX).ifBlank { OWN[i] } }
     fun apply(c: Context) { for (i in OWN.indices) Rival.ROSTER_TEMPLATE[i].name = typed(c, i).ifBlank { OWN[i] } }

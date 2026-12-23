@@ -47,9 +47,15 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
         head("KITHE PRESENTS", "suns/${Cosmos.SUNS[0].texture().substringAfterLast('/')}")
         col.addView(Look.text(this, 34f, bold = true).apply { text = "SIX SUNS GP"; letterSpacing = 0.08f; gravity = Gravity.CENTER; setShadowLayer(18f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
         line("501 AGP", 13f)
-        head("YOUR STAR CAPTAIN", "pilots/$me.jpg"); line(Settings.name(this).ifBlank { "You" }, 22f)
-        head("THE PILOTS", "pilots/kessa.jpg", "pilots/bram.jpg", "pilots/ilse.jpg", "pilots/tavo.jpg", "pilots/mira.jpg")
-        for (r in com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE) line(r.name)
+        // like a film's cast (founder, Dec 22): the character on the left, the person who plays it on the right
+        fun cast(who: String, by: String) { val r = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt()) }
+            r.addView(Look.text(this, 14f, Color.argb(0xB0, 255, 255, 255)).apply { text = who; gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).toInt() })
+            r.addView(Look.text(this, 16f, Color.WHITE, true).apply { text = by; gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = (12 * dp).toInt() })
+            col.addView(r, LinearLayout.LayoutParams(-1, -2)) }
+        val you = Settings.name(this).ifBlank { "You" }
+        head("STARRING", "pilots/$me.jpg"); line(you, 24f); line("as the Star Captain", 14f)
+        head("THE CAST", "pilots/kessa.jpg", "pilots/bram.jpg", "pilots/ilse.jpg", "pilots/tavo.jpg", "pilots/mira.jpg")
+        for (k in 0 until 5) cast(PilotNames.character(k), PilotNames.actor(this, k))
         head("THE SIX SUNS", "systems/auren.jpg", "systems/cobre.jpg", "systems/brasa.jpg", "systems/cian.jpg", "systems/albor.jpg", "systems/umbra.jpg")
         for (s in Cosmos.SUNS) line(s.name)
         head("IN THE COMMENTARY BOOTH", "systems/cian.jpg"); line("Lyra and Dex")

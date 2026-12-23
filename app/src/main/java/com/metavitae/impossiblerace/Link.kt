@@ -152,21 +152,21 @@ object Link {
     // ---------- racing together ----------
     /** A friend's phone: sends its taps to the host 30 times a second (Nov 23; was 15) (running totals, so a lost packet loses nothing). */
     class Guest(private val host: InetAddress, val id: Int, private val name: String, private val speedX: Float = 1f, private val steerX: Float = 1f,
-                private val weaponX: Float = 1f, private val shieldX: Float = 1f) {
+                private val weaponX: Float = 1f, private val shieldX: Float = 1f, private val wish: Int = 0) {
         private val io = Executors.newSingleThreadExecutor()
         private val sock = try { DatagramSocket() } catch (e: Exception) { null }
         @Volatile var up = 0; @Volatile var down = 0; @Volatile var left = 0; @Volatile var right = 0; @Volatile var use = 0
         fun send() {
             val s = sock ?: return
-            val nm = name.take(16).toByteArray()
-            val b = ByteBuffer.allocate(64).putInt(TAPS).putInt(id).putInt(up).putInt(down).putInt(left).putInt(right).putInt(use).put(nm.size.toByte()).put(nm).putFloat(speedX).putFloat(steerX).putFloat(weaponX).putFloat(shieldX)
+            var nm = name.toByteArray(); if (nm.size > 16) { var k = 16; while (k > 0 && (nm[k].toInt() and 0xC0) == 0x80) k--; nm = nm.copyOf(k) }   // 16 bytes, never half an accented letter
+            val b = ByteBuffer.allocate(64).putInt(TAPS).putInt(id).putInt(up).putInt(down).putInt(left).putInt(right).putInt(use).put(nm.size.toByte()).put(nm).putFloat(speedX).putFloat(steerX).putFloat(weaponX).putFloat(shieldX).put(wish.toByte())   // the pilot they picked, last: an older host doesn't read it
             val bytes = b.array().copyOf(b.position())
             io.execute { try { s.send(DatagramPacket(bytes, bytes.size, host, SEAT_PORT)) } catch (e: Exception) { } }
         }
         fun close() { io.shutdown(); try { sock?.close() } catch (e: Exception) { } }
     }
 
-    /** The host: friends who join get a rival's ship each (Kessa's first), and lose it to the computer after 5 s of silence. */
+    /** The host: friends who join get the ship of the pilot they picked (the next free one if it's taken), and lose it to the computer after 5 s of silence. */
     class Seats(private val seatsMax: Int) {
         class Friend(val id: Int, var name: String, val seat: Int) { @Volatile var addr: InetAddress? = null; var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
         val friends = java.util.concurrent.ConcurrentHashMap<Int, Friend>()
@@ -180,7 +180,8 @@ object Link {
                     val b = ByteBuffer.wrap(p.data, 0, p.length); if (p.length < 29 || b.int != TAPS) continue
                     val id = b.int; val up = b.int; val dn = b.int; val l = b.int; val rt = b.int; val us = b.int; val nm = ByteArray(b.get().toInt().coerceIn(0, 16)); b.get(nm)
                     var f = friends[id]
-                    if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val free = (0 until seatsMax).firstOrNull { it !in taken } ?: continue
+                    if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val wish = if (b.remaining() >= 17) b.get(b.position() + 16).toInt() else 0
+                        val free = wish.takeIf { it in 0 until seatsMax && it !in taken } ?: (0 until seatsMax).firstOrNull { it !in taken } ?: continue
                         f = Friend(id, String(nm), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
                     if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
                     if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }

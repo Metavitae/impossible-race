@@ -65,9 +65,14 @@ object Gp {
         val me = order.indexOfFirst { it.first == 0 }
         val prize = if (me >= 0 && order[me].second >= 0) PRIZE.getOrElse(me) { 0 } else 0
         val bonus = leaps * LEAP_BONUS
+        for ((who, n) in names) castAdd(c, who, n)
         p(c).edit().putString("result", rows.joinToString(";")).putInt("money", money(c) + prize + bonus).putInt("lastPrize", prize).putInt("lastLeapBonus", bonus)
             .putString("resultNames", names.entries.joinToString("|") { "${it.key}=${it.value.replace("|", "")}" }).putString("resultEst", estimated.joinToString(",")).apply()
     }
+    /** THE CAST (founder, Dec 22: the players "as performing the characters, like actors do in the movies"): the friends who flew a pilot's
+     *  ship in this Grand Prix, in the order they came. Someone else in the same seat another day is named beside them. */
+    fun castOf(c: Context, who: Int): List<String> = p(c).getString("cast$who", "")!!.split('|').filter { it.isNotBlank() }
+    private fun castAdd(c: Context, who: Int, name: String) { val n = name.replace("|", "").trim(); val l = castOf(c, who); if (n.isNotEmpty() && n !in l) p(c).edit().putString("cast$who", (l + n).joinToString("|")).apply() }
     fun lastPrize(c: Context): Int = p(c).getInt("lastPrize", 0)
 
     /** Results shown and the market visited: on to the next race. */

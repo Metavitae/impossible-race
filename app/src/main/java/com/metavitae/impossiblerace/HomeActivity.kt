@@ -217,6 +217,16 @@ class HomeActivity : Activity() {
         row.addView(View(this), LinearLayout.LayoutParams((24 * dp).toInt(), 1))
         row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Look.withName(this) { joinFriend(b) } })
         col.addView(row)
+        // who you fly as when you JOIN (founder, Dec 22: "the characters they picked"): the host's race and the credits show it
+        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "When you JOIN, you play:"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (14 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
+        val cast = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }; val picks = ArrayList<LinearLayout>()
+        fun paint() { for ((k, v) in picks.withIndex()) { val on = k == PilotNames.wish(this); v.alpha = if (on) 1f else 0.5f; v.isSelected = on
+            v.background = if (on) Look.glass(this, 12f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(k + 1), 1f)) else null } }
+        for (k in 0 until 5) { val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt()); contentDescription = "Play " + PilotNames.character(k) }
+            v.addView(Pilots.face(this, k + 1, 44), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()))
+            v.addView(Look.text(this, 12f, bold = true).apply { text = PilotNames.character(k).substringBefore(' '); gravity = Gravity.CENTER })
+            v.setOnClickListener { PilotNames.setWish(this, k); paint() }; picks.add(v); cast.addView(v, LinearLayout.LayoutParams((76 * dp).toInt(), -2).apply { if (k > 0) marginStart = (8 * dp).toInt() }) }
+        paint(); col.addView(cast)
         friendNote = Look.text(this, 12f, Color.rgb(255, 200, 120)).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         col.addView(friendNote, LinearLayout.LayoutParams((420 * dp).toInt(), -2).apply { topMargin = (12 * dp).toInt() })
         col.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))

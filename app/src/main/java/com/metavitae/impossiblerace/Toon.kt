@@ -271,10 +271,10 @@ class Road {
 object Nozzles {
     /** Where the flames come out of the new bodies (x, y, z, nozzle radius), read off the drawings' rear views. */
     val AT = mapOf(
-        "ship" to arrayOf(floatArrayOf(-0.036f, 0.0004f, 0.0078f, 0.0040f), floatArrayOf(-0.036f, 0.0004f, -0.0078f, 0.0040f)),
-        "rival0" to arrayOf(floatArrayOf(-0.036f, 0.0027f, 0f, 0.0042f)),
+        "ship" to arrayOf(floatArrayOf(-0.0371f, 0.0021f, 0.0080f, 0.0029f), floatArrayOf(-0.0371f, 0.0021f, -0.0080f, 0.0029f)),
+        "rival0" to arrayOf(floatArrayOf(-0.0371f, 0.0044f, 0f, 0.0040f)),
         "rival1" to arrayOf(floatArrayOf(-0.0369f, 0.0027f, 0.0104f, 0.0046f), floatArrayOf(-0.0369f, 0.0027f, -0.0104f, 0.0046f)),
-        "rival2" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0054f, 0.0031f), floatArrayOf(-0.036f, -0.0030f, -0.0054f, 0.0031f)),
-        "rival3" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0205f, 0.0042f), floatArrayOf(-0.036f, -0.0030f, -0.0205f, 0.0042f)),
-        "rival4" to arrayOf(floatArrayOf(-0.029f, 0.0012f, 0f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, 0.014f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, -0.014f, 0.0026f)))
+        "rival2" to arrayOf(floatArrayOf(-0.0373f, -0.0001f, 0.0037f, 0.0022f), floatArrayOf(-0.0373f, -0.0001f, -0.0037f, 0.0022f)),
+        "rival3" to arrayOf(floatArrayOf(-0.0371f, -0.0016f, 0.0225f, 0.0026f), floatArrayOf(-0.0371f, -0.0016f, -0.0225f, 0.0026f)),
+        "rival4" to arrayOf(floatArrayOf(-0.0325f, 0.0019f, 0f, 0.0016f), floatArrayOf(-0.0325f, 0.0019f, 0.0186f, 0.0016f), floatArrayOf(-0.0325f, 0.0019f, -0.0186f, 0.0016f)))
 }

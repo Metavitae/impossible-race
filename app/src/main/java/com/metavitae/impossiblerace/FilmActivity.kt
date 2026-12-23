@@ -46,12 +46,12 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         val FILES = arrayOf("auren", "cobre", "brasa", "cian", "albor", "umbra")
         /** Where each planet sits on its 900 x 514 system sheet: planet x, y, its danger vignette x, y (same as CinemaActivity). */
         val AT = arrayOf(
-            arrayOf(intArrayOf(285, 132, 95, 167), intArrayOf(275, 282, 95, 372), intArrayOf(440, 357, 360, 452), intArrayOf(610, 277, 790, 352), intArrayOf(595, 137, 790, 157)),
-            arrayOf(intArrayOf(270, 135, 90, 165), intArrayOf(635, 145, 805, 165), intArrayOf(275, 295, 90, 325), intArrayOf(630, 305, 805, 320), intArrayOf(455, 355, 420, 445)),
-            arrayOf(intArrayOf(245, 126, 245, 126), intArrayOf(275, 311, 65, 326), intArrayOf(470, 371, 65, 411), intArrayOf(655, 331, 800, 336), intArrayOf(695, 146, 800, 96)),
-            arrayOf(intArrayOf(285, 127, 80, 192), intArrayOf(540, 97, 80, 337), intArrayOf(600, 262, 790, 82), intArrayOf(485, 377, 790, 227), intArrayOf(285, 332, 790, 377)),
-            arrayOf(intArrayOf(255, 180, 180, 165), intArrayOf(650, 175, 775, 165), intArrayOf(660, 300, 810, 320), intArrayOf(225, 355, 90, 405), intArrayOf(560, 385, 415, 420)),
-            arrayOf(intArrayOf(215, 146, 85, 181), intArrayOf(635, 166, 85, 286), intArrayOf(240, 306, 85, 396), intArrayOf(405, 346, 805, 101), intArrayOf(605, 306, 805, 281)))
+            arrayOf(intArrayOf(276, 118, 103, 151), intArrayOf(267, 277, 103, 334), intArrayOf(440, 337, 413, 446), intArrayOf(618, 276, 794, 337), intArrayOf(615, 118, 794, 150)),
+        arrayOf(intArrayOf(272, 115, 90, 156), intArrayOf(635, 135, 810, 156), intArrayOf(272, 275, 90, 315), intArrayOf(635, 288, 810, 318), intArrayOf(451, 342, 447, 450)),
+        arrayOf(intArrayOf(241, 130, 241, 130), intArrayOf(267, 304, 85, 294), intArrayOf(462, 376, 93, 422), intArrayOf(650, 329, 819, 334), intArrayOf(688, 152, 815, 95)),
+        arrayOf(intArrayOf(281, 127, 95, 185), intArrayOf(545, 100, 95, 327), intArrayOf(611, 266, 794, 82), intArrayOf(485, 371, 794, 230), intArrayOf(285, 332, 794, 387)),
+        arrayOf(intArrayOf(260, 152, 123, 131), intArrayOf(679, 150, 806, 131), intArrayOf(682, 288, 827, 310), intArrayOf(225, 334, 84, 383), intArrayOf(577, 395, 407, 426)),
+        arrayOf(intArrayOf(237, 128, 84, 165), intArrayOf(647, 171, 84, 281), intArrayOf(245, 312, 84, 403), intArrayOf(422, 359, 808, 127), intArrayOf(618, 308, 808, 294)))
     }
     private val sunIx by lazy { intent.getIntExtra("sun", 0).coerceIn(0, 5) }
     /** The film's plan, from the narrator's sentences (same rule as narration/film/score.py): when the table, each visit and the system start. */

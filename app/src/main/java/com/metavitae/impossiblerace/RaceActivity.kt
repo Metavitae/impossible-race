@@ -535,11 +535,19 @@ class RaceActivity : Activity() {
 
     // ---------- the winners' celebration (founder, Nov 23, route 3): on the track, then the podium ----------
     private var fanfare: android.media.MediaPlayer? = null
+    /** The race's music. Phones that joined or watch stay without it: they are in the same room, and two copies out of step sound awful. */
+    private var music: RaceMusic? = null
+    private fun startMusic() {
+        music?.stop(); music = null
+        if (remote || watching || testStep != null) return
+        music = RaceMusic(this, view.sky.sun?.index ?: 0) { commentary?.talking == true }.also { it.play(); diary.line("MUSIC ${it.piece} at ${Settings.musicVol(this)}") }
+    }
     private val finalRace: Boolean get() = intent.getIntExtra("gp", -1) == Gp.RACES - 1
     private fun winnerName(who: Int): String = if (who < 0) (if (watching) intent.getStringExtra("host") ?: "HOST" else "YOU") else race.rivals.getOrNull(who)?.name?.removePrefix("★") ?: ""
     /** The moment the race has a winner (any ship, any phone): fireworks (RaceView), a brass fanfare, the name big. */
     private fun onWinner(who: Int) {
         if (isFinishing || testStep != null) return
+        music?.fadeOut()
         fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.musicVol(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
         val nm = winnerName(who)
         say(if (who < 0 && !watching) "YOU WIN!" else "${nm.uppercase()} WINS!", 3200)
@@ -594,7 +602,7 @@ class RaceActivity : Activity() {
 
     private fun showFinish() {
         if (finishShown || (remote && !joined)) return
-        finishShown = true
+        finishShown = true; music?.fadeOut()
         nightlifeFinish()
         recordResult("finished")
         ui.postDelayed({ stopRecording() }, 5000)   // the saved race keeps 5 s after the line
@@ -668,6 +676,7 @@ class RaceActivity : Activity() {
 
     /** Set the board again: the race stops, the setting layer comes back. */
     private fun setBoardAgain() {
+        music?.stop(); music = null
         view.running = false; started = false; view.cam = RaceView.Cam.TABLE; viewBtn.text = "CHASE"; pipLabel.text = "CHASE"
         view.resetBoard()
         view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
@@ -861,8 +870,8 @@ class RaceActivity : Activity() {
         if (!started) return
         view.paused = !view.paused
         pauseBtn.text = if (view.paused) "RESUME" else "PAUSE"
-        if (view.paused) { sounds.keepOnly(emptySet()); commentary?.hush(); say("PAUSED · two fingers resize the track · tap RESUME to race on", 4000) }
-        else say("GO!", 900)
+        if (view.paused) { sounds.keepOnly(emptySet()); commentary?.hush(); music?.pause(); say("PAUSED · two fingers resize the track · tap RESUME to race on", 4000) }
+        else { music?.play(); say("GO!", 900) }
         if (::diary.isInitialized) diary.line(if (view.paused) "PAUSE" else "RESUME")
     }
     private var parkIdx = -1
@@ -1007,6 +1016,7 @@ class RaceActivity : Activity() {
     private fun stopRecording() { recorder?.close(); recorder = null; ui.removeCallbacks(recordTick) }
     private fun onStarted() {
         startRecording()
+        startMusic()
         nightlifeStart()
         startSharing()
         if (testStep == null && tutorial == null) {
@@ -1046,7 +1056,7 @@ class RaceActivity : Activity() {
 
     private fun newRace() {
         recordResult("started again"); recorded = false   // before the old race is replaced
-        stopRecording()
+        stopRecording(); music?.stop(); music = null
         view.running = false; started = false
         view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
         diary.line("NEW RACE"); diary.save()
@@ -1439,6 +1449,7 @@ class RaceActivity : Activity() {
         super.onResume()
         fullScreen()
         if (!::view.isInitialized) return
+        if (started && !view.paused) music?.play()
         try { view.resumeAr() } catch (e: Throwable) { say("The camera could not start: " + e.javaClass.simpleName, 5000) }
     }
 
@@ -1447,7 +1458,7 @@ class RaceActivity : Activity() {
         if (!::view.isInitialized) return
         if (isFinishing) recordResult("left the race")
         if (isFinishing) door?.stopOffer()
-        view.pauseAr(); sounds.keepOnly(emptySet()); diary.save(); stopLook()
+        music?.pause(); view.pauseAr(); sounds.keepOnly(emptySet()); diary.save(); stopLook()
     }
 
     override fun onDestroy() {
@@ -1455,7 +1466,7 @@ class RaceActivity : Activity() {
         if (RecService.running && isFinishing) RecService.end(this)
         if (door != null) ForNightlife.close()   // the podium (above this screen) has always ended by now
         stopRecording(); listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()
-        commentary?.stop()
+        commentary?.stop(); music?.stop()
         ui.removeCallbacksAndMessages(null)
         if (::view.isInitialized) { view.closeAr(); sounds.release() }
     }

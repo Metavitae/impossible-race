@@ -118,5 +118,40 @@
   "keyscale": "D minor",
   "takes": 2,
   "caption": "Adrenaline action music for a space race, live marching drumline with full symphony orchestra. Tight rattling snares, deep bass drums and stick clicks in a syncopated stadium groove, galloping low strings, heroic french horn and trumpet hook that is easy to hum, brass hits, big and exciting like the start of a final, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_sun_cobre": {
+  "bpm": 160,
+  "duration": 75,
+  "keyscale": "A minor",
+  "takes": 1,
+  "caption": "Explosive surf rock instrumental for a space race, live band. Twangy tremolo-picked electric guitar with spring reverb plays a catchy daring melody, driving electric bass, pounding tom-toms and crashing surf drums, desert western colour with whistled answers, clanging metal percussion and castanets, reckless and joyful, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_sun_brasa": {
+  "bpm": 174,
+  "duration": 75,
+  "keyscale": "E minor",
+  "takes": 1,
+  "caption": "Explosive surf rock instrumental for a space race, live band. Twangy tremolo-picked electric guitar with spring reverb plays a catchy daring melody, driving electric bass, pounding tom-toms and crashing surf drums, fiery flamenco hand claps, fast spanish guitar strums and hot mariachi trumpets, reckless and joyful, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_sun_cian": {
+  "bpm": 166,
+  "duration": 75,
+  "keyscale": "B minor",
+  "takes": 1,
+  "caption": "Explosive surf rock instrumental for a space race, live band. Twangy tremolo-picked electric guitar with spring reverb plays a catchy daring melody, driving electric bass, pounding tom-toms and crashing surf drums, cool glassy vibraphone answers, bright chiming twelve-string guitar and splashing cymbals, reckless and joyful, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_sun_albor": {
+  "bpm": 170,
+  "duration": 75,
+  "keyscale": "G major",
+  "takes": 1,
+  "caption": "Explosive surf rock instrumental for a space race, live band. Twangy tremolo-picked electric guitar with spring reverb plays a catchy daring melody, driving electric bass, pounding tom-toms and crashing surf drums, sunny major-key tune, jubilant trumpets, tambourine and gang hand claps like a beach party at dawn, reckless and joyful, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_sun_umbra": {
+  "bpm": 172,
+  "duration": 75,
+  "keyscale": "D minor",
+  "takes": 1,
+  "caption": "Explosive surf rock instrumental for a space race, live band. Twangy tremolo-picked electric guitar with spring reverb plays a catchy daring melody, driving electric bass, pounding tom-toms and crashing surf drums, dark secret-agent mood, low baritone guitar, menacing trombones and a heroic trumpet hook for the grand final, reckless and joyful, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
  }
 }

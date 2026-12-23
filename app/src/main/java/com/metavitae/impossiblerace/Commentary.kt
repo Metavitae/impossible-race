@@ -60,6 +60,8 @@ class Commentary(private val ctx: Context) {
     private class Line(val who: Who, val text: String, val files: List<String>, val urgent: Boolean, val reply: Boolean, val at: Long, val ramp: Boolean = false, val expires: Long = 0)
     private val queue = ArrayList<Line>()
     private var speaking = false
+    /** Someone is speaking now (the race music steps back). */
+    val talking: Boolean get() = speaking
     private var lastEnd = 0L
     private var player: MediaPlayer? = null
     private val ui = android.os.Handler(android.os.Looper.getMainLooper())

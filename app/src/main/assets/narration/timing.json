@@ -924,7 +924,7 @@
 ],
 [
 1.28,
-3.97,
+2.83,
 "The abyss pulls hard."
 ],
 [
@@ -1149,7 +1149,7 @@
 ],
 [
 1.69,
-3.54,
+2.81,
 "The light returns."
 ],
 [
@@ -1165,7 +1165,7 @@
 ]
 },
 "after": {
-"length": 57.93,
+"length": 61.49,
 "cues": [
 [
 0.0,
@@ -1219,47 +1219,47 @@
 ],
 [
 33.61,
-34.74,
-"The door stays open."
+36.97,
+"The door stays open, for those who choose to serve in the dark."
 ],
 [
-35.29,
-36.84,
-"The other goes through the door."
+37.52,
+40.4,
+"The Captains that go through the door are welcome."
 ],
 [
-37.39,
-39.24,
+40.95,
+42.8,
 "The Federation has a place for you."
 ],
 [
-39.79,
-41.84,
+43.35,
+45.4,
 "Out there the fleets are already moving."
 ],
 [
-42.39,
-45.31,
+45.95,
+48.87,
 "You will not see them."
 ],
 [
-45.86,
-49.96,
+49.42,
+53.52,
 "You will see only spheres of light on a screen, and you will learn to read them."
 ],
 [
-50.51,
-52.31,
+54.07,
+55.87,
 "The enemy is not one of ours."
 ],
 [
-52.86,
-54.55,
+56.42,
+58.11,
 "It is bigger than any race."
 ],
 [
-55.1,
-57.38,
+58.66,
+60.94,
 "The Admiralty of the Stars is waiting."
 ]
 ]

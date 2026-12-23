@@ -42,8 +42,8 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
     @Volatile var now = 0f
     @Volatile var drawn = false                          // the clock waits until the first 3D picture is finished: a slow phone misses nothing
     private var pictures = 0
-    /** Called as each picture begins: when the second begins, the first (the slow one) is done. */
-    fun pictured() { if (++pictures >= 2) drawn = true }
+    /** Called as each picture begins: when the fourth begins, the first ones (the slow ones) have left the queue. */
+    fun pictured() { if (++pictures >= 4) drawn = true }
     private var waiting = 0L; protected open val duckTo = 0.5f; protected open val duckUntil = 1e9f
     protected val dp get() = resources.displayMetrics.density
     private val quiet by lazy { intent.getBooleanExtra("quiet", false) }

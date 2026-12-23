@@ -33,7 +33,7 @@ class RivalCaptainActivity : EndFilm() {
     override fun tick(t: Float) {
         big.alpha = fade(t, HIT, LAST - 0.2f); big.translationY = 0.10f * root.height
         small.alpha = fade(t, HIT + 1.33f, LAST - 0.2f); small.translationY = 0.21f * root.height
-        next.alpha = fade(t, LAST, length - 0.4f); next.translationY = 0.02f * root.height
+        next.alpha = fade(t, LAST, length - 0.4f); next.translationY = 0.07f * root.height
     }
     override fun black(t: Float) = maxOf(1f - t / 0.9f, (t - (length - 1f)) / 0.9f)
     override fun next() { }
@@ -42,7 +42,7 @@ class RivalCaptainActivity : EndFilm() {
         override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) = initStage()
         override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { GLES20.glViewport(0, 0, w, h); aspect = w / h.toFloat().coerceAtLeast(1f) }
         override fun onDrawFrame(g: GL10?) {
-            act.drawn = true; GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            act.pictured(); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val t = act.now; val c = colour(0); val home = Gp.homeSun(pilot(0))
             if (t < LAST) { val u = t / LAST
                 cam(0.3f * (1f - u), 0.1f, 6.4f - 0.5f * u, 0f, 0f, 0f, 44f); starsDraw(); sunAt(home, -4.6f, 1.9f, -8f, 1.6f, t)

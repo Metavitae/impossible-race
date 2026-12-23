@@ -87,7 +87,7 @@ class StarCaptainActivity : EndFilm() {
         private fun kick(t: Float): Float { val b = ((t - GO) / BEAT) % 1f; return if (t < GO) 0f else (1f - b) * (1f - b) }   // 1 on each beat, dying away
 
         override fun onDrawFrame(g: GL10?) {
-            act.drawn = true; GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            act.pictured(); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             val t = act.now
             when {
                 // 0. Umbra's eclipse lets go ("The light returns."), and a small ship comes out of the light

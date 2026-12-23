@@ -40,7 +40,10 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
     protected val cues = ArrayList<Triple<Float, Float, String>>()
     private var t0 = 0L; private var pausedAt = 0L; private var done = false
     @Volatile var now = 0f
-    @Volatile var drawn = false                          // the clock waits for the first 3D picture: a slow phone misses nothing
+    @Volatile var drawn = false                          // the clock waits until the first 3D picture is finished: a slow phone misses nothing
+    private var pictures = 0
+    /** Called as each picture begins: when the second begins, the first (the slow one) is done. */
+    fun pictured() { if (++pictures >= 2) drawn = true }
     private var waiting = 0L; protected open val duckTo = 0.5f; protected open val duckUntil = 1e9f
     protected val dp get() = resources.displayMetrics.density
     private val quiet by lazy { intent.getBooleanExtra("quiet", false) }
@@ -88,7 +91,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         if (done || pausedAt != 0L) return
         if (!drawn) {
             val ms = SystemClock.uptimeMillis(); if (waiting == 0L) waiting = ms
-            if (ms - waiting < 8000) { t0 = ms - (intent.getFloatExtra("from", 0f) * 1000).toLong(); now = intent.getFloatExtra("from", 0f); frame.dark = 1f; frame.invalidate(); Choreographer.getInstance().postFrameCallback(this); return }
+            if (ms - waiting < 15000) { t0 = ms - (intent.getFloatExtra("from", 0f) * 1000).toLong(); now = intent.getFloatExtra("from", 0f); frame.dark = 1f; frame.invalidate(); Choreographer.getInstance().postFrameCallback(this); return }
             drawn = true
         }
         val t = (SystemClock.uptimeMillis() - t0) / 1000f; now = t

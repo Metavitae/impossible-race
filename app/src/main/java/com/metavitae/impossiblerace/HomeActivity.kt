@@ -110,10 +110,11 @@ class HomeActivity : Activity() {
         tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
         val stage = FrameLayout(this)
         root.addView(stage, FrameLayout.LayoutParams(-1, -1))
-        // panels: 0 HOME, 1 PRACTICE, 2 SETTINGS, 3 WATCH, 4 RACE A FRIEND, 5 MORE
+        // panels: 0 HOME, 1 PRACTICE, 2 (empty: SETTINGS is its own page since 0.61), 3 WATCH, 4 RACE A FRIEND, 5 MORE
         // (founder, Nov 15: "clean up and simplify": three doors on Home, no tab row on top)
-        val menu = buildMenu(); val practice = buildPractice(); val settings = buildSettings(); val watch = buildWatch(); val friend = buildFriend(); val more = buildMore()
+        val menu = buildMenu(); val practice = buildPractice(); val settings = View(this); val watch = buildWatch(); val friend = buildFriend(); val more = buildMore()
         for (v in listOf(menu, practice, settings, watch, friend, more)) { stage.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); panels.add(v); if (v !== menu) v.visibility = View.INVISIBLE }
+        arNote = buildArNote(); root.addView(arNote, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         if (BuildConfig.TESTER) {
             // the testers' pill (top right): days toward the deal, tap = TELL US; UPDATE appears under it when a newer one is out
             val pills = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
@@ -131,7 +132,7 @@ class HomeActivity : Activity() {
             for ((i, pnl) in panels.withIndex()) {
                 pnl.measure(free, free)
                 val needW = pnl.measuredWidth.toFloat(); val needH = pnl.measuredHeight.toFloat()
-                val availW = root.width - 24 * dp; val availH = root.height - 56 * dp
+                val availW = root.width - 24 * dp; val availH = root.height - (if (i == 0) maxOf(56 * dp, 2f * arNote.height + 28 * dp) else 56 * dp)   // Home keeps clear of Google's line at the bottom
                 if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
                     fit[i] = minOf(availW / needW, availH / needH)
                     pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { topMargin = (20 * dp).toInt() }
@@ -144,6 +145,18 @@ class HomeActivity : Activity() {
         showSize(TrackChoice.sizeM(this), true)
     }
 
+    private fun openSettings() = startActivity(Intent(this, SettingsActivity::class.java))
+    private lateinit var arNote: TextView
+    /** Google asks every app with its AR for this line on the main menu (developers.google.com/ar/develop/privacy-requirements). */
+    private fun buildArNote() = Look.text(this, 10f, Color.argb(0xBB, 255, 255, 255)).apply {
+        val privacy = "Google Privacy Policy"; val terms = "Google Terms of Service"
+        val all = "This application runs on Google Play Services for AR (ARCore), which is provided by Google and governed by the $privacy. Its use is subject to the $terms."
+        text = android.text.SpannableString(all).apply { for ((w, url) in listOf(privacy to "https://policies.google.com/privacy", terms to "https://policies.google.com/terms")) {
+            val at = all.indexOf(w)
+            setSpan(object : android.text.style.ClickableSpan() { override fun onClick(v: View) { try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (e: Exception) { Toast.makeText(this@HomeActivity, url, Toast.LENGTH_LONG).show() } } }, at, at + w.length, 0) } }
+        movementMethod = android.text.method.LinkMovementMethod.getInstance(); setLinkTextColor(Color.rgb(160, 200, 255)); gravity = Gravity.CENTER
+        setPadding((24 * dp).toInt(), (4 * dp).toInt(), (24 * dp).toInt(), (8 * dp).toInt())
+    }
     private val menuButtons = ArrayList<View>()
     /** HOME: the three ways in, in the founder's order: the guided lap, watching, the Grand Prix; then practice. */
     private fun buildMenu(): View {
@@ -166,7 +179,11 @@ class HomeActivity : Activity() {
         add(gpLine, 18, 22)
         // founder, Nov 15: three doors. He never found two-phone racing (it hid in PRACTICE and in WATCH › JOIN), so it gets its own door
         add(big("RACE A FRIEND", Palette.floors[1]) { swap(4) }.apply { textSize = 17f }, 56, 12)
-        add(small("MORE") { swap(5) }, 46, 10)
+        // founder, Dec 23: the players' names and the volumes one tap from Home
+        val last = LinearLayout(this)
+        last.addView(small("NAMES · SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, -1, 1.7f))
+        last.addView(small("MORE") { swap(5) }, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = (10 * dp).toInt() })
+        add(last, 46, 10)
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) {
             holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) })
@@ -269,7 +286,7 @@ class HomeActivity : Activity() {
             "WATCH · live and saved races" to { swap(3) },
             "PILOTS · put in the players' names" to { startActivity(Intent(this, NamesActivity::class.java)) },
             "SCENES · the story, the Suns, the ending" to { startActivity(Intent(this, ScenesActivity::class.java)) },
-            "SETTINGS" to { swap(2) })) {
+            "SETTINGS · volume, vibration, names" to { openSettings() })) {
             col.addView(small(label) { act() }, LinearLayout.LayoutParams(w, (46 * dp).toInt()))
             col.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
         }
@@ -354,52 +371,6 @@ class HomeActivity : Activity() {
     /** Each panel's own colour: HOME the player's pink, PRACTICE the chosen Sun's, SETTINGS a calm blue. */
     private fun panelColor(i: Int): Int = when (i) { 0 -> Palette.argb(Palette.player, 1f); 2 -> Color.rgb(90, 150, 255); 3 -> Color.rgb(60, 200, 190); 4 -> Palette.argb(Palette.floors[1], 1f); 5 -> Color.rgb(150, 110, 230); else -> Palette.argb(TrackChoice.sun(this).color, 1f) }
 
-    /** SETTINGS (founder): the volumes, the commentators, the opening music, and the effects some people find too much. */
-    private fun buildSettings(): View {
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(this@HomeActivity, 20f)
-            setPadding((22 * dp).toInt(), (14 * dp).toInt(), (22 * dp).toInt(), (16 * dp).toInt()) }
-        col.addView(Look.text(this, 20f, bold = true).apply { text = "SETTINGS"; letterSpacing = 0.12f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2))
-        col.addView(View(this), LinearLayout.LayoutParams(1, (8 * dp).toInt()))
-        fun row(label: String, control: View) {
-            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt()) }
-            r.addView(Look.text(this, 14f, bold = true).apply { text = label }, LinearLayout.LayoutParams((190 * dp).toInt(), -2))
-            r.addView(control, LinearLayout.LayoutParams((220 * dp).toInt(), (40 * dp).toInt()))
-            col.addView(r, LinearLayout.LayoutParams(-2, -2))   // wrap: a fill-width row gave the panel no width at all
-        }
-        fun slider(key: String, now: Float) = android.widget.SeekBar(this).apply {
-            max = 100; progress = (now * 100).toInt()
-            progressTintList = android.content.res.ColorStateList.valueOf(Palette.argb(Palette.player)); thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(sb: android.widget.SeekBar, v: Int, user: Boolean) { if (user) Settings.set(this@HomeActivity, key, v / 100f) }
-                override fun onStartTrackingTouch(sb: android.widget.SeekBar) {}
-                override fun onStopTrackingTouch(sb: android.widget.SeekBar) {}
-            })
-        }
-        fun toggle(key: String, now: Boolean) = android.widget.Switch(this).apply {
-            isChecked = now; thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            trackTintList = android.content.res.ColorStateList.valueOf(Palette.argb(Palette.player, 0.8f))
-            setOnCheckedChangeListener { _, on -> Settings.set(this@HomeActivity, key, on) }
-        }
-        row("Sound effects", slider("fx", Settings.fx(this)))
-        row("Engines and whoosh", slider("engines", Settings.engines(this)))
-        row("Commentators", toggle("voicesOn", Settings.voicesOn(this)))
-        row("Commentators' volume", slider("voices", Settings.voices(this)))
-        row("Opening music", toggle("music", Settings.music(this)))
-        row("Subtitles (the narrator's words)", toggle("subtitles", Settings.subtitles(this)))
-        row("Big subtitles", toggle("bigSubtitles", Settings.bigSubtitles(this)))
-        row("Flashes on hits", toggle("flashes", Settings.flashes(this)))
-        row("Screen shake", toggle("shake", Settings.shake(this)))
-        row("Speed lines", toggle("speedLines", Settings.speedLines(this)))
-        fun avatarText() = if (Settings.avatarMan(this)) "YOUR PILOT · THE MAN  ⇄" else "YOUR PILOT · THE WOMAN  ⇄"
-        var avatarBtn: TextView? = null
-        avatarBtn = small(avatarText()) { Settings.set(this, "avatarMan", !Settings.avatarMan(this)); avatarBtn?.text = avatarText() }.apply { textSize = 12f }
-        row("Your pilot", avatarBtn)
-        row("Share my races on this wifi", toggle("share", Settings.share(this)))
-        row("The pilots' names", small("CHANGE  ›") { startActivity(Intent(this, NamesActivity::class.java)) }.apply { textSize = 12f })
-        col.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-        col.addView(small("‹ BACK") { swap(5) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
-        return col
-    }
     private fun paintTint(c: Int) {
         tintColor = c
         tint.background = android.graphics.drawable.GradientDrawable().apply {
@@ -427,7 +398,7 @@ class HomeActivity : Activity() {
         // the colour of the new panel washes in behind it
         val from = tintColor; val target = panelColor(to)
         android.animation.ValueAnimator.ofArgb(from, target).apply { duration = 420; interpolator = easeOut; addUpdateListener { paintTint(it.animatedValue as Int) } }.start()
-        current = to; lightCrumb(to); listenBack(to != 0)
+        current = to; arNote.visibility = if (to == 0) View.VISIBLE else View.GONE; lightCrumb(to); listenBack(to != 0)
     }
     /** How deep a panel sits: HOME, then RACE A FRIEND / MORE, then what MORE opens. */
     private fun depth(i: Int) = when (i) { 0 -> 0; 4, 5 -> 1; else -> 2 }

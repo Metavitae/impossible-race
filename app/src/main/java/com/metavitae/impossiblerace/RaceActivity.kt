@@ -205,6 +205,24 @@ class RaceActivity : Activity() {
         if (testStep == null && tutorial == null && !Prefs.seenHowTo(this)) showHowTo()
         if (tutorial != null) Prefs.setSeenHowTo(this)
         testStep?.let { showTestCard(it) }
+        if (ar && !auto) showSafety()   // last, so it lies on top of everything
+    }
+
+    /** Google Play's rule for AR and children: a warning the moment the camera view opens, every time. Nothing works until it is read. */
+    private fun showSafety() {
+        val shade = FrameLayout(this).apply { setBackgroundColor(Color.argb(0xD9, 4, 4, 14)); isClickable = true; isFocusable = true }
+        val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(20f, 0xF2); setPadding((24 * dp).toInt(), (18 * dp).toInt(), (24 * dp).toInt(), (18 * dp).toInt()) }
+        val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        words.addView(text(21f, Color.rgb(255, 205, 110), bold = true).apply { text = "Look around before you play" })
+        for (l in listOf("Kids: play with a grown-up watching.",
+            "Clear the floor. Stay away from stairs, roads, water and anything you could trip over or bump into.",
+            "Look up from the phone often. Stand still when you can, and stop if you feel dizzy.")) { words.addView(space(10)); words.addView(text(16f).apply { text = l }) }
+        card.addView(android.widget.ScrollView(this).apply { addView(words) }, LinearLayout.LayoutParams(-1, 0, 1f))   // long text scrolls; the button always shows
+        card.addView(space(14))
+        card.addView(text(16f, bold = true).apply { text = "MY SPACE IS SAFE"; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.9f)); cornerRadius = 24 * dp }; setPadding(0, (14 * dp).toInt(), 0, (14 * dp).toInt())
+            setOnClickListener { diary.line("SAFETY read"); (shade.parent as? ViewGroup)?.removeView(shade) } }, LinearLayout.LayoutParams(-1, -2))
+        shade.addView(card, lp(520, 280, Gravity.CENTER))
+        findViewById<FrameLayout>(android.R.id.content).addView(shade, FrameLayout.LayoutParams(-1, -1))
     }
 
     // ---------- the floating screen ----------
@@ -522,7 +540,7 @@ class RaceActivity : Activity() {
     /** The moment the race has a winner (any ship, any phone): fireworks (RaceView), a brass fanfare, the name big. */
     private fun onWinner(who: Int) {
         if (isFinishing || testStep != null) return
-        fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.fx(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
+        fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.musicVol(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
         val nm = winnerName(who)
         say(if (who < 0 && !watching) "YOU WIN!" else "${nm.uppercase()} WINS!", 3200)
         flash(if (who < 0) Palette.player else race.rivals[who].color, 0.6f)
@@ -1185,12 +1203,14 @@ class RaceActivity : Activity() {
         fireBtn.background = GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) }
     }
 
-    // ---------- race events: sound + colour (never vibration) ----------
+    // ---------- race events: sound, colour, and vibration on the screen (never in the room) ----------
     private fun scColor(): FloatArray = view.sky.sun?.color ?: floatArrayOf(1f, 0.8f, 0.3f)
+    private val buzz by lazy { Buzz(this, ar) }
     private fun onRaceEvents(evs: List<Race.Event>) {
         for (e in evs) {
             diary.line(e.toString()); measure.event(e, race)
             commentary?.event(e, race)
+            if (!watching && !selfFly && testStep == null) buzz.event(e.type)
             when (e.type) {
                 "STEP" -> when {
                     e.detail.startsWith("up") -> { sounds.play("pickup", 0.6f, 0.8f + 0.15f * race.speedStep); flash(Palette.player, 0.6f) }
@@ -1543,7 +1563,7 @@ class Measure {
             "T9" -> v(laps >= 1 && jumps >= 1, "laps ${lapTimes.joinToString()}, jumps $jumps, spins $spins")
             "T10" -> v(laps >= 2 && r.best != null, "laps ${lapTimes.joinToString()}, best gap to ghost ${if (bestGap.isNaN()) "-" else Race.fmt(bestGap)} s, ghost hits $ghostHits, ghost shots replayed $ghostFires")
             "T11" -> { val ok = fpsList.isNotEmpty() && fpsList.average() >= 24; v(ok, fpsText()) }
-            "T12" -> v(events.isNotEmpty() && flashes > 0, "events with a sound ${events.size}, colour flashes $flashes, vibration used: no (the app has no vibration permission)")
+            "T12" -> v(events.isNotEmpty() && flashes > 0, "events with a sound ${events.size}, colour flashes $flashes, vibration used: no (never in a test)")
             "T13" -> {
                 val ok = seenCams.size >= 3 && fpsPov.isNotEmpty() && fpsTable.isNotEmpty() && fpsPov.average() >= 24 && wrongWay == 0
                 v(ok, "view switches $switches (seen: ${seenCams.joinToString()}); fps chase/1st person ${avgText(fpsPov)}, track view ${avgText(fpsTable)}; steering taps ${steersAt.sum()}, spins $spins, moved toward the tapped side ${rightWay}, the wrong way ${wrongWay}, too curved to judge ${skippedChecks}" + (if (wrongNotes.isNotEmpty()) "; WRONG: $wrongNotes" else ""))

@@ -12,8 +12,8 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 /**
- * Every sound is made in code (no sample files, no licences). Signals are SOUND and COLOUR only:
- * Google warns vibration can disturb AR tracking, so this app never vibrates.
+ * Every sound is made in code (no sample files, no licences). Vibration lives in Buzz
+ * (SettingsActivity.kt), only for races on the screen: Google warns it can disturb AR tracking.
  */
 class Sounds(private val ctx: Context) {
     private val pool = SoundPool.Builder().setMaxStreams(14)

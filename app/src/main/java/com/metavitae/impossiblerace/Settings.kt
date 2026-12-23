@@ -10,7 +10,13 @@ object Settings {
     fun engines(c: Context) = p(c).getFloat("engines", 1f)
     fun voices(c: Context) = p(c).getFloat("voices", 1f)
     fun voicesOn(c: Context) = p(c).getBoolean("voicesOn", true)
-    fun music(c: Context) = p(c).getBoolean("music", true)
+    /** Every piece of music: the opening, the films' orchestra, the fanfares, the credits. (Before 0.61 there was only an on/off for the opening.) */
+    fun musicVol(c: Context) = p(c).getFloat("musicVol", if (p(c).getBoolean("music", true)) 1f else 0f)
+    /** The narrator of the films and the story (before 0.61 he shared the commentators' volume). */
+    fun narrator(c: Context) = p(c).getFloat("narrator", voices(c))
+    /** Vibration, 0 = off (screen races only, see Buzz). */
+    fun buzzHits(c: Context) = p(c).getFloat("buzzHits", 0.7f)
+    fun buzzTouches(c: Context) = p(c).getFloat("buzzTouches", 0.4f)
     /** The narrator's words on screen (films, story, ending): on by default; BIG = larger letters (an accessibility setting, Nov 23). */
     fun subtitles(c: Context) = p(c).getBoolean("subtitles", true)
     fun bigSubtitles(c: Context) = p(c).getBoolean("bigSubtitles", false)

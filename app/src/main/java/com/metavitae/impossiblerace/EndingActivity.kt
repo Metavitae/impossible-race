@@ -78,7 +78,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
             p.shader = LinearGradient(0f, 0f, 0f, e, Color.BLACK, Color.TRANSPARENT, Shader.TileMode.CLAMP); cv.drawRect(0f, 0f, width.toFloat(), e, p)
             p.shader = LinearGradient(0f, height - e, 0f, height.toFloat(), Color.TRANSPARENT, Color.BLACK, Shader.TileMode.CLAMP); cv.drawRect(0f, height - e, width.toFloat(), height.toFloat(), p) } }, FrameLayout.LayoutParams(-1, -1))
         player = try { MediaPlayer().apply { val fd = assets.openFd("film/credits_score.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
-            if (intent.getBooleanExtra("quiet", false)) setVolume(0f, 0f); prepare(); start() } } catch (e: Exception) { null }
+            val v = if (intent.getBooleanExtra("quiet", false)) 0f else Settings.musicVol(this@EndingActivity); setVolume(v, v); prepare(); start() } } catch (e: Exception) { null }
         // The last lines stop in the middle of the screen, stay, and fade: nothing runs out before it was read. Its own clock, not
         // Android's animator: on a phone with animations switched off, that one jumped straight to the end.
         top = h.toFloat(); stop = -(tall - h * 0.62f); dur = 45f;   // the last lines arrive as the band ends (its last hit is at 47.1 s)
@@ -92,7 +92,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
         if (last != 0L) at += ((ns - last) / 1e9f).coerceAtMost(0.1f); last = ns
         val y = top + (stop - top) * (at / dur).coerceIn(0f, 1f); col.translationY = y; picture(y, resources.displayMetrics.heightPixels)
         val out = ((at - dur - 3.4f) / 1.8f).coerceIn(0f, 1f); root.alpha = 1f - out
-        if (out > 0f && !intent.getBooleanExtra("quiet", false)) player?.setVolume(1f - out, 1f - out)
+        if (out > 0f && !intent.getBooleanExtra("quiet", false)) { val m = (1f - out) * Settings.musicVol(this); player?.setVolume(m, m) }
         if (out >= 1f) { on(); return }
         android.view.Choreographer.getInstance().postFrameCallback(this)
     }

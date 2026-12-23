@@ -78,7 +78,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SKIP  ›"; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
         setContentView(root)
-        music = load(score, 1f); voice = load("narration/$narration.ogg", Settings.voices(this))
+        music = load(score, Settings.musicVol(this)); voice = load("narration/$narration.ogg", Settings.narrator(this))
         val from = intent.getFloatExtra("from", 0f); t0 = SystemClock.uptimeMillis() - (from * 1000).toLong()
         if (from > voiceAt) voice?.let { if (from - voiceAt < it.duration / 1000f) it.seekTo(((from - voiceAt) * 1000).toInt()) else voiceOn = true }
         if (from > scoreAt) music?.seekTo(((from - scoreAt) * 1000).toInt())
@@ -100,7 +100,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         if (t >= voiceTo && voice != null) { voice?.release(); voice = null }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f && it.first < voiceTo }
         // the narrator stays above the orchestra: the score steps back while he speaks
-        duck += ((if (c != null && t < duckUntil) duckTo else 1f) - duck) * 0.06f; if (!quiet) music?.setVolume(duck, duck)
+        duck += ((if (c != null && t < duckUntil) duckTo else 1f) - duck) * 0.06f; if (!quiet) { val m = duck * Settings.musicVol(this); music?.setVolume(m, m) }
         if (c != null && Settings.subtitles(this)) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         frame.dark = black(t).coerceIn(0f, 1f); frame.invalidate(); tick(t)
         if (t >= length) { leave(); return }

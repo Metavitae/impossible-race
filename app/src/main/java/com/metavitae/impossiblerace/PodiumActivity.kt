@@ -81,7 +81,7 @@ class PodiumActivity : Activity() {
             intent.getIntArrayExtra("ships") ?: intArrayOf(-1, 0, 1), intent.getFloatArrayExtra("cols") ?: FloatArray(9) { 1f }, final, intent.getStringExtra("where") ?: "") { runOnUiThread { end() } })
         gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) end(); true }
         setContentView(gl)
-        player = try { MediaPlayer.create(this, if (final) R.raw.fanfare_final else R.raw.fanfare_podium)?.apply { val v = Settings.fx(this@PodiumActivity); setVolume(v, v); start() } } catch (e: Exception) { null }
+        player = try { MediaPlayer.create(this, if (final) R.raw.fanfare_final else R.raw.fanfare_podium)?.apply { val v = Settings.musicVol(this@PodiumActivity); setVolume(v, v); start() } } catch (e: Exception) { null }
     }
     private fun end() { if (done) return; done = true; ForNightlife.podiumDone(); try { player?.stop(); player?.release() } catch (e: Exception) { }; player = null; finish(); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
     override fun onPause() { super.onPause(); gl.onPause(); if (!done) player?.pause() }

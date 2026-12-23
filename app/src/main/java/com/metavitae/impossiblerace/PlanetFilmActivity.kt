@@ -76,7 +76,7 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         setContentView(root)
         voice = try { MediaPlayer().apply {
             val fd = assets.openFd("narration/p$n.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
-            val v = if (intent.getBooleanExtra("quiet", false)) 0f else Settings.voices(this@PlanetFilmActivity); setVolume(v, v); prepare() } } catch (e: Exception) { null }
+            val v = if (intent.getBooleanExtra("quiet", false)) 0f else Settings.narrator(this@PlanetFilmActivity); setVolume(v, v); prepare() } } catch (e: Exception) { null }
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
     }

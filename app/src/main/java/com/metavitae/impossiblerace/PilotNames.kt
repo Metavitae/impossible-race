@@ -62,7 +62,7 @@ class SixSunsApp : Application() {
 private object Edges : Application.ActivityLifecycleCallbacks {
     override fun onActivityPostCreated(a: Activity, b: Bundle?) {
         val content = a.findViewById<View>(android.R.id.content) ?: return
-        val typing = a is NamesActivity || a is GateActivity   // these two have boxes to type in: stay above the keyboard
+        val typing = a is NamesActivity || a is SettingsActivity || a is GateActivity   // these have boxes to type in: stay above the keyboard
         content.setBackgroundColor(Color.BLACK)
         a.window.isNavigationBarContrastEnforced = false   // else Android lays a pale veil over the button strip
         content.setOnApplyWindowInsetsListener { v, w ->
@@ -92,7 +92,7 @@ class NamesActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(24), px(64), px(24), px(20)) }
         for (r in 0 until 3) {
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            for (k in 0 until 2) row.addView(pilot(r * 2 + k), LinearLayout.LayoutParams(0, -2, 1f).apply { if (k > 0) marginStart = px(16) })
+            for (k in 0 until 2) row.addView(pilotCard(this, r * 2 + k, boxes), LinearLayout.LayoutParams(0, -2, 1f).apply { if (k > 0) marginStart = px(16) })
             col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (r == 0) 0 else 12) })
         }
         col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Leave a name empty and the character's own name comes back. A friend who joins on their phone brings their own name." }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(14) })
@@ -107,26 +107,28 @@ class NamesActivity : Activity() {
     }
     private fun button(t: String, go: () -> Unit) = Look.text(this, 13f, bold = true).apply { text = t; gravity = Gravity.CENTER; background = Look.glass(this@NamesActivity, 16f); setPadding(px(16), px(12), px(16), px(12)); setOnClickListener { go() } }
 
-    /** One pilot: the face, the home Sun in small letters, the name in a box. 0 = the player. */
-    private fun pilot(who: Int): View {
-        val c = Palette.argb(Gp.pilotColor(who), 1f)
-        val card = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(this@NamesActivity, 14f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(who), 0.65f)); setPadding(px(12), px(8), px(14), px(8)) }
-        card.addView(Pilots.face(this, who, 52), LinearLayout.LayoutParams(px(52), px(52)).apply { marginEnd = px(12) })
-        val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        side.addView(Look.text(this, 10f, c, true).apply { text = (if (who == 0) "YOU · " else "") + (Ships.name(who) + " · " + Cosmos.SUNS[Gp.homeSun(who)].name).uppercase(); letterSpacing = 0.12f })
-        val box = EditText(this).apply {
-            // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-            setText(if (who == 0) Settings.name(this@NamesActivity) else PilotNames.typed(this@NamesActivity, who - 1)); hint = if (who == 0) "Your name" else PilotNames.character(who - 1)
-            filters = arrayOf(InputFilter.LengthFilter(PilotNames.MAX)); isSingleLine = true; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); minHeight = px(48)
-            backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your name" else "Name for " + PilotNames.character(who - 1)
-            imeOptions = if (who < 5) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
-            addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(e: Editable?) { val v = e?.toString() ?: ""; if (who == 0) Settings.setName(this@NamesActivity, v) else PilotNames.set(this@NamesActivity, who - 1, v) }
-                override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })
-        }
-        boxes.add(box); side.addView(box, LinearLayout.LayoutParams(-1, -2))
-        card.addView(side, LinearLayout.LayoutParams(0, -2, 1f))
-        return card
+}
+
+/** One pilot: the face, the home Sun in small letters, the name in a box. 0 = the player. */
+fun pilotCard(a: Activity, who: Int, boxes: ArrayList<EditText>): View {
+    val dp = a.resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
+    val c = Palette.argb(Gp.pilotColor(who), 1f)
+    val card = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(a, 14f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(who), 0.65f)); setPadding(px(12), px(8), px(14), px(8)) }
+    card.addView(Pilots.face(a, who, 52), LinearLayout.LayoutParams(px(52), px(52)).apply { marginEnd = px(12) })
+    val side = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
+    side.addView(Look.text(a, 10f, c, true).apply { text = (if (who == 0) "YOU · " else "") + (Ships.name(who) + " · " + Cosmos.SUNS[Gp.homeSun(who)].name).uppercase(); letterSpacing = 0.12f })
+    val box = EditText(a).apply {
+        // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
+        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        setText(if (who == 0) Settings.name(a) else PilotNames.typed(a, who - 1)); hint = if (who == 0) "Your name" else PilotNames.character(who - 1)
+        filters = arrayOf(InputFilter.LengthFilter(PilotNames.MAX)); isSingleLine = true; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); minHeight = px(48)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your name" else "Name for " + PilotNames.character(who - 1)
+        imeOptions = if (who < 5) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
+        addTextChangedListener(object : TextWatcher {
+            override fun afterTextChanged(e: Editable?) { val v = e?.toString() ?: ""; if (who == 0) Settings.setName(a, v) else PilotNames.set(a, who - 1, v) }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })
     }
+    boxes.add(box); side.addView(box, LinearLayout.LayoutParams(-1, -2))
+    card.addView(side, LinearLayout.LayoutParams(0, -2, 1f))
+    return card
 }

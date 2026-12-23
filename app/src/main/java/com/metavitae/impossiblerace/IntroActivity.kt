@@ -62,7 +62,7 @@ class IntroActivity : Activity() {
         // the music follows the phone: media volume, and nothing when the phone is on silent or vibrate
         val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         if (am.ringerMode == AudioManager.RINGER_MODE_NORMAL) {
-            player = if (!Settings.music(this)) null else try { MediaPlayer.create(this, if (full) R.raw.sixsuns_presentation else R.raw.sixsuns_intro)?.apply { setVolume(0.8f, 0.8f); start() } } catch (e: Exception) { null }
+            player = if (Settings.musicVol(this) <= 0f) null else try { MediaPlayer.create(this, if (full) R.raw.sixsuns_presentation else R.raw.sixsuns_intro)?.apply { val v = 0.8f * Settings.musicVol(this@IntroActivity); setVolume(v, v); start() } } catch (e: Exception) { null }
         }
     }
 

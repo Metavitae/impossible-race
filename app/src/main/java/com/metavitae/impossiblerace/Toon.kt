@@ -188,11 +188,13 @@ class Toon {
         toyProg = Gl.program(top + "attribute vec4 k; varying vec4 vk; void main(){ vk=k; " + main,
             head + "varying vec4 vk; uniform vec4 em; void main(){ " + clip + "vec3 c=vk.rgb*mix(mix(vec3(0.56,0.50,0.68),vec3(1.0),l),vec3(1.0),vk.a); gl_FragColor=vec4(mix(c,em.rgb,em.a),1.0); }")
         shipProg = Gl.program(top + "attribute vec3 k; varying vec3 vk; varying vec3 op; void main(){ vk=k; op=p; " + main,
-            head + "varying vec3 vk; varying vec3 op; uniform vec2 sz; uniform sampler2D tx; uniform vec4 em; void main(){ " + clip +
+            head + "varying vec3 vk; varying vec3 op; uniform vec2 sz; uniform sampler2D tx; uniform vec4 em; uniform float sc; void main(){ " + clip +
             // the four panels of the ship's picture: top, underside, side, rear; the point takes the one it faces most
             "float X=clamp(0.5+op.x/0.076,0.004,0.996); float Y=clamp(0.5-(op.y-0.006)/sz.x,0.01,0.99); float Z=clamp(0.5+op.z/sz.y,0.006,0.994); vec3 o=normalize(vk);" +
             "vec3 t0=texture2D(tx,vec2(X,Z*0.3594)).rgb; vec3 t1=texture2D(tx,vec2(X,0.3594+(1.0-Z)*0.3594)).rgb; vec3 t2=texture2D(tx,vec2(X*0.625,0.71875+Y*0.28125)).rgb; vec3 t3=texture2D(tx,vec2(0.625+Z*0.375,0.71875+Y*0.28125)).rgb;" +
-            "float a0=o.y*1.3; float a1=-o.y; float a2=abs(o.z); float a3=-o.x*1.05; vec3 pc=a0>a1?t0:t1; float pm=max(a0,a1); if(a2>pm){pc=t2;pm=a2;} if(a3>pm) pc=t3; vec3 c=pc*mix(vec3(0.74,0.70,0.82),vec3(1.06),l); gl_FragColor=vec4(mix(c,em.rgb,em.a),1.0); }")
+            "float a0=o.y*1.3; float a1=-o.y; float a2=abs(o.z); float a3=-o.x*1.05; vec3 pc=a0>a1?t0:t1; float pm=max(a0,a1); if(a2>pm){pc=t2;pm=a2;} if(a3>pm) pc=t3; vec3 c=pc*mix(vec3(0.74,0.70,0.82),vec3(1.06),l); " +
+            // burnt patches, hard-edged like the drawings; more of them the worse the damage (sc 0..0.5)
+            "if(sc>0.0){ float h=sin(op.x*560.0+2.1*sin(op.z*420.0))*sin(op.z*610.0+1.7*sin(op.x*380.0+1.0))+0.35*sin(op.x*1500.0)*sin(op.z*1400.0); c=h>1.0-sc?c*0.26+0.03:(h>0.86-sc?c*0.62:c); } gl_FragColor=vec4(mix(c,em.rgb,em.a),1.0); }")
         inkProg = Gl.program("uniform mat4 m; uniform mat4 wm; uniform vec3 w; attribute vec3 p; attribute vec3 n; varying vec3 wp; void main(){ wp=(wm*vec4(p,1.0)).xyz; vec4 q=m*vec4(p,1.0); vec4 r=m*vec4(p+n*0.001,1.0); vec2 d=(r.xy/r.w-q.xy/q.w)*vec2(w.z,1.0); float s=length(d); d=s>0.000001?d/s:vec2(0.0); q.xy+=d*vec2(1.0/w.z,1.0)*min(w.x*q.w,w.y); gl_Position=q; }",
             "precision mediump float; uniform vec4 gc; uniform vec3 c; varying vec3 wp; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; gl_FragColor=vec4(c,1.0); }")
         bubProg = Gl.program(top + "void main(){ " + main,
@@ -236,11 +238,11 @@ class Toon {
         if (t == null || unseen(model, vp, t.reach)) return; begin(); if (line > 0f) outline(t.edge, t.count, model, view, vp, gc, line)
         use(toyProg, model, view, vp, gc); GLES20.glUniform4f(u(toyProg, "em"), em[0], em[1], em[2], em[3]); feed(toyProg, t.buf, 40, 4, t.count); end()
     }
-    fun ship(s: ShipBody, tex: Int, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, em: FloatArray = NONE) {
+    fun ship(s: ShipBody, tex: Int, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, em: FloatArray = NONE, burnt: Float = 0f) {
         if (unseen(model, vp, s.reach)) return; begin(); outline(s.edge, s.count, model, view, vp, gc, 1f)
         use(shipProg, model, view, vp, gc); GLES20.glUniform4f(u(shipProg, "em"), em[0], em[1], em[2], em[3])
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(u(shipProg, "tx"), 0)
-        GLES20.glUniform2f(u(shipProg, "sz"), s.high, s.wide); feed(shipProg, s.buf, 36, 3, s.count); end()
+        GLES20.glUniform1f(u(shipProg, "sc"), burnt); GLES20.glUniform2f(u(shipProg, "sz"), s.high, s.wide); feed(shipProg, s.buf, 36, 3, s.count); end()
     }
     /** A clear bubble: a bright rim, a shine, and nothing in the middle, so what it holds is easy to see. */
     fun bubble(s: Solid?, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, c: FloatArray, a: Float) {

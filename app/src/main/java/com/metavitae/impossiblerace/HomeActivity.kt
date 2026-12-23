@@ -219,7 +219,7 @@ class HomeActivity : Activity() {
     private fun buildFriend(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }   // room so JOIN's edge isn't cut
         col.addView(Look.text(this, 22f, bold = true).apply { text = "RACE A FRIEND"; letterSpacing = 0.1f; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2))
-        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Both phones on the same wifi. One taps HOST, the other taps JOIN."; gravity = Gravity.CENTER }, LinearLayout.LayoutParams((420 * dp).toInt(), -2))
+        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Same wifi, or one phone on the other's hotspot (no internet needed). One taps HOST, the other taps JOIN."; gravity = Gravity.CENTER }, LinearLayout.LayoutParams((420 * dp).toInt(), -2))
         col.addView(View(this), LinearLayout.LayoutParams(1, (18 * dp).toInt()))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         fun door(title: String, line: String, c: FloatArray, onTap: (TextView) -> Unit): View {
@@ -267,7 +267,7 @@ class HomeActivity : Activity() {
             } else if (System.currentTimeMillis() - t0 > 6000) {
                 l.stop(); btn.text = "JOIN"; btn.isEnabled = true
                 friendNote.text = if (m != null) "${m.host} is racing alone right now (watch it from MORE › WATCH). Ask them to tap HOST, then tap JOIN again."
-                    else "No race found. Your friend taps HOST first (same wifi), then you tap JOIN again."
+                    else "No race found. Your friend taps HOST first (same wifi or hotspot), then you tap JOIN again."
                 friendNote.visibility = View.VISIBLE
             } else ui.postDelayed(this, 300)
         } }

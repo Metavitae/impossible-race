@@ -405,7 +405,7 @@ class Scene(val track: Track) {
         solids["drop"] = Models.drop(); solids["goo"] = Models.goo(); solids["meteor"] = Models.meteor(); solids["meteorBig"] = Models.meteor(2.6f, 0.013f)
         solids["slick"] = Models.slick(); solids["icePatch"] = Models.icePatch(); solids["glue"] = Models.glue(); solids["meteorRock"] = Models.meteorRock()
         for (jg in track.segments.filter { it.air() }) jumpWedges.add(Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f))
-        toon.init(); toys.clear()
+        toon.init(); wrecks.init(); toys.clear()
         toys["rocket"] = Toys.rocket(); toys["shield"] = Toys.shield(); toys["warp"] = Toys.warp(); toys["tyre"] = Toys.tyre(); toys["hourglass"] = Toys.hourglass()
         toys["drop"] = Toys.oilCan(); toys["crystal"] = Toys.ice(); toys["goo"] = Toys.glue(); toys["meteor"] = Toys.meteor(); toys["oil"] = Toys.oil(); toys["tail"] = Toys.fireTail()
         for (k in 0 until 4) toys["ast$k"] = Toys.asteroid(k)
@@ -495,11 +495,6 @@ class Scene(val track: Track) {
             android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle()
             skinTex[key] = id[0]; val sz = sizes[key]?.trim()?.split(" ")?.mapNotNull { it.toFloatOrNull() }; bodies[key] = ShipBody.read(by, sz?.getOrNull(0) ?: 0.02f, sz?.getOrNull(1) ?: 0.05f); engines[key] = Nozzles.AT[key] ?: DEFAULT_ENGINE }
     }
-    /** A ship with its drawing on it; false = no body for this ship (draw it plain). */
-    private fun painted(key: String, model: FloatArray, vp: FloatArray, em: FloatArray): Boolean {
-        val b = bodies[key] ?: return false; val tex = skinTex[key] ?: return false
-        toon.ship(b, tex, model, viewM, vp, globe, em); return true
-    }
     private val MOON_T = floatArrayOf(1.05f, 1.05f, 1.08f); private val ROCK_T = floatArrayOf(0.62f, 0.52f, 0.44f); private val NO_EM = floatArrayOf(0.03f, 0.03f, 0.04f)
 
     /** Total triangles of the solid models (for the frame-rate report). */
@@ -568,35 +563,29 @@ class Scene(val track: Track) {
     }
 
     private fun dim(c: FloatArray, k: Float) = floatArrayOf(c[0] * k, c[1] * k, c[2] * k)
-    /**
-     * Damage you can see (founder, Nov 12), in the ship's own frame (nose +x, about 0.076 long): a hurt engine smokes,
-     * broken steering throws sparks, a weak shield flickers, and a badly hit hull sheds pieces that drift away.
-     * dm = engine, steering, weapons, shield (0 fine .. 1 broken).
-     */
-    private fun drawDamage(body: FloatArray, vp: FloatArray, dm: FloatArray, t: Float) {
-        val ball = solids["ball"] ?: return
-        if (dm[0] > 0.25f) for (i in 0 until 4) {   // smoke: grey puffs rising behind, thicker the worse it is
-            val a = ((t * 1.3f + i * 0.25f) % 1f)
-            val b = body.clone(); Matrix.translateM(b, 0, -0.034f - a * 0.05f, 0.006f + a * 0.02f, (i - 1.5f) * 0.002f)
-            val r = (0.25f + a * 0.55f) * (0.6f + 0.6f * dm[0]); Matrix.scaleM(b, 0, r, r, r)
-            val g = 0.22f * (1f - a) * dm[0]; solid(ball, b, vp, floatArrayOf(g, g, g), floatArrayOf(g * 0.5f, g * 0.5f, g * 0.5f), 1f, true)
-        }
-        if (dm[1] > 0.25f) for (i in 0 until 3) {   // sparks at the wing tips, blinking
-            if (((t * 7f + i * 0.37f) % 1f) < 0.55f) continue
-            val b = body.clone(); Matrix.translateM(b, 0, -0.012f + i * 0.004f, 0.003f, (if (i % 2 == 0) 1f else -1f) * 0.02f); Matrix.scaleM(b, 0, 0.12f, 0.12f, 0.12f)
-            solid(ball, b, vp, floatArrayOf(1f, 0.85f, 0.4f), floatArrayOf(1f, 0.8f, 0.3f), 1f, true)
-        }
-        if (dm[3] > 0.25f && sin(t * 13f) > 0.5f) {   // a weak shield: a broken shimmer round the ship
-            val b = body.clone(); Matrix.scaleM(b, 0, 2.4f, 1.3f, 2.4f)
-            val sc = Palette.item(Item.SHIELD); solid(ball, b, vp, dim(sc, 0.05f), dim(sc, 0.22f * dm[3]), 1f, true)
-        }
-        val hull = dm[0] + dm[1] + dm[2] + dm[3]
-        if (hull > 1.0f) for (i in 0 until 3) {   // pieces of hull breaking off and drifting away behind
-            val a = ((t * 0.6f + i * 0.33f) % 1f)
-            val b = body.clone(); Matrix.translateM(b, 0, -0.02f - a * 0.09f, 0.004f + a * 0.012f * (i - 1), (i - 1) * (0.008f + a * 0.03f))
-            Matrix.rotateM(b, 0, a * 540f + i * 70f, 0.3f, 1f, 0.5f); Matrix.scaleM(b, 0, 0.22f, 0.08f, 0.16f)
-            solid(ball, b, vp, floatArrayOf(0.45f, 0.45f, 0.48f), floatArrayOf(0.05f, 0.05f, 0.05f), 1f - a)
-        }
+    // ---------- damage you can see (founder, Nov 12; grown Dec 23: burns, bought parts, loose and lost pieces, blown apart) ----------
+    private val wrecks = Wrecks(toon); private val crashes = ArrayList<Crash>()
+    /** What each ship looked like a moment ago (0..4 the others, 5 the player's), to notice a hit or the end. */
+    private class Seen { val dm = FloatArray(4); var hitAt = -9f; var hit = 0; var out = true; var at: FloatArray? = null; var key = "ship"; var lv = IntArray(4) }
+    private val seen = Array(6) { Seen() }; private var seenRace: Race? = null
+    private val CHIP = floatArrayOf(1f, 0.72f, 0.35f)
+    fun shipWrecks(files: Map<String, ByteArray?>, sizes: Map<String, String?>, wait: Boolean = false) = wrecks.load(files, sizes, wait)
+    /** Before the ships are drawn: who was just hit, who just blew apart. */
+    private fun watchDamage(race: Race, t: Float) {
+        if (seenRace !== race) { seenRace = race; crashes.clear(); for (s in seen) { s.dm.fill(0f); s.hitAt = -9f; s.out = true; s.at = null } }
+        for (i in 0..5) { val rv = if (i < 5) race.rivals.getOrNull(i) ?: continue else null
+            val s = seen[i]; val d = rv?.dmg ?: race.dmg; val out = rv?.out ?: race.out; var most = 0.02f; var sum = 0f
+            if (!out) for (k in 0..3) { val up = d[k] - s.dm[k]; sum += up; if (up > most) { most = up; s.hit = k; s.hitAt = t } }
+            if (!out && s.hitAt == t && sum > 0.02f) { val q = track.pose(rv?.s ?: race.s, rv?.off ?: race.off); burst(q[0], q[1] + 0.012f, q[2], 12, 0.20f, CHIP) }
+            val at = s.at
+            if (out && !s.out && at != null && wrecks.has(s.key)) { if (crashes.size > 5) crashes.removeAt(0); crashes.add(Crash(s.key, at, s.lv.clone(), s.dm.clone(), t, i)) }
+            if (!out || s.out) System.arraycopy(d, 0, s.dm, 0, 4)
+            s.out = out }
+    }
+    private fun drawCrashes(m: FloatArray, vp: FloatArray, t: Float, hidePlayer: Boolean) {
+        val it = crashes.iterator()
+        while (it.hasNext()) { val c = it.next(); if (hidePlayer && c.slot == 5) continue   // from the pilot's seat it would fill the screen
+            if (wrecks.crash(c, bodies[c.key], skinTex[c.key] ?: 0, m, viewM, vp, globe, t) && !frozenTrails) it.remove() }
     }
     /** The ground's pull this race (set by the race view each frame): how high leaps float. */
     @Volatile var gravity = 1f
@@ -605,7 +594,10 @@ class Scene(val track: Track) {
         val key = if (k < 0) "ship" else "rival$k"
         val body = place(m, x, y, z, yaw, 0f, sc)
         val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
-        if (painted(key, body.clone(), vp, FloatArray(4))) return
+        val b = bodies[key]; val tex = skinTex[key]; val rc = lastRace
+        if (b != null && tex != null) {   // as it is in the race right now: its parts, its burns, what it has lost
+            val rv = if (k < 0) null else rc?.rivals?.firstOrNull { it.ship == k }
+            wrecks.ship(key, b, tex, body, viewM, vp, globe, FloatArray(4), rv?.dmg ?: (if (k < 0) rc?.dmg else null) ?: NO_DM, rv?.look() ?: (if (k < 0) rc?.parts else null) ?: NO_LV, t, 9f, 0, false, false); return }
         solid(solids[key], body.clone(), vp, hull, dim(c, 0.14f))
         solid(solids[key + "_glow"], body.clone(), vp, dim(c, 0.4f), dim(c, 0.75f + 0.25f * sin(t * 3f)))
     }
@@ -721,9 +713,11 @@ class Scene(val track: Track) {
         if (race == null) return
         drawThings(m, vp, race, t)
         lastRace = race
+        if (!frozenTrails) watchDamage(race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
-        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v, rv.dmg, rv.shieldT > 0)
-        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop, dm = race.dmg) else if (!frozenTrails) trail.clear()
+        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v, rv.dmg, rv.shieldT > 0, rv.look(), i)
+        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop, dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
+        drawCrashes(m, vp, t, hidePlayer)
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
         // your ship stands out (founder: each player must find their own ship at a glance): a pulsing ring of light on the
@@ -996,9 +990,10 @@ val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.
 
     /** Where each ship's flames come out (from Models.shipModel). */
     private val engines = HashMap<String, Array<FloatArray>>()
+    private val NO_DM = FloatArray(4); private val NO_LV = IntArray(4)
     private val DEFAULT_ENGINE = arrayOf(floatArrayOf(-0.024f, 0.003f, 0f, 0.005f))
     private fun drawShip(m: FloatArray, vp: FloatArray, s: Float, off: Float, c: FloatArray, ghost: Boolean, spinning: Boolean, t: Float,
-                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f, model: String = "ship", speed: Float = -1f, dm: FloatArray? = null, shield: Boolean = false) {
+                         tr: ArrayList<FloatArray>, race: Race?, drop: Float = 0f, model: String = "ship", speed: Float = -1f, dm: FloatArray? = null, shield: Boolean = false, lv: IntArray = NO_LV, slot: Int = -1, mine: Boolean = false) {
         val q = track.pose(s, off); q[1] -= drop; q[1] += track.hop(s, gravity)   // leaps float on light worlds
         val lift = 0.010f
         // trail: the last few places, fading out (a glowing line on the track, not an object)
@@ -1036,11 +1031,15 @@ val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.
             val danger = race != null && race.overSpeed > 0
             val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
             val em = if (danger) floatArrayOf(1f, 0.15f + 0.15f * sin(t * 20f), 0.1f) else dim(c, 0.14f)
-            if (!painted(model, bodyCopy, vp, if (danger) floatArrayOf(1f, 0.15f, 0.1f, 0.30f + 0.20f * sin(t * 20f)) else FloatArray(4))) {
+            val over = if (danger) floatArrayOf(1f, 0.15f, 0.1f, 0.30f + 0.20f * sin(t * 20f)) else FloatArray(4); val skin = bodies[model]; val tex = skinTex[model]
+            if (skin != null && tex != null) {
+                val sn = seen.getOrNull(slot)
+                if (sn != null && !frozenTrails && Matrix.invertM(inv, 0, m, 0)) { val at = sn.at ?: FloatArray(16).also { sn.at = it }; Matrix.multiplyMM(at, 0, inv, 0, bodyCopy, 0); sn.key = model; sn.lv = lv }
+                wrecks.ship(model, skin, tex, bodyCopy, viewM, vp, globe, over, dm ?: NO_DM, lv, t, if (sn == null) 9f else (t - sn.hitAt).coerceAtLeast(0f), sn?.hit ?: 0, mine)
+            } else {
                 solid(solids[model], bodyCopy, vp, hull, em)
                 solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.4f), dim(c, 1f))
             }
-            if (dm != null) drawDamage(bodyCopy, vp, dm, t)
         }
         // engine flame: a cone out of the back, longer with speed, long and white-blue in warp
         val warp = race != null && race.warpT > 0
@@ -1048,9 +1047,11 @@ val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.
         if (dm != null && dm[0] > 0.25f && sin(t * 31f) + sin(t * 17f) > 0.6f) len *= 0.25f   // a hurt engine: the flame stutters
         // one flame per engine, as wide as its nozzle, in the ship's own colour (warp: white-blue)
         val flc = if (warp) floatArrayOf(0.6f, 0.8f, 1f) else floatArrayOf(0.55f + 0.45f * c[0], 0.45f + 0.45f * c[1], 0.35f + 0.45f * c[2])
+        val eg = if (!ghost && lv[0] in 1..3) 0.0040f + 0.0014f * lv[0] else 0f; val eOff = !ghost && dm != null && wrecks.engineOff(model, dm); val wOff = !ghost && dm != null && wrecks.wingOff(model, dm)
         for (e in engines[model] ?: DEFAULT_ENGINE) {
+            if (eOff && e[2] < -0.002f || wOff && model == "rival3" && e[2] > 0.002f) continue   // that engine is gone, and its flame with it
             val k = e[3] / 0.005f
-            val fl = bodyCopy.clone(); Matrix.translateM(fl, 0, e[0], e[1], e[2]); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f); Matrix.scaleM(fl, 0, k, len * (0.6f + 0.4f * k), k)
+            val fl = bodyCopy.clone(); Matrix.translateM(fl, 0, e[0] - eg, e[1], e[2]); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f); Matrix.scaleM(fl, 0, k, len * (0.6f + 0.4f * k), k)
             solid(solids["flame"], fl, vp, dim(flc, 0.5f), flc, if (ghost) 0.4f else 1f, true)
         }
         if (shield || (race != null && race.shieldT > 0)) {

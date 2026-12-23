@@ -39,7 +39,8 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
     fun url(): String? = ip()?.let { "http://$it:$PORT" }
     private fun ip(): String? = try {
         @Suppress("DEPRECATION") val a = (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).connectionInfo.ipAddress
-        if (a == 0) null else String.format(Locale.US, "%d.%d.%d.%d", a and 0xff, (a shr 8) and 0xff, (a shr 16) and 0xff, (a shr 24) and 0xff)
+        if (a == 0) Near.places().firstOrNull()?.second?.address?.hostAddress   // this phone shares its own hotspot
+        else String.format(Locale.US, "%d.%d.%d.%d", a and 0xff, (a shr 8) and 0xff, (a shr 16) and 0xff, (a shr 24) and 0xff)
     } catch (e: Exception) { null }
 
     private fun handle(s: Socket) {

@@ -60,6 +60,9 @@ public final class Rival {
     public float humanSpeedX = 1f, humanSteerX = 1f;
     /** ...and their own Weapons (shot and rocket speed) and Shield (how long it lasts) parts (Nov 16). */
     public float humanWeaponX = 1f, humanShieldX = 1f;
+    /** Bought parts to show on the ship (engine, steering, weapons, shield, 0..3): the computer's own, and a friend's. Only for the eyes. */
+    public final int[] kit = new int[4], friendKit = new int[4];
+    public int[] look() { return human ? friendKit : kit; }
     /** A friend's shield up (seconds left); guardT: a meteor it just took, so the same pass can't hit again. */
     public float shieldT, guardT;
 

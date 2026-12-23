@@ -191,6 +191,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         scene.shipBodies(shipKeys.associateWith { k -> try { act.assets.open("ships/$k.mesh").use { it.readBytes() } } catch (e: Exception) { null } },
             shipKeys.associateWith { k -> try { act.assets.open("ships/$k.txt").use { it.readBytes().decodeToString() } } catch (e: Exception) { null } },
             shipKeys.associateWith { k -> try { act.assets.open("ships/$k.webp").use { android.graphics.BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } })
+        scene.shipWrecks(shipKeys.associateWith { k -> try { act.assets.open("ships/$k.wreck").use { it.readBytes() } } catch (e: Exception) { null } },
+            shipKeys.associateWith { k -> try { act.assets.open("ships/$k.txt").use { it.readBytes().decodeToString() } } catch (e: Exception) { null } })
         val bmp = try { sky.sun?.let { act.assets.open(it.texture()).use { st -> android.graphics.BitmapFactory.decodeStream(st) } } } catch (e: Exception) { null }
         sky.init(bmp)
         sky.sun?.let { scene.sunColor = it.color }

@@ -955,7 +955,7 @@ class RaceActivity : Activity() {
                 // a Grand Prix race: my ship flies with my own Engine, Steering, Weapons and Shield parts (made under this Sun = 1.5x)
                 val sun = intent.getIntExtra("sun", 0); val lv = Gp.parts(this@RaceActivity); val ps = Gp.partSun(this@RaceActivity)
                 fun fx(i: Int) = if (gpShared) 1f + Race.PART_STEP[i] * lv[i] * (if (ps[i] >= 0 && ps[i] == sun) 1.5f else 1f) else 1f
-                guest = Link.Guest(it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity)) }
+                guest = Link.Guest(this@RaceActivity, it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity), if (gpShared) Link.pack(lv) else 0) }
             guest?.send()
             val st = l.latest?.let { Link.started(it) } ?: false
             if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)
@@ -1127,6 +1127,8 @@ class RaceActivity : Activity() {
             r.rivalLevel = (if (testStep != null) 0 else gpPlanet?.sun?.index ?: TrackChoice.sunNo(this)) / 5f
             // founder 2026-12-02 "season grows": each Grand Prix race after the first, rivals sharper (race 1 as before)
             if (testStep == null && gpPlanet != null) r.season = intent.getIntExtra("gp", 0).coerceIn(0, Gp.RACES - 1) / (Gp.RACES - 1f)
+            // the computer's ships show how tough they are: engine parts as the season makes them faster, weapons as harder Suns make their hits hurt more
+            for (rv in r.rivals) { rv.kit[0] = Math.round(3 * r.season); rv.kit[2] = Math.round(3 * r.rivalLevel) }
             if (watching) r.watchOnly()
         }
         return r

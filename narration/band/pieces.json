@@ -97,5 +97,26 @@
   "keyscale": "D minor",
   "takes": 3,
   "caption": "Epic origin story film score, live symphony orchestra. Opens at once with a warm, ancient theme on solo cello and french horn over soft strings and harp, the birth of six suns. Within seconds it darkens into war: low brass, pounding timpani and bass drum, urgent string ostinato. Then a sudden hush, a solemn promise on strings and woodwinds, and a proud rising march with snare and trumpets that builds to a colossal, triumphant final brass chord with cymbals. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_band": {
+  "bpm": 184,
+  "duration": 75,
+  "keyscale": "G minor",
+  "takes": 2,
+  "caption": "High-speed chase music for a space race, live big band. Starts instantly with racing drums and a very fast walking upright bass, a catchy short trumpet riff that comes back again and again, punchy trombone stabs, growling baritone sax, bongos, cheeky and daring, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_surf": {
+  "bpm": 168,
+  "duration": 75,
+  "keyscale": "E minor",
+  "takes": 2,
+  "caption": "Explosive surf rock instrumental for a space race, live band. Twangy tremolo-picked electric guitar with spring reverb plays a catchy daring melody, driving electric bass, pounding tom-toms and crashing surf drums, bold mariachi-bright trumpets answering the guitar, hand claps, reckless and joyful, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "race_drum": {
+  "bpm": 160,
+  "duration": 75,
+  "keyscale": "D minor",
+  "takes": 2,
+  "caption": "Adrenaline action music for a space race, live marching drumline with full symphony orchestra. Tight rattling snares, deep bass drums and stick clicks in a syncopated stadium groove, galloping low strings, heroic french horn and trumpet hook that is easy to hum, brass hits, big and exciting like the start of a final, fun for teenagers. It keeps its speed and energy from the first second to the last, no slow part, no long ending, so it can repeat during a race. Virtuoso human players, live room sound, wide stereo, no synthesizers, no drum machine, no vocals."
  }
 }

@@ -1,5 +1,5 @@
 name: Voice (the narrator)
-# Speaks the lines in narration/lines.json with Chatterbox (MIT) in the narrator's timbre; several takes, the clean one is picked later.
+# Branch commentator-samples: Lyra and Dex, two voices each. Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
 on:
   workflow_dispatch: {}
 permissions:
@@ -8,23 +8,36 @@ jobs:
   speak:
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { line: [0, 1], part: [0, 1] } }
+    strategy: { fail-fast: false, matrix: { who: [lyra_af_bella, lyra_bf_emma, dex_am_fenrir, dex_bm_george] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install -q "setuptools<80" chatterbox-tts soundfile && pip list 2>/dev/null | grep -i -E "chatterbox|^torch"
+      - run: |
+          python -m venv /tmp/k && /tmp/k/bin/pip install -q kokoro-onnx soundfile
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          curl -sSfL -o /tmp/k.onnx $B/kokoro-v1.0.onnx && curl -sSfL -o /tmp/v.bin $B/voices-v1.0.bin
+          /tmp/k/bin/python - <<'P'
+          import soundfile as sf
+          from kokoro_onnx import Kokoro
+          v="${{ matrix.who }}".split("_",1)[1]
+          a,r=Kokoro("/tmp/k.onnx","/tmp/v.bin").create("Welcome back, everyone! What a day for racing! The ships are on the line, the crowd is on its feet, and I honestly cannot wait to see who gets away first!", voice=v, speed=1.05, lang="en-gb" if v[0]=="b" else "en-us")
+          sf.write("/tmp/ref.wav",a,r); print(len(a)/r)
+          P
+      - run: pip install -q "setuptools<80" chatterbox-tts soundfile
       - run: |
           mkdir -p out && python - <<'P'
           import json, torch, soundfile as sf
           from chatterbox.tts import ChatterboxTTS
-          MOODS = {"soft": (0.40, 0.50, 0.75), "narrate": (0.50, 0.45, 0.75), "brief": (0.60, 0.45, 0.75), "severe": (0.55, 0.30, 0.70), "assertive": (0.65, 0.45, 0.75), "pride": (0.90, 0.30, 0.80)}
-          l = json.load(open("narration/lines.json"))[${{ matrix.line }}]; e, c, t = MOODS[l["mood"]]
+          M = {"hype": (0.85, 0.35, 0.80), "shout": (1.10, 0.30, 0.80), "tense": (0.70, 0.35, 0.75), "dry": (0.55, 0.40, 0.75), "warm": (0.75, 0.35, 0.80)}
+          who = "${{ matrix.who }}"; L = json.load(open("narration/commentators/samples.json"))[who.split("_")[0]]
           m = ChatterboxTTS.from_pretrained(device="cpu")
-          for k in range(3):
-              n = ${{ matrix.part }} * 3 + k + 1; torch.manual_seed(8800 + n)
-              w = m.generate(l["text"], audio_prompt_path="narration/onyx_reference.wav", exaggeration=e, cfg_weight=c, temperature=t)
-              sf.write(f"out/{l['name']}_take{n}.wav", w.squeeze(0).cpu().numpy(), m.sr); print("done", n, flush=True)
+          for i, (n, mood, text) in enumerate(L):
+              e, c, t = M[mood]
+              for k in (1, 2):
+                  torch.manual_seed(9100 + i * 10 + k)
+                  w = m.generate(text, audio_prompt_path="/tmp/ref.wav", exaggeration=e, cfg_weight=c, temperature=t)
+                  sf.write(f"out/{who}_{i}{n}_{k}.wav", w.squeeze(0).cpu().numpy(), m.sr); print(n, k, w.shape[-1] / m.sr, flush=True)
           P
       - uses: actions/upload-artifact@v4
-        with: { name: "voice_${{ matrix.line }}_${{ matrix.part }}", path: out/*.wav, retention-days: 7 }
+        with: { name: "${{ matrix.who }}", path: out/*.wav, retention-days: 7 }

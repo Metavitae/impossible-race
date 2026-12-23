@@ -88,7 +88,7 @@ class RaceActivity : Activity() {
             val c = Palette.argb(if (me) Palette.player else rv!!.color)
             val extra = when {
                 out -> " ✕"
-                !me && rv === ahead && !r.raceDone() -> String.format(Locale.US, " +%.1f", r.gapSeconds(ahead!!))
+                !me && rv === ahead && !r.raceDone() -> String.format(Locale.US, " +%.1f", r.gapSeconds(ahead!!) / Race.PACE)
                 !me && rv === behind && closing && !r.raceDone() -> " ▼"
                 else -> ""
             }
@@ -502,17 +502,17 @@ class RaceActivity : Activity() {
         diary.line("===== RESULT ($how) =====")
         diary.line("edition ${if (BuildConfig.LAB) "Lab" else if (BuildConfig.TESTER) "Test" else "beta"} ${BuildConfig.VERSION_NAME}, ${android.os.Build.MODEL}, ${if (ar) "room (AR)" else "space view"}")
         diary.line("mode: $mode; Sun ${view.sky.sun?.name ?: "-"}; planet ${view.sky.planet?.title() ?: "none"}; track ${track.seed}")
-        diary.line(String.format(Locale.US, "race time %.1f s, laps done %d, last lap %s s, best lap %s s", r.time, r.lapsDone, Race.fmt(r.lastLapTime), r.best?.let { Race.fmt(it.time) } ?: "-"))
+        diary.line(String.format(Locale.US, "race time %.1f s, laps done %d, last lap %s s, best lap %s s", r.time / Race.PACE, r.lapsDone, Race.clock(r.lastLapTime), r.best?.let { Race.clock(it.time) } ?: "-"))
         if (r.rivals.isNotEmpty()) {
-            if (!watching) diary.line("place: " + (if (r.out) "OUT (damage)" else if (r.finishTime >= 0) "P${r.place()} finished in ${Race.fmt(r.finishTime)} s" else "P${r.place()} when leaving"))
+            if (!watching) diary.line("place: " + (if (r.out) "OUT (damage)" else if (r.finishTime >= 0) "P${r.place()} finished in ${Race.clock(r.finishTime)} s" else "P${r.place()} when leaving"))
             r.order().filter { it != null || !watching }.forEachIndexed { i, rv -> diary.line("  ${i + 1}. " + (rv?.name ?: "PLAYER") + when {
-                rv == null && r.out -> " OUT"; rv == null -> if (r.finishTime >= 0) " " + Race.fmt(r.finishTime) + " s" else ""; rv.out -> " OUT"; rv.finished() -> " " + Race.fmt(rv.finishTime) + " s"; else -> " (still racing)" }) }
+                rv == null && r.out -> " OUT"; rv == null -> if (r.finishTime >= 0) " " + Race.clock(r.finishTime) + " s" else ""; rv.out -> " OUT"; rv.finished() -> " " + Race.clock(rv.finishTime) + " s"; else -> " (still racing)" }) }
         }
         if (r.damageOn()) diary.line(String.format(Locale.US, "damage: hull %.2f, parts %.2f %.2f %.2f %.2f", r.hull(), r.dmg[0], r.dmg[1], r.dmg[2], r.dmg[3]))
         diary.save()
         if (BuildConfig.TESTER && !selfFly) Tester.noteRace(this, org.json.JSONObject().put("how", how).put("mode", mode).put("room", ar)
             .put("sun", view.sky.sun?.name ?: "-").put("planet", view.sky.planet?.title() ?: "none").put("gp", intent.getIntExtra("gp", -1) + 1)
-            .put("time", r.time.toDouble()).put("laps", r.lapsDone).put("best", r.best?.time?.toDouble() ?: -1.0)
+            .put("time", (r.time / Race.PACE).toDouble()).put("laps", r.lapsDone).put("best", r.best?.time?.let { (it / Race.PACE).toDouble() } ?: -1.0)
             .put("place", if (r.rivals.isEmpty() || watching) 0 else if (r.out) -1 else r.place()).put("hull", if (r.damageOn()) r.hull().toDouble() else 1.0))
     }
 
@@ -522,9 +522,9 @@ class RaceActivity : Activity() {
         val total = race.raceLaps * track.length(); val est = HashSet<Int>()
         fun guess(prog: Float): Float { val avg = (if (race.time > 1f && prog > 0f) prog / race.time else Physics.STEP_V[1]).coerceAtLeast(Physics.STEP_V[0]); return race.time + (total - prog).coerceAtLeast(0f) / avg }   // floor: a ship that barely moved got 2.7 hours (Nov 15)
         val ord = race.order().map { rv ->
-            if (rv == null) 0 to (if (race.out) -1f else if (race.finishTime >= 0) race.finishTime else { est.add(0); guess(race.progress()) })
+            if (rv == null) 0 to (if (race.out) -1f else if (race.finishTime >= 0) race.finishTime / Race.PACE else { est.add(0); guess(race.progress()) / Race.PACE })
             else { val who = race.rivals.indexOf(rv) + 1
-                who to (if (rv.out) -1f else if (rv.finishTime >= 0) rv.finishTime else { est.add(who); guess(rv.progress(track)) }) }
+                who to (if (rv.out) -1f else if (rv.finishTime >= 0) rv.finishTime / Race.PACE else { est.add(who); guess(rv.progress(track)) / Race.PACE }) }
         }
         // racing together: friends' (and the host's) real names on the ships they flew
         val names = HashMap<Int, String>(); val friends = race.rivals.indices.filter { race.rivals[it].friend }.map { it + 1 }.toSet()
@@ -591,8 +591,8 @@ class RaceActivity : Activity() {
         val ord = race.order()
         val people = ArrayList<Triple<String, Int, Float>>()
         for ((i, rv) in ord.withIndex()) {
-            if (rv == null) people.add(Triple(Settings.shownName(this), i + 1, if (race.out) -1f else race.finishTime))
-            else if (rv.human) people.add(Triple(rv.name.removePrefix("★"), i + 1, if (rv.out) -1f else rv.finishTime))
+            if (rv == null) people.add(Triple(Settings.shownName(this), i + 1, if (race.out) -1f else if (race.finishTime > 0) race.finishTime / Race.PACE else race.finishTime))
+            else if (rv.human) people.add(Triple(rv.name.removePrefix("★"), i + 1, if (rv.out) -1f else if (rv.finishTime > 0) rv.finishTime / Race.PACE else rv.finishTime))
         }
         val w = ord.firstOrNull()
         val res = ForNightlife.result(nlMatch, people, w?.name?.removePrefix("★") ?: Settings.shownName(this), w == null || w.human)
@@ -618,7 +618,7 @@ class RaceActivity : Activity() {
             val rows = race.order().filter { it != null || !watching }.map { rv ->
                 val who = if (rv == null) 0 else race.rivals.indexOf(rv) + 1
                 ResultCard.Row(if (rv == null || (who in 1..5 && !rv.friend)) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
-                    if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.fmt(race.finishTime) + " s"; rv.finished() -> Race.fmt(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
+                    if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.clock(race.finishTime) + " s"; rv.finished() -> Race.clock(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
             if (joined && gpShared) ResultCard.show(this, title, rows, "This race counts in your own Grand Prix.", "CONTINUE", { startActivity(Intent(this, GpActivity::class.java)); finish() })
             else if ((gpPlanet != null && !watching) || joined) ResultCard.show(this, title, rows, "", if (joined) "DONE" else "CONTINUE", { finish() })
@@ -1153,7 +1153,7 @@ class RaceActivity : Activity() {
         // Nightlife: I just took the lead in my own race: my screen to the TVs at once
         if (door != null && !remote && r.rivals.isNotEmpty() && !r.raceDone()) { val p = r.place(); if (p == 1 && nlPlace > 1) door?.moment(); nlPlace = p }
         if (r.rivals.isEmpty() || r.out || r.raceDone()) { if (::rivalLine.isInitialized) rivalLine.visibility = View.GONE }
-        lapTime.text = Race.fmt(r.lapTime())
+        lapTime.text = Race.clock(r.lapTime())
         if (r.damageOn() && !r.out) {
             dmgRow.visibility = View.VISIBLE
             for (i in 0 until 4) { val d = r.dmg[i]; val c = Color.rgb((80 + 175 * d).toInt(), (220 - 170 * d).toInt(), 90)
@@ -1174,11 +1174,11 @@ class RaceActivity : Activity() {
             gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
             showRivalLine(r)
             showStandings(r)
-        } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.fmt(it.time)}" } ?: "LAP 1"
+        } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.clock(it.time)}" } ?: "LAP 1"
         val g = r.gapToGhost()
         if (r.rivals.isEmpty() || r.out) gap.visibility = View.VISIBLE
         if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {
-            gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g))
+            gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE)
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
         val f = track.drawFloorAt(r.s); val onLink = track.floorAt(r.s) < 0
@@ -1192,7 +1192,7 @@ class RaceActivity : Activity() {
         if (moonSlowUntil > 0 && System.currentTimeMillis() > moonSlowUntil) { view.slowMo = 1f; moonSlowUntil = 0 }
         val moonAhead = if (r.falling == 0) r.rampAhead(Physics.MOON_CLEAN)?.takeIf { it[2] > 0.5f } else null
         if (moonAhead == null) moonWarned = false
-        val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK) else null
+        val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK * 1.25f) else null   // the sign comes a little sooner since the ships fly 50% faster
         if (ramp != null) {
             val need = ramp[1].toInt(); val on = lvl == need; val moon = ramp[2] > 0.5f
             rampChip.text = if (moon) "MOON PASS · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ✗ ▲" else "  ✗ ▼"
@@ -1261,9 +1261,9 @@ class RaceActivity : Activity() {
                 } else {
                     sounds.play("portal")
                     when {
-                        e.detail.startsWith("first") -> { sounds.play("lap"); say("Lap ${Race.fmt(race.lastLapTime)} s. Now race your ghost!", 3000) }
-                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); say("You beat the ghost! ${Race.fmt(race.lastLapTime)} s", 3000) }
-                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); say("The ghost won. ${Race.fmt(race.lastLapTime)} s", 3000) }
+                        e.detail.startsWith("first") -> { sounds.play("lap"); say("Lap ${Race.clock(race.lastLapTime)} s. Now race your ghost!", 3000) }
+                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); say("You beat the ghost! ${Race.clock(race.lastLapTime)} s", 3000) }
+                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); say("The ghost won. ${Race.clock(race.lastLapTime)} s", 3000) }
                     }
                     diary.save()
                 }

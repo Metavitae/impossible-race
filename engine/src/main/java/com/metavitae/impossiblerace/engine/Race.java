@@ -1077,6 +1077,13 @@ public final class Race {
         resetLapItems();
     }
 
+    /**
+     * How fast the whole race runs (founder, Dec 23 2026: "We need faster ships", 50% faster). The app steps the race this much
+     * quicker, so ships, corners, ramps, rivals and hazards keep their balance; every rule and test here stays in race seconds.
+     */
+    public static final float PACE = 1.5f;
+    /** A race time as the player's own watch shows it. */
+    public static String clock(float t) { return fmt(t / PACE); }
     public static String fmt(float t) { return String.format(java.util.Locale.US, "%.2f", t); }
 
     // ---------- a simple driver, for tests and the demo ----------

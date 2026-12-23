@@ -215,7 +215,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         }
         lastDrawNs = System.nanoTime()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
-        val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceIn(0f, 0.05f); last = now
+        val now = System.nanoTime(); val dt = ((now - last) / 1e9f).coerceIn(0f, 0.1f); last = now   // a slow phone still races at the true speed
         val t = elapsed
         frames++; fpsFrames++
         if (fpsT0 == 0L) fpsT0 = now
@@ -311,7 +311,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         scene.gravity = r.gravity()
         if (paused) return   // PAUSE (solo): the race stands still, the view still turns and resizes
         remoteApply?.let {
-            it(dt)
+            it(dt * Race.PACE)
             celebrate(r, dt)
             guestTaps?.let { send ->
                 val g = guestIn.clear()
@@ -340,7 +340,10 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             steerScreen = 0
         }
         beforeStep?.invoke(r)
-        r.step(dt * (tu?.timeScale() ?: 1f) * slowMo, input)
+        // the guided lap keeps the old, gentler speed; races run at PACE, in small steps so nothing is jumped over
+        val rd = if (tu != null) dt * tu.timeScale() * slowMo else dt * Race.PACE * slowMo
+        val parts = kotlin.math.ceil(rd / 0.034f).toInt().coerceIn(1, 6)
+        for (k in 0 until parts) { if (k == 1) input.clear(); r.step(rd / parts, input) }
         tu?.after(r, ArrayList(r.events), dt)
         feel(r, dt); onFeelEvents(r, r.events)
         if (r.events.isNotEmpty()) { val ev = ArrayList(r.events); r.events.clear(); onEvents?.invoke(ev) }

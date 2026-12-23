@@ -140,11 +140,10 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
 /** What the ending's films draw with, on top of the films' own kit: all six Suns, the painted ships, the faces, fireworks, crowds, dark hulls. */
 open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
     protected val sky = Sky(1f, 1f)
-    private var glowProg = 0; private var faceProg = 0; private var skinProg = 0; private var burstProg = 0; private var crowdProg = 0; private var streakProg = 0; private var rectProg = 0; private var darkProg = 0; private var lineProg = 0
+    private var glowProg = 0; private var faceProg = 0; private var burstProg = 0; private var crowdProg = 0; private var streakProg = 0; private var rectProg = 0; private var darkProg = 0; private var lineProg = 0
     private lateinit var quad: FloatBuffer; private lateinit var rays: FloatBuffer; private lateinit var crowd: FloatBuffer; private var crowdN = 0
     private lateinit var streaks: FloatBuffer; private lateinit var circle: FloatBuffer; private val two = java.nio.ByteBuffer.allocateDirect(24).order(java.nio.ByteOrder.nativeOrder()).asFloatBuffer()
     protected val faceTex = HashMap<String, Int>()
-    private val model = arrayOfNulls<Models.ShipModel>(6); private val skin = IntArray(6); private val box = arrayOfNulls<FloatArray>(6)
     protected lateinit var cruiser: Solid; protected lateinit var giant: Solid
     /** The cast of this ending: role 0 = the Star Captain, roles 1..5 = the other five pilots. Any of the six can win. */
     private val role: IntArray by lazy { val w = (ctx as? EndFilm)?.who ?: 0; intArrayOf(w) + (0..5).filter { it != w } }
@@ -162,20 +161,12 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         locs.clear(); faceTex.clear()
         sky.sun = Cosmos.SUNS[0]; sky.planet = Cosmos.SUNS[0].planets[0]; sky.around = false
         sky.init(try { ctx.assets.open(Cosmos.SUNS[0].texture()).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null })
-        initSpace(); GLES20.glClearColor(0f, 0f, 0f, 1f)
+        initSpace(); fleet = Fleet(ctx).also { it.init() }; GLES20.glClearColor(0f, 0f, 0f, 1f)
         val billboard = "uniform mat4 P; uniform mat4 V; uniform vec3 at; uniform vec2 s; attribute vec2 q; varying vec2 d; varying vec2 uv; void main(){ d=q; uv=vec2(q.x*0.5+0.5,0.5-q.y*0.5); gl_Position=P*(V*vec4(at,1.0)+vec4(q*s,0.0,0.0)); }"
         glowProg = Gl.program(billboard, "precision mediump float; uniform vec3 col; varying vec2 d; varying vec2 uv; void main(){ float g=pow(max(0.0,1.0-length(d)),2.4); gl_FragColor=vec4(col*g,0.0); }")
         faceProg = Gl.program(billboard, """precision mediump float; uniform sampler2D tx; uniform vec3 col; uniform float a; varying vec2 d; varying vec2 uv;
             void main(){ vec3 c=texture2D(tx,uv).rgb; float l=dot(c,vec3(0.3,0.59,0.11)); float m=smoothstep(1.0,0.45,length(d*vec2(1.0,0.94)));
               gl_FragColor=vec4(mix(c,col*l*1.6,0.35)*a*m,0.0); }""")
-        skinProg = Gl.program("uniform mat4 M; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 on; varying vec3 op; void main(){ vn=(MV*vec4(n,0.0)).xyz; on=n; op=p; gl_Position=M*vec4(p,1.0); }",
-            """precision mediump float; uniform sampler2D tx; uniform vec3 lo; uniform vec3 sz; uniform vec3 col; uniform float lit; varying vec3 vn; varying vec3 on; varying vec3 op;
-            void main(){ vec3 q=clamp((op-lo)/sz,0.0,1.0); vec3 o=normalize(on);
-              vec4 top=texture2D(tx,vec2(q.x, q.z*0.389)); vec4 bot=texture2D(tx,vec2(q.x, 0.393+(1.0-q.z)*0.389)); vec4 sid=texture2D(tx,vec2(q.x, 0.787+(1.0-q.y)*0.209));
-              float wt=max(o.y,0.0); wt*=wt; float wb=max(-o.y,0.0); wb*=wb; float ws=o.z*o.z+0.6*o.x*o.x;
-              vec4 s=(top*wt+bot*wb+sid*ws)/(wt+wb+ws+0.0001); vec3 base=mix(vec3(0.62)+col*0.25, s.rgb*1.08, s.a);
-              vec3 N=normalize(vn); vec3 L=normalize(vec3(-0.35,0.55,0.75)); float d=max(dot(N,L),0.0); float sp=pow(max(dot(reflect(-L,N),vec3(0.0,0.0,1.0)),0.0),24.0);
-              gl_FragColor=vec4((base*(0.34+0.85*d)+vec3(0.45)*sp+col*pow(1.0-abs(N.z),2.2)*0.6)*lit,1.0); }""")
         // a firework: every spark flies from the middle, slows, falls and twinkles
         burstProg = Gl.program("uniform mat4 M; uniform vec3 at; uniform float r; uniform float k; uniform float px; attribute vec4 p; varying float b; void main(){ float o=1.0-pow(1.0-k,3.0); vec3 w=at+p.xyz*r*o*(0.75+0.25*p.w)-vec3(0.0,0.55*r*k*k,0.0); b=(1.0-k)*(0.6+0.4*sin(k*60.0+p.w*40.0)); gl_Position=M*vec4(w,1.0); gl_PointSize=px*(1.0-0.5*k); }",
             "precision mediump float; uniform vec3 col; varying float b; void main(){ float d=length(gl_PointCoord-0.5)*2.0; float c=smoothstep(1.0,0.0,d); gl_FragColor=vec4((col*c+vec3(smoothstep(0.45,0.0,d))*0.8)*b,0.0); }")
@@ -202,11 +193,6 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         streaks = fb(FloatArray(STREAKS * 8).also { for (i in 0 until STREAKS) { val x = r.nextFloat() * 60f; val y = (r.nextFloat() - 0.5f) * 14f; val z = (r.nextFloat() - 0.5f) * 22f - 3f
             for (e in 0..1) { it[i * 8 + e * 4] = x; it[i * 8 + e * 4 + 1] = y; it[i * 8 + e * 4 + 2] = z; it[i * 8 + e * 4 + 3] = e.toFloat() } } })
         circle = fb(FloatArray(129 * 3).also { for (i in 0..128) { val a = i / 128f * 6.2832f; it[i * 3] = cos(a); it[i * 3 + 2] = sin(a) } })
-        for (i in 0..5) { val k = i - 1; val md = Models.shipModel(k); model[i] = md
-            skin[i] = try { ctx.assets.open("ships/${if (k < 0) "ship" else "rival$k"}.webp").use { BitmapFactory.decodeStream(it) }?.let { tex(it) } ?: 0 } catch (e: Exception) { 0 }
-            val lo = floatArrayOf(9f, 9f, 9f); val hi = floatArrayOf(-9f, -9f, -9f)
-            for (v in 0 until md.hull.count) for (a in 0..2) { val x = md.hull.buf.get(v * 6 + a); if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x }
-            box[i] = floatArrayOf(lo[0], lo[1], lo[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) }
         for (f in (0..5).map { faceOf(it) }) faceTex[f] = try { tex(ctx.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
         cruiser = cruiser(); giant = giant()
     }
@@ -232,16 +218,10 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tx); GLES20.glUniform1i(u(faceProg, "tx"), 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); off(faceProg, "q") }
     /** A painted race ship, by role: 0 = the Star Captain's, 1..5 = the others'. Nose along +x at yaw 0. The first ship of a picture clears the depth. */
     protected fun racer(r: Int, x: Float, y: Float, z: Float, sc: Float, yaw: Float = 0f, pitch: Float = 0f, roll: Float = 0f, lit: Float = 1f, fire: Float = 1f) {
-        val i = role[r]; val md = model[i] ?: return; val bx = box[i]!!; val col = colour(r)
+        val k = role[r] - 1; val col = colour(r); val f = fleet ?: return
         Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); Matrix.rotateM(m, 0, yaw, 0f, 1f, 0f); Matrix.rotateM(m, 0, pitch, 0f, 0f, 1f); Matrix.rotateM(m, 0, roll, 1f, 0f, 0f); Matrix.scaleM(m, 0, sc, sc, sc)
-        Matrix.multiplyMM(mvp, 0, vp, 0, m, 0); Matrix.multiplyMM(mv, 0, view, 0, m, 0)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glUseProgram(skinProg)
-        GLES20.glUniformMatrix4fv(u(skinProg, "M"), 1, false, mvp, 0); GLES20.glUniformMatrix4fv(u(skinProg, "MV"), 1, false, mv, 0)
-        GLES20.glUniform3f(u(skinProg, "lo"), bx[0], bx[1], bx[2]); GLES20.glUniform3f(u(skinProg, "sz"), bx[3], bx[4], bx[5]); GLES20.glUniform3f(u(skinProg, "col"), col[0], col[1], col[2]); GLES20.glUniform1f(u(skinProg, "lit"), lit)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, skin[i]); GLES20.glUniform1i(u(skinProg, "tx"), 0)
-        at(skinProg, "p", md.hull.buf, 3, 6, 0); at(skinProg, "n", md.hull.buf, 3, 6, 3); GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, md.hull.count); off(skinProg, "p", "n"); md.hull.buf.position(0)
-        if (fire > 0f) { val w = floatArrayOf(bx[0] - 0.004f, bx[1] + bx[4] * 0.5f, 0f, 1f); val o = FloatArray(4); Matrix.multiplyMV(o, 0, m, 0, w, 0)
-            glow(o[0], o[1], o[2], sc * 0.026f * fire, FloatArray(3) { 0.4f + 0.6f * col[it] }, 1.1f); glow(o[0], o[1], o[2], sc * 0.010f * fire, WHITE, 1f) }
+        f.draw(k, m, view, vp, aspect, lit)
+        if (fire > 0f) f.flames(k, m, sc) { fx, fy, fz, fr -> glow(fx, fy, fz, fr * 2.8f * fire, FloatArray(3) { 0.4f + 0.6f * col[it] }, 1.1f); glow(fx, fy, fz, fr * 1.2f * fire, WHITE, 1f) }
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
     protected fun colour(r: Int): FloatArray = Gp.pilotColor(role[r])

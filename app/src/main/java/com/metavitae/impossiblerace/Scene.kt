@@ -486,16 +486,8 @@ class Scene(val track: Track) {
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
             android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle()
-            skinTex[key] = id[0]; val sz = sizes[key]?.trim()?.split(" ")?.mapNotNull { it.toFloatOrNull() }; bodies[key] = ShipBody.read(by, sz?.getOrNull(0) ?: 0.02f, sz?.getOrNull(1) ?: 0.05f); engines[key] = NOZZLES[key] ?: DEFAULT_ENGINE }
+            skinTex[key] = id[0]; val sz = sizes[key]?.trim()?.split(" ")?.mapNotNull { it.toFloatOrNull() }; bodies[key] = ShipBody.read(by, sz?.getOrNull(0) ?: 0.02f, sz?.getOrNull(1) ?: 0.05f); engines[key] = Nozzles.AT[key] ?: DEFAULT_ENGINE }
     }
-    /** Where the flames come out of the new bodies (x, y, z, nozzle radius), read off the drawings' rear views. */
-    private val NOZZLES = mapOf(
-        "ship" to arrayOf(floatArrayOf(-0.036f, 0.0004f, 0.0078f, 0.0040f), floatArrayOf(-0.036f, 0.0004f, -0.0078f, 0.0040f)),
-        "rival0" to arrayOf(floatArrayOf(-0.036f, 0.0027f, 0f, 0.0042f)),
-        "rival1" to arrayOf(floatArrayOf(-0.036f, -0.0010f, 0.013f, 0.0055f), floatArrayOf(-0.036f, -0.0010f, -0.013f, 0.0055f)),
-        "rival2" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0054f, 0.0031f), floatArrayOf(-0.036f, -0.0030f, -0.0054f, 0.0031f)),
-        "rival3" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0205f, 0.0042f), floatArrayOf(-0.036f, -0.0030f, -0.0205f, 0.0042f)),
-        "rival4" to arrayOf(floatArrayOf(-0.029f, 0.0012f, 0f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, 0.014f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, -0.014f, 0.0026f)))
     /** A ship with its drawing on it; false = no body for this ship (draw it plain). */
     private fun painted(key: String, model: FloatArray, vp: FloatArray, em: FloatArray): Boolean {
         val b = bodies[key] ?: return false; val tex = skinTex[key] ?: return false

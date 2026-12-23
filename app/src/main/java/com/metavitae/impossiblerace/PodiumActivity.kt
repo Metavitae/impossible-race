@@ -100,9 +100,7 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
     private var meshProg = 0; private var quadProg = 0; private var glowProg = 0; private var flatProg = 0; private var phantomProg = 0
     private lateinit var quad: FloatBuffer; private lateinit var starBuf: FloatBuffer
     private var faceTex = 0; private val nameTex = IntArray(3); private var whereTex = 0; private var finalTex = 0
-    private val models = arrayOfNulls<Models.ShipModel>(3)
-    // founder Dec 21: the podium ships were "not totally painted" (plain silver) -> the same ship drawings the race paints on them
-    private var skinProg = 0; private val skinTex = IntArray(3); private val skinBox = arrayOfNulls<FloatArray>(3)
+    private val fleet = Fleet(c)
     private val texAspect = HashMap<Int, Float>()
     private class Firework(val x: Float, val y: Float, val t: Float, val c: FloatArray)
     private val fireworks = ArrayList<Firework>(); private var nextFw = 2.4f; private val rnd = java.util.Random(11)
@@ -127,23 +125,8 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
         starBuf = fb(st)
         if (faces[0].isNotEmpty()) faceTex = try { tex(c.assets.open("pilots/${faces[0]}.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
         for (i in 0 until 3) { nameTex[i] = tex(text(if (i == 0) names[i].uppercase() else "${i + 1} · ${names[i].uppercase()}", if (i == 0) 110f else 50f, Color.WHITE, if (i == 0) 0.10f else 0.22f))
-            models[i] = if (names[i].isEmpty()) null else Models.shipModel(ships[i])
-            models[i]?.let { m ->
-                val key = if (ships[i] < 0) "ship" else "rival${ships[i]}"
-                skinTex[i] = try { c.assets.open("ships/$key.webp").use { BitmapFactory.decodeStream(it) }?.let { b -> skin(b) } ?: 0 } catch (e: Exception) { 0 }
-                val sd = m.hull; val lo = floatArrayOf(9f, 9f, 9f); val hi = floatArrayOf(-9f, -9f, -9f)
-                for (v in 0 until sd.count) for (a in 0..2) { val x = sd.buf.get(v * 6 + a); if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x }
-                sd.buf.position(0); skinBox[i] = floatArrayOf(lo[0], lo[1], lo[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2])
-            } }
-        // the race's own skin (Scene.shipSkins): top view on faces looking up, underside down, side view sideways; lit like the podium
-        skinProg = prog("uniform mat4 MVP; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 on; varying vec3 op; void main(){ vn=normalize((MV*vec4(n,0.0)).xyz); on=n; op=p; gl_Position=MVP*vec4(p,1.0); }",
-            """precision mediump float; uniform sampler2D tx; uniform vec3 lo; uniform vec3 sz; uniform vec3 col; uniform float rimA; uniform float a; varying vec3 vn; varying vec3 on; varying vec3 op;
-            void main(){ vec3 q=clamp((op-lo)/sz,0.0,1.0); vec3 o=normalize(on);
-              vec4 top=texture2D(tx,vec2(q.x, q.z*0.389)); vec4 bot=texture2D(tx,vec2(q.x, 0.393+(1.0-q.z)*0.389)); vec4 sid=texture2D(tx,vec2(q.x, 0.787+(1.0-q.y)*0.209));
-              float wt=max(o.y,0.0); wt*=wt; float wb=max(-o.y,0.0); wb*=wb; float ws=o.z*o.z+0.6*o.x*o.x;
-              vec4 s=(top*wt+bot*wb+sid*ws)/(wt+wb+ws+0.0001); vec3 base=mix(col, s.rgb*1.08, s.a);
-              vec3 n=normalize(vn); vec3 L=normalize(vec3(-0.35,0.55,0.75)); float d=max(dot(n,L),0.0); float sp=pow(max(dot(reflect(-L,n),vec3(0.0,0.0,1.0)),0.0),24.0);
-              vec3 c=base*(0.34+0.85*d)+vec3(0.45)*sp+col*pow(1.0-abs(n.z),2.2)*rimA; gl_FragColor=vec4(c*a,a); }""")
+        }
+        fleet.init(ships.filterIndexed { i, _ -> names[i].isNotEmpty() })
         whereTex = tex(text(where.uppercase(), 44f, Color.rgb(214, 190, 128), 0.32f))
         finalTex = tex(text("THE FINAL", 90f, Color.rgb(255, 214, 120), 0.28f))
         t0 = System.nanoTime()
@@ -197,17 +180,15 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
             // the glowing step: a flat bright ellipse, its light rising above it
             glow(x, y, 0f, 1.1f, STEP_C[i], 0.9f * fade * span(t, 0.3f, 0.9f), 1f, 0.16f)
             glow(x, y + 0.5f, -0.1f, 0.9f, STEP_C[i], 0.22f * fade * land)
-            val m = models[i] ?: continue
             if (land <= 0f) continue
             GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA)
             Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y + 0.32f + 3.5f * (1f - land), 0.3f)
             Matrix.rotateM(M, 0, 18f, 1f, 0f, 0f); Matrix.rotateM(M, 0, -30f + (t - LAND[i]).coerceAtLeast(0f) * 22f, 0f, 1f, 0f)
             val sc = if (i == 0) 34f else 26f; Matrix.scaleM(M, 0, sc, sc, sc)
-            Matrix.multiplyMM(MV, 0, V, 0, M, 0); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
-            val cc = col(i)
-            val hullC = floatArrayOf(0.62f + 0.25f * cc[0], 0.62f + 0.25f * cc[1], 0.62f + 0.25f * cc[2])   // the race's hull colour
-            if (skinTex[i] != 0 && skinBox[i] != null) skinned(m.hull, skinTex[i], skinBox[i]!!, hullC, 0.5f, fade) else solid(m.hull, hullC, 0.5f, fade)
-            solid(m.glow, cc, 1.2f, fade)
+            val cc = col(i); val mm = M.copyOf()
+            fleet.draw(ships[i], mm, V, PV, sw / sh.coerceAtLeast(1).toFloat(), fade)
+            GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+            fleet.flames(ships[i], mm, sc) { fx, fy, fz, fr -> glow(fx, fy, fz, fr * 2.4f, cc, 0.9f * fade); glow(fx, fy, fz, fr * 1.1f, floatArrayOf(1f, 1f, 1f), 0.9f * fade) }
             GLES20.glDisable(GLES20.GL_DEPTH_TEST)
         }
         // the names: the winner's big on the brass, 2nd and 3rd under their steps
@@ -227,20 +208,6 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
         Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y, z); Matrix.scaleM(M, 0, r * sx, r * sy, 1f); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
         u(glowProg, "MVP", MVP); GLES20.glUniform3fv(loc(glowProg, "col"), 1, col, 0); GLES20.glUniform1f(loc(glowProg, "a"), a)
         attrib(glowProg, "q", quad, 2, 0, 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-    }
-    private fun skinned(sd: Solid, tx: Int, bx: FloatArray, col: FloatArray, rimA: Float, a: Float) {
-        GLES20.glUseProgram(skinProg); u(skinProg, "MVP", MVP); u(skinProg, "MV", MV)
-        GLES20.glUniform3f(loc(skinProg, "lo"), bx[0], bx[1], bx[2]); GLES20.glUniform3f(loc(skinProg, "sz"), bx[3], bx[4], bx[5])
-        GLES20.glUniform3fv(loc(skinProg, "col"), 1, col, 0); GLES20.glUniform1f(loc(skinProg, "rimA"), rimA); GLES20.glUniform1f(loc(skinProg, "a"), a)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tx); GLES20.glUniform1i(loc(skinProg, "tx"), 0)
-        attrib(skinProg, "p", sd.buf, 3, 24, 0); attrib(skinProg, "n", sd.buf, 3, 24, 12); GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, sd.count)
-    }
-    /** a ship picture on the chip, with mipmaps (sharp up close, calm far away) */
-    private fun skin(b: android.graphics.Bitmap): Int {
-        val id = IntArray(1); GLES20.glGenTextures(1, id, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle(); return id[0]
     }
     private fun solid(sd: Solid, col: FloatArray, rimA: Float, a: Float) {
         GLES20.glUseProgram(meshProg); u(meshProg, "MVP", MVP); u(meshProg, "MV", MV)

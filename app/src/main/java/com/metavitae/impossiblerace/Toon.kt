@@ -165,6 +165,8 @@ class Toon {
     private fun u(p: Int, n: String) = loc.getOrPut("$p$n") { GLES20.glGetUniformLocation(p, n) }
     private fun at(p: Int, n: String) = loc.getOrPut("@$p$n") { GLES20.glGetAttribLocation(p, n) }
     var triangles = 0
+    /** The thickest the ink may get, in the race's own size; the films are far bigger, so they lift it. */
+    var inkCap = 0.0021f
     /** 1 / (screen width / height): keeps the ink equally thick up and across. */
     var aspect = 1.7f
 
@@ -206,7 +208,7 @@ class Toon {
     private val INK = floatArrayOf(0.035f, 0.03f, 0.085f)
     /** The back of the shape, a little bigger, all ink. `size` = how big one unit of the model is drawn (keeps the line thin when far). */
     private fun outline(edge: FloatBuffer, count: Int, model: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, w: Float) {
-        use(inkProg, model, view, vp, gc); GLES20.glUniform3f(u(inkProg, "w"), 0.0062f * w, 0.0021f * w, aspect); GLES20.glUniform3f(u(inkProg, "c"), INK[0], INK[1], INK[2])
+        use(inkProg, model, view, vp, gc); GLES20.glUniform3f(u(inkProg, "w"), 0.0062f * w, inkCap * w, aspect); GLES20.glUniform3f(u(inkProg, "c"), INK[0], INK[1], INK[2])
         GLES20.glEnable(GLES20.GL_CULL_FACE); GLES20.glCullFace(GLES20.GL_FRONT); feed(inkProg, edge, 24, 0, count); GLES20.glCullFace(GLES20.GL_BACK); GLES20.glDisable(GLES20.GL_CULL_FACE)
     }
     private val NONE = FloatArray(4)
@@ -264,4 +266,15 @@ class Road {
         line(m[6], floatArrayOf(0.90f * dk, 0.92f * dk, dk), mix(0.14f, 0.85f), FLAT, false)
     }
     companion object { const val KERB = 0.011f; const val THICK = 0.012f; private const val FLAT = 0.02f }
+}
+
+object Nozzles {
+    /** Where the flames come out of the new bodies (x, y, z, nozzle radius), read off the drawings' rear views. */
+    val AT = mapOf(
+        "ship" to arrayOf(floatArrayOf(-0.036f, 0.0004f, 0.0078f, 0.0040f), floatArrayOf(-0.036f, 0.0004f, -0.0078f, 0.0040f)),
+        "rival0" to arrayOf(floatArrayOf(-0.036f, 0.0027f, 0f, 0.0042f)),
+        "rival1" to arrayOf(floatArrayOf(-0.0369f, 0.0027f, 0.0104f, 0.0046f), floatArrayOf(-0.0369f, 0.0027f, -0.0104f, 0.0046f)),
+        "rival2" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0054f, 0.0031f), floatArrayOf(-0.036f, -0.0030f, -0.0054f, 0.0031f)),
+        "rival3" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0205f, 0.0042f), floatArrayOf(-0.036f, -0.0030f, -0.0205f, 0.0042f)),
+        "rival4" to arrayOf(floatArrayOf(-0.029f, 0.0012f, 0f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, 0.014f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, -0.014f, 0.0026f)))
 }

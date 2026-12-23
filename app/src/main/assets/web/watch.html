@@ -81,7 +81,23 @@ fetch('/track').then(r => r.json()).then(t => {
 // a ring and a beam of light under the pilot of this phone race; a name tag floats above every ship
 const ships = {};
 const tagLayer = document.createElement('div'); tagLayer.id = 'tags'; document.body.appendChild(tagLayer);
-function ship(name, color, me) {
+// the six painted ships of the race (new look, Dec 23): the same bodies and pictures; the plain ship stays only if one cannot load
+const SHIP_LONG = 1.5, shipParts = {};
+function shipPart(k) { return shipParts[k] = shipParts[k] || (async () => {
+  const [mesh, size, tex] = await Promise.all([fetch('/ship/' + k + '.mesh').then(r => r.arrayBuffer()), fetch('/ship/' + k + '.txt').then(r => r.text()),
+    new Promise((ok, no) => new THREE.TextureLoader().load('/ship/' + k + '.webp', ok, undefined, no))]);
+  const buf = new THREE.InterleavedBuffer(new Float32Array(mesh), 9), geo = new THREE.BufferGeometry(), sz = size.trim().split(' ').map(Number);
+  geo.setAttribute('position', new THREE.InterleavedBufferAttribute(buf, 3, 0)); geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(buf, 3, 3)); geo.setAttribute('look', new THREE.InterleavedBufferAttribute(buf, 3, 6));
+  tex.flipY = false; tex.anisotropy = 4;
+  return { geo, mat: new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { tx: { value: tex }, sz: { value: new THREE.Vector2(sz[0], sz[1]) } },
+    vertexShader: 'attribute vec3 look; varying vec3 vk; varying vec3 op; varying vec3 vn; void main(){ vk=look; op=position; vn=normalMatrix*normal; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: `uniform sampler2D tx; uniform vec2 sz; varying vec3 vk; varying vec3 op; varying vec3 vn; void main(){
+      float l=smoothstep(0.10,0.16,dot(normalize(vn),normalize(vec3(-0.35,0.85,0.40))));
+      float X=clamp(0.5+op.x/0.076,0.004,0.996); float Y=clamp(0.5-(op.y-0.006)/sz.x,0.01,0.99); float Z=clamp(0.5+op.z/sz.y,0.006,0.994); vec3 o=normalize(vk);
+      vec3 t0=texture2D(tx,vec2(X,Z*0.3594)).rgb; vec3 t1=texture2D(tx,vec2(X,0.3594+(1.0-Z)*0.3594)).rgb; vec3 t2=texture2D(tx,vec2(X*0.625,0.71875+Y*0.28125)).rgb; vec3 t3=texture2D(tx,vec2(0.625+Z*0.375,0.71875+Y*0.28125)).rgb;
+      float a0=o.y*1.3, a1=-o.y, a2=abs(o.z), a3=-o.x*1.05; vec3 c=a0>a1?t0:t1; float m=max(a0,a1); if(a2>m){c=t2;m=a2;} if(a3>m) c=t3;
+      gl_FragColor=vec4(c*mix(vec3(0.74,0.70,0.82),vec3(1.06),l),1.0); }` }) }; })(); }
+function ship(name, color, me, kind) {
   if (ships[name]) return ships[name];
   const g = new THREE.Group();
   const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.45, metalness: 0.3, roughness: 0.4 });
@@ -93,6 +109,7 @@ function ship(name, color, me) {
   fin.position.set(-0.3, 0.15, 0); g.add(fin);
   const flame = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0.85 }));
   flame.position.x = -0.55; flame.scale.set(1.6, 0.8, 0.8); g.add(flame); g.userData.flame = flame;
+  if (kind) shipPart(kind).then(p => { const m = new THREE.Mesh(p.geo, p.mat); m.scale.setScalar(SHIP_LONG / 0.076); m.position.y = -0.006 * SHIP_LONG / 0.076; g.remove(body, wings, fin); g.add(m); flame.position.x = -SHIP_LONG / 2 - 0.05; g.userData.painted = true; }).catch(() => {});
   if (me) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 32), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
     ring.rotation.x = -Math.PI / 2; ring.position.y = -0.08; g.add(ring); g.userData.ring = ring;
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3, 6), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5 }));
@@ -126,7 +143,7 @@ async function poll() {
     document.getElementById('lap').textContent = 'LAP ' + Math.min(s.lap, s.laps || s.lap) + (s.laps ? '/' + s.laps : '');
     const strip = document.getElementById('strip'); let html = 'LAP ' + Math.min(s.lap, s.laps || s.lap) + '&nbsp;&nbsp;';
     for (const p of s.ships) {
-      const g = ship(p.n, p.c, p.me);
+      const g = ship(p.n, p.c, p.me, p.k);
       g.userData.to = new THREE.Vector3(p.x * SCALE, p.y * SCALE + 0.12, p.z * SCALE); g.userData.h = p.h; g.visible = !p.out;
       if (p.p == 1) leaderPos.copy(g.userData.to);
       html += `<span class="chip${p.me ? ' me' : ''}${p.out ? ' out' : ''}">${p.p}<span class="dot" style="background:${p.c}"></span>${p.n.slice(0, 3)}</span>`;

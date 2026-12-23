@@ -18,6 +18,7 @@ import java.util.concurrent.Executors
  *   /           the page (assets/web/watch.html, drawn with three.js)
  *   /three.js   the 3D library
  *   /track      the track once: both edges, sampled along the lap, with each piece's floor
+ *   /ship/   the six painted ships (body, size, picture)
  *   /state      where everyone is now (the page asks ~8 times a second)
  */
 class WebWatch(private val ctx: Context, private val track: Track, private val raceNow: () -> Race, private val title: String) {
@@ -51,10 +52,10 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
                 "/three.js" -> "application/javascript" to null
                 "/track" -> "application/json" to trackJson
                 "/state" -> "application/json" to state()
-                else -> "text/plain" to "not here"
+                else -> SHIP.matchEntire(path)?.let { (if (path.endsWith("webp")) "image/webp" else "application/octet-stream") to null } ?: ("text/plain" to "not here")
             }
             val out = s.getOutputStream()
-            val bytes = body?.toByteArray() ?: ctx.assets.open("web/three.min.js").use { it.readBytes() }
+            val bytes = body?.toByteArray() ?: ctx.assets.open(if (path == "/three.js") "web/three.min.js" else "ships/" + path.removePrefix("/ship/")).use { it.readBytes() }
             out.write(("HTTP/1.1 200 OK\r\nContent-Type: $type\r\nContent-Length: ${bytes.size}\r\nCache-Control: no-store\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n").toByteArray())
             out.write(bytes); out.flush()
         } catch (e: Exception) { } finally { try { s.close() } catch (e: Exception) { } }
@@ -86,7 +87,7 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
             if (!first) sb.append(','); first = false
             val name = if (me) "PILOT" else rv!!.name.substringBefore(' ').uppercase()
             val out = if (me) r.out else rv!!.out
-            sb.append("{\"n\":\"$name\",\"c\":${hex(if (me) Palette.player else rv!!.color)},\"p\":${i + 1},\"me\":$me,\"out\":$out,\"x\":${f(q[0])},\"y\":${f(q[1] - drop)},\"z\":${f(q[2])},\"h\":${f(q[3])}}")
+            sb.append("{\"n\":\"$name\",\"c\":${hex(if (me) Palette.player else rv!!.color)},\"p\":${i + 1},\"me\":$me,\"k\":\"${if (me) "ship" else "rival${rv!!.ship}"}\",\"out\":$out,\"x\":${f(q[0])},\"y\":${f(q[1] - drop)},\"z\":${f(q[2])},\"h\":${f(q[3])}}")
         }
         sb.append("],\"things\":[")
         val th = r.things.toTypedArray(); first = true
@@ -97,6 +98,8 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
 
     companion object {
         const val PORT = 8080
+        /** The painted ships of the race, for the page: /ship/rival0.mesh, .txt, .webp */
+        private val SHIP = Regex("/ship/(ship|rival[0-4])\\.(mesh|txt|webp)")
         /** A QR code of the link, as a bitmap (zxing). */
         fun qr(text: String, size: Int): android.graphics.Bitmap? = try {
             val m = com.google.zxing.qrcode.QRCodeWriter().encode(text, com.google.zxing.BarcodeFormat.QR_CODE, size, size)

@@ -145,7 +145,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
             sky.sun = sun; sky.planet = sun.planets[0]; sky.around = false
             val bmp = try { act.assets.open(sun.texture()).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
             sky.init(bmp)   // (init uploads the picture and frees it)
-            initSpace()
+            initSpace(); fleet = Fleet(act).also { it.init(listOf(-1)) }
             lineProg = Gl.program("uniform mat4 M; attribute vec3 p; void main(){ gl_Position=M*vec4(p,1.0); }",
                 "precision mediump float; uniform vec4 c; void main(){ gl_FragColor=c; }")
             val cc = ArrayList<Float>(); for (i in 0..128) { val a = i / 128f * 6.2832f; cc.add(cos(a)); cc.add(0f); cc.add(sin(a)) }

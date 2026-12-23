@@ -86,7 +86,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
     private val D = if (full) 6 * BEAT_BAR + 0.15f else 0f   // the 0.15: SIX SUNS GP falls on the orchestra's last hit (27.0)
     private val LENGTH = SHORT + D
     /** face file, name, ship (Models.shipModel), colour, home Sun, ship and Sun names */
-    private class Pilot(val face: String, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tName = 0; var tSub = 0; var model: Models.ShipModel? = null; var skin = 0; val lo = floatArrayOf(9f, 9f, 9f); val sz = FloatArray(3) }
+    private class Pilot(val face: String, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tName = 0; var tSub = 0;  }
     private val pilots = listOf(
         Pilot("kessa", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[0].name.uppercase(), 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "ICICLE · CIAN"),
         Pilot("bram", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[1].name.uppercase(), 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "ANVIL · COBRE"),
@@ -94,7 +94,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         Pilot("tavo", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[3].name.uppercase(), 3, floatArrayOf(0.55f, 0.95f, 0.30f), 5, "NIGHTJAR · UMBRA"),
         Pilot("mira", com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[4].name.uppercase(), 4, floatArrayOf(0.88f, 0.90f, 1.00f), 2, "SALAMANDRA · BRASA"),
         Pilot(youFace, youName.uppercase().take(18), -1, floatArrayOf(1.0f, 0.32f, 0.62f), 0, "DAYBREAK · AUREN"))
-    private var phantomProg = 0; private var paintProg = 0
+    private val fleet = Fleet(c); private var phantomProg = 0
     private val P = FloatArray(16); private val V = FloatArray(16); private val PV = FloatArray(16)
     private val M = FloatArray(16); private val MVP = FloatArray(16); private val MV = FloatArray(16)
     private val vKeep = FloatArray(16); private val pvKeep = FloatArray(16)
@@ -117,14 +117,6 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
 
     override fun onSurfaceCreated(g: GL10?, cfg: EGLConfig?) {
         GLES20.glClearColor(0.008f, 0.010f, 0.025f, 1f)
-        paintProg = prog("uniform mat4 MVP; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 on; varying vec3 op; void main(){ vn=(MV*vec4(n,0.0)).xyz; on=n; op=p; gl_Position=MVP*vec4(p,1.0); }",
-            """precision mediump float; uniform sampler2D tx; uniform vec3 lo; uniform vec3 sz; uniform vec3 col; uniform float a; varying vec3 vn; varying vec3 on; varying vec3 op;
-            void main(){ vec3 q=clamp((op-lo)/sz,0.0,1.0); vec3 o=normalize(on);
-              vec4 top=texture2D(tx,vec2(q.x, q.z*0.389)); vec4 bot=texture2D(tx,vec2(q.x, 0.393+(1.0-q.z)*0.389)); vec4 sid=texture2D(tx,vec2(q.x, 0.787+(1.0-q.y)*0.209));
-              float wt=max(o.y,0.0); wt*=wt; float wb=max(-o.y,0.0); wb*=wb; float ws=o.z*o.z+0.6*o.x*o.x;
-              vec4 s=(top*wt+bot*wb+sid*ws)/(wt+wb+ws+0.0001); vec3 base=mix(vec3(0.62)+col*0.25, s.rgb*1.08, s.a);
-              vec3 N=normalize(vn); vec3 L=normalize(vec3(-0.35,0.55,0.75)); float d=max(dot(N,L),0.0); float sp=pow(max(dot(reflect(-L,N),vec3(0.0,0.0,1.0)),0.0),24.0);
-              gl_FragColor=vec4((base*(0.34+0.85*d)+vec3(0.45)*sp+col*pow(1.0-abs(N.z),2.2)*0.6)*a,a); }""")
         meshProg = prog(
             "uniform mat4 MVP; uniform mat4 MV; attribute vec3 p; attribute vec3 n; varying vec3 vn; void main(){ vn=normalize((MV*vec4(n,0.0)).xyz); gl_Position=MVP*vec4(p,1.0); }",
             """precision mediump float; uniform vec3 col; uniform float sil; uniform float rimA; uniform vec3 rimC; uniform float a; varying vec3 vn;
@@ -165,13 +157,8 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
             p.tFace = try { tex(c.assets.open("pilots/${p.face}.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
             p.tName = tex(textBitmap(p.name, 110f, Color.argb(255, 250, 246, 238), 0.10f))
             p.tSub = tex(textBitmap(p.sub, 46f, Color.rgb((p.col[0] * 255).toInt(), (p.col[1] * 255).toInt(), (p.col[2] * 255).toInt()), 0.32f))
-            val md = Models.shipModel(p.ship); p.model = md
-            // the painted ships of the race, the podium and the ending (founder, Dec 22)
-            p.skin = try { tex(c.assets.open("ships/${if (p.ship < 0) "ship" else "rival${p.ship}"}.webp").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
-            val hi = floatArrayOf(-9f, -9f, -9f); p.lo.fill(9f)
-            for (v in 0 until md.hull.count) for (a in 0..2) { val x = md.hull.buf.get(v * 6 + a); if (x < p.lo[a]) p.lo[a] = x; if (x > hi[a]) hi[a] = x }
-            for (a in 0..2) p.sz[a] = hi[a] - p.lo[a]
         }
+        if (full) fleet.init()
         t0 = System.nanoTime()
     }
 
@@ -318,8 +305,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         painter.draw(P, -3.45f, 1.55f, -7.5f, 0.42f, p.sun, com.metavitae.impossiblerace.engine.Cosmos.SUNS[p.sun].color, rt, 0f, flare, sunTex[0])
         // 3. the ship FLIES (founder, Nov 25: "more movement", camera flies): out of deep space it comes at you, rolls once
         //    close by, then peels away past the camera, while the camera swings round it. Mirrored every other pilot.
-        val m = p.model
-        if (m != null) {
+        run {
             val side = if (k % 2 == 0) 1f else -1f
             val f = span(uu, 0.0f, 2.2f)
             // fast in, a breath close to the camera, fast out
@@ -354,10 +340,9 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
             Matrix.rotateM(M, 0, head, 0f, 1f, 0f); Matrix.rotateM(M, 0, climb, 0f, 0f, 1f); Matrix.rotateM(M, 0, roll, 1f, 0f, 0f)
             Matrix.scaleM(M, 0, 38f, 38f, 38f)
             Matrix.multiplyMM(MV, 0, V, 0, M, 0); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)
-            painted(p, m, env)
-            val tail = floatArrayOf(p.lo[0] - 0.004f, p.lo[1] + p.sz[1] * 0.5f, 0f, 1f); val at = FloatArray(4); Matrix.multiplyMV(at, 0, M, 0, tail, 0)
-            GLES20.glDisable(GLES20.GL_DEPTH_TEST)
-            glow(at[0], at[1], at[2], 0.55f, p.col, 0.9f * env, 0f); glow(at[0], at[1], at[2], 0.22f, floatArrayOf(1f, 1f, 1f), env, 0f)
+            val mm = M.copyOf(); fleet.draw(p.ship, mm, V, PV, aspect, env)
+            GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE)
+            fleet.flames(p.ship, mm, 38f) { fx, fy, fz, fr -> glow(fx, fy, fz, fr * 3.2f, p.col, 0.9f * env, 0f); glow(fx, fy, fz, fr * 1.3f, floatArrayOf(1f, 1f, 1f), env, 0f) }
             System.arraycopy(vKeep, 0, V, 0, 16); System.arraycopy(pvKeep, 0, PV, 0, 16)
         }
         // 4. the name hits on the brass (a beat in), with the ship and home Sun under it
@@ -374,14 +359,6 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         3 -> floatArrayOf(0.2f, 0.8f, 0.72f); 4 -> floatArrayOf(0.66f, 0.82f, 1f); else -> floatArrayOf(0.3f, 0.72f, 0.45f) }
 
     // ---------- drawing helpers ----------
-    /** A ship in its paint, as in the race (same picture, same three panels as Scene and EndStage). */
-    private fun painted(p: Pilot, m: Models.ShipModel, a: Float) {
-        GLES20.glUseProgram(paintProg); u(paintProg, "MVP", MVP); u(paintProg, "MV", MV); GLES20.glUniform1f(loc(paintProg, "a"), a)
-        GLES20.glUniform3fv(loc(paintProg, "col"), 1, p.col, 0); GLES20.glUniform3fv(loc(paintProg, "lo"), 1, p.lo, 0); GLES20.glUniform3fv(loc(paintProg, "sz"), 1, p.sz, 0)
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, p.skin); GLES20.glUniform1i(loc(paintProg, "tx"), 0)
-        attrib(paintProg, "p", m.hull.buf, 3, 24, 0); attrib(paintProg, "n", m.hull.buf, 3, 24, 12)
-        GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, m.hull.count)
-    }
     private fun quadTex(tex: Int, x: Float, y: Float, z: Float, h: Float, a: Float, rot: Float, circle: Boolean) {
         GLES20.glUseProgram(quadProg)
         Matrix.setIdentityM(M, 0); Matrix.translateM(M, 0, x, y, z); Matrix.scaleM(M, 0, h, h, 1f); Matrix.multiplyMM(MVP, 0, PV, 0, M, 0)

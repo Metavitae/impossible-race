@@ -43,6 +43,12 @@ object PilotNames {
     fun apply(c: Context) { for (i in OWN.indices) Rival.ROSTER_TEMPLATE[i].name = typed(c, i).ifBlank { OWN[i] } }
 }
 
+/** The six ships' names (founder, Dec 23), in the pilots' order: 0 = the player's. The commentators call the ships, not the pilots. */
+object Ships {
+    private val NAMES = arrayOf("Daybreak", "Icicle", "Anvil", "Twinspark", "Nightjar", "Salamandra")
+    fun name(i: Int) = NAMES[i.coerceIn(0, 5)]
+}
+
 /** The names are in place before any screen opens. */
 class SixSunsApp : Application() {
     override fun onCreate() { super.onCreate(); PilotNames.apply(this); if (android.os.Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(Edges) }
@@ -107,7 +113,7 @@ class NamesActivity : Activity() {
         val card = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(this@NamesActivity, 14f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(who), 0.65f)); setPadding(px(12), px(8), px(14), px(8)) }
         card.addView(Pilots.face(this, who, 52), LinearLayout.LayoutParams(px(52), px(52)).apply { marginEnd = px(12) })
         val side = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        side.addView(Look.text(this, 10f, c, true).apply { text = (if (who == 0) "YOU · " else "") + Cosmos.SUNS[Gp.homeSun(who)].name.uppercase(); letterSpacing = 0.18f })
+        side.addView(Look.text(this, 10f, c, true).apply { text = (if (who == 0) "YOU · " else "") + (Ships.name(who) + " · " + Cosmos.SUNS[Gp.homeSun(who)].name).uppercase(); letterSpacing = 0.12f })
         val box = EditText(this).apply {
             // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO

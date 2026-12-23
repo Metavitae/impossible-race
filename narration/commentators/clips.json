@@ -1,0 +1,2305 @@
+[
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_lumen",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Loomen!",
+"name": "Lumen"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_miel",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Mee-ell!",
+"name": "Miel"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_escarcha",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Escarcha!",
+"name": "Escarcha"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_roca",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Roca!",
+"name": "Roca"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_anillo",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Aneeyo!",
+"name": "Anillo"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_polvo",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Polvo!",
+"name": "Polvo"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_charco",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Charco!",
+"name": "Charco"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_vidrio",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Veedrio!",
+"name": "Vidrio"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_iman",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Eemahn!",
+"name": "Imán"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_aro",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Ahro!",
+"name": "Aro"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_ceniza",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Seneesa!",
+"name": "Ceniza"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_lava",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Lava!",
+"name": "Lava"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_viento",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Vee-ento!",
+"name": "Viento"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_horno",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Orno!",
+"name": "Horno"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_corona",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Corona!",
+"name": "Corona"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_hielo",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Yeh-lo!",
+"name": "Hielo"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_bruma",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Brooma!",
+"name": "Bruma"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_cristal",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Cristal!",
+"name": "Cristal"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_ancla",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Ankla!",
+"name": "Ancla"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_halo",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Ahlo!",
+"name": "Halo"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_abismo",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Abeesmo!",
+"name": "Abismo"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_llama",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Yahma!",
+"name": "Llama"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_nieve",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Nee-eveh!",
+"name": "Nieve"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_aceite",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Assay-teh!",
+"name": "Aceite"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_orbita",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Orbeeta!",
+"name": "Órbita"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_sombra",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Sombra!",
+"name": "Sombra"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_noche",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Nocheh!",
+"name": "Noche"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_tormenta",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Tormenta!",
+"name": "Tormenta"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_fragua",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Frahgwa!",
+"name": "Fragua"
+},
+{
+"id": "l_lights_out_six_ships_and_one_winner_on_final",
+"who": "L",
+"mood": "hype",
+"text": "Lights out! Six ships, and one winner on Feenahl!",
+"name": "Final"
+},
+{
+"id": "d_here_we_go_lumen_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Loomen! Nobody wants to be last into turn one.",
+"name": "Lumen"
+},
+{
+"id": "d_here_we_go_miel_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Mee-ell! Nobody wants to be last into turn one.",
+"name": "Miel"
+},
+{
+"id": "d_here_we_go_escarcha_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Escarcha! Nobody wants to be last into turn one.",
+"name": "Escarcha"
+},
+{
+"id": "d_here_we_go_roca_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Roca! Nobody wants to be last into turn one.",
+"name": "Roca"
+},
+{
+"id": "d_here_we_go_anillo_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Aneeyo! Nobody wants to be last into turn one.",
+"name": "Anillo"
+},
+{
+"id": "d_here_we_go_polvo_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Polvo! Nobody wants to be last into turn one.",
+"name": "Polvo"
+},
+{
+"id": "d_here_we_go_charco_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Charco! Nobody wants to be last into turn one.",
+"name": "Charco"
+},
+{
+"id": "d_here_we_go_vidrio_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Veedrio! Nobody wants to be last into turn one.",
+"name": "Vidrio"
+},
+{
+"id": "d_here_we_go_iman_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Eemahn! Nobody wants to be last into turn one.",
+"name": "Imán"
+},
+{
+"id": "d_here_we_go_aro_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Ahro! Nobody wants to be last into turn one.",
+"name": "Aro"
+},
+{
+"id": "d_here_we_go_ceniza_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Seneesa! Nobody wants to be last into turn one.",
+"name": "Ceniza"
+},
+{
+"id": "d_here_we_go_lava_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Lava! Nobody wants to be last into turn one.",
+"name": "Lava"
+},
+{
+"id": "d_here_we_go_viento_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Vee-ento! Nobody wants to be last into turn one.",
+"name": "Viento"
+},
+{
+"id": "d_here_we_go_horno_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Orno! Nobody wants to be last into turn one.",
+"name": "Horno"
+},
+{
+"id": "d_here_we_go_corona_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Corona! Nobody wants to be last into turn one.",
+"name": "Corona"
+},
+{
+"id": "d_here_we_go_hielo_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Yeh-lo! Nobody wants to be last into turn one.",
+"name": "Hielo"
+},
+{
+"id": "d_here_we_go_bruma_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Brooma! Nobody wants to be last into turn one.",
+"name": "Bruma"
+},
+{
+"id": "d_here_we_go_cristal_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Cristal! Nobody wants to be last into turn one.",
+"name": "Cristal"
+},
+{
+"id": "d_here_we_go_ancla_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Ankla! Nobody wants to be last into turn one.",
+"name": "Ancla"
+},
+{
+"id": "d_here_we_go_halo_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Ahlo! Nobody wants to be last into turn one.",
+"name": "Halo"
+},
+{
+"id": "d_here_we_go_abismo_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Abeesmo! Nobody wants to be last into turn one.",
+"name": "Abismo"
+},
+{
+"id": "d_here_we_go_llama_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Yahma! Nobody wants to be last into turn one.",
+"name": "Llama"
+},
+{
+"id": "d_here_we_go_nieve_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Nee-eveh! Nobody wants to be last into turn one.",
+"name": "Nieve"
+},
+{
+"id": "d_here_we_go_aceite_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Assay-teh! Nobody wants to be last into turn one.",
+"name": "Aceite"
+},
+{
+"id": "d_here_we_go_orbita_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Orbeeta! Nobody wants to be last into turn one.",
+"name": "Órbita"
+},
+{
+"id": "d_here_we_go_sombra_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Sombra! Nobody wants to be last into turn one.",
+"name": "Sombra"
+},
+{
+"id": "d_here_we_go_noche_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Nocheh! Nobody wants to be last into turn one.",
+"name": "Noche"
+},
+{
+"id": "d_here_we_go_tormenta_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Tormenta! Nobody wants to be last into turn one.",
+"name": "Tormenta"
+},
+{
+"id": "d_here_we_go_fragua_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Frahgwa! Nobody wants to be last into turn one.",
+"name": "Fragua"
+},
+{
+"id": "d_here_we_go_final_nobody_wants_to_be_last_into_turn_one",
+"who": "D",
+"mood": "warm",
+"text": "Here we go, Feenahl! Nobody wants to be last into turn one.",
+"name": "Final"
+},
+{
+"id": "l_green_light_and_they_re_away",
+"who": "L",
+"mood": "hype",
+"text": "Green light! And they're away!",
+"name": ""
+},
+{
+"id": "d_engines_lit_six_pilots_one_winner_this_should_be_good",
+"who": "D",
+"mood": "dry",
+"text": "Engines lit. Six pilots, one winner. This should be good.",
+"name": ""
+},
+{
+"id": "l_just_you_and_your_ghost_beat_your_best_lap",
+"who": "L",
+"mood": "hype",
+"text": "Just you and your ghost. Beat your best lap!",
+"name": ""
+},
+{
+"id": "d_a_ghost_run_the_only_rival_is_your_own_best_time",
+"who": "D",
+"mood": "dry",
+"text": "A ghost run. The only rival is your own best time.",
+"name": ""
+},
+{
+"id": "l_and_you_take_the_lead",
+"who": "L",
+"mood": "shout",
+"text": "And you take the lead!",
+"name": ""
+},
+{
+"id": "l_into_first_place_now_hold_it",
+"who": "L",
+"mood": "hype",
+"text": "Into first place! Now hold it!",
+"name": ""
+},
+{
+"id": "d_you_re_leading_the_six_suns_grand_prix_the_light_is_yours",
+"who": "D",
+"mood": "hype",
+"text": "You're leading the Six Suns Grand Prix! The light is yours!",
+"name": ""
+},
+{
+"id": "d_first_place_everyone_else_is_looking_at_your_engines_now",
+"who": "D",
+"mood": "dry",
+"text": "First place. Everyone else is looking at your engines now.",
+"name": ""
+},
+{
+"id": "l_nice_move",
+"who": "L",
+"mood": "hype",
+"text": "Nice move!",
+"name": ""
+},
+{
+"id": "l_p2_now",
+"who": "L",
+"mood": "hype",
+"text": "P two now!",
+"name": ""
+},
+{
+"id": "l_p3_now",
+"who": "L",
+"mood": "hype",
+"text": "P three now!",
+"name": ""
+},
+{
+"id": "l_p4_now",
+"who": "L",
+"mood": "hype",
+"text": "P four now!",
+"name": ""
+},
+{
+"id": "l_p5_now",
+"who": "L",
+"mood": "hype",
+"text": "P five now!",
+"name": ""
+},
+{
+"id": "d_clean_overtake",
+"who": "D",
+"mood": "warm",
+"text": "Clean overtake.",
+"name": ""
+},
+{
+"id": "d_that_s_p2",
+"who": "D",
+"mood": "warm",
+"text": "That's P two.",
+"name": ""
+},
+{
+"id": "d_that_s_p3",
+"who": "D",
+"mood": "warm",
+"text": "That's P three.",
+"name": ""
+},
+{
+"id": "d_that_s_p4",
+"who": "D",
+"mood": "warm",
+"text": "That's P four.",
+"name": ""
+},
+{
+"id": "d_that_s_p5",
+"who": "D",
+"mood": "warm",
+"text": "That's P five.",
+"name": ""
+},
+{
+"id": "l_daybreak_is_next",
+"who": "L",
+"mood": "hype",
+"text": "Daybreak is next!",
+"name": ""
+},
+{
+"id": "l_icicle_is_next",
+"who": "L",
+"mood": "hype",
+"text": "Icicle is next!",
+"name": ""
+},
+{
+"id": "l_anvil_is_next",
+"who": "L",
+"mood": "hype",
+"text": "Anvil is next!",
+"name": ""
+},
+{
+"id": "l_twinspark_is_next",
+"who": "L",
+"mood": "hype",
+"text": "Twinspark is next!",
+"name": ""
+},
+{
+"id": "l_nightjar_is_next",
+"who": "L",
+"mood": "hype",
+"text": "Nightjar is next!",
+"name": ""
+},
+{
+"id": "l_salamandra_is_next",
+"who": "L",
+"mood": "hype",
+"text": "Salamandra is next!",
+"name": ""
+},
+{
+"id": "d_daybreak_look_out_behind_you",
+"who": "D",
+"mood": "tense",
+"text": "Daybreak, look out behind you!",
+"name": ""
+},
+{
+"id": "d_icicle_look_out_behind_you",
+"who": "D",
+"mood": "tense",
+"text": "Icicle, look out behind you!",
+"name": ""
+},
+{
+"id": "d_anvil_look_out_behind_you",
+"who": "D",
+"mood": "tense",
+"text": "Anvil, look out behind you!",
+"name": ""
+},
+{
+"id": "d_twinspark_look_out_behind_you",
+"who": "D",
+"mood": "tense",
+"text": "Twinspark, look out behind you!",
+"name": ""
+},
+{
+"id": "d_nightjar_look_out_behind_you",
+"who": "D",
+"mood": "tense",
+"text": "Nightjar, look out behind you!",
+"name": ""
+},
+{
+"id": "d_salamandra_look_out_behind_you",
+"who": "D",
+"mood": "tense",
+"text": "Salamandra, look out behind you!",
+"name": ""
+},
+{
+"id": "l_oh_no_daybreak_slips_past",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Daybreak slips past!",
+"name": ""
+},
+{
+"id": "l_oh_no_icicle_slips_past",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Icicle slips past!",
+"name": ""
+},
+{
+"id": "l_oh_no_anvil_slips_past",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Anvil slips past!",
+"name": ""
+},
+{
+"id": "l_oh_no_twinspark_slips_past",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Twinspark slips past!",
+"name": ""
+},
+{
+"id": "l_oh_no_nightjar_slips_past",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Nightjar slips past!",
+"name": ""
+},
+{
+"id": "l_oh_no_salamandra_slips_past",
+"who": "L",
+"mood": "tense",
+"text": "Oh no! Salamandra slips past!",
+"name": ""
+},
+{
+"id": "l_down_to_p2",
+"who": "L",
+"mood": "tense",
+"text": "Down to P two!",
+"name": ""
+},
+{
+"id": "l_down_to_p3",
+"who": "L",
+"mood": "tense",
+"text": "Down to P three!",
+"name": ""
+},
+{
+"id": "l_down_to_p4",
+"who": "L",
+"mood": "tense",
+"text": "Down to P four!",
+"name": ""
+},
+{
+"id": "l_down_to_p5",
+"who": "L",
+"mood": "tense",
+"text": "Down to P five!",
+"name": ""
+},
+{
+"id": "l_down_to_p6",
+"who": "L",
+"mood": "tense",
+"text": "Down to P six!",
+"name": ""
+},
+{
+"id": "l_daybreak_goes_through",
+"who": "L",
+"mood": "tense",
+"text": "Daybreak goes through!",
+"name": ""
+},
+{
+"id": "l_icicle_goes_through",
+"who": "L",
+"mood": "tense",
+"text": "Icicle goes through!",
+"name": ""
+},
+{
+"id": "l_anvil_goes_through",
+"who": "L",
+"mood": "tense",
+"text": "Anvil goes through!",
+"name": ""
+},
+{
+"id": "l_twinspark_goes_through",
+"who": "L",
+"mood": "tense",
+"text": "Twinspark goes through!",
+"name": ""
+},
+{
+"id": "l_nightjar_goes_through",
+"who": "L",
+"mood": "tense",
+"text": "Nightjar goes through!",
+"name": ""
+},
+{
+"id": "l_salamandra_goes_through",
+"who": "L",
+"mood": "tense",
+"text": "Salamandra goes through!",
+"name": ""
+},
+{
+"id": "d_you_lost_a_place_to_daybreak",
+"who": "D",
+"mood": "dry",
+"text": "You lost a place to Daybreak.",
+"name": ""
+},
+{
+"id": "d_you_lost_a_place_to_icicle",
+"who": "D",
+"mood": "dry",
+"text": "You lost a place to Icicle.",
+"name": ""
+},
+{
+"id": "d_you_lost_a_place_to_anvil",
+"who": "D",
+"mood": "dry",
+"text": "You lost a place to Anvil.",
+"name": ""
+},
+{
+"id": "d_you_lost_a_place_to_twinspark",
+"who": "D",
+"mood": "dry",
+"text": "You lost a place to Twinspark.",
+"name": ""
+},
+{
+"id": "d_you_lost_a_place_to_nightjar",
+"who": "D",
+"mood": "dry",
+"text": "You lost a place to Nightjar.",
+"name": ""
+},
+{
+"id": "d_you_lost_a_place_to_salamandra",
+"who": "D",
+"mood": "dry",
+"text": "You lost a place to Salamandra.",
+"name": ""
+},
+{
+"id": "d_p2_now_fight_back",
+"who": "D",
+"mood": "dry",
+"text": "P two now. Fight back.",
+"name": ""
+},
+{
+"id": "d_p3_now_fight_back",
+"who": "D",
+"mood": "dry",
+"text": "P three now. Fight back.",
+"name": ""
+},
+{
+"id": "d_p4_now_fight_back",
+"who": "D",
+"mood": "dry",
+"text": "P four now. Fight back.",
+"name": ""
+},
+{
+"id": "d_p5_now_fight_back",
+"who": "D",
+"mood": "dry",
+"text": "P five now. Fight back.",
+"name": ""
+},
+{
+"id": "d_p6_now_fight_back",
+"who": "D",
+"mood": "dry",
+"text": "P six now. Fight back.",
+"name": ""
+},
+{
+"id": "d_daybreak_found_a_gap_there",
+"who": "D",
+"mood": "dry",
+"text": "Daybreak found a gap there.",
+"name": ""
+},
+{
+"id": "d_icicle_found_a_gap_there",
+"who": "D",
+"mood": "dry",
+"text": "Icicle found a gap there.",
+"name": ""
+},
+{
+"id": "d_anvil_found_a_gap_there",
+"who": "D",
+"mood": "dry",
+"text": "Anvil found a gap there.",
+"name": ""
+},
+{
+"id": "d_twinspark_found_a_gap_there",
+"who": "D",
+"mood": "dry",
+"text": "Twinspark found a gap there.",
+"name": ""
+},
+{
+"id": "d_nightjar_found_a_gap_there",
+"who": "D",
+"mood": "dry",
+"text": "Nightjar found a gap there.",
+"name": ""
+},
+{
+"id": "d_salamandra_found_a_gap_there",
+"who": "D",
+"mood": "dry",
+"text": "Salamandra found a gap there.",
+"name": ""
+},
+{
+"id": "l_direct_hit_on_daybreak",
+"who": "L",
+"mood": "shout",
+"text": "Direct hit on Daybreak!",
+"name": ""
+},
+{
+"id": "l_direct_hit_on_icicle",
+"who": "L",
+"mood": "shout",
+"text": "Direct hit on Icicle!",
+"name": ""
+},
+{
+"id": "l_direct_hit_on_anvil",
+"who": "L",
+"mood": "shout",
+"text": "Direct hit on Anvil!",
+"name": ""
+},
+{
+"id": "l_direct_hit_on_twinspark",
+"who": "L",
+"mood": "shout",
+"text": "Direct hit on Twinspark!",
+"name": ""
+},
+{
+"id": "l_direct_hit_on_nightjar",
+"who": "L",
+"mood": "shout",
+"text": "Direct hit on Nightjar!",
+"name": ""
+},
+{
+"id": "l_direct_hit_on_salamandra",
+"who": "L",
+"mood": "shout",
+"text": "Direct hit on Salamandra!",
+"name": ""
+},
+{
+"id": "l_bang_daybreak_is_spinning",
+"who": "L",
+"mood": "hype",
+"text": "Bang! Daybreak is spinning!",
+"name": ""
+},
+{
+"id": "l_bang_icicle_is_spinning",
+"who": "L",
+"mood": "hype",
+"text": "Bang! Icicle is spinning!",
+"name": ""
+},
+{
+"id": "l_bang_anvil_is_spinning",
+"who": "L",
+"mood": "hype",
+"text": "Bang! Anvil is spinning!",
+"name": ""
+},
+{
+"id": "l_bang_twinspark_is_spinning",
+"who": "L",
+"mood": "hype",
+"text": "Bang! Twinspark is spinning!",
+"name": ""
+},
+{
+"id": "l_bang_nightjar_is_spinning",
+"who": "L",
+"mood": "hype",
+"text": "Bang! Nightjar is spinning!",
+"name": ""
+},
+{
+"id": "l_bang_salamandra_is_spinning",
+"who": "L",
+"mood": "hype",
+"text": "Bang! Salamandra is spinning!",
+"name": ""
+},
+{
+"id": "d_got_daybreak_that_will_slow_them_down",
+"who": "D",
+"mood": "dry",
+"text": "Got Daybreak. That will slow them down.",
+"name": ""
+},
+{
+"id": "d_got_icicle_that_will_slow_them_down",
+"who": "D",
+"mood": "dry",
+"text": "Got Icicle. That will slow them down.",
+"name": ""
+},
+{
+"id": "d_got_anvil_that_will_slow_them_down",
+"who": "D",
+"mood": "dry",
+"text": "Got Anvil. That will slow them down.",
+"name": ""
+},
+{
+"id": "d_got_twinspark_that_will_slow_them_down",
+"who": "D",
+"mood": "dry",
+"text": "Got Twinspark. That will slow them down.",
+"name": ""
+},
+{
+"id": "d_got_nightjar_that_will_slow_them_down",
+"who": "D",
+"mood": "dry",
+"text": "Got Nightjar. That will slow them down.",
+"name": ""
+},
+{
+"id": "d_got_salamandra_that_will_slow_them_down",
+"who": "D",
+"mood": "dry",
+"text": "Got Salamandra. That will slow them down.",
+"name": ""
+},
+{
+"id": "d_daybreak_takes_the_hit_ruthless",
+"who": "D",
+"mood": "dry",
+"text": "Daybreak takes the hit. Ruthless.",
+"name": ""
+},
+{
+"id": "d_icicle_takes_the_hit_ruthless",
+"who": "D",
+"mood": "dry",
+"text": "Icicle takes the hit. Ruthless.",
+"name": ""
+},
+{
+"id": "d_anvil_takes_the_hit_ruthless",
+"who": "D",
+"mood": "dry",
+"text": "Anvil takes the hit. Ruthless.",
+"name": ""
+},
+{
+"id": "d_twinspark_takes_the_hit_ruthless",
+"who": "D",
+"mood": "dry",
+"text": "Twinspark takes the hit. Ruthless.",
+"name": ""
+},
+{
+"id": "d_nightjar_takes_the_hit_ruthless",
+"who": "D",
+"mood": "dry",
+"text": "Nightjar takes the hit. Ruthless.",
+"name": ""
+},
+{
+"id": "d_salamandra_takes_the_hit_ruthless",
+"who": "D",
+"mood": "dry",
+"text": "Salamandra takes the hit. Ruthless.",
+"name": ""
+},
+{
+"id": "l_oil_plasma_no_grip_at_all",
+"who": "L",
+"mood": "tense",
+"text": "Oil plasma! No grip at all!",
+"name": ""
+},
+{
+"id": "l_straight_through_the_oil_careful_now",
+"who": "L",
+"mood": "tense",
+"text": "Straight through the oil! Careful now!",
+"name": ""
+},
+{
+"id": "d_slippery_somebody_left_a_gift_on_the_track",
+"who": "D",
+"mood": "dry",
+"text": "Slippery! Somebody left a gift on the track.",
+"name": ""
+},
+{
+"id": "l_ice_bomb_sliding_a_lane",
+"who": "L",
+"mood": "shout",
+"text": "Ice bomb! Sliding a lane!",
+"name": ""
+},
+{
+"id": "d_frozen_out_that_s_an_ice_bomb",
+"who": "D",
+"mood": "dry",
+"text": "Frozen out. That's an ice bomb.",
+"name": ""
+},
+{
+"id": "d_ice_on_the_track_and_you_found_it",
+"who": "D",
+"mood": "dry",
+"text": "Ice on the track, and you found it.",
+"name": ""
+},
+{
+"id": "l_sticky_get_out_of_that_lane",
+"who": "L",
+"mood": "hype",
+"text": "Sticky! Get out of that lane!",
+"name": ""
+},
+{
+"id": "d_glue_stuck_like_a_fly",
+"who": "D",
+"mood": "dry",
+"text": "Glue. Stuck like a fly.",
+"name": ""
+},
+{
+"id": "d_into_the_glue_pool_that_hurts_the_speed",
+"who": "D",
+"mood": "warm",
+"text": "Into the glue pool! That hurts the speed.",
+"name": ""
+},
+{
+"id": "l_meteor_rock_knocked_sideways",
+"who": "L",
+"mood": "shout",
+"text": "Meteor rock! Knocked sideways!",
+"name": ""
+},
+{
+"id": "l_rock_hit_hold_it_together",
+"who": "L",
+"mood": "tense",
+"text": "Rock hit! Hold it together!",
+"name": ""
+},
+{
+"id": "d_that_meteorite_had_your_name_on_it",
+"who": "D",
+"mood": "dry",
+"text": "That meteorite had your name on it.",
+"name": ""
+},
+{
+"id": "l_too_hot_into_that_corner",
+"who": "L",
+"mood": "shout",
+"text": "Too hot into that corner!",
+"name": ""
+},
+{
+"id": "l_way_too_fast_there_spinning",
+"who": "L",
+"mood": "tense",
+"text": "Way too fast there! Spinning!",
+"name": ""
+},
+{
+"id": "d_brakes_you_need_brakes_before_the_turns",
+"who": "D",
+"mood": "dry",
+"text": "Brakes. You need brakes before the turns.",
+"name": ""
+},
+{
+"id": "l_rocket_hit_you_re_spinning",
+"who": "L",
+"mood": "shout",
+"text": "Rocket hit! You're spinning!",
+"name": ""
+},
+{
+"id": "l_boom_somebody_fired_a_rocket_at_you",
+"who": "L",
+"mood": "shout",
+"text": "Boom! Somebody fired a rocket at you!",
+"name": ""
+},
+{
+"id": "d_rocket_that_s_going_to_cost_a_place_or_two",
+"who": "D",
+"mood": "dry",
+"text": "Rocket. That's going to cost a place or two.",
+"name": ""
+},
+{
+"id": "l_you_knocked_daybreak_out_of_the_race",
+"who": "L",
+"mood": "shout",
+"text": "You knocked Daybreak out of the race!",
+"name": ""
+},
+{
+"id": "l_you_knocked_icicle_out_of_the_race",
+"who": "L",
+"mood": "shout",
+"text": "You knocked Icicle out of the race!",
+"name": ""
+},
+{
+"id": "l_you_knocked_anvil_out_of_the_race",
+"who": "L",
+"mood": "shout",
+"text": "You knocked Anvil out of the race!",
+"name": ""
+},
+{
+"id": "l_you_knocked_twinspark_out_of_the_race",
+"who": "L",
+"mood": "shout",
+"text": "You knocked Twinspark out of the race!",
+"name": ""
+},
+{
+"id": "l_you_knocked_nightjar_out_of_the_race",
+"who": "L",
+"mood": "shout",
+"text": "You knocked Nightjar out of the race!",
+"name": ""
+},
+{
+"id": "l_you_knocked_salamandra_out_of_the_race",
+"who": "L",
+"mood": "shout",
+"text": "You knocked Salamandra out of the race!",
+"name": ""
+},
+{
+"id": "d_daybreak_is_done_and_it_was_you",
+"who": "D",
+"mood": "hype",
+"text": "Daybreak is done! And it was you!",
+"name": ""
+},
+{
+"id": "d_icicle_is_done_and_it_was_you",
+"who": "D",
+"mood": "hype",
+"text": "Icicle is done! And it was you!",
+"name": ""
+},
+{
+"id": "d_anvil_is_done_and_it_was_you",
+"who": "D",
+"mood": "hype",
+"text": "Anvil is done! And it was you!",
+"name": ""
+},
+{
+"id": "d_twinspark_is_done_and_it_was_you",
+"who": "D",
+"mood": "hype",
+"text": "Twinspark is done! And it was you!",
+"name": ""
+},
+{
+"id": "d_nightjar_is_done_and_it_was_you",
+"who": "D",
+"mood": "hype",
+"text": "Nightjar is done! And it was you!",
+"name": ""
+},
+{
+"id": "d_salamandra_is_done_and_it_was_you",
+"who": "D",
+"mood": "hype",
+"text": "Salamandra is done! And it was you!",
+"name": ""
+},
+{
+"id": "l_oh_daybreak_is_out_of_the_race",
+"who": "L",
+"mood": "tense",
+"text": "Oh! Daybreak is out of the race!",
+"name": ""
+},
+{
+"id": "l_oh_icicle_is_out_of_the_race",
+"who": "L",
+"mood": "tense",
+"text": "Oh! Icicle is out of the race!",
+"name": ""
+},
+{
+"id": "l_oh_anvil_is_out_of_the_race",
+"who": "L",
+"mood": "tense",
+"text": "Oh! Anvil is out of the race!",
+"name": ""
+},
+{
+"id": "l_oh_twinspark_is_out_of_the_race",
+"who": "L",
+"mood": "tense",
+"text": "Oh! Twinspark is out of the race!",
+"name": ""
+},
+{
+"id": "l_oh_nightjar_is_out_of_the_race",
+"who": "L",
+"mood": "tense",
+"text": "Oh! Nightjar is out of the race!",
+"name": ""
+},
+{
+"id": "l_oh_salamandra_is_out_of_the_race",
+"who": "L",
+"mood": "tense",
+"text": "Oh! Salamandra is out of the race!",
+"name": ""
+},
+{
+"id": "d_we_lose_daybreak_too_much_damage",
+"who": "D",
+"mood": "warm",
+"text": "We lose Daybreak. Too much damage.",
+"name": ""
+},
+{
+"id": "d_we_lose_icicle_too_much_damage",
+"who": "D",
+"mood": "warm",
+"text": "We lose Icicle. Too much damage.",
+"name": ""
+},
+{
+"id": "d_we_lose_anvil_too_much_damage",
+"who": "D",
+"mood": "warm",
+"text": "We lose Anvil. Too much damage.",
+"name": ""
+},
+{
+"id": "d_we_lose_twinspark_too_much_damage",
+"who": "D",
+"mood": "warm",
+"text": "We lose Twinspark. Too much damage.",
+"name": ""
+},
+{
+"id": "d_we_lose_nightjar_too_much_damage",
+"who": "D",
+"mood": "warm",
+"text": "We lose Nightjar. Too much damage.",
+"name": ""
+},
+{
+"id": "d_we_lose_salamandra_too_much_damage",
+"who": "D",
+"mood": "warm",
+"text": "We lose Salamandra. Too much damage.",
+"name": ""
+},
+{
+"id": "d_daybreak_has_had_enough",
+"who": "D",
+"mood": "dry",
+"text": "Daybreak has had enough.",
+"name": ""
+},
+{
+"id": "d_icicle_has_had_enough",
+"who": "D",
+"mood": "dry",
+"text": "Icicle has had enough.",
+"name": ""
+},
+{
+"id": "d_anvil_has_had_enough",
+"who": "D",
+"mood": "dry",
+"text": "Anvil has had enough.",
+"name": ""
+},
+{
+"id": "d_twinspark_has_had_enough",
+"who": "D",
+"mood": "dry",
+"text": "Twinspark has had enough.",
+"name": ""
+},
+{
+"id": "d_nightjar_has_had_enough",
+"who": "D",
+"mood": "dry",
+"text": "Nightjar has had enough.",
+"name": ""
+},
+{
+"id": "d_salamandra_has_had_enough",
+"who": "D",
+"mood": "dry",
+"text": "Salamandra has had enough.",
+"name": ""
+},
+{
+"id": "l_out_of_the_race_stay_and_watch_it_s_not_over_for_them",
+"who": "L",
+"mood": "tense",
+"text": "Out of the race! Stay and watch, it's not over for them!",
+"name": ""
+},
+{
+"id": "d_that_s_it_the_ship_can_t_take_any_more_you_re_out",
+"who": "D",
+"mood": "warm",
+"text": "That's it. The ship can't take any more. You're out.",
+"name": ""
+},
+{
+"id": "d_your_ship_is_done_for_today_watch_and_learn",
+"who": "D",
+"mood": "dry",
+"text": "Your ship is done for today. Watch and learn.",
+"name": ""
+},
+{
+"id": "l_what_a_leap_and_a_clean_landing",
+"who": "L",
+"mood": "shout",
+"text": "What a leap! And a clean landing!",
+"name": ""
+},
+{
+"id": "l_leap_and_land_the_crowd_loves_that",
+"who": "L",
+"mood": "hype",
+"text": "Leap and land! The crowd loves that!",
+"name": ""
+},
+{
+"id": "d_look_at_that_hang_time_and_down_clean",
+"who": "D",
+"mood": "warm",
+"text": "Look at that hang time. And down clean.",
+"name": ""
+},
+{
+"id": "l_warp_look_at_that_speed",
+"who": "L",
+"mood": "shout",
+"text": "Warp! Look at that speed!",
+"name": ""
+},
+{
+"id": "l_warp_drive_hold_on_to_something",
+"who": "L",
+"mood": "hype",
+"text": "Warp drive! Hold on to something!",
+"name": ""
+},
+{
+"id": "d_there_goes_the_warp",
+"who": "D",
+"mood": "dry",
+"text": "There goes the Warp.",
+"name": ""
+},
+{
+"id": "l_moon_pass_made_beautiful_orbit",
+"who": "L",
+"mood": "hype",
+"text": "Moon pass made! Beautiful orbit!",
+"name": ""
+},
+{
+"id": "l_what_a_moon_pass",
+"who": "L",
+"mood": "shout",
+"text": "What a Moon pass!",
+"name": ""
+},
+{
+"id": "d_around_the_moon_and_down_again_perfect",
+"who": "D",
+"mood": "warm",
+"text": "Around the Moon and down again. Perfect.",
+"name": ""
+},
+{
+"id": "l_off_the_ramp_and_into_the_dark",
+"who": "L",
+"mood": "shout",
+"text": "Off the ramp and into the dark!",
+"name": ""
+},
+{
+"id": "l_oh_missed_the_landing",
+"who": "L",
+"mood": "tense",
+"text": "Oh, missed the landing!",
+"name": ""
+},
+{
+"id": "d_wrong_step_for_that_ramp_down_they_go",
+"who": "D",
+"mood": "dry",
+"text": "Wrong step for that ramp. Down they go.",
+"name": ""
+},
+{
+"id": "l_daybreak_takes_the_flag_fight_for_the_rest",
+"who": "L",
+"mood": "hype",
+"text": "Daybreak takes the flag! Fight for the rest!",
+"name": ""
+},
+{
+"id": "l_icicle_takes_the_flag_fight_for_the_rest",
+"who": "L",
+"mood": "hype",
+"text": "Icicle takes the flag! Fight for the rest!",
+"name": ""
+},
+{
+"id": "l_anvil_takes_the_flag_fight_for_the_rest",
+"who": "L",
+"mood": "hype",
+"text": "Anvil takes the flag! Fight for the rest!",
+"name": ""
+},
+{
+"id": "l_twinspark_takes_the_flag_fight_for_the_rest",
+"who": "L",
+"mood": "hype",
+"text": "Twinspark takes the flag! Fight for the rest!",
+"name": ""
+},
+{
+"id": "l_nightjar_takes_the_flag_fight_for_the_rest",
+"who": "L",
+"mood": "hype",
+"text": "Nightjar takes the flag! Fight for the rest!",
+"name": ""
+},
+{
+"id": "l_salamandra_takes_the_flag_fight_for_the_rest",
+"who": "L",
+"mood": "hype",
+"text": "Salamandra takes the flag! Fight for the rest!",
+"name": ""
+},
+{
+"id": "d_daybreak_wins_it_but_the_places_still_count",
+"who": "D",
+"mood": "warm",
+"text": "Daybreak wins it! But the places still count.",
+"name": ""
+},
+{
+"id": "d_icicle_wins_it_but_the_places_still_count",
+"who": "D",
+"mood": "warm",
+"text": "Icicle wins it! But the places still count.",
+"name": ""
+},
+{
+"id": "d_anvil_wins_it_but_the_places_still_count",
+"who": "D",
+"mood": "warm",
+"text": "Anvil wins it! But the places still count.",
+"name": ""
+},
+{
+"id": "d_twinspark_wins_it_but_the_places_still_count",
+"who": "D",
+"mood": "warm",
+"text": "Twinspark wins it! But the places still count.",
+"name": ""
+},
+{
+"id": "d_nightjar_wins_it_but_the_places_still_count",
+"who": "D",
+"mood": "warm",
+"text": "Nightjar wins it! But the places still count.",
+"name": ""
+},
+{
+"id": "d_salamandra_wins_it_but_the_places_still_count",
+"who": "D",
+"mood": "warm",
+"text": "Salamandra wins it! But the places still count.",
+"name": ""
+},
+{
+"id": "l_final_lap",
+"who": "L",
+"mood": "shout",
+"text": "Final lap!",
+"name": ""
+},
+{
+"id": "l_you_re_p1",
+"who": "L",
+"mood": "shout",
+"text": "You're P one!",
+"name": ""
+},
+{
+"id": "l_you_re_p2",
+"who": "L",
+"mood": "shout",
+"text": "You're P two!",
+"name": ""
+},
+{
+"id": "l_you_re_p3",
+"who": "L",
+"mood": "shout",
+"text": "You're P three!",
+"name": ""
+},
+{
+"id": "l_you_re_p4",
+"who": "L",
+"mood": "shout",
+"text": "You're P four!",
+"name": ""
+},
+{
+"id": "l_you_re_p5",
+"who": "L",
+"mood": "shout",
+"text": "You're P five!",
+"name": ""
+},
+{
+"id": "l_you_re_p6",
+"who": "L",
+"mood": "shout",
+"text": "You're P six!",
+"name": ""
+},
+{
+"id": "d_one_lap_to_go",
+"who": "D",
+"mood": "tense",
+"text": "One lap to go.",
+"name": ""
+},
+{
+"id": "d_you_re_p1",
+"who": "D",
+"mood": "tense",
+"text": "You're P one.",
+"name": ""
+},
+{
+"id": "d_you_re_p2",
+"who": "D",
+"mood": "tense",
+"text": "You're P two.",
+"name": ""
+},
+{
+"id": "d_you_re_p3",
+"who": "D",
+"mood": "tense",
+"text": "You're P three.",
+"name": ""
+},
+{
+"id": "d_you_re_p4",
+"who": "D",
+"mood": "tense",
+"text": "You're P four.",
+"name": ""
+},
+{
+"id": "d_you_re_p5",
+"who": "D",
+"mood": "tense",
+"text": "You're P five.",
+"name": ""
+},
+{
+"id": "d_you_re_p6",
+"who": "D",
+"mood": "tense",
+"text": "You're P six.",
+"name": ""
+},
+{
+"id": "l_you_win_what_a_race",
+"who": "L",
+"mood": "shout",
+"text": "You win! What a race!",
+"name": ""
+},
+{
+"id": "l_first_across_the_line_the_star_captain_is_watching",
+"who": "L",
+"mood": "hype",
+"text": "First across the line! The Star Captain is watching!",
+"name": ""
+},
+{
+"id": "d_victory_under_the_six_suns_take_a_bow",
+"who": "D",
+"mood": "warm",
+"text": "Victory under the Six Suns. Take a bow.",
+"name": ""
+},
+{
+"id": "d_you_won_it_incredible_driving",
+"who": "D",
+"mood": "hype",
+"text": "You won it! Incredible driving!",
+"name": ""
+},
+{
+"id": "l_p2_on_the_podium",
+"who": "L",
+"mood": "hype",
+"text": "P two! On the podium!",
+"name": ""
+},
+{
+"id": "l_p3_on_the_podium",
+"who": "L",
+"mood": "hype",
+"text": "P three! On the podium!",
+"name": ""
+},
+{
+"id": "d_a_podium_in_p2_well_raced",
+"who": "D",
+"mood": "warm",
+"text": "A podium in P two. Well raced.",
+"name": ""
+},
+{
+"id": "d_a_podium_in_p3_well_raced",
+"who": "D",
+"mood": "warm",
+"text": "A podium in P three. Well raced.",
+"name": ""
+},
+{
+"id": "l_across_the_line_in_p4",
+"who": "L",
+"mood": "warm",
+"text": "Across the line in P four!",
+"name": ""
+},
+{
+"id": "l_across_the_line_in_p5",
+"who": "L",
+"mood": "warm",
+"text": "Across the line in P five!",
+"name": ""
+},
+{
+"id": "l_across_the_line_in_p6",
+"who": "L",
+"mood": "warm",
+"text": "Across the line in P six!",
+"name": ""
+},
+{
+"id": "d_p4_there_s_always_the_next_planet",
+"who": "D",
+"mood": "dry",
+"text": "P four. There's always the next planet.",
+"name": ""
+},
+{
+"id": "d_p5_there_s_always_the_next_planet",
+"who": "D",
+"mood": "dry",
+"text": "P five. There's always the next planet.",
+"name": ""
+},
+{
+"id": "d_p6_there_s_always_the_next_planet",
+"who": "D",
+"mood": "dry",
+"text": "P six. There's always the next planet.",
+"name": ""
+},
+{
+"id": "l_ramp_ahead_speed_up_step_1",
+"who": "L",
+"mood": "tense",
+"text": "Ramp ahead! Speed up, step one!",
+"name": ""
+},
+{
+"id": "l_ramp_ahead_speed_up_step_2",
+"who": "L",
+"mood": "tense",
+"text": "Ramp ahead! Speed up, step two!",
+"name": ""
+},
+{
+"id": "l_ramp_ahead_speed_up_step_3",
+"who": "L",
+"mood": "tense",
+"text": "Ramp ahead! Speed up, step three!",
+"name": ""
+},
+{
+"id": "d_too_slow_for_that_ramp_step_1",
+"who": "D",
+"mood": "tense",
+"text": "Too slow for that ramp! Step one!",
+"name": ""
+},
+{
+"id": "d_too_slow_for_that_ramp_step_2",
+"who": "D",
+"mood": "tense",
+"text": "Too slow for that ramp! Step two!",
+"name": ""
+},
+{
+"id": "d_too_slow_for_that_ramp_step_3",
+"who": "D",
+"mood": "tense",
+"text": "Too slow for that ramp! Step three!",
+"name": ""
+},
+{
+"id": "l_ramp_ahead_slow_down_step_1",
+"who": "L",
+"mood": "tense",
+"text": "Ramp ahead! Slow down, step one!",
+"name": ""
+},
+{
+"id": "l_ramp_ahead_slow_down_step_2",
+"who": "L",
+"mood": "tense",
+"text": "Ramp ahead! Slow down, step two!",
+"name": ""
+},
+{
+"id": "l_ramp_ahead_slow_down_step_3",
+"who": "L",
+"mood": "tense",
+"text": "Ramp ahead! Slow down, step three!",
+"name": ""
+},
+{
+"id": "d_too_fast_for_that_ramp_step_1",
+"who": "D",
+"mood": "tense",
+"text": "Too fast for that ramp! Step one!",
+"name": ""
+},
+{
+"id": "d_too_fast_for_that_ramp_step_2",
+"who": "D",
+"mood": "tense",
+"text": "Too fast for that ramp! Step two!",
+"name": ""
+},
+{
+"id": "d_too_fast_for_that_ramp_step_3",
+"who": "D",
+"mood": "tense",
+"text": "Too fast for that ramp! Step three!",
+"name": ""
+},
+{
+"id": "l_moon_pass_faster_step_1",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass! Faster, step one!",
+"name": ""
+},
+{
+"id": "l_moon_pass_faster_step_2",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass! Faster, step two!",
+"name": ""
+},
+{
+"id": "l_moon_pass_faster_step_3",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass! Faster, step three!",
+"name": ""
+},
+{
+"id": "d_too_slow_for_the_moon_step_1",
+"who": "D",
+"mood": "tense",
+"text": "Too slow for the Moon! Step one!",
+"name": ""
+},
+{
+"id": "d_too_slow_for_the_moon_step_2",
+"who": "D",
+"mood": "tense",
+"text": "Too slow for the Moon! Step two!",
+"name": ""
+},
+{
+"id": "d_too_slow_for_the_moon_step_3",
+"who": "D",
+"mood": "tense",
+"text": "Too slow for the Moon! Step three!",
+"name": ""
+},
+{
+"id": "l_moon_pass_brake_step_1",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass! Brake, step one!",
+"name": ""
+},
+{
+"id": "l_moon_pass_brake_step_2",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass! Brake, step two!",
+"name": ""
+},
+{
+"id": "l_moon_pass_brake_step_3",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass! Brake, step three!",
+"name": ""
+},
+{
+"id": "d_easy_the_moon_wants_step_1",
+"who": "D",
+"mood": "tense",
+"text": "Easy! The Moon wants step one!",
+"name": ""
+},
+{
+"id": "d_easy_the_moon_wants_step_2",
+"who": "D",
+"mood": "tense",
+"text": "Easy! The Moon wants step two!",
+"name": ""
+},
+{
+"id": "d_easy_the_moon_wants_step_3",
+"who": "D",
+"mood": "tense",
+"text": "Easy! The Moon wants step three!",
+"name": ""
+},
+{
+"id": "l_moon_pass_coming_perfect_speed_hold_it_there",
+"who": "L",
+"mood": "tense",
+"text": "Moon pass coming! Perfect speed, hold it there!",
+"name": ""
+},
+{
+"id": "d_there_s_the_moon_you_re_set_don_t_touch_anything",
+"who": "D",
+"mood": "warm",
+"text": "There's the Moon. You're set. Don't touch anything.",
+"name": ""
+},
+{
+"id": "l_that_s_the_step",
+"who": "L",
+"mood": "hype",
+"text": "That's the step!",
+"name": ""
+},
+{
+"id": "d_right_speed_now",
+"who": "D",
+"mood": "warm",
+"text": "Right speed now.",
+"name": ""
+},
+{
+"id": "l_locked_in_around_the_moon_you_go",
+"who": "L",
+"mood": "hype",
+"text": "Locked in! Around the Moon you go!",
+"name": ""
+},
+{
+"id": "d_perfect_you_ll_make_the_moon_pass",
+"who": "D",
+"mood": "warm",
+"text": "Perfect. You'll make the Moon pass.",
+"name": ""
+},
+{
+"id": "l_unbelievable",
+"who": "L",
+"mood": "shout",
+"text": "Unbelievable!",
+"name": ""
+},
+{
+"id": "l_i_did_not_see_that_coming",
+"who": "L",
+"mood": "hype",
+"text": "I did not see that coming!",
+"name": ""
+},
+{
+"id": "l_oh_come_on",
+"who": "L",
+"mood": "tense",
+"text": "Oh, come on!",
+"name": ""
+},
+{
+"id": "l_that_s_racing",
+"who": "L",
+"mood": "hype",
+"text": "That's racing!",
+"name": ""
+},
+{
+"id": "l_love_it",
+"who": "L",
+"mood": "hype",
+"text": "Love it!",
+"name": ""
+},
+{
+"id": "l_brave_very_brave",
+"who": "L",
+"mood": "dry",
+"text": "Brave. Very brave.",
+"name": ""
+},
+{
+"id": "d_steady_now",
+"who": "D",
+"mood": "dry",
+"text": "Steady now.",
+"name": ""
+},
+{
+"id": "d_i_ve_seen_that_before_not_often",
+"who": "D",
+"mood": "dry",
+"text": "I've seen that before. Not often.",
+"name": ""
+},
+{
+"id": "d_that_ll_leave_a_mark",
+"who": "D",
+"mood": "dry",
+"text": "That'll leave a mark.",
+"name": ""
+},
+{
+"id": "d_classic",
+"who": "D",
+"mood": "dry",
+"text": "Classic.",
+"name": ""
+},
+{
+"id": "d_don_t_mind_if_i_do",
+"who": "D",
+"mood": "dry",
+"text": "Don't mind if I do.",
+"name": ""
+},
+{
+"id": "d_hmm_bold",
+"who": "D",
+"mood": "dry",
+"text": "Hmm. Bold.",
+"name": ""
+},
+{
+"id": "l_daybreak",
+"who": "L",
+"mood": "shout",
+"text": "Daybreak!",
+"name": ""
+},
+{
+"id": "l_icicle",
+"who": "L",
+"mood": "shout",
+"text": "Icicle!",
+"name": ""
+},
+{
+"id": "l_anvil",
+"who": "L",
+"mood": "shout",
+"text": "Anvil!",
+"name": ""
+},
+{
+"id": "l_twinspark",
+"who": "L",
+"mood": "shout",
+"text": "Twinspark!",
+"name": ""
+},
+{
+"id": "l_nightjar",
+"who": "L",
+"mood": "shout",
+"text": "Nightjar!",
+"name": ""
+},
+{
+"id": "l_salamandra",
+"who": "L",
+"mood": "shout",
+"text": "Salamandra!",
+"name": ""
+},
+{
+"id": "l_oh_no_daybreak",
+"who": "L",
+"mood": "tense",
+"text": "Oh no, Daybreak!",
+"name": ""
+},
+{
+"id": "l_oh_no_icicle",
+"who": "L",
+"mood": "tense",
+"text": "Oh no, Icicle!",
+"name": ""
+},
+{
+"id": "l_oh_no_anvil",
+"who": "L",
+"mood": "tense",
+"text": "Oh no, Anvil!",
+"name": ""
+},
+{
+"id": "l_oh_no_twinspark",
+"who": "L",
+"mood": "tense",
+"text": "Oh no, Twinspark!",
+"name": ""
+},
+{
+"id": "l_oh_no_nightjar",
+"who": "L",
+"mood": "tense",
+"text": "Oh no, Nightjar!",
+"name": ""
+},
+{
+"id": "l_oh_no_salamandra",
+"who": "L",
+"mood": "tense",
+"text": "Oh no, Salamandra!",
+"name": ""
+},
+{
+"id": "l_wow_daybreak",
+"who": "L",
+"mood": "hype",
+"text": "Wow! Daybreak!",
+"name": ""
+},
+{
+"id": "l_wow_icicle",
+"who": "L",
+"mood": "hype",
+"text": "Wow! Icicle!",
+"name": ""
+},
+{
+"id": "l_wow_anvil",
+"who": "L",
+"mood": "hype",
+"text": "Wow! Anvil!",
+"name": ""
+},
+{
+"id": "l_wow_twinspark",
+"who": "L",
+"mood": "hype",
+"text": "Wow! Twinspark!",
+"name": ""
+},
+{
+"id": "l_wow_nightjar",
+"who": "L",
+"mood": "hype",
+"text": "Wow! Nightjar!",
+"name": ""
+},
+{
+"id": "l_wow_salamandra",
+"who": "L",
+"mood": "hype",
+"text": "Wow! Salamandra!",
+"name": ""
+},
+{
+"id": "d_daybreak",
+"who": "D",
+"mood": "hype",
+"text": "Daybreak!",
+"name": ""
+},
+{
+"id": "d_icicle",
+"who": "D",
+"mood": "hype",
+"text": "Icicle!",
+"name": ""
+},
+{
+"id": "d_anvil",
+"who": "D",
+"mood": "hype",
+"text": "Anvil!",
+"name": ""
+},
+{
+"id": "d_twinspark",
+"who": "D",
+"mood": "hype",
+"text": "Twinspark!",
+"name": ""
+},
+{
+"id": "d_nightjar",
+"who": "D",
+"mood": "hype",
+"text": "Nightjar!",
+"name": ""
+},
+{
+"id": "d_salamandra",
+"who": "D",
+"mood": "hype",
+"text": "Salamandra!",
+"name": ""
+},
+{
+"id": "d_oh_no_daybreak",
+"who": "D",
+"mood": "tense",
+"text": "Oh no, Daybreak!",
+"name": ""
+},
+{
+"id": "d_oh_no_icicle",
+"who": "D",
+"mood": "tense",
+"text": "Oh no, Icicle!",
+"name": ""
+},
+{
+"id": "d_oh_no_anvil",
+"who": "D",
+"mood": "tense",
+"text": "Oh no, Anvil!",
+"name": ""
+},
+{
+"id": "d_oh_no_twinspark",
+"who": "D",
+"mood": "tense",
+"text": "Oh no, Twinspark!",
+"name": ""
+},
+{
+"id": "d_oh_no_nightjar",
+"who": "D",
+"mood": "tense",
+"text": "Oh no, Nightjar!",
+"name": ""
+},
+{
+"id": "d_oh_no_salamandra",
+"who": "D",
+"mood": "tense",
+"text": "Oh no, Salamandra!",
+"name": ""
+},
+{
+"id": "d_would_you_look_at_daybreak",
+"who": "D",
+"mood": "warm",
+"text": "Would you look at Daybreak!",
+"name": ""
+},
+{
+"id": "d_would_you_look_at_icicle",
+"who": "D",
+"mood": "warm",
+"text": "Would you look at Icicle!",
+"name": ""
+},
+{
+"id": "d_would_you_look_at_anvil",
+"who": "D",
+"mood": "warm",
+"text": "Would you look at Anvil!",
+"name": ""
+},
+{
+"id": "d_would_you_look_at_twinspark",
+"who": "D",
+"mood": "warm",
+"text": "Would you look at Twinspark!",
+"name": ""
+},
+{
+"id": "d_would_you_look_at_nightjar",
+"who": "D",
+"mood": "warm",
+"text": "Would you look at Nightjar!",
+"name": ""
+},
+{
+"id": "d_would_you_look_at_salamandra",
+"who": "D",
+"mood": "warm",
+"text": "Would you look at Salamandra!",
+"name": ""
+}
+]

@@ -96,6 +96,8 @@ class Scene(val track: Track) {
     private val METEOR_C = floatArrayOf(1f, 0.45f, 0.1f); private val METEOR_TRAIL_C = floatArrayOf(1f, 0.5f, 0.15f)
     private val fs = Strip(); private val fm = Mesh(GLES20.GL_TRIANGLE_STRIP, FloatArray(5))
     private var lineProg = 0; private var starProg = 0
+    private val toon = Toon(); private val toys = HashMap<String, Toy>()
+    private val roads = arrayOfNulls<Road>(3)
     private val floorFill = arrayOfNulls<Mesh>(3)
     private val floorEdgeGlow = arrayOfNulls<Mesh>(3); private val floorEdgeCore = arrayOfNulls<Mesh>(3)
     private val railGlow = arrayOfNulls<Mesh>(3); private val railCore = arrayOfNulls<Mesh>(3)
@@ -105,6 +107,7 @@ class Scene(val track: Track) {
     private var stars: Mesh? = null
     /** A spiral between two floors, drawn on its own so it can glow like the floor you are on. */
     private class Link(val from: Int, val to: Int) {
+        val road = Road()
         val glowS = Strip(); val coreS = Strip(); val surfS = Strip()
         var glow: Mesh? = null; var core: Mesh? = null; var surf: Mesh? = null
         fun done() { glow = glowS.mesh(); core = coreS.mesh(); surf = surfS.mesh() }
@@ -191,7 +194,7 @@ class Scene(val track: Track) {
     private val mvp = FloatArray(16)
 
     fun init() {
-        lM = -1; sM = -1
+        lM = -1; sM = -1; links.clear(); jumpWedges.clear(); portals.clear()
         lineProg = Gl.program(
             "uniform mat4 m; uniform mat4 wm; attribute vec3 p; attribute vec2 va; varying vec2 w; varying vec3 wp; void main(){ w=va; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 c; uniform float sharp; uniform vec4 gc; varying vec2 w; varying vec3 wp; void main(){ float f=1.0; if(gc.w>0.0){ f=smoothstep(gc.w, gc.w*0.45, length(wp-gc.xyz)); if(f<=0.0) discard; } float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a*f; gl_FragColor=vec4(c.rgb*a,a); }")
@@ -213,6 +216,7 @@ class Scene(val track: Track) {
             floorEdgeGlow[f] = Strip().apply { ribbon(ring + ring[0], up + up[0], 0.045f) }.mesh()
             floorEdgeCore[f] = Strip().apply { ribbon(ring + ring[0], up + up[0], 0.006f) }.mesh()
         }
+        for (f in 0 until 3) roads[f] = Road()
         val glow = Array(3) { Strip() }; val core = Array(3) { Strip() }; val surf = Array(3) { Strip() }; val div = Array(3) { Strip() }
         for (g in track.segments) {
             if (g.air()) continue
@@ -229,7 +233,8 @@ class Scene(val track: Track) {
                 gS.ribbon(rail, sides, 0.035f); cS.ribbon(rail, sides, 0.005f)
             }
             sS.ribbon(pts.map { floatArrayOf(it[0], it[1], it[2]) }, pts.map { side(it[3]) }, Track.HALF_W * 2)
-            if (lk != null) { lk.done(); links.add(lk); continue }
+            (lk?.road ?: roads[f]!!).add(pts, Track.HALF_W, Track.LANE_W)
+            if (lk != null) { lk.done(); lk.road.done(); links.add(lk); continue }
             // dashed lane dividers
             for (sgn in floatArrayOf(-0.5f, 0.5f)) {
                 var i = 0
@@ -240,6 +245,7 @@ class Scene(val track: Track) {
                 }
             }
         }
+        for (r in roads) r?.done()
         for (f in 0 until 3) { railGlow[f] = glow[f].mesh(); railCore[f] = core[f].mesh(); surface[f] = surf[f].mesh(); dividers[f] = div[f].mesh() }
 
         // portal rings: one at the top floor's end, one at the start (standing up, across the track)
@@ -391,8 +397,13 @@ class Scene(val track: Track) {
         solids["drop"] = Models.drop(); solids["goo"] = Models.goo(); solids["meteor"] = Models.meteor(); solids["meteorBig"] = Models.meteor(2.6f, 0.013f)
         solids["slick"] = Models.slick(); solids["icePatch"] = Models.icePatch(); solids["glue"] = Models.glue(); solids["meteorRock"] = Models.meteorRock()
         for (jg in track.segments.filter { it.air() }) jumpWedges.add(Models.wedge(track.pose(jg.s0 - 0.002f, 0f), 0.05f, Track.HALF_W, 0.010f))
+        toon.init(); toys.clear()
+        toys["rocket"] = Toys.rocket(); toys["shield"] = Toys.shield(); toys["warp"] = Toys.warp(); toys["tyre"] = Toys.tyre(); toys["hourglass"] = Toys.hourglass()
+        toys["drop"] = Toys.oilCan(); toys["crystal"] = Toys.ice(); toys["goo"] = Toys.glue(); toys["meteor"] = Toys.meteor(); toys["oil"] = Toys.oil(); toys["tail"] = Toys.fireTail()
+        for (k in 0 until 4) toys["ast$k"] = Toys.asteroid(k)
         val r = Track.HALF_W + 0.012f
         if (!track.closed) { portals.add(Models.portal(track.pose(track.length() - 0.01f, 0f), r)); portals.add(Models.portal(track.pose(0.005f, 0f), r)) }
+        jumpToys = jumpWedges.map { Toys.of(it, floatArrayOf(1f, 0.70f, 0.12f)) }; portalToys = portals.map { Toys.of(it, floatArrayOf(0.72f, 0.36f, 1f), 0.5f) }
         // the asteroid field (scenery: rocks drift beside and above the track, never in the lanes)
         for (k in 0 until 4) solids["ast$k"] = Models.meteor(1.1f + k * 1.7f, 0.010f)
         asteroids.clear()
@@ -409,6 +420,7 @@ class Scene(val track: Track) {
         }
     }
     private var solidProg = 0
+    private var jumpToys: List<Toy> = emptyList(); private var portalToys: List<Toy> = emptyList()
     // ---------- real surfaces (founder, Nov 23: Moons and meteorites as real as the planets and Suns) ----------
     // NASA's Moon map (LRO, public domain, svs.gsfc.nasa.gov CGI Moon Kit) wrapped on the Moons; its grey version, tinted, on the rocks
     private var texProg = 0; private var moonTex = 0; private var rockTex = 0
@@ -464,64 +476,30 @@ class Scene(val track: Track) {
         trianglesDrawn += sd.triangles
     }
     // ---------- the ship designs on the hulls (founder ruling: our sketches as textures) ----------
-    // Each ship's picture (assets/ships/<key>.webp, made by art/ship_textures.py) has three panels, nose to the right:
-    // top view (rows 0-199 of 512), underside (200-399), side view (400-511). The hull takes them by its bounding box:
-    // faces looking up take the top view, down the underside, sideways (and nose/tail) the side view. Paper is see-through,
-    // so where a sketch and the 3D shape differ, the old silver-and-team-colour hull shows.
-    private var skinProg = 0
-    private val skinTex = HashMap<String, Int>()
-    private val skinBox = HashMap<String, FloatArray>()
-    /** Give the ship pictures (drawing thread; after init), key = "ship" / "rival0".."rival4". They are freed here. */
-    fun shipSkins(pics: Map<String, android.graphics.Bitmap?>) {
-        for ((key, b) in pics) { if (b == null) continue
+    // Dec 23 2026, the new look: each ship is a solid body carved from its new drawing (art/ship_bodies.py), painted with it.
+    private val skinTex = HashMap<String, Int>(); private val bodies = HashMap<String, ShipBody>()
+    /** Give each ship its body and picture (drawing thread; after init), key = "ship" / "rival0".."rival4". Pictures are freed here. */
+    fun shipBodies(meshes: Map<String, ByteArray?>, sizes: Map<String, String?>, pics: Map<String, android.graphics.Bitmap?>) {
+        bodies.clear(); skinTex.clear()
+        for ((key, b) in pics) { val by = meshes[key]; if (b == null || by == null) continue
             val id = IntArray(1); GLES20.glGenTextures(1, id, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-            android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle(); skinTex[key] = id[0]
-            solids[key]?.let { sd -> val lo = floatArrayOf(9f, 9f, 9f); val hi = floatArrayOf(-9f, -9f, -9f)
-                for (i in 0 until sd.count) for (a in 0..2) { val v = sd.buf.get(i * 6 + a); if (v < lo[a]) lo[a] = v; if (v > hi[a]) hi[a] = v }
-                sd.buf.position(0); skinBox[key] = floatArrayOf(lo[0], lo[1], lo[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) }
-        }
-        if (skinTex.isEmpty()) return
-        skinProg = Gl.program(
-            "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 on; varying vec3 op; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; on=n; op=p; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
-            """precision mediump float; uniform sampler2D tx; uniform vec3 lo; uniform vec3 sz; uniform vec3 c; uniform vec3 em; uniform vec4 gc; varying vec3 vn; varying vec3 on; varying vec3 op; varying vec3 wp;
-            void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard;
-              vec3 q=clamp((op-lo)/sz,0.0,1.0); vec3 o=normalize(on);
-              vec4 top=texture2D(tx,vec2(q.x, q.z*0.389));
-              vec4 bot=texture2D(tx,vec2(q.x, 0.393+(1.0-q.z)*0.389));
-              vec4 sid=texture2D(tx,vec2(q.x, 0.787+(1.0-q.y)*0.209));
-              float wt=max(o.y,0.0); wt*=wt; float wb=max(-o.y,0.0); wb*=wb; float ws=o.z*o.z+0.6*o.x*o.x;
-              vec4 s=(top*wt+bot*wb+sid*ws)/(wt+wb+ws+0.0001);
-              vec3 base=mix(c, s.rgb*1.08, s.a);
-              vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0);
-              gl_FragColor=vec4(base*(0.34+0.72*l)+em*(0.25+1.0*rim),1.0); }""")
+            android.opengl.GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle()
+            skinTex[key] = id[0]; val sz = sizes[key]?.trim()?.split(" ")?.mapNotNull { it.toFloatOrNull() }; bodies[key] = ShipBody.read(by, sz?.getOrNull(0) ?: 0.02f, sz?.getOrNull(1) ?: 0.05f); engines[key] = NOZZLES[key] ?: DEFAULT_ENGINE }
     }
-    /** A ship hull with its design on it; false = no picture for this ship (draw it plain). */
-    private fun skinned(key: String, sd: Solid?, model: FloatArray, vp: FloatArray, c: FloatArray, em: FloatArray): Boolean {
-        val tex = skinTex[key] ?: return false; val bx = skinBox[key] ?: return false
-        if (sd == null || skinProg == 0) return false
-        GLES20.glUseProgram(skinProg)
-        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDepthMask(true)
-        Matrix.multiplyMM(mvp, 0, vp, 0, model, 0); Matrix.multiplyMM(mv, 0, viewM, 0, model, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(skinProg, "m"), 1, false, mvp, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(skinProg, "mv"), 1, false, mv, 0)
-        GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(skinProg, "wm"), 1, false, model, 0)
-        GLES20.glUniform4f(GLES20.glGetUniformLocation(skinProg, "gc"), globe[0], globe[1], globe[2], globe[3])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "lo"), bx[0], bx[1], bx[2])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "sz"), bx[3], bx[4], bx[5])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "c"), c[0], c[1], c[2])
-        GLES20.glUniform3f(GLES20.glGetUniformLocation(skinProg, "em"), em[0], em[1], em[2])
-        GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex); GLES20.glUniform1i(GLES20.glGetUniformLocation(skinProg, "tx"), 0)
-        val pa = GLES20.glGetAttribLocation(skinProg, "p"); val na = GLES20.glGetAttribLocation(skinProg, "n")
-        sd.buf.position(0); GLES20.glVertexAttribPointer(pa, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
-        sd.buf.position(3); GLES20.glVertexAttribPointer(na, 3, GLES20.GL_FLOAT, false, 24, sd.buf)
-        GLES20.glEnableVertexAttribArray(pa); GLES20.glEnableVertexAttribArray(na)
-        GLES20.glDrawArrays(sd.mode, 0, sd.count)
-        GLES20.glDisableVertexAttribArray(pa); GLES20.glDisableVertexAttribArray(na)
-        GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glEnable(GLES20.GL_BLEND)
-        trianglesDrawn += sd.triangles
-        return true
+    /** Where the flames come out of the new bodies (x, y, z, nozzle radius), read off the drawings' rear views. */
+    private val NOZZLES = mapOf(
+        "ship" to arrayOf(floatArrayOf(-0.036f, 0.0004f, 0.0078f, 0.0040f), floatArrayOf(-0.036f, 0.0004f, -0.0078f, 0.0040f)),
+        "rival0" to arrayOf(floatArrayOf(-0.036f, 0.0027f, 0f, 0.0042f)),
+        "rival1" to arrayOf(floatArrayOf(-0.036f, -0.0010f, 0.013f, 0.0055f), floatArrayOf(-0.036f, -0.0010f, -0.013f, 0.0055f)),
+        "rival2" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0054f, 0.0031f), floatArrayOf(-0.036f, -0.0030f, -0.0054f, 0.0031f)),
+        "rival3" to arrayOf(floatArrayOf(-0.036f, -0.0030f, 0.0205f, 0.0042f), floatArrayOf(-0.036f, -0.0030f, -0.0205f, 0.0042f)),
+        "rival4" to arrayOf(floatArrayOf(-0.029f, 0.0012f, 0f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, 0.014f, 0.0026f), floatArrayOf(-0.029f, 0.0012f, -0.014f, 0.0026f)))
+    /** A ship with its drawing on it; false = no body for this ship (draw it plain). */
+    private fun painted(key: String, model: FloatArray, vp: FloatArray, em: FloatArray): Boolean {
+        val b = bodies[key] ?: return false; val tex = skinTex[key] ?: return false
+        toon.ship(b, tex, model, viewM, vp, globe, em); return true
     }
     private val MOON_T = floatArrayOf(1.05f, 1.05f, 1.08f); private val ROCK_T = floatArrayOf(0.62f, 0.52f, 0.44f); private val NO_EM = floatArrayOf(0.03f, 0.03f, 0.04f)
 
@@ -576,7 +554,7 @@ class Scene(val track: Track) {
             // 1st person: a rock right in front of the pilot's eye shrinks away (Dec 22: one filled half the screen)
             val near = eye?.let { e -> val dx = x - e[0]; val dy = y - e[1]; val dz = z - e[2]; ((kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) - 0.05f) / 0.10f).coerceIn(0f, 1f) } ?: 1f
             if (near < 0.02f) continue
-            textured(solids["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3] * near), vp, rockTex, ROCK_T, NO_EM, ROCK, ROCK_EM)
+            toon.toy(toys["ast${a[6].toInt()}"], place(m, x, y, z, a[4] + t * a[5], a[4] * 0.5f + t * a[5] * 0.6f, a[3] * near), viewM, vp, globe)
         }
     }
     private val MOON = floatArrayOf(0.46f, 0.47f, 0.52f); private val MOON_EM = floatArrayOf(0.10f, 0.10f, 0.13f); private val MOON_HALO = floatArrayOf(0.55f, 0.7f, 1f)
@@ -629,6 +607,7 @@ class Scene(val track: Track) {
         val key = if (k < 0) "ship" else "rival$k"
         val body = place(m, x, y, z, yaw, 0f, sc)
         val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
+        if (painted(key, body.clone(), vp, FloatArray(4))) return
         solid(solids[key], body.clone(), vp, hull, dim(c, 0.14f))
         solid(solids[key + "_glow"], body.clone(), vp, dim(c, 0.4f), dim(c, 0.75f + 0.25f * sin(t * 3f)))
     }
@@ -692,10 +671,16 @@ class Scene(val track: Track) {
     }
     private val SHELL = floatArrayOf(0.45f, 0.75f, 1f)
 
+    /** Screen width / height, read back from the camera (vp = proj * view). */
+    private fun aspectOf(vp: FloatArray, view: FloatArray): Float {
+        val sx = sqrt(vp[0] * vp[0] + vp[4] * vp[4] + vp[8] * vp[8]); val sy = sqrt(vp[1] * vp[1] + vp[5] * vp[5] + vp[9] * vp[9])
+        return if (sx > 1e-6f) (sy / sx).coerceIn(0.3f, 3.5f) else 1.7f
+    }
+
     fun draw(model: FloatArray, view: FloatArray, vp: FloatArray, race: Race?, t: Float, rise: Float, hidePlayer: Boolean = false, pip: Boolean = false, beacon: Boolean = false, drift: Boolean = true, chase: Boolean = false) {
         chaseFade = chase
         frozenTrails = pip
-        viewM = view; if (!frozenTrails) trianglesDrawn = 0
+        viewM = view; if (!frozenTrails) { trianglesDrawn = toon.triangles; toon.triangles = 0 }; toon.aspect = kotlin.math.abs(aspectOf(vp, view))
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_BLEND)
         GLES20.glClear(GLES20.GL_DEPTH_BUFFER_BIT)
         val m = FloatArray(16); System.arraycopy(model, 0, m, 0, 16)
@@ -717,30 +702,23 @@ class Scene(val track: Track) {
             }
             lines(floorEdgeGlow[f], m, vp, c, 0.35f * b, 2.5f)
             lines(floorEdgeCore[f], m, vp, c, 0.9f * b, 1f)
-            lines(surface[f], m, vp, c, 0.10f * b, 0.6f)
-            lines(railGlow[f], m, vp, c, 0.55f * b0, 2.2f)
-            lines(railCore[f], m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), (1.0f + 0.6f * sun + 0.4f * eclipse) * b0, 1f)
-            lines(dividers[f], m, vp, c, 0.45f * b, 1f)
-            if (f == 0) lines(startLine, m, vp, floatArrayOf(1f, 1f, 1f), 0.9f * fa, 1f)
-        }
-        // spirals: full glow when you are on either of the floors they join (or on the spiral itself)
-        for (lk in links) {
-            val g = maxOf(floorGlow[lk.from], floorGlow[lk.to]); val u = ((g - DIM) / (1f - DIM)).coerceIn(0f, 1f)
-            val b = fa * (DIM * (1f - u) + 1.0f * u)
-            val c = Palette.floors[maxOf(lk.from, lk.to)]
-            lines(lk.surf, m, vp, c, 0.12f * b, 0.6f)
-            lines(lk.glow, m, vp, c, 0.6f * b, 2.2f)
-            lines(lk.core, m, vp, floatArrayOf(0.5f + c[0] / 2, 0.5f + c[1] / 2, 0.5f + c[2] / 2), 1.0f * b, 1f)
+            roads[f]?.draw({ me, col, al, sh, add -> lines(me, m, vp, col, al, sh, add) }, c, u, fa, eclipse)
+            if (f == 0) lines(startLine, m, vp, floatArrayOf(1f, 1f, 1f), 0.9f * fa, 0.02f, false)
+            // the spirals going up from this floor: solid when you are on either of the floors they join (or on the spiral itself)
+            for (lk in links) if (minOf(lk.from, lk.to) == f) {
+                val lg = maxOf(floorGlow[lk.from], floorGlow[lk.to]); val lu = ((lg - DIM) / (1f - DIM)).coerceIn(0f, 1f)
+                lk.road.draw({ me, col, al, sh, add -> lines(me, m, vp, col, al, sh, add) }, Palette.floors[maxOf(lk.from, lk.to)], lu, fa, eclipse)
+            }
         }
         if (race != null && fa >= 0.98f) drawTerrain(m, vp, race, t)
-        lines(jumpMarks, m, vp, floatArrayOf(1f, 0.85f, 0.35f), 0.95f * fa, 1f)
+        lines(jumpMarks, m, vp, floatArrayOf(1f, 0.80f, 0.16f), 0.95f * fa, 0.02f, false)
         lines(portalGlow, m, vp, floatArrayOf(0.9f, 0.5f, 1f), 0.5f * fa, 2f)
         if (fa < 0.98f) return
         // 2. solid things: links, pickups, shots, hazards, rockets, ships
-        for (wg in jumpWedges) solid(wg, m, vp, dim(Palette.floors[2], 0.5f), dim(Palette.floors[2], 0.8f))
+        for (wg in jumpToys) toon.toy(wg, m, viewM, vp, globe)
         drawMoons(m, vp, t)
         val pulse = 0.7f + 0.3f * sin(t * 3f)
-        for (p in portals) solid(p, m, vp, floatArrayOf(0.5f, 0.3f, 0.7f), floatArrayOf(0.9f * pulse, 0.5f * pulse, 1f * pulse))
+        for (p in portalToys) toon.toy(p, m, viewM, vp, globe, floatArrayOf(1f, 0.85f, 1f, 0.35f * pulse))
         drawAsteroids(m, vp, t)
         if (race == null) return
         drawThings(m, vp, race, t)
@@ -896,15 +874,10 @@ class Scene(val track: Track) {
             // a soft glow around it and a glowing pad on the floor under it, so pickups read from far away
             val pulse = 0.75f + 0.25f * sin(t * 4f + p.s * 7f)
             floorRing(m, vp, q, 0.013f, 0.003f, c, 0.5f * pulse)
-            solid(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.5f * PK), vp, dim(c, 0.05f * near), dim(c, 0.20f * pulse * near), 1f, true)
-            if (p.kind.ammo) {
-                solid(solids["crate"], place(m, q[0], q[1] + bob, q[2], -spin * 0.5f, 0f, PK), vp, dim(c, 0.3f), dim(c, 0.9f), 0.9f, true)
-                val sc = (if (shape == "rocket") 1.1f else 0.9f) * PK
-                solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, if (shape == "rocket") 30f else 0f, sc), vp, dim(c, 0.6f), dim(c, 0.8f))
-            } else {
-                val tilt = if (shape == "tyre") 90f else 0f
-                solid(solids[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt, PK), vp, dim(c, 0.6f), dim(c, 0.9f))
-            }
+            val tilt = when (shape) { "rocket" -> 35f; "warp" -> -8f; else -> 0f }
+            // the thing itself, in its own colours, in a clear bubble; it fades out by shrinking, never by going see-through
+            toon.toy(toys[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt, 1.25f * PK), viewM, vp, globe)
+            toon.bubble(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.35f * PK), viewM, vp, globe, c, (0.55f + 0.15f * pulse) * near)
         }
         // rocket blasts: a hot core and an orange shell that swell and fade in 0.6 s
         for (b in race.blasts.toTypedArray()) {
@@ -917,7 +890,7 @@ class Scene(val track: Track) {
             val slope = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
             when {
                 th.isRocket() -> {
-                    solid(solids["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), vp, dim(c, 0.6f), c)
+                    toon.toy(toys["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), viewM, vp, globe)
                     val fl = place(m, q[0], q[1] + 0.008f, q[2], yaw, slope); Matrix.translateM(fl, 0, -0.016f, 0f, 0f); Matrix.rotateM(fl, 0, 90f, 0f, 0f, 1f)
                     Matrix.scaleM(fl, 0, 0.9f, 0.05f + 0.015f * sin(t * 40f), 0.9f)
                     solid(solids["flame"], fl, vp, dim(ROCKET_FLAME, 0.5f), ROCKET_FLAME, 1f, true)
@@ -932,21 +905,15 @@ class Scene(val track: Track) {
                     val big = when (th.kind) { Item.GLUE -> 1.45f; Item.SLICK -> 1.3f; Item.ICE -> 1.15f; else -> 1f }
                     val sx = big * (1f + w * sin(t * 2.3f + ph)); val sy = big * (1f + w * sin(t * 1.7f + ph + 1.1f)); val sz = big * (1f + w * sin(t * 2.9f + ph + 2.3f))
                     val spin = yaw + th.s * 300f + t * 25f
-                    val (sd, base, em) = when (th.kind) {
-                        Item.SLICK -> Triple(solids["slick"], floatArrayOf(0.06f, 0.03f, 0.10f), floatArrayOf(0.55f, 0.25f, 0.85f))
-                        Item.ICE -> Triple(solids["icePatch"], dim(c, 0.55f), dim(c, 0.8f))
-                        Item.GLUE -> Triple(solids["glue"], dim(c, 0.45f), dim(c, 0.65f))
-                        else -> Triple(solids["meteorRock"], floatArrayOf(0.25f, 0.18f, 0.14f), floatArrayOf(1f, 0.45f, 0.1f))
-                    }
-                    if (th.kind == Item.METEOR || sd === solids["meteorRock"]) textured(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, rockTex, ROCK_T, floatArrayOf(0.55f, 0.22f, 0.05f), base, em)
-                    else solid(sd, place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), vp, base, em)
-                    // a soft breathing glow round it, so it reads from far off (danger red round a meteor)
+                    val toy = when (th.kind) { Item.SLICK -> "oil"; Item.ICE -> "crystal"; Item.GLUE -> "goo"; else -> "meteor" }
+                    toon.toy(toys[toy], place(m, q[0], y, q[2], spin, 12f * sin(t * 0.9f + ph), sx, sy, sz), viewM, vp, globe)
+                    // a breathing ring on the road under it, so it reads from far off (danger red round a meteor)
                     val gc = if (th.kind == Item.METEOR) DANGER else c
-                    solid(solids["ball"], place(m, q[0], y, q[2], 0f, 0f, big * (2.1f + 0.25f * sin(t * 5f + ph))), vp, dim(gc, 0.04f), dim(gc, 0.30f), 1f, true)
+                    floorRing(m, vp, q, 0.019f * big * (1f + 0.08f * sin(t * 5f + ph)), 0.004f, gc, 0.9f)
                 }
                 else -> {
                     val shape = pickupShape(th.kind)
-                    solid(solids[shape], place(m, q[0], q[1] + 0.008f, q[2], if (th.kind == Item.SLICK) yaw + 180f else t * 400f, 0f, 0.8f), vp, dim(c, 0.6f), c)
+                    toon.toy(toys[if (th.kind == Item.SLICK) "oil" else shape], place(m, q[0], q[1] + 0.008f, q[2], t * 400f, 0f, 0.7f), viewM, vp, globe)
                 }
             }
         }
@@ -966,7 +933,9 @@ class Scene(val track: Track) {
             val st = fs.reset(); st.begin()
             for (k in 0..8) { val o = off - cr.dir * k * 0.012f; st.pt(p0[0] + nx * o, y, p0[2] + nz * o, 0f, 1f, 0f, 0.012f, 1f - k / 9f) }
             lines(st.into(fm), m, vp, METEOR_TRAIL_C, 0.8f, 1.2f)
-            textured(solids["meteorBig"], place(m, x, y, z, t * 300f, t * 210f), vp, rockTex, ROCK_T, floatArrayOf(0.9f, 0.4f, 0.08f), floatArrayOf(0.3f, 0.2f, 0.15f), floatArrayOf(1f, 0.5f, 0.12f))
+val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.dir).toDouble())).toFloat()
+            toon.toy(toys["tail"], place(m, x, y, z, yawM, 0f, 1f, 0.85f + 0.12f * sin(t * 31f), 0.85f + 0.12f * sin(t * 27f)), viewM, vp, globe)
+            toon.toy(toys["meteor"], place(m, x, y, z, t * 300f, t * 210f, 1.1f), viewM, vp, globe)
         }
     }
 
@@ -1021,17 +990,18 @@ class Scene(val track: Track) {
         val bodyCopy = body.clone()
         if (ghost) {
             val f = (0.55f + 0.15f * sin(t * 9f)) * fade
-            solid(solids[model], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
-            solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.3f * f), dim(c, 0.8f * f), 1f, true)
+            val bare = bodies[model]?.plain
+            solid(bare ?: solids[model], bodyCopy, vp, dim(c, 0.25f * f), dim(c, 0.5f * f), 1f, true)
+            if (bare == null) solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.3f * f), dim(c, 0.8f * f), 1f, true)
         } else {
             // the sketches: a silver hull with a touch of the team colour, nozzles and stripes glowing in it
             val danger = race != null && race.overSpeed > 0
             val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
             val em = if (danger) floatArrayOf(1f, 0.15f + 0.15f * sin(t * 20f), 0.1f) else dim(c, 0.14f)
-            if (!skinned(model, solids[model], bodyCopy, vp, hull, em)) solid(solids[model], bodyCopy, vp, hull, em)
-            // weapons damaged: the glow stutters
-            val wg = if (dm != null && dm[2] > 0.25f && sin(t * 23f + dm[2] * 9f) > 0.2f) 0.35f else 1f
-            solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.4f * wg), dim(c, wg))
+            if (!painted(model, bodyCopy, vp, if (danger) floatArrayOf(1f, 0.15f, 0.1f, 0.30f + 0.20f * sin(t * 20f)) else FloatArray(4))) {
+                solid(solids[model], bodyCopy, vp, hull, em)
+                solid(solids[model + "_glow"], bodyCopy, vp, dim(c, 0.4f), dim(c, 1f))
+            }
             if (dm != null) drawDamage(bodyCopy, vp, dm, t)
         }
         // engine flame: a cone out of the back, longer with speed, long and white-blue in warp

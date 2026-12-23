@@ -1,0 +1,17 @@
+<canvas id=c width=1280 height=592></canvas><script>
+async function run(){const L=await (await fetch('out/f.json')).json(),B=await (await fetch('out/f.bin')).arrayBuffer();const cv=document.getElementById('c'),g=cv.getContext('webgl',{antialias:true,preserveDrawingBuffer:true,alpha:false});
+const S={},P={},U={},T={},I={};window.shots={};let cur=null,buf=g.createBuffer(),errs=[];
+for(const m of L)if(m&&m[0]=='timg'&&!I[m[2]]){const i=new Image();i.src='/file'+m[2];await i.decode();I[m[2]]=i}
+g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+for(const m of L){if(!m)break;const[o,a,b,c,d,e]=m;switch(o){
+case'shot':if(cur)shots[cur]=cv.toDataURL('image/png');cur=a;break;
+case'sh':S[a]=g.createShader(b);break;case'src':g.shaderSource(S[a],b);break;case'cmp':g.compileShader(S[a]);if(!g.getShaderParameter(S[a],g.COMPILE_STATUS))errs.push(g.getShaderInfoLog(S[a]));break;
+case'pr':P[a]=g.createProgram();break;case'att':g.attachShader(P[a],S[b]);break;case'lnk':{const n=(L.filter(x=>x&&x[0]=='al'&&x[1]==a));for(const x of n)g.bindAttribLocation(P[a],x[2],x[3]);g.linkProgram(P[a]);if(!g.getProgramParameter(P[a],g.LINK_STATUS))errs.push(g.getProgramInfoLog(P[a]));}break;
+case'use':g.useProgram(P[a]||null);break;case'ul':U[a]=g.getUniformLocation(P[b],c);break;case'al':break;
+case'u1f':g.uniform1f(U[a],b);break;case'u2f':g.uniform2f(U[a],b,c);break;case'u3f':g.uniform3f(U[a],b,c,d);break;case'u4f':g.uniform4f(U[a],b,c,d,e);break;case'u1i':g.uniform1i(U[a],b);break;case'um':g.uniformMatrix4fv(U[a],false,b);break;case'u3v':g.uniform3fv(U[a],b);break;
+case'en':g.enable(a);break;case'dis':g.disable(a);break;case'dm':g.depthMask(a);break;case'bf':g.blendFunc(a,b);break;case'cf':g.cullFace(a);break;case'ff':g.frontFace(a);break;case'df':g.depthFunc(a);break;case'po':g.polygonOffset(a,b);break;case'clr':g.clear(a);break;case'cc':g.clearColor(a,b,c,d);break;
+case'gt':T[a]=g.createTexture();break;case'bt':g.bindTexture(a,T[b]||null);break;case'act':g.activeTexture(a);break;case'tp':g.texParameteri(a,b,c);break;case'mip':g.generateMipmap(a);break;
+case'timg':g.texImage2D(a,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,I[b]);break;
+case'draw':for(const[i,n,off]of c){const k=off+'';if(!B[k]){B[k]=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,B[k]);g.bufferData(g.ARRAY_BUFFER,new Uint8Array(B,off,b*n*4),g.STATIC_DRAW)}g.bindBuffer(g.ARRAY_BUFFER,B[k]);g.enableVertexAttribArray(i);g.vertexAttribPointer(i,n,g.FLOAT,false,0,0)}g.drawArrays(a,0,b);for(const[i]of c)g.disableVertexAttribArray(i);break;}
+}if(cur)shots[cur]=cv.toDataURL('image/png');const ge=g.getError();if(ge)errs.push('gl error '+ge);return errs}
+</script>

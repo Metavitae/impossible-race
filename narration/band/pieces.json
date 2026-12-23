@@ -90,5 +90,12 @@
   "keyscale": "C major",
   "takes": 3,
   "caption": "Very short winner's fanfare, live symphony orchestra brass. Three quick trumpet pickup notes and one huge bright brass chord with timpani and cymbal crash, ringing out in the hall. Immediate, joyful, no introduction. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
+ },
+ "origin": {
+  "bpm": 80,
+  "duration": 40,
+  "keyscale": "D minor",
+  "takes": 3,
+  "caption": "Epic origin story film score, live symphony orchestra. Opens at once with a warm, ancient theme on solo cello and french horn over soft strings and harp, the birth of six suns. Within seconds it darkens into war: low brass, pounding timpani and bass drum, urgent string ostinato. Then a sudden hush, a solemn promise on strings and woodwinds, and a proud rising march with snare and trumpets that builds to a colossal, triumphant final brass chord with cymbals. Expressive human players, natural hall sound, wide stereo, no synthesizers, no drum machine, no vocals."
  }
 }

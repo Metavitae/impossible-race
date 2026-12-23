@@ -674,7 +674,7 @@ class RaceActivity : Activity() {
         pipH = ph
         pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m }
         if (::floorChip.isInitialized) floorChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (8 * dp).toInt() }
-        if (::sunChip.isInitialized) sunChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (44 * dp).toInt() }
+        if (::sunChip.isInitialized) sunChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m + pw + (8 * dp).toInt(); topMargin = m }
         // GL pixels count from the bottom left
         view.pip = intArrayOf(m, sh - m - ph, pw, ph)
         cardAtTop = null // re-place the test card

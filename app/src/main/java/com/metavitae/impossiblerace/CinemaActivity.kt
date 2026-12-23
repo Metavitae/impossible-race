@@ -27,7 +27,7 @@ import java.text.Normalizer
 class CinemaActivity : Activity(), Choreographer.FrameCallback {
     private lateinit var img: ImageView; private lateinit var img2: ImageView
     private lateinit var sub: android.widget.TextView
-    private var player: MediaPlayer? = null
+    private var player: MediaPlayer? = null; private var score: MediaPlayer? = null; private var duck = 1f   // How it began has its own orchestra (founder, Dec 22)
     private var t0 = 0L; private var length = 10f; private var done = false
     private val keys = ArrayList<FloatArray>()            // {time, cx, cy, zoom}
     private var cues = ArrayList<Triple<Float, Float, String>>()
@@ -77,9 +77,11 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
             "end" -> { sheets = intArrayOf(5); showSheet(0); sunShots(5) }
             else -> { sheets = intArrayOf(sun); showSheet(0); sunShots(sun) }
         }
+        val quiet = intent.getBooleanExtra("quiet", false)
+        if (mode == "origin") score = try { MediaPlayer().apply { val fd = assets.openFd("film/origin_score.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close(); if (quiet) setVolume(0f, 0f); prepare(); start() } } catch (e: Exception) { null }
         player = try { MediaPlayer().apply {
             val fd = assets.openFd("narration/$key.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
-            val v = Settings.voices(this@CinemaActivity); setVolume(v, v); prepare(); setOnCompletionListener { img.postDelayed({ end() }, 1200) }; start() }
+            val v = if (quiet) 0f else Settings.voices(this@CinemaActivity); setVolume(v, v); prepare(); setOnCompletionListener { img.postDelayed({ end() }, if (score != null) 3600L else 1200L) }; start() }
         } catch (e: Exception) { null }
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
@@ -140,6 +142,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         }
         place(img, cx, cy, z); place(img2, cx, cy, z)
         val c = cues.indexOfFirst { t >= it.first && t < it.second + 0.4f }
+        if (score != null && !intent.getBooleanExtra("quiet", false)) { duck += ((if (c >= 0) 0.55f else 1f) - duck) * 0.06f; val out = ((length + 3.4f - t) / 1.2f).coerceIn(0f, 1f); score?.setVolume(duck * out, duck * out) }
         if (c != shownCue) { shownCue = c
             if (c >= 0 && Settings.subtitles(this)) { sub.text = cues[c].third; sub.animate().alpha(1f).setDuration(220).start() } else sub.animate().alpha(0f).setDuration(260).start() }
         if (player == null && t > length + 1f) end()
@@ -159,11 +162,12 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         if (done) return
         done = true
         try { player?.stop(); player?.release() } catch (e: Exception) { }
-        player = null
+        try { score?.release() } catch (e: Exception) { }
+        player = null; score = null
         setResult(RESULT_OK)
         finish()
         @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
-    override fun onPause() { super.onPause(); if (isFinishing) { try { player?.release() } catch (e: Exception) { }; player = null } else player?.pause() }
-    override fun onResume() { super.onResume(); if (!done) player?.start() }
+    override fun onPause() { super.onPause(); if (isFinishing) { try { player?.release(); score?.release() } catch (e: Exception) { }; player = null; score = null } else { player?.pause(); score?.pause() } }
+    override fun onResume() { super.onResume(); if (!done) { player?.start(); score?.start() } }
 }

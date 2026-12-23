@@ -54,14 +54,14 @@ object Gp {
     fun resultName(c: Context, who: Int): String? = p(c).getString("resultNames", "")!!.split('|').firstOrNull { it.startsWith("$who=") }?.substringAfter('=')
     /** Pilots still racing when the race ended for this phone: their times are estimates. */
     fun resultEstimated(c: Context): Set<Int> = p(c).getString("resultEst", "")!!.split(',').mapNotNull { it.toIntOrNull() }.toSet()
-    fun record(c: Context, order: List<Pair<Int, Float>>, leaps: Int = 0, names: Map<Int, String> = emptyMap(), estimated: Set<Int> = emptySet()) {
+    fun record(c: Context, order: List<Pair<Int, Float>>, leaps: Int = 0, names: Map<Int, String> = emptyMap(), estimated: Set<Int> = emptySet(), friends: Set<Int> = names.keys) {
         if (result(c) != null) return
-        val pts = points(c)
+        val pts = points(c); val byFriends = ints(c, "friendPts", 6, 0)
         val rows = order.mapIndexed { i, (who, time) ->
-            if (time >= 0 && i < PTS.size) pts[who] += PTS[i]
+            if (time >= 0 && i < PTS.size) { pts[who] += PTS[i]; if (who in friends) byFriends[who] += PTS[i] }
             "$who,${i + 1},$time"
         }
-        put(c, "points", pts)
+        put(c, "points", pts); put(c, "friendPts", byFriends)
         val me = order.indexOfFirst { it.first == 0 }
         val prize = if (me >= 0 && order[me].second >= 0) PRIZE.getOrElse(me) { 0 } else 0
         val bonus = leaps * LEAP_BONUS
@@ -73,6 +73,20 @@ object Gp {
      *  ship in this Grand Prix, in the order they came. Someone else in the same seat another day is named beside them. */
     fun castOf(c: Context, who: Int): List<String> = p(c).getString("cast$who", "")!!.split('|').filter { it.isNotBlank() }
     private fun castAdd(c: Context, who: Int, name: String) { val n = name.replace("|", "").trim(); val l = castOf(c, who); if (n.isNotEmpty() && n !in l) p(c).edit().putString("cast$who", (l + n).joinToString("|")).apply() }
+    /** A person won with pilot `who`: the player, or friends who brought in at least half of that pilot's points (founder, Dec 22:
+     *  "a celebration for real people"). Otherwise the computer won, and gets the short scene. */
+    fun byPerson(c: Context, who: Int) = who == 0 || personWon(points(c)[who], ints(c, "friendPts", 6, 0)[who])
+    fun personWon(points: Int, byFriends: Int) = byFriends > 0 && byFriends * 2 >= points
+    private fun scenes(c: Context) = c.getSharedPreferences("scenes", Context.MODE_PRIVATE)
+    /** The name of the Star Captain when pilot `who` wins: the person's; kept after the Grand Prix is reset, for SCENES. */
+    fun starName(c: Context, who: Int): String = if (who == 0) PilotNames.me(c) else (if (byPerson(c, who)) castOf(c, who).take(2).joinToString(" & ") else "")
+        .ifBlank { scenes(c).getString("star$who", "")!! }.ifBlank { pilotName(who) }
+    fun starEarned(c: Context, who: Int) = scenes(c).contains("star$who") || (who == 0 && endingEarned(c))
+    fun setStar(c: Context, who: Int) { val n = starName(c, who); setEndingSeen(c); scenes(c).edit().putString("star$who", if (who == 0) "" else n).apply() }
+    /** The computer's short scene plays once per Grand Prix too. */
+    fun rivalSeen(c: Context) = p(c).getBoolean("rivalSeen", false)
+    fun setRivalSeen(c: Context) { p(c).edit().putBoolean("rivalSeen", true).apply(); scenes(c).edit().putBoolean("rival", true).apply() }
+    fun rivalEarned(c: Context) = scenes(c).getBoolean("rival", false)
     fun lastPrize(c: Context): Int = p(c).getInt("lastPrize", 0)
 
     /** Results shown and the market visited: on to the next race. */

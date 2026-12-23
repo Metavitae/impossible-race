@@ -43,7 +43,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         // the Suns' films (founder, Nov 12: Auren approved, "keep on with the rest of them")
         if (mode == "sun") { startActivity(android.content.Intent(this, FilmActivity::class.java).putExtra("sun", sun)); finish(); return }
         // the Grand Prix won: the Star Captain's celebration, then the credits, then the two roads (founder, Dec 22)
-        if (mode == "end") { startActivity(android.content.Intent(this, StarCaptainActivity::class.java)); finish(); return }
+        if (mode == "end") { startActivity(android.content.Intent(this, StarCaptainActivity::class.java).putExtra("who", intent.getIntExtra("who", 0))); finish(); return }
         // each planet, new 3D shots (founder's Grand Prix flow, step 6)
         if (mode == "planet") { startActivity(android.content.Intent(this, PlanetFilmActivity::class.java).putExtra("planet", planet)); finish(); return }
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }

@@ -308,9 +308,11 @@ class GpActivity : Activity() {
         val p = panel()
         p.add(label("THE SIX SUNS GRAND PRIX IS OVER"))
         val st = Gp.standings(this); val champ = st.first().first
-        // the player is the Star Captain: the narrator, the credits and the plain room, once (story, clean version)
-        if (champ == 0 && !Gp.endingSeen(this)) { Gp.setEndingSeen(this); startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", "end")) }
-        p.add(title(if (champ == 0) "You are the Star Captain!" else "${Gp.pilotName(champ)} is the Star Captain", col(Gp.pilotColor(champ))))
+        // a real person is the Star Captain, with any of the six pilots: the celebration, the credits and the two roads, once.
+        // The computer won: the short scene (founder, Dec 22)
+        if (Gp.byPerson(this, champ)) { if (!Gp.endingSeen(this)) { Gp.setStar(this, champ); startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", "end").putExtra("who", champ)) } }
+        else if (!Gp.rivalSeen(this)) { Gp.setRivalSeen(this); startActivity(Intent(this, RivalCaptainActivity::class.java).putExtra("who", champ)) }
+        p.add(title(if (champ == 0) "You are the Star Captain!" else "${if (Gp.byPerson(this, champ)) Gp.starName(this, champ) else Gp.pilotName(champ)} is the Star Captain", col(Gp.pilotColor(champ))))
         p.add(gap(8))
         for ((i, e) in st.withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))
         p.add(gap(14))

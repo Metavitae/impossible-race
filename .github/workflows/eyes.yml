@@ -10,7 +10,7 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: NamesActivity, s: 4, t: names }, { a: IntroActivity, s: 33, t: intro }, { a: CinemaActivity, s: 40, t: origin, x: "--es mode origin" }, { a: FilmActivity, s: 52, t: brasa, x: "--ei sun 2" } ] } }
+    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: StarCaptainActivity, s: 60, t: tavo, x: "--ei who 4" }, { a: EndingActivity, s: 24, t: credbram, x: "--ei who 2" }, { a: RoadsActivity, s: 26, t: roadmira, x: "--ei who 5" }, { a: RivalCaptainActivity, s: 15, t: rival, x: "--ei who 1" }, { a: NamesActivity, s: 4, t: names }, { a: IntroActivity, s: 33, t: intro }, { a: CinemaActivity, s: 40, t: origin, x: "--es mode origin" }, { a: FilmActivity, s: 52, t: brasa, x: "--ei sun 2" } ] } }
     steps:
       - uses: actions/checkout@v4
         if: ${{ inputs.only == '' || inputs.only == matrix.t }}

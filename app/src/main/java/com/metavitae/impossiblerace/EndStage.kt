@@ -44,6 +44,9 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
     private var waiting = 0L; protected open val duckTo = 0.5f; protected open val duckUntil = 1e9f
     protected val dp get() = resources.displayMetrics.density
     private val quiet by lazy { intent.getBooleanExtra("quiet", false) }
+    /** Which pilot is the Star Captain: 0 = the player's, 1..5 = the others (a friend won with one of them). */
+    val who by lazy { intent.getIntExtra("who", 0).coerceIn(0, 5) }
+    protected open val voiceTo = 1e9f                    // the narrator stops here
 
     /** The narration's key, when it starts, the score's file, when it starts, and the film's length (after the cues are read). */
     protected abstract val narration: String; protected abstract val voiceAt: Float
@@ -91,7 +94,8 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         val t = (SystemClock.uptimeMillis() - t0) / 1000f; now = t
         if (!musicOn && t >= scoreAt) { musicOn = true; music?.start() }
         if (!voiceOn && t >= voiceAt) { voiceOn = true; voice?.start() }
-        val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
+        if (t >= voiceTo && voice != null) { voice?.release(); voice = null }
+        val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f && it.first < voiceTo }
         // the narrator stays above the orchestra: the score steps back while he speaks
         duck += ((if (c != null && t < duckUntil) duckTo else 1f) - duck) * 0.06f; if (!quiet) music?.setVolume(duck, duck)
         if (c != null && Settings.subtitles(this)) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
@@ -139,7 +143,11 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
     protected val faceTex = HashMap<String, Int>()
     private val model = arrayOfNulls<Models.ShipModel>(6); private val skin = IntArray(6); private val box = arrayOfNulls<FloatArray>(6)
     protected lateinit var cruiser: Solid; protected lateinit var giant: Solid
-    protected val mine: String get() = if (Settings.avatarMan(ctx)) "player_m" else "player_w"
+    /** The cast of this ending: role 0 = the Star Captain, roles 1..5 = the other five pilots. Any of the six can win. */
+    private val role: IntArray by lazy { val w = (ctx as? EndFilm)?.who ?: 0; intArrayOf(w) + (0..5).filter { it != w } }
+    protected fun pilot(r: Int) = role[r]
+    protected fun faceOf(r: Int): String = role[r].let { if (it == 0) (if (Settings.avatarMan(ctx)) "player_m" else "player_w") else Faces.of(it - 1) }
+    protected val mine: String get() = faceOf(0)
     private val locs = HashMap<String, Int>()
     private fun u(p: Int, n: String) = locs.getOrPut("$p/$n") { GLES20.glGetUniformLocation(p, n) }
     private fun at(p: Int, n: String, b: FloatBuffer, size: Int, stride: Int = 0, off: Int = 0) { val l = locs.getOrPut("$p/a/$n") { GLES20.glGetAttribLocation(p, n) }; if (l < 0) return
@@ -196,7 +204,7 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
             val lo = floatArrayOf(9f, 9f, 9f); val hi = floatArrayOf(-9f, -9f, -9f)
             for (v in 0 until md.hull.count) for (a in 0..2) { val x = md.hull.buf.get(v * 6 + a); if (x < lo[a]) lo[a] = x; if (x > hi[a]) hi[a] = x }
             box[i] = floatArrayOf(lo[0], lo[1], lo[2], hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) }
-        for (f in listOf(mine, "kessa", "bram", "ilse", "tavo", "mira")) faceTex[f] = try { tex(ctx.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
+        for (f in (0..5).map { faceOf(it) }) faceTex[f] = try { tex(ctx.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { 0 }
         cruiser = cruiser(); giant = giant()
     }
     private fun tex(b: android.graphics.Bitmap): Int {
@@ -219,9 +227,9 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         val tx = faceTex[who] ?: 0; if (tx == 0 || a <= 0f) return
         add(); GLES20.glUseProgram(faceProg); board(faceProg, x, y, z, h, h); GLES20.glUniform3f(u(faceProg, "col"), col[0], col[1], col[2]); GLES20.glUniform1f(u(faceProg, "a"), a)
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tx); GLES20.glUniform1i(u(faceProg, "tx"), 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); off(faceProg, "q") }
-    /** A painted race ship: 0 = the player's, 1..5 = the rivals'. Nose along +x at yaw 0. The first ship of a picture clears the depth. */
-    protected fun racer(i: Int, x: Float, y: Float, z: Float, sc: Float, yaw: Float = 0f, pitch: Float = 0f, roll: Float = 0f, lit: Float = 1f, fire: Float = 1f) {
-        val md = model[i] ?: return; val bx = box[i]!!; val col = colour(i)
+    /** A painted race ship, by role: 0 = the Star Captain's, 1..5 = the others'. Nose along +x at yaw 0. The first ship of a picture clears the depth. */
+    protected fun racer(r: Int, x: Float, y: Float, z: Float, sc: Float, yaw: Float = 0f, pitch: Float = 0f, roll: Float = 0f, lit: Float = 1f, fire: Float = 1f) {
+        val i = role[r]; val md = model[i] ?: return; val bx = box[i]!!; val col = colour(r)
         Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); Matrix.rotateM(m, 0, yaw, 0f, 1f, 0f); Matrix.rotateM(m, 0, pitch, 0f, 0f, 1f); Matrix.rotateM(m, 0, roll, 1f, 0f, 0f); Matrix.scaleM(m, 0, sc, sc, sc)
         Matrix.multiplyMM(mvp, 0, vp, 0, m, 0); Matrix.multiplyMM(mv, 0, view, 0, m, 0)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glUseProgram(skinProg)
@@ -233,7 +241,7 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
             glow(o[0], o[1], o[2], sc * 0.026f * fire, FloatArray(3) { 0.4f + 0.6f * col[it] }, 1.1f); glow(o[0], o[1], o[2], sc * 0.010f * fire, WHITE, 1f) }
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
-    protected fun colour(i: Int): FloatArray = if (i == 0) Palette.player else Rival.ROSTER_TEMPLATE[i - 1].color
+    protected fun colour(r: Int): FloatArray = Gp.pilotColor(role[r])
     protected fun hull(s: Solid, x: Float, y: Float, z: Float, sc: Float, yaw: Float, rim: FloatArray, pitch: Float = 0f, lx: Float = 0.3f, ly: Float = 0.8f, lz: Float = -0.5f) {
         Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); Matrix.rotateM(m, 0, yaw, 0f, 1f, 0f); Matrix.rotateM(m, 0, pitch, 1f, 0f, 0f); Matrix.scaleM(m, 0, sc, sc, sc)
         Matrix.multiplyMM(mvp, 0, vp, 0, m, 0); Matrix.multiplyMM(mv, 0, view, 0, m, 0)

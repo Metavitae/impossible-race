@@ -35,6 +35,10 @@ class StarCaptainActivity : EndFilm() {
     override val narration = "end"; override val voiceAt = 0.4f
     override val score = "film/captain_score.ogg"; override val scoreAt = GO - STAB
     override val duckUntil = GO - 0.25f
+    // "You." is said only to the player; a friend's name lands with the band instead (founder, Dec 22: any of the six can win)
+    override val voiceTo by lazy { if (who == 0) 1e9f else (cues.getOrNull(3)?.first ?: 7.2f) - 0.15f }
+    private val star by lazy { Gp.starName(this, who).uppercase() }
+    private val others by lazy { (0..5).filter { it != who }.map { (if (it == 0) PilotNames.me(this) else Gp.pilotName(it)).substringBefore(' ').uppercase() } }
     override val length = LAST + 4.2f
     private lateinit var big: TextView; private lateinit var small: TextView
     override fun stage(): GLSurfaceView.Renderer = Show(this)
@@ -50,16 +54,16 @@ class StarCaptainActivity : EndFilm() {
     }
     override fun tick(t: Float) { when {
         t < SUNS -> { big.alpha = 0f; small.alpha = 0f }
-        t < FLY -> { val i = ((t - SUNS) / STEP).toInt(); big.alpha = 0f; if (t < BAND) land(small, Cosmos.SUNS[i.coerceIn(0, 5)].name.uppercase(), t, sun(i), sun(i + 1), 0f, 0.27f) else land(small, "SIX SUNS. ONE CAPTAIN.", t, BAND, FLY, 0f, 0.27f) }
+        t < FLY -> { val i = ((t - SUNS) / STEP).toInt(); if (who != 0 && t >= BAND) land(big, star, t, BAND, FLY, 0f, 0.12f) else big.alpha = 0f; if (t < BAND) land(small, Cosmos.SUNS[i.coerceIn(0, 5)].name.uppercase(), t, sun(i), sun(i + 1), 0f, 0.27f) else land(small, "SIX SUNS. ONE CAPTAIN.", t, BAND, FLY, 0f, 0.27f) }
         t < SALUTE -> { big.alpha = 0f; small.alpha = 0f }
         t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val a = SALUTE + i * EACH; val x = if (i % 2 == 0) 0.17f else -0.17f
-            land(big, Rival.ROSTER_TEMPLATE[i].name.substringBefore(' ').uppercase(), t, a, a + EACH, x, 0.12f); land(small, "SALUTES YOU", t, a + BEAT, a + EACH, x, 0.24f) }
-        t < CROWN -> { big.alpha = 0f; land(small, PilotNames.me(this).uppercase(), t, YOU + 2 * BEAT, CROWN, 0f, 0.345f) }
+            land(big, others[i], t, a, a + EACH, x, 0.12f); land(small, "SALUTES YOU", t, a + BEAT, a + EACH, x, 0.24f) }
+        t < CROWN -> { big.alpha = 0f; land(small, star, t, YOU + 2 * BEAT, CROWN, 0f, 0.345f) }
         t < HIT -> { big.alpha = 0f; small.alpha = 0f }
-        else -> { land(big, "STAR CAPTAIN", t, HIT, length - 0.6f, 0f, 0.02f); land(small, PilotNames.me(this).uppercase() + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.155f) }
+        else -> { land(big, "STAR CAPTAIN", t, HIT, length - 0.6f, 0f, 0.02f); land(small, star + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.155f) }
     } }
     override fun black(t: Float) = maxOf(1f - t / 1.2f, (t - (length - 1.1f)) / 1f)
-    override fun next() { startActivity(android.content.Intent(this, EndingActivity::class.java)) }
+    override fun next() { startActivity(android.content.Intent(this, EndingActivity::class.java).putExtra("who", who)) }
 
     private class Show(val act: StarCaptainActivity) : EndSpace(act), GLSurfaceView.Renderer {
         private class Fw(val x: Float, val y: Float, val z: Float, val r: Float, val at: Float, val c: FloatArray)
@@ -110,10 +114,10 @@ class StarCaptainActivity : EndFilm() {
                         racer(k, if (mid) -2.3f else -0.95f * row - 0.1f, bob * sin(t * 3f + k), if (mid) 0f else side * 0.95f * row, 13f, 0f, 0f, -roll * side + 4f * sin(t * 2f + k), 1f, 1f + 0.4f * kick(t)) }
                     racer(0, 0.45f, bob * sin(t * 2.6f), 0f, 16f, 0f, 0f, roll, 1.1f, 1.2f + 0.6f * kick(t)) }
                 // 3. every rival salutes: the face, the wings dipping, the home Sun behind
-                t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val u = ((t - SALUTE) - i * EACH) / EACH; val s = if (i % 2 == 0) -1f else 1f; val c = colour(i + 1); val home = Rival.HOME_SUN[i]
+                t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val u = ((t - SALUTE) - i * EACH) / EACH; val s = if (i % 2 == 0) -1f else 1f; val c = colour(i + 1); val home = Gp.homeSun(pilot(i + 1))
                     cam(0.25f * s * (1f - u), 0.1f, 6.2f - 0.35f * u, 0f, 0f, 0f, 44f); starsDraw(); sunAt(home, -s * 5.2f, 1.9f, -9f, 1.7f, t)
                     rush(t * 40f, 1.6f, c, 0.35f)
-                    val p = ease(u / 0.18f); glow(s * 2.0f, 0.15f, -1f, 3.4f, c, 0.5f); face(NAMES[i], s * (2.0f + 1.6f * (1f - p)), 0.1f, 0f, 1.85f * (1f + 0.02f * kick(t)), c, p)
+                    val p = ease(u / 0.18f); glow(s * 2.0f, 0.15f, -1f, 3.4f, c, 0.5f); face(faceOf(i + 1), s * (2.0f + 1.6f * (1f - p)), 0.1f, 0f, 1.85f * (1f + 0.02f * kick(t)), c, p)
                     racer(i + 1, -s * (2.7f - 1.9f * u), 0.75f - 0.1f * u, 1.0f, 15f, if (s < 0) 180f else 0f, 8f, 26f * sin((u * 2.2f) * 2f * PI.toFloat()) * (1f - u * 0.4f), 1.1f) }
                 // 4. you: the ship turning in the middle of the six Suns, your face in the light
                 t < CROWN -> { val u = (t - YOU) / (CROWN - YOU)
@@ -134,6 +138,5 @@ class StarCaptainActivity : EndFilm() {
             }
         }
         private var camX = -4.8f
-        private companion object { val NAMES = arrayOf("kessa", "bram", "ilse", "tavo", "mira") }
     }
 }

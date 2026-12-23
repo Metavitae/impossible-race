@@ -47,7 +47,7 @@ class RoadsActivity : EndFilm() {
                     glow(16f, -2f, -4f, 14f, floatArrayOf(0.10f, 0.05f, 0.14f), 0.9f * u); glow(22f, 1f, -8f, 16f, floatArrayOf(0.12f, 0.03f, 0.05f), 0.8f * u) }
                 // "never only a race... find their best pilots": six faces in the dark, looked over one by one; one stays lit: yours
                 1 -> { cam(0f, 0f, 7.2f - 0.6f * u, 0f, 0f, 0f, 42f); starsDraw()
-                    val who = arrayOf("kessa", "bram", "ilse", mine, "tavo", "mira"); val scan = u * 8.5f
+                    val who = arrayOf(faceOf(1), faceOf(2), faceOf(3), mine, faceOf(4), faceOf(5)); val scan = u * 8.5f
                     for (k in 0 until 6) { val x = (k - 2.5f) * 1.62f; val me = k == 3; val passing = (1f - kotlin.math.abs(scan - k)).coerceIn(0f, 1f); val end = ease((u - 0.72f) / 0.12f)
                         face(who[k], x * (if (me) 1f - 0.5f * end else 1f), 0.15f, if (me) end * 0.8f else 0f, 0.92f + if (me) 0.35f * end else 0f, if (me) GOLD else COLD, if (me) maxOf(0.22f + 0.7f * passing, end) else (0.22f + 0.7f * passing) * (1f - 0.8f * end)) }
                     sheet((scan - 2.5f) * 1.62f, 0.15f, 0.2f, 0.035f, 1.7f, COLD, 0.9f * (1f - ease((u - 0.68f) / 0.08f)), 0.9f, 0.4f) }

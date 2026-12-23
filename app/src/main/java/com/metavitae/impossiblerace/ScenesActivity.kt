@@ -30,9 +30,12 @@ class ScenesActivity : Activity() {
             Item("How it began", Palette.player, need = 0) { cinema("origin") },
             Item("The podium", GOLD, need = 1) { podium(false) },
             Item("The Final's podium", GOLD, need = Gp.RACES) { podium(true) },
-            Item("The Star Captain", GOLD, need = ENDING) { alone(StarCaptainActivity::class.java) },
             Item("The credits", GOLD, need = ENDING) { alone(EndingActivity::class.java) },
             Item("The two roads", floatArrayOf(0.75f, 0.85f, 1f), need = ENDING) { alone(RoadsActivity::class.java) }), 0)
+        // the same celebration, whoever wins (founder, Dec 22)
+        head(col, "THE STAR CAPTAIN, WHEN THE WINNER IS", 26)
+        row(col, (0..5).map { w -> Item((if (w == 0) PilotNames.me(this) else Gp.pilotName(w)).substringBefore(' '), Gp.pilotColor(w), need = STAR + w) { startActivity(Intent(this, StarCaptainActivity::class.java).putExtra("alone", true).putExtra("who", w)) } } +
+            Item("The computer", GOLD, need = RIVAL) { startActivity(Intent(this, RivalCaptainActivity::class.java).putExtra("alone", true).putExtra("who", 1)) }, 0)
         head(col, "THE SIX SUNS AND THEIR PLANETS", 26)
         for (s in Cosmos.SUNS) {
             val items = ArrayList<Item>()
@@ -57,7 +60,7 @@ class ScenesActivity : Activity() {
     private fun row(col: LinearLayout, items: List<Item>, top: Int) {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((i, it) in items.withIndex()) {
-            val open = !BuildConfig.TESTER || (if (it.need == ENDING) Gp.endingEarned(this) else Gp.scenesTo(this) >= it.need)
+            val open = !BuildConfig.TESTER || when (it.need) { ENDING -> Gp.endingEarned(this); RIVAL -> Gp.rivalEarned(this); in STAR..STAR + 5 -> Gp.starEarned(this, it.need - STAR); else -> Gp.scenesTo(this) >= it.need }
             val v = Look.text(this, if (it.strong) 15f else 13f, bold = true).apply { text = if (open) it.name else "🔒"; contentDescription = if (open) it.name else "Not reached yet"; alpha = if (open) 1f else 0.45f; gravity = Gravity.CENTER; maxLines = 2; setPadding(px(6), px(6), px(6), px(6)); minHeight = px(48)
                 background = Look.glass(this@ScenesActivity, 14f, if (it.strong) Palette.argb(it.color, 0.38f) else Color.argb(0x66, 10, 12, 30), Palette.argb(it.color, if (it.strong) 1f else 0.65f))
                 if (open) setOnClickListener { _ -> it.go() } }
@@ -76,5 +79,5 @@ class ScenesActivity : Activity() {
             intArrayOf(-1, a.ship, c.ship), Palette.player.copyOf(3) + a.color.copyOf(3) + c.color.copyOf(3), final,
             Cosmos.planet(if (final) Gp.RACES - 1 else 0).let { "${it.sun.name} · ${it.name}" }))
     }
-    private companion object { const val ENDING = 999; val GOLD = floatArrayOf(1f, 0.82f, 0.35f) }
+    private companion object { const val ENDING = 999; const val RIVAL = 998; const val STAR = 1000; val GOLD = floatArrayOf(1f, 0.82f, 0.35f) }
 }

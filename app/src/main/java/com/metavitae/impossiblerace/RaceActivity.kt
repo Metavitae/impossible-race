@@ -509,9 +509,9 @@ class RaceActivity : Activity() {
                 who to (if (rv.out) -1f else if (rv.finishTime >= 0) rv.finishTime else { est.add(who); guess(rv.progress(track)) }) }
         }
         // racing together: friends' (and the host's) real names on the ships they flew
-        val names = HashMap<Int, String>()
+        val names = HashMap<Int, String>(); val friends = race.rivals.indices.filter { race.rivals[it].friend }.map { it + 1 }.toSet()
         for ((i, rv) in race.rivals.withIndex()) { val nm = rv.name.removePrefix("★"); if (rv.friend && nm.isNotBlank() && nm != Gp.pilotName(i + 1)) names[i + 1] = nm }
-        Gp.record(this, ord, race.leaps, names, est)
+        Gp.record(this, ord, race.leaps, names, est, friends)
         if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
     }
 

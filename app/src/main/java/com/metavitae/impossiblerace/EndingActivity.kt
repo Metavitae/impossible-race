@@ -52,10 +52,14 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
             r.addView(Look.text(this, 14f, Color.argb(0xB0, 255, 255, 255)).apply { text = who; gravity = Gravity.END }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = (12 * dp).toInt() })
             r.addView(Look.text(this, 16f, Color.WHITE, true).apply { text = by; gravity = Gravity.START }, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = (12 * dp).toInt() })
             col.addView(r, LinearLayout.LayoutParams(-1, -2)) }
-        val you = PilotNames.me(this)
-        head("STARRING", "pilots/$me.jpg"); line(you, 24f); line("as the Star Captain", 14f)
-        head("THE CAST", "pilots/kessa.jpg", "pilots/bram.jpg", "pilots/ilse.jpg", "pilots/tavo.jpg", "pilots/mira.jpg")
-        for (k in 0 until 5) cast(PilotNames.character(k), PilotNames.actor(this, k))
+        // any of the six can be the Star Captain; the other five are the cast
+        val who = intent.getIntExtra("who", 0).coerceIn(0, 5); val star = Gp.starName(this, who)
+        fun character(i: Int) = if (i == 0) PilotNames.MINE else PilotNames.character(i - 1)
+        fun pic(i: Int) = "pilots/${if (i == 0) me else Faces.of(i - 1)}.jpg"
+        head("STARRING", pic(who)); line(star, 24f); line(if (who == 0 || star == character(who)) "as the Star Captain" else "as ${character(who)}, the Star Captain", 14f)
+        val rest = (0..5).filter { it != who }
+        head("THE CAST", *rest.map { pic(it) }.toTypedArray())
+        for (k in rest) cast(character(k), if (k == 0) Settings.name(this).ifBlank { if (Settings.avatarMan(this)) "Himself" else "Herself" } else PilotNames.actor(this, k - 1))
         head("THE SIX SUNS", "systems/auren.jpg", "systems/cobre.jpg", "systems/brasa.jpg", "systems/cian.jpg", "systems/albor.jpg", "systems/umbra.jpg")
         for (s in Cosmos.SUNS) line(s.name)
         head("IN THE COMMENTARY BOOTH", "systems/cian.jpg"); line("Lyra and Dex")
@@ -113,7 +117,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
 
     private fun on() {
         if (gone) return; gone = true; player?.release(); player = null
-        if (!intent.getBooleanExtra("alone", false)) startActivity(android.content.Intent(this, RoadsActivity::class.java))
+        if (!intent.getBooleanExtra("alone", false)) startActivity(android.content.Intent(this, RoadsActivity::class.java).putExtra("who", intent.getIntExtra("who", 0)))
         finish(); @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
     }
     override fun onPause() { super.onPause(); if (isFinishing) { gone = true; player?.release(); player = null } else { away = true; player?.pause() } }

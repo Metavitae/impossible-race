@@ -44,7 +44,7 @@ public final class Physics {
 
     public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f, SHOT_LAT = 0.10f;
     public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
-    public static final float HIT_DS = 0.024f, HIT_DOFF = 0.033f;
+    public static final float HIT_DS = 0.024f, HIT_DOFF = 0.024f;   // (across: less than a lane)
     public static final int MAX_PLAYER_HAZARDS = 8;
     /** Meteorites crossing the track: how often one comes, how long it takes to fly across, how far out it starts. */
     public static final float METEOR_PERIOD = 2.8f, METEOR_CROSS_T = 1.6f, METEOR_START = 0.32f;

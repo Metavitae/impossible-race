@@ -58,8 +58,7 @@ class RaceActivity : Activity() {
     // floating screen parts
     private lateinit var lapTime: TextView; private lateinit var bestTime: TextView; private lateinit var gap: TextView
     private lateinit var rivalLine: TextView; private var closingShown = false
-    private lateinit var floorChip: TextView; private lateinit var sunChip: TextView; private lateinit var effects: TextView
-    private lateinit var banner: TextView; private lateinit var countdown: TextView
+        private lateinit var banner: TextView; private lateinit var countdown: TextView
     private lateinit var steerL: TextView; private lateinit var steerR: TextView
     private lateinit var stepBars: Array<View>; private lateinit var stepLabel: TextView
     private lateinit var fireBtn: TextView; private lateinit var fireLabel: TextView
@@ -291,14 +290,12 @@ class RaceActivity : Activity() {
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((12 * dp).toInt(), 0, 0, 0) }
         bestTime = text(11f, Color.argb(0xCC, 255, 255, 255)).apply { text = "LAP 1"; maxWidth = (150 * dp).toInt(); maxLines = 1 }
         gap = text(12f, Color.WHITE, true).apply { maxWidth = (150 * dp).toInt(); maxLines = 1 }
-        effects = text(11f, Color.WHITE, true)
         // the ship just ahead (gap in seconds), or a warning when one is closing in from behind
         rivalLine = text(12f, Color.WHITE, true).apply { maxWidth = (170 * dp).toInt(); maxLines = 1; visibility = View.GONE }
         // founder: no timer on screen (times are statistics, kept in the race record); the strip shows the places
         lapTime.visibility = View.GONE
         info.orientation = LinearLayout.HORIZONTAL; info.gravity = Gravity.CENTER_VERTICAL; info.setPadding(0, 0, 0, 0)
         info.addView(bestTime, LinearLayout.LayoutParams(-2, -2)); info.addView(gap, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (8 * dp).toInt() })
-        info.addView(effects, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (8 * dp).toInt() })
         times.addView(info, LinearLayout.LayoutParams(-2, -2))
         // the running order (founder: the panel must make every pilot's place clear): P, colour, name, gap to the one ahead
         val lapPanel = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; background = glass(14f); setPadding((12 * dp).toInt(), (5 * dp).toInt(), (10 * dp).toInt(), (5 * dp).toInt()) }
@@ -346,13 +343,6 @@ class RaceActivity : Activity() {
         root.addView(extras, lp(-2, -2, Gravity.TOP or Gravity.END, t = 64, r = 16)); hud.add(extras)
         root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16)); hud.add(menu)
         // (no separate view button: the small window is the switch; viewBtn stays as a hidden holder for older code)
-        // the floor you are on, right under the view button
-        floorChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0) }
-        // the floor chip sits just above the small window (bottom centre); the right edge now holds the speed control
-        root.addView(floorChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() }); hud.add(floorChip)
-        // what this Sun is doing right now: the wind, the engine's heat, the next pull, the dark (placed under the floor chip)
-        sunChip = text(12f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), 0, (14 * dp).toInt(), 0); visibility = View.GONE }
-        root.addView(sunChip, FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = (16 * dp).toInt(); topMargin = (160 * dp).toInt() }); hud.add(sunChip)
 
         // centre: message banner and countdown
         banner = text(15f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = glass(14f, 0x77); setPadding((16 * dp).toInt(), (10 * dp).toInt(), (16 * dp).toInt(), (10 * dp).toInt()); alpha = 0f; maxWidth = (300 * dp).toInt() }
@@ -395,7 +385,7 @@ class RaceActivity : Activity() {
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 30, bt = 124)); hud.add(fire)   // above the left steering
 
-        raceOnly.addAll(listOf(steerL, steerR, speed, fire, timesPanel, floorChip))
+        raceOnly.addAll(listOf(steerL, steerR, speed, fire, timesPanel))
 
         // board setting layer: a + in the middle, a big SET CORNER button, what the camera sees
         cross = text(44f, Color.WHITE, false).apply { text = "+"; gravity = Gravity.CENTER }
@@ -698,8 +688,6 @@ class RaceActivity : Activity() {
         if (pipH == ph) return
         pipH = ph
         pipFrame.layoutParams = FrameLayout.LayoutParams(pw, ph, Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m }
-        if (::floorChip.isInitialized) floorChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m; topMargin = m + ph + (8 * dp).toInt() }
-        if (::sunChip.isInitialized) sunChip.layoutParams = FrameLayout.LayoutParams(-2, (30 * dp).toInt(), Gravity.TOP or Gravity.START).apply { leftMargin = m + pw + (8 * dp).toInt(); topMargin = m }
         // GL pixels count from the bottom left
         view.pip = intArrayOf(m, sh - m - ph, pw, ph)
         cardAtTop = null // re-place the test card
@@ -754,7 +742,7 @@ class RaceActivity : Activity() {
 
     // ---------- start, countdown ----------
     /** The indicators and buttons (not the track): they come in on a gust, a different one every race (founder: "mistral"). */
-    private val hud = ArrayList<View>(); private var rampShown = false
+    private val hud = ArrayList<View>(); private var rampShown = false; private var signShown = false
     private val hudAlpha = HashMap<View, Float>()
     private fun mistralIn() {
         val rnd = java.util.Random()
@@ -1064,9 +1052,6 @@ class RaceActivity : Activity() {
             val sn = view.sky.sun?.name ?: "the Suns"; val pl = view.sky.planet?.name ?: "this track"
             ui.postDelayed({ commentary?.start(race, sn, pl) }, 600)
         }
-        // the planet's name and twist, once, as the race starts
-        if (testStep == null) view.sky.planet?.let { p -> say("${p.title()} · ${p.sun.force()}: ${p.sun.forceHow()}", 4500) }
-            ?: view.sky.sun?.let { sn -> say("Under ${sn.name}: ${sn.force()}. ${sn.forceHow()}", 3500) }
         val s = testStep ?: return
         if (s.id == "T17") for (i in 1 until 6) ui.postDelayed({ if (!isFinishing) { val sn = Cosmos.SUNS[i]; measure.sunShown(sn.name); swapSun(sn) } }, i * 6000L)
         if (s.id == "T17") measure.sunShown(Cosmos.SUNS[0].name)
@@ -1111,7 +1096,7 @@ class RaceActivity : Activity() {
             val setting = ar && view.phase != RaceView.Phase.PLACED
             setup.visibility = if (setting) View.VISIBLE else View.GONE
             cross.visibility = setup.visibility
-            for (v in raceOnly) v.visibility = if (setting || (remote && !joined && v !== timesPanel && v !== pipFrame && v !== floorChip)) View.GONE else View.VISIBLE   // a spectator gets no pilot controls
+            for (v in raceOnly) v.visibility = if (setting || (remote && !joined && v !== timesPanel && v !== pipFrame)) View.GONE else View.VISIBLE   // a spectator gets no pilot controls
             testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
                 if (setting) { c.text = testCardText(true); c.layoutParams = lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) }
                 else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() } } } }
@@ -1223,14 +1208,6 @@ class RaceActivity : Activity() {
             gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE)
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
-        val f = track.drawFloorAt(r.s); val onLink = track.floorAt(r.s) < 0
-        floorChip.text = if (onLink) track.segmentAt(r.s).name.uppercase() else "FLOOR ${f + 1}"
-        floorChip.background = GradientDrawable().apply { setColor(Palette.argb(Palette.floors[f], 0.55f)); cornerRadius = 17 * dp; setStroke((1 * dp).toInt(), Palette.argb(Palette.floors[f], 0.9f)) }
-        showSun(r)
-        val ef = ArrayList<String>()
-        if (r.slowTimeT > 0) ef.add("SLOW TIME"); if (r.overT > 0) ef.add("OVERHEATED")
-        if (r.shieldT > 0) ef.add("SHIELD"); if (r.gripT > 0) ef.add("GRIP"); if (r.slickT > 0) ef.add("SLICK"); if (r.glueT > 0) ef.add("GLUE"); if (r.iceT > 0) ef.add("ICE"); if (r.spinT > 0) ef.add("SPIN!")
-        effects.text = ef.joinToString("  ")
         val lvl = r.speedLevel()
         // a Moon pass is announced from further away (it is the most dangerous piece)
         if (moonSlowUntil > 0 && System.currentTimeMillis() > moonSlowUntil) { view.slowMo = 1f; moonSlowUntil = 0 }
@@ -1243,9 +1220,11 @@ class RaceActivity : Activity() {
                 else "RAMP · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
             rampChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) }
             if (moon) moonWarning(need, ramp[0])
-            if (!rampShown) { rampShown = true; gustIn(rampChip); commentary?.warnRamp(need, moon, lvl) }
+            val sign = moon || tutorial != null
+            if (sign != signShown) { signShown = sign; if (sign) gustIn(rampChip) else gustOut(rampChip) }
+            if (!rampShown) { rampShown = true; commentary?.warnRamp(need, moon, lvl) }
             else commentary?.rampStep(need, moon, lvl)
-        } else if (rampShown) { rampShown = false; gustOut(rampChip) }
+        } else if (rampShown) { rampShown = false; if (signShown) { signShown = false; gustOut(rampChip) } }
         for (i in 0 until 4) {
             val on = i < lvl
             val c = if (i == 3) Palette.item(Item.WARP) else Palette.player
@@ -1257,34 +1236,11 @@ class RaceActivity : Activity() {
         fireBtn.background = GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) }
     }
 
-    /** The Sun chip: one short word on what this Sun is doing to you, and when. */
-    private fun showSun(r: Race) {
-        val c = r.climate
-        val show = c >= 0 && started && !(ar && view.phase != RaceView.Phase.PLACED)
-        if (sunChip.visibility != (if (show) View.VISIBLE else View.GONE)) sunChip.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
-        val calm = Color.argb(0x99, 20, 26, 50); val warn = Color.argb(0xDD, 220, 120, 20); val bad = Color.argb(0xDD, 205, 40, 40); val good = Color.argb(0xCC, 30, 150, 85)
-        val inS = kotlin.math.ceil(Climate.untilPush(c, r.time) / Race.PACE).toInt()
-        val dir = Climate.nextDir(c, r.track, r.s, r.time)
-        val side = if (dir == 0) "" else if (onScreen(if (dir > 0) "left" else "right") == "left") "◀" else "▶"
-        val soon = Climate.untilPush(c, r.time) < Climate.WARN
-        val (t, bg) = when (c) {
-            Climate.CALM -> "CALM · GOOD GRIP" to calm
-            Climate.WIND -> { val k = Climate.tail(r.track, r.s, r.time)
-                when { dir != 0 && soon -> "SIDE WIND $side NOW" to warn; k > 0.6f -> "WIND BEHIND YOU · FASTER" to good; k < -0.6f -> "WIND IN YOUR FACE · SLOWER" to calm
-                    dir != 0 -> "SIDE WIND $side IN $inS" to calm; else -> "WIND TURNING" to calm } }
-            Climate.HEAT -> if (r.overT > 0) "OVERHEATED!" to bad else { val pc = (r.heat * 100).toInt(); if (r.heat >= Climate.HOT_AT) "ENGINE $pc% · EASE OFF ▼" to bad else "ENGINE HEAT $pc%" to if (r.heat > 0.45f) warn else calm }
-            Climate.COLD -> "ICE COLD · BRAKE EARLY" to calm
-            Climate.TWINS -> if (soon) "PULL $side NOW" to warn else "NEXT PULL $side IN $inS" to calm
-            else -> { val e = r.terrain.eclipseLevel(r.time); if (e >= 1f) "DARK · USE YOUR LIGHTS" to bad else if (e > 0f) "DARK COMING" to warn else "DIM LIGHT" to calm }
-        }
-        if (sunChip.text.toString() != t) sunChip.text = t
-        if (sunChip.tag != bg) { sunChip.tag = bg; sunChip.background = GradientDrawable().apply { setColor(bg); cornerRadius = 17 * dp } }
-    }
-
     // ---------- race events: sound, colour, and vibration on the screen (never in the room) ----------
     private fun scColor(): FloatArray = view.sky.sun?.color ?: floatArrayOf(1f, 0.8f, 0.3f)
     private val buzz by lazy { Buzz(this, ar) }
+    /** What just happened, in words: only in the guided lap. In a race the only words are the Moon's speed (founder, Dec 24: "No more messages"). */
+    private fun hint(msg: String, ms: Long = 2200) { if (tutorial != null) say(msg, ms) }
     private fun onRaceEvents(evs: List<Race.Event>) {
         for (e in evs) {
             diary.line(e.toString()); measure.event(e, race)
@@ -1294,19 +1250,19 @@ class RaceActivity : Activity() {
                 "STEP" -> when {
                     e.detail.startsWith("up") -> { sounds.play("pickup", 0.6f, 0.8f + 0.15f * race.speedStep); flash(Palette.player, 0.6f) }
                     e.detail.startsWith("down") -> { sounds.play("lose", 0.5f, 1.4f); flash(floatArrayOf(0.4f, 0.6f, 1f), 0.6f) }
-                    else -> { sounds.play("fizzle", 0.6f); say(if (e.detail.startsWith("top")) "Step 3 is the top. Only a Warp goes faster." else "Step 1 is the slowest", 1600) }
+                    else -> { sounds.play("fizzle", 0.6f); hint(if (e.detail.startsWith("top")) "Step 3 is the top. Only a Warp goes faster." else "Step 1 is the slowest", 1600) }
                 }
-                "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); say("Got: " + k.label + (if (k.ammo) " — tap FIRE" else " — tap FIRE to use"), 1800) }
+                "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); hint("Got: " + k.label + (if (k.ammo) " — tap FIRE" else " — tap FIRE to use"), 1800) }
                 "FIRE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.ROCKET) "rocket" else "shot"); flash(Palette.item(k), 0.7f) }
-                "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); say("Nothing to fire", 1200) }
-                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) say("WARP!", 1200); if (k == Item.SLOW_GHOST && race.slowTimeT > 0) say("Slow time: the rivals crawl!", 1600) }
-                "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); say("Back to step ${race.speedStep}", 1200) }
-                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); say(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Meteorite! Knocked a lane" }, 1600) }
-                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); say(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
-                "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); say("Too fast! Tap ▼", 900) }
-                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); say(when (e.detail) { "WIND" -> "Shield held against the wind"; "TWINS" -> "Shield held against the pull"; else -> "Shield took the hit" }, 1400) }
+                "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); hint("Nothing to fire", 1200) }
+                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) hint("WARP!", 1200); if (k == Item.SLOW_GHOST && race.slowTimeT > 0) hint("Slow time: the rivals crawl!", 1600) }
+                "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); hint("Back to step ${race.speedStep}", 1200) }
+                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); hint(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Meteorite! Knocked a lane" }, 1600) }
+                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); hint(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
+                "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); hint("Too fast! Tap ▼", 900) }
+                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); hint(when (e.detail) { "WIND" -> "Shield held against the wind"; "TWINS" -> "Shield held against the pull"; else -> "Shield took the hit" }, 1400) }
                 "GRIP_SAVED" -> { sounds.play("shield", 0.6f, 1.3f); flash(Palette.item(Item.GRIP)) }
-                "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); say("Ghost hit! It lost 1.2 s", 1600) }
+                "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); hint("Ghost hit! It lost 1.2 s", 1600) }
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
                 "BLAST" -> sounds.play("boom", 0.55f, 1.15f)
@@ -1315,68 +1271,68 @@ class RaceActivity : Activity() {
                 "CRASH" -> { sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.5f, 0.3f), 0.6f) }
                 "LANE" -> { sounds.play("swish", 0.55f, if (e.detail == "left") 0.9f else 1.1f); sounds.play("beep", 0.15f, if (e.detail == "left") 0.85f else 1.05f) }
                 "BOOST" -> { sounds.play("sling", 0.7f, 1.2f); flash(Palette.player, 0.4f) }
-                "RAIL" -> { sounds.play("hit", 0.45f, 0.7f); arrow(lastSteerSide, Color.rgb(255, 90, 90)); say("Outer lane: steer the other way", 900) }
-                "SLIPPING" -> { sounds.play("skid", 0.5f, 1.3f); arrow(lastSteerSide, Color.rgb(200, 120, 255)); say("Slick! No steering for a moment", 900) }
+                "RAIL" -> { sounds.play("hit", 0.45f, 0.7f); arrow(lastSteerSide, Color.rgb(255, 90, 90)); hint("Outer lane: steer the other way", 900) }
+                "SLIPPING" -> { sounds.play("skid", 0.5f, 1.3f); arrow(lastSteerSide, Color.rgb(200, 120, 255)); hint("Slick! No steering for a moment", 900) }
                 "LOST" -> sounds.play("fizzle", 0.35f, 1.4f)
                 "FALL" -> if (e.detail.startsWith("moon")) { sounds.play("lose"); sounds.play("boom", 0.6f, 0.6f); flash(floatArrayOf(1f, 0.35f, 0.2f)); val need = track.segmentAt(race.s).need
                     say(if (e.detail == "moon_in") "Too slow for the Moon! It needs full speed" else "Too fast: you flew off into space! It needs STEP $need", 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
-                    say(if (e.detail == "short") "Too slow for the ramp! It needs step $need" else "Too fast for the ramp! It needs step $need", 2200) }
+                    hint(if (e.detail == "short") "Too slow for the ramp! It needs step $need" else "Too fast for the ramp! It needs step $need", 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
-                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); say("Orbit made! Moon pass done", 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
+                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); hint("Orbit made! Moon pass done", 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
-                    if (left == 1) { sounds.play("lap"); say("Final lap! You're P${race.place()}", 2200) }
-                    else if (left > 1) say("Lap ${race.lapsDone + 1} of ${race.raceLaps} · P${race.place()}", 1800)
+                    if (left == 1) { sounds.play("lap"); hint("Final lap! You're P${race.place()}", 2200) }
+                    else if (left > 1) hint("Lap ${race.lapsDone + 1} of ${race.raceLaps} · P${race.place()}", 1800)
                 } else {
                     sounds.play("portal")
                     when {
-                        e.detail.startsWith("first") -> { sounds.play("lap"); say("Lap ${Race.clock(race.lastLapTime)} s. Now race your ghost!", 3000) }
-                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); say("You beat the ghost! ${Race.clock(race.lastLapTime)} s", 3000) }
-                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); say("The ghost won. ${Race.clock(race.lastLapTime)} s", 3000) }
+                        e.detail.startsWith("first") -> { sounds.play("lap"); hint("Lap ${Race.clock(race.lastLapTime)} s. Now race your ghost!", 3000) }
+                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); hint("You beat the ghost! ${Race.clock(race.lastLapTime)} s", 3000) }
+                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); hint("The ghost won. ${Race.clock(race.lastLapTime)} s", 3000) }
                     }
                     diary.save()
                 }
-                "BEST" -> if (race.rivals.isEmpty()) say("New best lap: ${e.detail} s — that's the new ghost", 3000)
+                "BEST" -> if (race.rivals.isEmpty()) hint("New best lap: ${e.detail} s — that's the new ghost", 3000)
                 // the rivals
-                "PASS" -> { sounds.play("swish", 0.6f, 1.2f); sounds.play("beep", 0.2f, 1.3f); say(if (e.detail == "1") "P1! You lead!" else "Up to P${e.detail}!", 1100) }
-                "PASSED" -> { sounds.play("swish", 0.5f, 0.8f); say("Overtaken: P${e.detail}", 1000) }
-                "BLOCKED" -> { sounds.play("hit", 0.35f, 0.8f); say("${e.detail} is in your lane: go round", 1100) }
-                "HIT_RIVAL" -> { sounds.play("boom", 0.7f); flash(floatArrayOf(1f, 0.8f, 0.3f), 0.5f); say("Hit ${e.detail}!", 1100) }
+                "PASS" -> { sounds.play("swish", 0.6f, 1.2f); sounds.play("beep", 0.2f, 1.3f); hint(if (e.detail == "1") "P1! You lead!" else "Up to P${e.detail}!", 1100) }
+                "PASSED" -> { sounds.play("swish", 0.5f, 0.8f); hint("Overtaken: P${e.detail}", 1000) }
+                "BLOCKED" -> { sounds.play("hit", 0.35f, 0.8f); hint("${e.detail} is in your lane: go round", 1100) }
+                "HIT_RIVAL" -> { sounds.play("boom", 0.7f); flash(floatArrayOf(1f, 0.8f, 0.3f), 0.5f); hint("Hit ${e.detail}!", 1100) }
                 "RIVAL_FIRE" -> sounds.play(if (e.detail == "ROCKET") "rocket" else "shot", 0.35f, 0.85f)
-                "RIVAL_FALL" -> say("${e.detail} came off!", 1100)
+                "RIVAL_FALL" -> hint("${e.detail} came off!", 1100)
                 "FINISH" -> showFinish()
                 "DAMAGE" -> { val part = Race.PARTS.indexOf(e.detail.substringBefore(' ')); val pc = e.detail.substringAfter(' ').toIntOrNull() ?: 0
                     sounds.play("hit", 0.35f, 0.7f)
-                    if (part >= 0 && pc >= 50 && !dmgSaid[part]) { dmgSaid[part] = true; say(when (part) { 0 -> "Engine damaged: lower top speed"; 1 -> "Steering damaged: slower lane changes"; 2 -> "Weapons damaged: shorter shots"; else -> "Shield damaged: it lasts less" } + " · the start line repairs", 1800) } }
-                "REPAIR" -> { sounds.play("power", 0.5f, 1.2f); say("Repair strip: every part mended a little", 1300); for (i in 0 until 4) dmgSaid[i] = false }
+                    if (part >= 0 && pc >= 50 && !dmgSaid[part]) { dmgSaid[part] = true; hint(when (part) { 0 -> "Engine damaged: lower top speed"; 1 -> "Steering damaged: slower lane changes"; 2 -> "Weapons damaged: shorter shots"; else -> "Shield damaged: it lasts less" } + " · the start line repairs", 1800) } }
+                "REPAIR" -> { sounds.play("power", 0.5f, 1.2f); hint("Repair strip: every part mended a little", 1300); for (i in 0 until 4) dmgSaid[i] = false }
                 "OUT" -> { sounds.play("lose"); sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.3f, 0.2f))
                     if (view.cam == RaceView.Cam.TABLE) switchView()
                     if (!watching) say("ELIMINATED: too much damage. You're spectating now: tap the screen to switch ships", 3500) }
-                "RIVAL_OUT" -> { sounds.play("boom", 0.8f); val who = e.detail.substringBefore('|'); say(if (e.detail.endsWith("|you")) "You knocked $who out!" else "$who is out!", 1600) }
+                "RIVAL_OUT" -> { sounds.play("boom", 0.8f); val who = e.detail.substringBefore('|'); hint(if (e.detail.endsWith("|you")) "You knocked $who out!" else "$who is out!", 1600) }
                 // the planet's twists
-                "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); say(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
-                "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say("Gust! Pushed ${if (e.detail == "rail") "into the rail" else onScreen(e.detail)}", 1100) }
-                "HEAT" -> { sounds.play("heat", 0.9f); flash(floatArrayOf(1f, 0.55f, 0.15f), 0.8f); say("Heat burst! Watch the glowing lane", 1400) }
-                "SLING" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.7f); say("Ring boost!", 900) }
-                "RING_ROAD" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.5f); say("The ring carries you!", 1100) }
-                "RING_SLOW" -> { sounds.play("fizzle", 0.4f, 1.2f); say("Rings need step 2 or 3", 1200) }
-                "GLUE_ZONE" -> { sounds.play("gloop", 0.7f); say("Glue pool: change lane", 1000) }
-                "ICE_ZONE" -> { sounds.play("chime", 0.6f); say("Ice: brake early", 900) }
-                "ECLIPSE_SOON" -> { sounds.play("eclipse", 0.7f, 1.2f); say("Eclipse coming: follow the rails", 2400) }
+                "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); hint(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
+                "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); hint("Gust! Pushed ${if (e.detail == "rail") "into the rail" else onScreen(e.detail)}", 1100) }
+                "HEAT" -> { sounds.play("heat", 0.9f); flash(floatArrayOf(1f, 0.55f, 0.15f), 0.8f); hint("Heat burst! Watch the glowing lane", 1400) }
+                "SLING" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.7f); hint("Ring boost!", 900) }
+                "RING_ROAD" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.5f); hint("The ring carries you!", 1100) }
+                "RING_SLOW" -> { sounds.play("fizzle", 0.4f, 1.2f); hint("Rings need step 2 or 3", 1200) }
+                "GLUE_ZONE" -> { sounds.play("gloop", 0.7f); hint("Glue pool: change lane", 1000) }
+                "ICE_ZONE" -> { sounds.play("chime", 0.6f); hint("Ice: brake early", 900) }
+                "ECLIPSE_SOON" -> { sounds.play("eclipse", 0.7f, 1.2f); hint("Eclipse coming: follow the rails", 2400) }
                 "ECLIPSE" -> sounds.play("eclipse", 0.8f, 0.8f)
-                "ECLIPSE_END" -> { sounds.play("power", 0.5f); say("Light again", 1000) }
+                "ECLIPSE_END" -> { sounds.play("power", 0.5f); hint("Light again", 1000) }
                 // the Sun over the whole race (Climate)
                 "WIND_SOON" -> { sounds.play("gust", 0.35f, 1.3f); }
-                "WIND" -> { sounds.play("gust", 0.9f, 0.9f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); say(if (e.detail == "rail") "Blown into the rail!" else "Wind! Blown ${onScreen(e.detail)}", 1100) }
+                "WIND" -> { sounds.play("gust", 0.9f, 0.9f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); hint(if (e.detail == "rail") "Blown into the rail!" else "Wind! Blown ${onScreen(e.detail)}", 1100) }
                 "TAILWIND" -> { sounds.play("gust", 0.4f, 1.4f) }
                 "HEADWIND" -> { sounds.play("gust", 0.4f, 0.7f) }
                 "TWINS_SOON" -> { sounds.play("swish", 0.35f, 1.3f); }
-                "TWINS" -> { sounds.play("swish", 0.8f, 0.6f); flash(scColor(), 0.5f); say(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
-                "HOT" -> { sounds.play("heat", 0.5f, 1.4f); flash(floatArrayOf(1f, 0.45f, 0.1f), 0.5f); say("Engine hot! Tap ▼ to cool it", 1800) }
-                "OVERHEAT" -> { sounds.play("heat", 1f); sounds.play("lose", 0.7f); flash(floatArrayOf(1f, 0.25f, 0.05f)); say("OVERHEATED! Slow for a moment", 1800) }
-                "COOLED" -> { sounds.play("chime", 0.6f); say("Engine cool: push!", 1100) }
-                "ENGINE_BACK" -> { sounds.play("power", 0.6f); say("Engine back", 900) }
+                "TWINS" -> { sounds.play("swish", 0.8f, 0.6f); flash(scColor(), 0.5f); hint(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
+                "HOT" -> { sounds.play("heat", 0.5f, 1.4f); flash(floatArrayOf(1f, 0.45f, 0.1f), 0.5f); hint("Engine hot! Tap ▼ to cool it", 1800) }
+                "OVERHEAT" -> { sounds.play("heat", 1f); sounds.play("lose", 0.7f); flash(floatArrayOf(1f, 0.25f, 0.05f)); hint("OVERHEATED! Slow for a moment", 1800) }
+                "COOLED" -> { sounds.play("chime", 0.6f); hint("Engine cool: push!", 1100) }
+                "ENGINE_BACK" -> { sounds.play("power", 0.6f); hint("Engine back", 900) }
             }
         }
     }

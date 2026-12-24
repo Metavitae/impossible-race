@@ -7,13 +7,17 @@ import java.util.List;
  * A floating track in board units: the board is a 1 x 1 square (x and z from 0 to 1), y is up.
  * The course is drawn like a turtle (straight, arc, spiral, jump) and closed by a PORTAL:
  * the end of the track (s = length) leads back to the start (s = 0), which is also the finish line.
- * Lanes: 3, side by side; offset > 0 is the left side of the direction of travel.
+ * Lanes: 5, side by side (3 until Dec 24); offset > 0 is the left side of the direction of travel.
  */
 public final class Track {
-    public static final int LANES = 3;
-    public static final float LANE_W = 0.045f;
+    /** Five lanes (founder, Dec 24: "two extra lanes and spread the weapons and perils"). */
+    public static final int LANES = 5, MID = LANES / 2;
+    /** As wide as five lanes can be without two pieces of road running into each other on the 30 planets' tracks. */
+    public static final float LANE_W = 0.033f;
     /** Half the width between the side rails. */
-    public static final float HALF_W = LANE_W * 1.5f + 0.008f;
+    public static final float HALF_W = LANE_W * LANES / 2f + 0.004f;
+    /** Tracks are still laid out with the road of the three-lane days, so every number keeps the shape it always had (planets, saved races). */
+    static final float LAY_W = 0.0755f;
     public static final float DS = 0.004f;
 
     public enum Kind { FLOOR, SPIRAL, JUMP, ORBIT }
@@ -281,7 +285,7 @@ public final class Track {
 
     /** The parts of a random track, in board units. */
     static final class Gen {
-        static final float CLEAR = 2 * HALF_W + 0.02f;      // closest two pieces of track may come (side by side)
+        static final float CLEAR = 2 * LAY_W + 0.02f;      // closest two pieces of track may come (side by side)
         static final int NEAR = Math.round(0.30f / DS);      // samples this close along the track never count as touching
         final Track t; final java.util.Random r; final float gap;
         final java.util.HashMap<Long, java.util.ArrayList<Integer>> grid = new java.util.HashMap<>();
@@ -295,9 +299,9 @@ public final class Track {
             int floors = r.nextFloat() < 0.7f ? 3 : 2;
             float[] fy = new float[floors];
             for (int i = 0; i < floors; i++) fy[i] = 0.05f + i * gap;
-            float m = HALF_W + 0.05f;
+            float m = LAY_W + 0.05f;
             // the start line sits in the middle of the board: wherever the lap ends, the start portal is never far (AR: no swinging round)
-            Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? W / 2 - Track.HALF_W - 0.06f : W / 2 + Track.HALF_W + 0.06f, 0f, sizeX, seed);
+            Track t = new Track("Track " + seed, fy, sizeX * 0.5f - 0.25f, r.nextBoolean() ? W / 2 - LAY_W - 0.06f : W / 2 + LAY_W + 0.06f, 0f, sizeX, seed);
             t.width = W;
             Gen g = new Gen(t, r, gap); g.rules = rules;
             // kinds of track: some close into a loop (no portal), some have no ramp, some cross an asteroid field
@@ -574,14 +578,14 @@ public final class Track {
             for (int si = fromSeg; si < t.segments.size(); si++) {
                 Segment mg = t.segments.get(si);
                 if (mg.kind != Kind.ORBIT) continue;
-                float lim = mg.mr + HALF_W + 0.02f;
+                float lim = mg.mr + LAY_W + 0.02f;
                 for (int i = 0; i < from; i += 2) {
                     float[] q = t.pts.get(i); if (Math.abs((int) q[5] - si) <= 1) continue;
                     float dx = q[0] - mg.mx, dy = q[1] - mg.my, dz = q[2] - mg.mz;
                     if (dx * dx + dy * dy + dz * dz < lim * lim) return false;
                 }
             }
-            float m = HALF_W + 0.03f;
+            float m = LAY_W + 0.03f;
             for (int i = from; i < t.pts.size(); i += (i + EVERY < t.pts.size() ? EVERY : 1)) {
                 float[] p = t.pts.get(i);
                 if (p[0] < m || p[0] > t.sizeX - m || p[2] < m || p[2] > t.width - m) return false;
@@ -591,7 +595,7 @@ public final class Track {
                     if (mg.kind != Kind.ORBIT) continue;
                     int si = t.segments.indexOf(mg), pi = (int) p[5];
                     if (Math.abs(pi - si) <= 1) continue;
-                    float ddx = p[0] - mg.mx, ddy = p[1] - mg.my, ddz = p[2] - mg.mz, lim = mg.mr + HALF_W + 0.02f;
+                    float ddx = p[0] - mg.mx, ddy = p[1] - mg.my, ddz = p[2] - mg.mz, lim = mg.mr + LAY_W + 0.02f;
                     if (ddx * ddx + ddy * ddy + ddz * ddz < lim * lim) return false;
                 }
                 int cx = (int) Math.floor(p[0] / CLEAR), cz = (int) Math.floor(p[2] / CLEAR);
@@ -635,7 +639,7 @@ public final class Track {
         float[] q = sample(s + DS, new float[6]);
         float slope = (q[1] - p[1]) / DS;
         Segment g = segments.get((int) p[5]);
-        if (g.vertical) {   // the three lanes roll over together: side by side all the way, the other way up at the top
+        if (g.vertical) {   // the lanes roll over together: side by side all the way, the other way up at the top
             float[] a = roll(s); float k = off * (float) Math.cos(a[1]), u = -off * (float) Math.sin(a[1]), f = -u * (float) Math.sin(a[0]);
             float cx = (float) Math.cos(g.th0), cz = (float) Math.sin(g.th0);
             return new float[]{p[0] - cz * k + cx * f, p[1] + u * (float) Math.cos(a[0]), p[2] + cx * k + cz * f, th, Math.max(-1f, Math.min(1f, slope))};
@@ -717,5 +721,5 @@ public final class Track {
         return (float) Math.sqrt(Physics.LAT_ACC * grip * Math.max(r, 0.02f));
     }
 
-    public static float laneOffset(int lane) { return (lane - 1) * LANE_W; }
+    public static float laneOffset(int lane) { return (lane - MID) * LANE_W; }
 }

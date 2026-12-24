@@ -83,9 +83,8 @@ object Link {
         for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = (if (sid == 0 && !typedNames) PilotNames.character(i) else r.rivals[i].name).take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
         // shields up (Nov 16): the host's ship, then each rival ship (a friend's shield shows on every phone)
         b.put(if (r.shieldT > 0) 1 else 0); for (rv in r.rivals) b.put(if (rv.shieldT > 0) 1 else 0)
-        // Brasa (0.65): the engines' heat, 0..100, or 101 = overheated
-        fun heat(h: Float, o: Float) = b.put(if (o > 0) 101 else (h * 100).toInt().coerceIn(0, 100).toByte())
-        heat(r.heat, r.overT); for (rv in r.rivals) heat(rv.heat, rv.overT)
+        // (the engines' heat of 0.65 to 0.69: its place stays, empty, so saved races still read)
+        for (k in 0..r.rivals.size) b.put(0)
         // damage and bought parts (0.66): the host's ship, then each rival ship, so everyone sees the same battered ships
         fun hurt(d: FloatArray, k: IntArray) { for (i in 0..3) b.put((d[i] * 100).toInt().coerceIn(0, 100).toByte()); b.put(pack(k).toByte()) }
         hurt(r.dmg, r.parts); for (rv in r.rivals) hurt(rv.dmg, rv.look())
@@ -144,7 +143,7 @@ object Link {
             fun who(k: Int) = if (k == mine + 1) null else r.rivals.getOrNull(if (k == 0) mine else k - 1)
             fun has(k: Int) = k == mine + 1 || who(k) != null
             if (b.remaining() >= n + 1) for (k in 0..n) { val t = if (b.get().toInt() != 0) 1f else 0f; if (!has(k)) continue; val rv = who(k); if (rv == null) r.shieldT = t else rv.shieldT = t }
-            if (b.remaining() >= n + 1) for (k in 0..n) { val h = b.get().toInt(); if (!has(k)) continue; val rv = who(k); val a = h.coerceAtMost(100) / 100f; val o = if (h > 100) 1f else 0f; if (rv == null) { r.heat = a; r.overT = o } else { rv.heat = a; rv.overT = o } }
+            if (b.remaining() >= n + 1) for (k in 0..n) b.get()   // the old engine heat
             if (b.remaining() >= 5 * (n + 1)) for (k in 0..n) { val rv = who(k); val d = if (!has(k)) FloatArray(4) else rv?.dmg ?: r.dmg; val kit = if (!has(k)) IntArray(4) else rv?.kit ?: r.parts
                 for (i in 0..3) d[i] = b.get() / 100f; unpack(b.get().toInt() and 0xff, kit) }
         } catch (e: Exception) { }

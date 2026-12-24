@@ -268,8 +268,8 @@ class Road {
             val k = off((halfW + KERB / 2) * g); val n = 3; var i = 0; var even = true
             while (i < pts.size - 1) { val j = minOf(i + n, pts.size - 1); (if (even) kerbA else kerbB).ribbon(k.subList(i, j + 1), sd.subList(i, j + 1), KERB); even = !even; i = j }
             inkS.ribbon(off(halfW * g), sd, 0.0022f)
-            val d = off(laneW * 0.5f * g); i = 0
-            while (i + 4 < pts.size) { mark.ribbon(d.subList(i, i + 5), sd.subList(i, i + 5), 0.0052f); i += 10 }
+            for (h in floatArrayOf(0.5f, 1.5f)) { val d = off(laneW * h * g); i = 0
+                while (i + 4 < pts.size) { mark.ribbon(d.subList(i, i + 5), sd.subList(i, i + 5), 0.0036f); i += 10 } }
         }
     }
     fun done() { m = arrayOf(glow.mesh(), side.mesh(), top.mesh(), kerbA.mesh(), kerbB.mesh(), inkS.mesh(), mark.mesh()) }
@@ -286,7 +286,7 @@ class Road {
         line(m[5], floatArrayOf(0.035f, 0.03f, 0.085f), mix(0.12f, 0.95f), FLAT, false)
         line(m[6], floatArrayOf(0.90f * dk, 0.92f * dk, dk), mix(0.14f, 0.85f), FLAT, false)
     }
-    companion object { const val KERB = 0.011f; const val THICK = 0.012f; private const val FLAT = 0.02f }
+    companion object { const val KERB = 0.006f; const val THICK = 0.012f; private const val FLAT = 0.02f }
 }
 
 object Nozzles {

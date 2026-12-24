@@ -111,9 +111,9 @@ sun_0|L|warm|Good grip everywhere under Auren. Trust your ship!
 sun_1|L|hype|Cobre spins fast, and so does its wind! Watch where it blows!
 sun_1|D|dry|Cobre. Hold on to your helmet. The wind bites here.
 sun_1|D|warm|Under Cobre you race five rivals and the wind.
-sun_2|L|hype|Brasa is burning! Watch that engine heat!
-sun_2|D|dry|Brasa. Go flat out here and you'll cook your own engine.
-sun_2|D|warm|The winner under Brasa is the one who knows when to breathe.
+# (engine heat, gone in 0.70) sun_2|L|hype|Brasa is burning! Watch that engine heat!
+# (engine heat, gone in 0.70) sun_2|D|dry|Brasa. Go flat out here and you'll cook your own engine.
+# (engine heat, gone in 0.70) sun_2|D|warm|The winner under Brasa is the one who knows when to breathe.
 sun_3|L|hype|Cian, the frozen Sun! Everything slides here!
 sun_3|D|dry|Cian. Brake early. Then brake a little earlier than that.
 sun_3|L|tense|It's ice cold out there! The brakes are half asleep!

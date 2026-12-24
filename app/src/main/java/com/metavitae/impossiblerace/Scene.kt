@@ -119,7 +119,7 @@ class Scene(val track: Track) {
     private val links = ArrayList<Link>()
     private var ground: Mesh? = null; private var outline: Mesh? = null
     /** Ships are drawn this much bigger than their model, so they read on a big track and from across the room. */
-    private val shipScale = 1.35f
+    private val shipScale = 1.05f   // (1.35 on the three wide lanes)
     /** How brightly each floor glows: the floor your ship is on at full glow, the others dimmed, fading over ~0.3 s. */
     private val floorGlow = FloatArray(3) { 1f }; private var glowT = -1f
     private val DIM = 0.28f
@@ -240,7 +240,7 @@ class Scene(val track: Track) {
             (lk?.road ?: roads[f]!!).add(pts, Track.HALF_W, Track.LANE_W)
             if (lk != null) { lk.done(); lk.road.done(); links.add(lk); continue }
             // dashed lane dividers
-            for (sgn in floatArrayOf(-0.5f, 0.5f)) {
+            for (sgn in floatArrayOf(-1.5f, -0.5f, 0.5f, 1.5f)) {
                 var i = 0
                 while (i + 3 < pts.size) {
                     val dash = pts.subList(i, i + 4)
@@ -896,7 +896,7 @@ class Scene(val track: Track) {
             // pickups stay small so they never hide the track (founder): about 60% of their old size
             // 1st person: smaller and lower still, and it thins out as you reach it (founder's rule: never hide the track)
             val near = eye?.let { e -> val dx = q[0] - e[0]; val dy = q[1] - e[1]; val dz = q[2] - e[2]; ((kotlin.math.sqrt(dx * dx + dy * dy + dz * dz) - 0.06f) / 0.30f).coerceIn(0f, 1f) } ?: 1f
-            val PK = if (eye == null) 0.6f else 0.26f + 0.20f * near
+            val PK = if (eye == null) 0.5f else 0.24f + 0.18f * near
             val bob = (0.013f + 0.003f * sin(t * 3f + p.s * 10)) * (if (eye == null) 1f else 0.6f)
             val spin = t * 90f + p.s * 100
             val shape = pickupShape(p.kind)
@@ -931,7 +931,7 @@ class Scene(val track: Track) {
                     val y = q[1] + 0.012f + 0.0025f * sin(t * 1.6f + ph)
                     val w = 0.09f
                     // an active peril takes up room by its nature: glue a big sticky mass, slick a spreading oily blob, ice a frozen lump
-                    val big = when (th.kind) { Item.GLUE -> 1.45f; Item.SLICK -> 1.3f; Item.ICE -> 1.15f; else -> 1f }
+                    val big = when (th.kind) { Item.GLUE -> 1.0f; Item.SLICK -> 0.95f; Item.ICE -> 0.88f; else -> 0.8f }
                     val sx = big * (1f + w * sin(t * 2.3f + ph)); val sy = big * (1f + w * sin(t * 1.7f + ph + 1.1f)); val sz = big * (1f + w * sin(t * 2.9f + ph + 2.3f))
                     val spin = yaw + th.s * 300f + t * 25f
                     val toy = when (th.kind) { Item.SLICK -> "oil"; Item.ICE -> "crystal"; Item.GLUE -> "goo"; else -> "meteor" }

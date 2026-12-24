@@ -35,11 +35,11 @@ public final class Cosmos {
         Sun(int index, String name, int wavelength, float[] color, Twist signature, int harshness) {
             this.index = index; this.name = name; this.wavelength = wavelength; this.color = color; this.signature = signature; this.harshness = harshness;
         }
-        private static final String[] FORCE = {"Calm", "Wind", "Engine heat", "Deep cold", "Twin pulls", "Darkness"};
+        private static final String[] FORCE = {"Calm", "Wind", "Full throttle", "Deep cold", "Twin pulls", "Darkness"};
         private static final String[] FORCE_HOW = {
             "Good grip and calm skies: the fair one to learn on.",
             "A wind that turns: behind you it helps, in your face it slows, from the side it pushes you a lane.",
-            "Too long at full speed overheats the engine. Ease off to cool it.",
+            "A burning sky and an open road: go flat out.",
             "Everything slides: brake early, change lanes early.",
             "The twin Suns pull to one side, then to the other. Learn the beat.",
             "The light goes out now and then: follow your ship's lights."};

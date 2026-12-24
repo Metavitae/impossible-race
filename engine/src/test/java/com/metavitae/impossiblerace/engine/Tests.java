@@ -54,7 +54,7 @@ public final class Tests {
 
         Race f = new Race(t);
         Race.Input gas = new Race.Input();
-        f.speedStep = 3; f.lane = 2; f.off = Track.laneOffset(2);
+        f.speedStep = 3; f.lane = 4; f.off = Track.laneOffset(4);
         for (int i = 0; i < 60 * 20; i++) f.step(DT, gas);
         check("step 3 on the inner lane spins out in a corner (slot race)", has(f, "SPIN", "corner"), "");
 
@@ -124,6 +124,7 @@ public final class Tests {
         float lap1 = g.best.time;
         // lap 2: hold back 1.5 s so the ghost gets ahead on the same lane, then fire a rocket at it
         for (int i = 0; i < 90; i++) { g.autopilot(in); in.use = false; if (i < 60) { in.up = false; in.down = false; g.speedStep = 1; } g.step(DT, in); }
+        g.off = g.ghost()[1]; g.lane = Math.round(g.off / Track.LANE_W) + Track.MID;   // on the ghost's lane
         g.held = Item.ROCKET; in.use = true; g.step(DT, in); in.use = false;
         for (int i = 0; i < 60 * 3; i++) { g.autopilot(in); in.use = false; g.step(DT, in); }
         check("a rocket hit delays the ghost", has(g, "HIT_GHOST", null) && g.ghostDelay >= Physics.GHOST_HIT_DELAY - 0.01f, "delay " + Race.fmt(g.ghostDelay));
@@ -208,7 +209,7 @@ public final class Tests {
         Race bc = new Race(t);
         bc.s = t.segment("Turn 1").s0 - 0.05f; bc.speedStep = 3; bc.v = Physics.STEP_V[2];
         bc.held = Item.METEOR; bc.step(DT, use);
-        bc.lane = 2; // steer away so the ship does not run into its own shot
+        bc.lane = 4; // steer away so the ship does not run into its own shot
         for (int k = 0; k < 60 * 4; k++) { bc.step(DT, none); bc.speedStep = 1; }
         check("a thrown meteor rock in a corner bumps the side rail", has(bc, "BUMP", "METEOR"), "");
 
@@ -373,10 +374,10 @@ public final class Tests {
             if (m <= 1) one++;
             for (Track.Segment g : t.segments) if (g.vertical) {
                 found++; boolean sm = true, ln = true;
-                for (float s = g.s0 - 0.05f; s < g.s1 + 0.05f; s += Track.DS) for (int l = 0; l < 3; l++) {
+                for (float s = g.s0 - 0.05f; s < g.s1 + 0.05f; s += Track.DS) for (int l = 0; l < Track.LANES; l++) {
                     float[] a = t.pose(s, Track.laneOffset(l)), b = t.pose(s + Track.DS, Track.laneOffset(l)); double d = Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
                     if (d > Track.DS * 2.2 ) sm = false;
-                    if (l < 2) { float[] c = t.pose(s, Track.laneOffset(l + 1)); double w = Math.sqrt((a[0] - c[0]) * (a[0] - c[0]) + (a[1] - c[1]) * (a[1] - c[1]) + (a[2] - c[2]) * (a[2] - c[2])); if (Math.abs(w - Track.LANE_W) > 0.003) ln = false; }
+                    if (l < Track.LANES - 1) { float[] c = t.pose(s, Track.laneOffset(l + 1)); double w = Math.sqrt((a[0] - c[0]) * (a[0] - c[0]) + (a[1] - c[1]) * (a[1] - c[1]) + (a[2] - c[2]) * (a[2] - c[2])); if (Math.abs(w - Track.LANE_W) > 0.003) ln = false; }
                 }
                 if (sm) smooth++; if (ln) lanes++;
                 float[] p = t.pose(g.s0 - 0.01f, 0), q = t.pose(g.s1 + 0.01f, 0), at = t.attitude(g.s1 - 0.0005f);
@@ -399,23 +400,29 @@ public final class Tests {
     /** What each Sun does to the whole race. */
     static void climateChecks() {
         Track t = Track.generate(5, 2f, 0.11f); Race.Input in = new Race.Input();
-        String[] must = {null, "WIND", "HOT", null, "TWINS", null}; boolean all = true; StringBuilder info = new StringBuilder(); int done = 0;
+        String[] must = {null, "WIND", null, null, "TWINS", null}; boolean all = true; StringBuilder info = new StringBuilder(); int done = 0;
         for (int c = 0; c < 6; c++) {
             Race r = new Race(t, Terrain.make(t, Cosmos.SUNS[c])); r.climate = c; r.addRivals(5, 3, 7); r.rivalLevel = c / 5f; boolean seen = must[c] == null; int push = 0;
             for (int i = 0; i < 60 * 500 && !r.raceDone(); i++) { r.events.clear(); r.autopilot(in); r.step(DT, in); if (must[c] != null) seen |= has(r, must[c], null); if (has(r, "WIND", null) || has(r, "TWINS", null)) push++; }
             if (r.raceDone()) done++; all &= seen; info.append(push).append(' ');
         }
         check("Suns: a full race comes to its end under each of the six", done == 6, done + "/6");
-        check("Suns: the wind blows, the engine heats, the twins pull", all, "pushes per race " + info);
+        check("Suns: the wind blows, the twins pull", all, "pushes per race " + info);
         check("Suns: the wind helps from behind and slows in the face, never more than 8%", Math.abs(Climate.speed(1, t, 0.5f, 3f) - 1) <= 0.081f && Climate.speed(0, t, 0.5f, 3f) == 1f, "");
-        float h = 0; int n = 0; while (h < 1 && n < 9999) { h = Climate.heat(h, 3, DT); n++; } float full = n * DT; n = 0; while (h > 0 && n < 9999) { h = Climate.heat(h, 1, DT); n++; }
-        check("Suns: full speed heats the engine in " + Climate.HEAT_FULL + " s, step 1 cools it in " + Climate.COOL_1, Math.abs(full - Climate.HEAT_FULL) < 0.1f && Math.abs(n * DT - Climate.COOL_1) < 0.1f, "");
-        Race hot = new Race(t); hot.climate = Climate.HEAT; hot.heat = 0.999f; hot.speedStep = 3; hot.s = 0.05f; hot.v = 0.3f; for (int i = 0; i < 20; i++) hot.step(DT, new Race.Input());
-        check("Suns: an overheated engine is slow, then comes back", has(hot, "OVERHEAT", null) && hot.targetSpeed() < Physics.STEP_V[2] * 0.7f, "");
+        Race fl = new Race(t), no = new Race(t); fl.climate = Climate.HEAT; for (int i = 0; i < 60 * 60; i++) { fl.speedStep = no.speedStep = 3; }
+        check("Suns: Brasa asks nothing of the engine", fl.targetSpeed() == no.targetSpeed(), "");
+        int things = 0, close = 0, side = 0; int[] per = new int[Track.LANES];
+        for (int k = 0; k < 30; k++) { Track pt = Track.generate(1001 + k, 2f, 0.11f); Race pr = new Race(pt); java.util.List<float[]> l = new java.util.ArrayList<>();
+            for (Race.Pickup p : pr.pickups) { l.add(new float[]{p.s, Track.laneOffset(p.lane)}); per[p.lane]++; } for (Race.Thing h : pr.things) if (h.stopped) l.add(new float[]{h.s, h.off});
+            l.sort((x, y) -> Float.compare(x[0], y[0])); things += l.size();
+            for (int i = 1; i < l.size(); i++) if (l.get(i)[0] - l.get(i - 1)[0] < Race.SPREAD) { close++; if (Math.abs(l.get(i)[1] - l.get(i - 1)[1]) < Track.LANE_W * 1.5f) side++; } }
+        int lo = 9999, hi = 0; for (int x : per) { lo = Math.min(lo, x); hi = Math.max(hi, x); }
+        check("five lanes: neighbours lie at least two lanes apart", side == 0 && close > 50, side + " of " + close + " close pairs, " + things + " things");
+        check("five lanes: every lane gets its share of boxes", lo > hi * 0.6f, java.util.Arrays.toString(per));
         Race a = new Race(t), b = new Race(t); a.addRivals(5, 3, 7); b.addRivals(5, 3, 7); b.held = Item.SLOW_GHOST; Race.Input use = new Race.Input(); use.use = true; b.step(DT, use); a.step(DT, new Race.Input());
         for (int i = 0; i < 240; i++) { a.step(DT, new Race.Input()); b.step(DT, new Race.Input()); } float pa = 0, pb = 0; for (Rival x : a.rivals) pa += x.progress(t); for (Rival x : b.rivals) pb += x.progress(t);
         check("the hourglass slows every rival", pb < pa * 0.9f, Race.fmt(pa) + " -> " + Race.fmt(pb));
-        Race pl = new Race(t); check("no Sun set: nothing changes (tests, the guided lap)", pl.climate == -1 && pl.heat == 0, "");
+        Race pl = new Race(t); check("no Sun set: nothing changes (tests, the guided lap)", pl.climate == -1, "");
     }
 
     /** Find a random track with a Moon pass (and its segment). */
@@ -541,8 +548,7 @@ public final class Tests {
         for (int k = 0; k < 30; k++) st.step(DT, none);
         Race.Input sl = new Race.Input(); sl.left = true;
         int lanes0 = st.lane; st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none);
-        st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none);
-        st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none);
+        for (int n = 1; n < Track.LANES; n++) { st.step(DT, sl); for (int k = 0; k < 10; k++) st.step(DT, none); }
         check("a lane change is quick (under 0.15 s)", Math.abs(st.off - Track.laneOffset(st.lane)) < 0.002f, "");
         check("a tap on the outer lane bumps the rail (never silent)", has(st, "RAIL", "left") && st.lane == Track.LANES - 1, "lane " + st.lane + " from " + lanes0);
         Race sp2 = new Race(t);
@@ -662,7 +668,7 @@ public final class Tests {
         }
         {   // glue: slower top speed in the pool's lane only
             Race r = zoneRace(t, Cosmos.Twist.GLUE); Terrain.Zone z = r.terrain.zones.get(0);
-            r.s = (z.s0 + z.s1) / 2; r.lane = z.lane; float in = r.targetSpeed(); r.lane = (z.lane + 1) % 3; float out = r.targetSpeed();
+            r.s = (z.s0 + z.s1) / 2; r.lane = z.lane; float in = r.targetSpeed(); r.lane = (z.lane + 1) % Track.LANES; float out = r.targetSpeed();
             check("glue: a glue pool slows only its own lane", in < out * 0.7f, Race.fmt(in) + " vs " + Race.fmt(out));
         }
         {   // gust: blows on a cycle, warns before

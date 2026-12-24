@@ -163,11 +163,6 @@ class Commentary(private val ctx: Context) {
             "TWINS" -> { hurt("twins_cost"); if (e.detail == "rail") call("twins_rail", bad = true) else if (Random.nextFloat() < 0.45f) call("twins", bad = true, reply = 0.2f) }
             "TAILWIND" -> { helped("tail_gain"); call("tail", reply = 0.2f) }
             "HEADWIND" -> call("head", bad = true, reply = 0.2f)
-            "HOT" -> if (Random.nextFloat() < 0.7f) call("hot", reply = 0f, bad = true)
-            "OVERHEAT" -> { hurt("heat_cost"); call("overheat", urgent = true, shout = me, mood = "worried", bad = true) }
-            "COOLED" -> { helped("cool_gain"); if (Random.nextFloat() < 0.5f) call("cooled", reply = 0.1f) }
-            "ENGINE_BACK" -> call("engine_back", reply = 0f)
-            "RIVAL_HOT" -> call("rival_hot", ship = shipOf(r, e.detail), reply = 0.2f)
             "HEAT" -> call("burst", bad = true)
             "SKID" -> if (r.climate == 3) { hurt("ice_cost"); if (Random.nextFloat() < 0.6f) call("slide", bad = true, reply = 0.2f) }
             "SPIN" -> { if (e.detail != "corner" || r.climate != 3 || ready("ice_spin", null, null, null).isEmpty()) return false

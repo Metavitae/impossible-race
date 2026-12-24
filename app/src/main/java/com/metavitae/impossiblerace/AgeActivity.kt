@@ -166,7 +166,7 @@ class AgeActivity : Activity() {
         if (mode == "friends") {
             left.addView(say("Before you race with friends", 21f, bold = true), lp())
             for ((i, t) in listOf("Race only with people you know in real life.", "Use a nickname. Not your full name, your school or your address.", "If anything feels wrong, stop and tell a grown-up.").withIndex()) {
-                val r = LinearLayout(this)
+                val r = LinearLayout(this).apply { isBaselineAligned = false }
                 r.addView(Look.text(this, 14f, Color.rgb(4, 18, 26), true).apply { text = "${i + 1}"; gravity = Gravity.CENTER; background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(Palette.argb(Palette.floors[1])) } }, lp(px(28), px(28)))
                 r.addView(say(t, 15f, soft).apply { maxWidth = px(360) }, lp(top = 4, start = 12)); left.addView(r, lp(top = 12)) }
         } else { left.addView(head("GROWN-UPS"), lp()); left.addView(say("Choose a PIN", 25f, bold = true), lp(top = 8)); left.addView(say("From now on this page opens only with your PIN.", 14f, soft).apply { maxWidth = px(320) }, lp(top = 10)) }

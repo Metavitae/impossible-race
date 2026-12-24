@@ -288,14 +288,14 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     // ---------- the winner's celebration on the track (founder, Nov 23: "a great celebration for the winners") ----------
     /** Told once, the moment the race has a winner: -1 = this phone's own ship, i = rival ship i. (Every phone: host, friends, watchers.) */
     @Volatile var onWinner: ((Int) -> Unit)? = null
+    /** True when friends race for fun (not a Grand Prix): then the first friend home is the one to celebrate. */
+    @Volatile var forFun: (() -> Boolean)? = null
     private var winnerSeen = false; private var celebT = 0f; private var celebC = Palette.player; private var fwT = 0f; private var fwN = 0
     private val fwRnd = java.util.Random(5)
     private val GOLD = floatArrayOf(1f, 0.84f, 0.42f); private val WHITE = floatArrayOf(1f, 1f, 1f)
     private fun celebrate(r: Race, dt: Float) {
         if (!winnerSeen && r.time > 1f) {
-            var best = Float.MAX_VALUE; var who = -2
-            if (r.finishTime >= 0) { best = r.finishTime; who = -1 }
-            for ((i, rv) in r.rivals.withIndex()) if (rv.finishTime >= 0 && rv.finishTime < best) { best = rv.finishTime; who = i }
+            val who = r.firstHome(forFun?.invoke() == true)
             if (who != -2) { winnerSeen = true; celebT = 5f; celebC = if (who < 0) Palette.player else r.rivals[who].color; onWinner?.invoke(who) }
         }
         if (celebT <= 0f) return

@@ -193,6 +193,7 @@ class RaceActivity : Activity() {
         view.race = race
         view.autopilot = (auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)) || selfFly
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
+        view.forFun = { forFun }
         view.onWinner = { who -> ui.post { onWinner(who) } }
         // Nightlife (bar nights): this phone's own screen can go to the bar's TVs; nothing is sent without Nightlife on the wifi
         if (testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay")) {
@@ -548,6 +549,8 @@ class RaceActivity : Activity() {
         music = RaceMusic(this, view.sky.sun?.index ?: 0) { commentary?.talking == true }.also { it.play(); diary.line("MUSIC ${it.piece} at ${Settings.musicVol(this)}") }
     }
     private val finalRace: Boolean get() = intent.getIntExtra("gp", -1) == Gp.RACES - 1
+    /** Friends on several phones, not a Grand Prix race: the celebration is for the best friend (founder, Dec 23). */
+    private val forFun: Boolean get() = gpPlanet == null && !gpShared && race.rivals.any { it.friend } && !(remote && !joined && listener?.latest?.let { Link.meta(it) }?.gp == true)
     private fun winnerName(who: Int): String = if (who < 0) (if (watching) intent.getStringExtra("host") ?: "HOST" else "YOU") else race.rivals.getOrNull(who)?.name?.removePrefix("★") ?: ""
     /** The moment the race has a winner (any ship, any phone): fireworks (RaceView), a brass fanfare, the name big. */
     private fun onWinner(who: Int) {
@@ -555,7 +558,8 @@ class RaceActivity : Activity() {
         music?.fadeOut()
         fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.musicVol(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
         val nm = winnerName(who)
-        say(if (who < 0 && !watching) "YOU WIN!" else "${nm.uppercase()} WINS!", 3200)
+        val beaten = forFun && race.rivals.any { !it.friend && it.finished() }   // a computer was faster: say it as it is
+        say(if (who < 0 && !watching) (if (beaten) "YOU BEAT YOUR FRIENDS!" else "YOU WIN!") else if (beaten) "${nm.uppercase()} IS THE FIRST FRIEND HOME!" else "${nm.uppercase()} WINS!", 3200)
         flash(if (who < 0) Palette.player else race.rivals[who].color, 0.6f)
         // a watching phone never finishes a race of its own: its podium comes a moment after the winner crosses
         if (remote && !joined) ui.postDelayed({ if (!isFinishing) showPodium() }, 3500)
@@ -563,7 +567,7 @@ class RaceActivity : Activity() {
     /** The podium film: the top three as they stand (ships still racing by their place now). */
     private fun showPodium() {
         if (testStep != null || isFinishing) return
-        val ord = race.order().take(3)
+        val ord = race.celebrated(forFun).take(3)
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
             names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else PilotNames.me(this)
@@ -574,8 +578,8 @@ class RaceActivity : Activity() {
         val where = view.sky.planet?.let { "${it.sun.name} · ${it.name}" } ?: view.sky.sun?.name ?: "Six Suns GP"
         val film = PodiumActivity.intent(this, names, faces, ships, cols, finalRace, where); val p = race.place()
         // 4th or lower, or a broken ship: then the pit garage (founder, Dec 23: "We're missing a losers screen")
-        if (!watching && (!remote || joined) && (race.out || p > 3)) film.putExtra("next", GarageActivity.intent(this, p, race.out, finalRace, race.dmg, race.parts, cols.copyOf(3)))
-        if (::diary.isInitialized) { diary.line("END SCREENS podium" + (if (film.hasExtra("next")) " + garage" else "") + ", P$p"); diary.save() }
+        if (!watching && (!remote || joined) && race.toGarage(forFun)) film.putExtra("next", GarageActivity.intent(this, p, race.out, finalRace, race.dmg, race.parts, cols.copyOf(3)))
+        if (::diary.isInitialized) { diary.line("END SCREENS podium" + (if (film.hasExtra("next")) " + garage" else "") + ", P$p" + (if (forFun) ", friends only" else "")); diary.save() }
         startActivity(film)
     }
 
@@ -804,7 +808,7 @@ class RaceActivity : Activity() {
         card.addView(text(20f, bold = true).apply { text = "RACE TOGETHER"; letterSpacing = 0.12f })
         val t = text(15f).apply { gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt()) }
         card.addView(t)
-        card.addView(roundButton("START", 84, 16f) { hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
+        card.addView(roundButton("START", 84, 16f) { race.rivals.forEach { if (!it.human) it.friend = false }; hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
         (window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as FrameLayout).addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         waitCard = card; waitText = t
         ui.post(waitTick)

@@ -46,7 +46,7 @@ class GarageActivity : Activity() {
         fun words(s: String, size: Float, col: Int, top: Float) = root.addView(TextView(this).apply { text = s; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, h * size); setTextColor(col); typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); letterSpacing = 0.06f; gravity = Gravity.CENTER; setShadowLayer(h * 0.012f, 0f, 0f, Color.BLACK) },
             FrameLayout.LayoutParams((w * 0.5f).toInt(), -2, Gravity.TOP or Gravity.START).apply { leftMargin = (w * 0.43f).toInt(); topMargin = (h * top).toInt() })
         val p = intent.getIntExtra("place", 6)
-        words(if (intent.getBooleanExtra("out", false)) "SHIP DOWN!" else "${p}TH PLACE", 0.092f, Color.WHITE, 0.075f)
+        words(if (intent.getBooleanExtra("out", false)) "SHIP DOWN!" else when (p) { 1 -> "1ST"; 2 -> "2ND"; 3 -> "3RD"; else -> "${p}TH" } + " PLACE", 0.092f, Color.WHITE, 0.075f)
         words(if (intent.getBooleanExtra("final", false)) "What a season!" else "Next race is ours!", 0.045f, Color.rgb(255, 214, 120), 0.195f)
         setContentView(root)
     }

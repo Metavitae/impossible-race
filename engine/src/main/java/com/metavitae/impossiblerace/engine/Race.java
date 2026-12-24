@@ -253,6 +253,20 @@ public final class Race {
         return all;
     }
 
+    /** The people only, best first: this phone's own ship (null) and the friends'. */
+    public List<Rival> friendsOrder() { List<Rival> f = new ArrayList<>(); for (Rival r : order()) if (r == null || r.friend) f.add(r); return f; }
+    /** Racing friends for fun, the celebration is theirs even when the computer was faster; a Grand Prix celebrates the real winner (founder, Dec 23). */
+    public List<Rival> celebrated(boolean fun) { List<Rival> f = friendsOrder(); return fun && f.size() > 1 ? f : order(); }
+    /** The ship to celebrate the moment it crosses: -1 = this phone's own, i = rival i, -2 = nobody yet. */
+    public int firstHome(boolean fun) {
+        boolean only = fun && friendsOrder().size() > 1; float best = Float.MAX_VALUE; int who = -2;
+        if (finishTime >= 0) { best = finishTime; who = -1; }
+        for (int i = 0; i < rivals.size(); i++) { Rival r = rivals.get(i); if (r.finished() && r.finishTime < best && (!only || r.friend)) { best = r.finishTime; who = i; } }
+        return who;
+    }
+    /** After the podium, the pit garage: a broken ship, whoever is off the podium, and the last of the friends. */
+    public boolean toGarage(boolean fun) { List<Rival> c = celebrated(fun); int p = c.indexOf(null) + 1; return out || p > 3 || fun && c.size() < rivals.size() + 1 && p == c.size(); }
+
     private void stepRivals(float dt) {
         if (rivals.isEmpty()) return;
         for (Rival r : rivals) if (!r.out) stepRival(r, dt);

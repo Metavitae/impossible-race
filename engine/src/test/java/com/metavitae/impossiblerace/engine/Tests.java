@@ -324,6 +324,17 @@ public final class Tests {
                 && Math.abs(r.gapSeconds(a) - 0.07f / Physics.STEP_V[0]) < 0.01f && Math.abs(r.gapSeconds(b) - 0.05f / Physics.STEP_V[0]) < 0.01f,
                 (a == null ? "-" : a.name) + " / " + (b == null ? "-" : b.name));
         }
+        {   // founder 2026-12-23: friends racing for fun celebrate the best friend, a Grand Prix the real winner
+            Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5); Rival bram = r.rivals.get(1), ana = r.rivals.get(3); ana.friend = true; r.time = 140f;
+            bram.finishTime = 120f; check("celebration: the computer crosses first: nobody yet among friends, itself in a Grand Prix", r.firstHome(true) == -2 && r.firstHome(false) == 1, r.firstHome(true) + " / " + r.firstHome(false));
+            ana.finishTime = 125f; r.finishTime = 130f;
+            check("celebration: the best friend stands first on a friends' podium", r.firstHome(true) == 3 && r.celebrated(true).equals(java.util.Arrays.asList(ana, null)), "home " + r.firstHome(true));
+            check("celebration: a Grand Prix keeps the real top three", r.celebrated(false).subList(0, 3).equals(java.util.Arrays.asList(bram, ana, null)) && r.firstHome(false) == 1, "");
+            check("celebration: the friend who lost sees the garage, the real place stays 3rd; not in a Grand Prix", r.toGarage(true) && !r.toGarage(false) && r.place() == 3, "place " + r.place());
+            r.finishTime = 122f; check("celebration: the best friend doesn't", !r.toGarage(true) && r.firstHome(true) == -1, "");
+            ana.friend = false; check("celebration: alone against the computer nothing changes", r.firstHome(true) == 1 && r.celebrated(true).size() == 6 && !r.toGarage(true), "");
+            for (Rival x : r.rivals) x.finishTime = 100f; check("celebration: alone and last: the garage", r.toGarage(true) && r.toGarage(false), "place " + r.place());
+        }
         {   // founder 2026-12-23: "Place 5 of 6 said the title, yet the place on the list was 6th": two ships over the line in the same step
             Track t = Track.generate(5, 2f, 0.11f); int agree = 0, fair = 0, same = 0, said = 0, m = 400; java.util.Random dice = new java.util.Random(9); Race.Input in = new Race.Input();
             for (int k = 0; k < m; k++) {

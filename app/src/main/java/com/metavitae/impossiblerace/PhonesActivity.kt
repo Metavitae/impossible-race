@@ -93,13 +93,13 @@ class PhonesActivity : Activity() {
         closeCode(); answer = a
         val shade = FrameLayout(this).apply { setBackgroundColor(Color.argb(0xB0, 0, 0, 0)); isClickable = true }
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(this@PhonesActivity, 20f, Color.argb(0xF2, 14, 14, 34)); setPadding(px(28), px(20), px(28), px(20)) }
-        card.addView(Look.text(this, 17f, bold = true).apply { text = "Is this number on both phones?" })
-        card.addView(Look.text(this, 46f, Color.rgb(255, 205, 110), true).apply { text = code.take(3) + " " + code.drop(3); letterSpacing = 0.1f; setPadding(0, px(14), 0, px(14)); contentDescription = code.toList().joinToString(" ") })
-        val done = Look.text(this, 13f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Tap YES on both. Tap NO if it isn't your phone."; gravity = Gravity.CENTER }; card.addView(done)
+        card.addView(Look.text(this, 17f, bold = true).apply { text = "Is this number on both phones?" }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(Look.text(this, 46f, Color.rgb(255, 205, 110), true).apply { text = code.take(3) + " " + code.drop(3); letterSpacing = 0.1f; setPadding(0, px(14), 0, px(14)); contentDescription = code.toList().joinToString(" ") }, LinearLayout.LayoutParams(-2, -2))
+        val done = Look.text(this, 13f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Tap YES on both. Tap NO if it isn't your phone."; gravity = Gravity.CENTER }; card.addView(done, LinearLayout.LayoutParams(-2, -2))
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, px(18), 0, 0) }
         row.addView(button("NO") { answer = null; a(false); trying = false; closeCode() })
         row.addView(button("YES, THE SAME", true) { answer = null; a(true); row.visibility = View.INVISIBLE; done.text = "Now tap YES on the other phone." }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(16) })
-        card.addView(row); shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); root.addView(shade, FrameLayout.LayoutParams(-1, -1)); codeCard = shade
+        card.addView(row, LinearLayout.LayoutParams(-2, -2)); shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); root.addView(shade, FrameLayout.LayoutParams(-1, -1)); codeCard = shade
         card.alpha = 0f; card.translationY = 12 * dp; card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
     private fun closeCode() { codeCard?.let { root.removeView(it) }; codeCard = null; answer = null }
@@ -116,15 +116,15 @@ object SeasonAsk {
         fun px(v: Int) = (v * d).toInt()
         val shade = FrameLayout(a).apply { tag = TAG; setBackgroundColor(Color.argb(0xB0, 0, 0, 0)); isClickable = true }
         val card = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(a, 20f, Color.argb(0xF2, 14, 14, 34)); setPadding(px(24), px(18), px(24), px(16)) }
-        card.addView(Look.text(a, 19f, bold = true).apply { text = "Which season do you want to keep?" })
-        card.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = "Both phones carry on with it. The other one is kept as a copy in MY PHONES."; gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(16)) })
+        card.addView(Look.text(a, 19f, bold = true).apply { text = "Which season do you want to keep?" }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = "Both phones carry on with it. The other one is kept as a copy in MY PHONES."; gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(16)) }, LinearLayout.LayoutParams(-2, -2))
         val row = LinearLayout(a)
         fun pick(title: String, s: Season.Card, mine: Boolean) = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = Look.glass(a, 16f, Color.argb(0x66, 10, 12, 30), Palette.argb(if (mine) Palette.player else Palette.floors[1])); setPadding(px(14), px(16), px(14), px(16))
             addView(Look.text(a, 12f, Palette.argb(if (mine) Palette.player else Palette.floors[1]), true).apply { text = title.uppercase(); letterSpacing = 0.1f; gravity = Gravity.CENTER })
             addView(Look.text(a, 20f, bold = true).apply { text = if (s.race >= Gp.RACES) "Finished" else "Race ${s.race + 1} of ${Gp.RACES}"; setPadding(0, px(8), 0, px(4)) })
             addView(Look.text(a, 14f).apply { text = "${s.points} points · ${s.money} credits" })
             contentDescription = "Keep the season of $title. ${s.line}"; setOnClickListener { content.removeView(shade); Season.choose(mine) } }
-        row.addView(pick("This phone", me, true), LinearLayout.LayoutParams(px(220), -2)); row.addView(pick(k.phone, k, false), LinearLayout.LayoutParams(px(220), -2).apply { marginStart = px(16) }); card.addView(row)
+        row.addView(pick("This phone", me, true), LinearLayout.LayoutParams(px(220), -2)); row.addView(pick(k.phone, k, false), LinearLayout.LayoutParams(px(220), -2).apply { marginStart = px(16) }); card.addView(row, LinearLayout.LayoutParams(-2, -2))   // every line as wide as it needs: one narrow line used to squeeze the rest
         card.addView(Look.text(a, 14f, Color.argb(0xCC, 255, 255, 255), true).apply { text = "Not now"; gravity = Gravity.CENTER; minHeight = px(48); minWidth = px(120); setOnClickListener { Season.notNow(); content.removeView(shade) } }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(8) })
         shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); content.addView(shade, FrameLayout.LayoutParams(-1, -1))
         card.alpha = 0f; card.translationY = 12 * d; card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(android.view.animation.DecelerateInterpolator()).start()

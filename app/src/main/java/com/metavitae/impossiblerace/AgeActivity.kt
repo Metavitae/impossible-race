@@ -107,11 +107,12 @@ class AgeActivity : Activity() {
     }
     /** The number pad: big keys, so nobody meets the phone's keyboard. `last` = the word on the key at the bottom right (or none). */
     private fun pad(max: Int, last: String?, ready: (String) -> Boolean, changed: (String) -> Unit, done: (String) -> Unit): View {
+        typed = ""   // every page starts with empty boxes: nothing typed on the page before may show here
         val g = col(); var next: TextView? = null
         fun paint() { val on = ready(typed); next?.alpha = if (on) 1f else 0.4f; next?.isEnabled = on; changed(typed) }
         fun key(t: String, words: String, main: Boolean = false, go: () -> Unit) = Look.text(this, if (t.length > 2) 15f else 21f, bold = true).apply { text = t; gravity = Gravity.CENTER; contentDescription = words
             background = if (main) Look.glass(this@AgeActivity, 26f, Palette.argb(Palette.player, 0.85f), Palette.argb(Palette.player)) else Look.glass(this@AgeActivity, 26f); setOnClickListener { go() } }
-        for (r in listOf("123", "456", "789", "<0>")) { val row = LinearLayout(this)
+        for (r in listOf("123", "456", "789", "<0>")) { val row = LinearLayout(this).apply { isBaselineAligned = false }
             for ((i, ch) in r.withIndex()) { val k = when (ch) {
                 '<' -> key("⌫", "Delete") { typed = typed.dropLast(1); paint() }
                 '>' -> if (last == null) View(this) else key(last, last, true) { if (ready(typed)) done(typed) }.also { next = it }

@@ -124,9 +124,9 @@ fun pilotCard(a: Activity, who: Int, boxes: ArrayList<EditText>): View {
     val box = EditText(a).apply {
         // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-        setText(if (who == 0) Settings.name(a) else PilotNames.typed(a, who - 1)); hint = if (who == 0) "Your name" else PilotNames.character(who - 1)
+        setText(if (who == 0) Settings.name(a) else PilotNames.typed(a, who - 1)); hint = if (who == 0) "Your nickname" else PilotNames.character(who - 1)
         filters = arrayOf(InputFilter.LengthFilter(PilotNames.MAX)); isSingleLine = true; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); minHeight = px(48)
-        backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your name" else "Name for " + PilotNames.character(who - 1)
+        backgroundTintList = android.content.res.ColorStateList.valueOf(c); contentDescription = if (who == 0) "Your nickname" else "Name for " + PilotNames.character(who - 1)
         imeOptions = if (who < 5) EditorInfo.IME_ACTION_NEXT else EditorInfo.IME_ACTION_DONE
         addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(e: Editable?) { val v = e?.toString() ?: ""; if (who == 0) Settings.setName(a, v) else PilotNames.set(a, who - 1, v) }

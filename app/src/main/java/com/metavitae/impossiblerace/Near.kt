@@ -41,6 +41,15 @@ class Near(ctx: Context) {
     fun close() { for (l in lines) try { l.sock.close() } catch (e: Exception) { }; lines = emptyList(); try { any?.close() } catch (e: Exception) { } }
 
     companion object {
+        /** A direct line to one phone nearby, by the wifi or hotspot it is on (a wifi without internet would otherwise be passed over). */
+        @Suppress("DEPRECATION") fun tcp(ctx: Context, a: InetAddress, port: Int): java.net.Socket {
+            val s = java.net.Socket(); val at = places().firstOrNull { same(it.second.address, a, it.second.networkPrefixLength.toInt()) }
+            try {
+                if (at != null) { val cm = ctx.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true && cm.getLinkProperties(it)?.interfaceName == at.first }?.bindSocket(s) }
+                s.connect(java.net.InetSocketAddress(a, port), 3000); return s
+            } catch (e: Exception) { s.close(); throw e }
+        }
         /** This phone's own places on wifis and hotspots (never the mobile network). */
         fun places(): List<Pair<String, java.net.InterfaceAddress>> = try {
             NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback && !it.isPointToPoint && !Regex("^(rmnet|ccmni|pdp|tun|ppp|dummy|v4-)").containsMatchIn(it.name) }

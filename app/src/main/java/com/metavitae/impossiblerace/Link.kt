@@ -190,6 +190,8 @@ object Link {
                     if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }
                     if (b.remaining() >= 2) { b.get(); f.kit = b.get().toInt() and 0xff }
                     f.addr = p.address
+                    // the same phone came back after leaving: its counts start again from zero (its number stays the same since 0.68)
+                    if (up + dn + l + rt + us == 0 && System.currentTimeMillis() - f.seen > 500) synchronized(f) { f.got.fill(0) }
                     synchronized(f) { f.up = up; f.down = dn; f.left = l; f.right = rt; f.use = us; f.seen = System.currentTimeMillis() }
                 } catch (e: Exception) { }
             }
@@ -218,6 +220,7 @@ object Link {
         }
         /** Where each friend's phone is (the host's packets go straight there too). */
         fun addresses(): List<InetAddress> { val now = System.currentTimeMillis(); return friends.values.filter { now - it.seen < 5000 }.mapNotNull { it.addr }.distinct() }
+        fun here(): List<Friend> = friends.values.filter { System.currentTimeMillis() - it.seen < 5000 }
         /** Friends joined so far (the host's waiting card). */
         fun names(): List<String> = friends.values.filter { System.currentTimeMillis() - it.seen < 5000 }.sortedBy { it.seat }.map { it.name }
         fun stop() { running = false; try { sock?.close() } catch (e: Exception) { } }

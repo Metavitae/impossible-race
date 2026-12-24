@@ -125,6 +125,7 @@ class HomeActivity : Activity() {
             pills.addView(updateBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (8 * dp).toInt() })
             root.addView(pills, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (16 * dp).toInt(); topMargin = (12 * dp).toInt() })
         }
+        offer = buildOffer(); root.addView(offer, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = (10 * dp).toInt() })
         setContentView(root)
         // each panel shrinks to fit a narrower screen (never cut off)
         root.post {
@@ -252,20 +253,20 @@ class HomeActivity : Activity() {
     }
     private lateinit var friendNote: TextView
     /** JOIN: listen up to 6 s for a race hosted on this wifi and go straight in (no question in between). */
-    private fun joinFriend(btn: TextView) {
+    private fun joinFriend(btn: TextView, who: Nearby.Seen? = null) {
         val l = Link.Listener(this)
         friendNote.visibility = View.GONE
         if (!l.ok) { l.stop(); friendNote.text = "This phone isn't on a wifi. Join the same wifi as your friend, then tap JOIN."; friendNote.visibility = View.VISIBLE; return }
-        btn.text = "Looking…"; btn.isEnabled = false
+        btn.text = "Looking…"; btn.isEnabled = false; joining = true
         val t0 = System.currentTimeMillis()
         val look = object : Runnable { override fun run() {
             val m = l.latest?.let { Link.meta(it) }
-            if (m != null && m.together) {
-                l.stop(); btn.text = "JOIN"; btn.isEnabled = true
+            if (m != null && m.together && (who == null || l.from == who.addr)) {
+                joining = false; l.stop(); btn.text = "JOIN"; btn.isEnabled = true
                 startActivity(Intent(this@HomeActivity, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", true).putExtra("gpShared", m.gp))
             } else if (System.currentTimeMillis() - t0 > 6000) {
-                l.stop(); btn.text = "JOIN"; btn.isEnabled = true
+                joining = false; if (who != null) { showOffer(null); swap(4) }; l.stop(); btn.text = "JOIN"; btn.isEnabled = true
                 friendNote.text = if (m != null) "${m.host} is racing alone right now (watch it from MORE › WATCH). Ask them to tap HOST, then tap JOIN again."
                     else "No race found. Your friend taps HOST first (same wifi or hotspot), then you tap JOIN again."
                 friendNote.visibility = View.VISIBLE
@@ -283,6 +284,7 @@ class HomeActivity : Activity() {
         for ((label, act) in listOf<Pair<String, () -> Unit>>(
             "PRACTICE · any track, no points" to { swap(1) },
             "GUIDED LAP · learn every piece" to { startTutorial() },
+            "MY PHONES · one season on all of them" to { startActivity(Intent(this, PhonesActivity::class.java)) },
             "WATCH · live and saved races" to { swap(3) },
             "PILOTS · put in the players' names" to { startActivity(Intent(this, NamesActivity::class.java)) },
             "SCENES · the story, the Suns, the ending" to { startActivity(Intent(this, ScenesActivity::class.java)) },
@@ -561,7 +563,27 @@ class HomeActivity : Activity() {
         else { planetName.text = "${pl.index + 1} ${pl.name} · ${pl.twist.label}"; planetHow.text = sn.forceHow() + " " + pl.twist.how }
     }
 
-    override fun onPause() { super.onPause(); sunPic.onPause() }
+    override fun onPause() { super.onPause(); sunPic.onPause(); ui.removeCallbacks(lookAround); Season.changed = null; Season.question = null; Season.answered = null; Nearby.leave(this) }
+    // ---------- my other phones and people I raced (founder, Dec 23: "recognize previous multiplayers and reconnect automatically") ----------
+    private lateinit var offer: LinearLayout; private lateinit var offerText: TextView; private var offerFrom: Nearby.Seen? = null; private var refused = 0L; private var refusedId = 0
+    /** Slides in at the top when someone known is hosting: one tap and you fly in their race. Never joins without the tap. */
+    private fun buildOffer() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(this@HomeActivity, 30f, Color.argb(0xEE, 14, 14, 34), Palette.argb(Palette.floors[1])); setPadding((20 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt()); visibility = View.GONE
+        offerText = Look.text(this@HomeActivity, 15f, bold = true); addView(offerText)
+        addView(small("NOT NOW") { refusedId = offerFrom?.id ?: 0; refused = System.currentTimeMillis(); showOffer(null) }, LinearLayout.LayoutParams((96 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (16 * dp).toInt() })
+        var b: TextView? = null
+        b = big("JOIN", Palette.floors[1]) { val s = offerFrom; if (s != null) Look.withName(this@HomeActivity) { joinFriend(b!!, s) } }; addView(b, LinearLayout.LayoutParams((112 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (12 * dp).toInt() }) }
+    private fun showOffer(s: Nearby.Seen?) {
+        val was = offerFrom != null; offerFrom = s; offer.animate().cancel()
+        if (s == null) { if (was) offer.animate().alpha(0f).translationY(-24 * dp).setDuration(160).withEndAction { offer.visibility = View.GONE }.start(); return }
+        offerText.text = if (Nearby.isMine(this, s.id)) "Your other phone is hosting a race" else "${s.name} is waiting for you"
+        if (!was) { offer.visibility = View.VISIBLE; offer.alpha = 0f; offer.translationY = -24 * dp }
+        offer.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(easeOut).withEndAction(null).start()
+    }
+    private val lookAround = object : Runnable { override fun run() {
+        val s = Nearby.knownHost(this@HomeActivity)?.takeIf { it.id != refusedId || System.currentTimeMillis() - refused > 120_000 }
+        if (s?.id != offerFrom?.id && !joining) showOffer(s)
+        ui.postDelayed(this, 700) } }
+    private var joining = false
     private lateinit var gpLine: TextView
     /** Where your Grand Prix stands, under the RACE button. */
     private fun showGpLine() {
@@ -619,6 +641,8 @@ class HomeActivity : Activity() {
     override fun onResume() { super.onResume()
         if (!Tester.allowed(this)) { startActivity(Intent(this, GateActivity::class.java)); return }
         if (BuildConfig.TESTER) { showTester(); Tester.checkLatest(this) { showTester() }; Tester.maybeDaily(this) }
+        Season.changed = { from -> SeasonAsk.close(this); showGpLine(); Toast.makeText(this, "Your season came over from $from", Toast.LENGTH_LONG).show() }; Season.question = { SeasonAsk.show(this) }; Season.answered = { SeasonAsk.close(this) }
+        Nearby.use(this, this, sync = true); ui.removeCallbacks(lookAround); ui.post(lookAround); if (Season.waiting != null) Season.question?.invoke()
         sunPic.onResume(); if (::gpLine.isInitialized) showGpLine(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
 
     private fun big(label: String, c: FloatArray, onTap: () -> Unit) = Look.text(this, 18f, bold = true).apply {

@@ -622,7 +622,7 @@ class RaceActivity : Activity() {
         // the Grand Prix keeps the result the moment the race is over for you, however the screen is left afterwards
         if (gpPlanet != null && !watching) recordGp()
         // a friend's Grand Prix race: it counts in MY season too, as my next race (founder's pick: each phone keeps its own season)
-        if (joined && gpShared && Gp.race(this) < Gp.RACES) recordGp()
+        if (joined && gpShared && !hostIsMine && Gp.race(this) < Gp.RACES) recordGp()
         val p = race.place()
         if (p != 1) sounds.play("lap")   // a win has its own fanfare (onWinner)
         if (testStep != null) return
@@ -645,7 +645,8 @@ class RaceActivity : Activity() {
                 ResultCard.Row(if (rv == null || (who in 1..5 && !rv.friend)) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
                     if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.clock(race.finishTime) + " s"; rv.finished() -> Race.clock(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
-            if (joined && gpShared) ResultCard.show(this, title, rows, "This race counts in your own Grand Prix.", "CONTINUE", { startActivity(Intent(this, GpActivity::class.java)); finish() })
+            if (joined && gpShared && hostIsMine) ResultCard.show(this, title, rows, "Your other phone keeps this race in your shared season.", "DONE", { finish() })
+            else if (joined && gpShared) ResultCard.show(this, title, rows, "This race counts in your own Grand Prix.", "CONTINUE", { startActivity(Intent(this, GpActivity::class.java)); finish() })
             else if ((gpPlanet != null && !watching) || joined) ResultCard.show(this, title, rows, "", if (joined) "DONE" else "CONTINUE", { finish() })
             else ResultCard.show(this, title, rows, "", "RACE AGAIN", { newRace() }, "HOME", { finish() })
             if (selfFly) ui.postDelayed({ if (!isFinishing) { TrackChoice.nextWorld(this); recreate() } }, 12000)   // the next race on its own, on the next of the 30 worlds
@@ -808,7 +809,7 @@ class RaceActivity : Activity() {
         card.addView(text(20f, bold = true).apply { text = "RACE TOGETHER"; letterSpacing = 0.12f })
         val t = text(15f).apply { gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt()) }
         card.addView(t)
-        card.addView(roundButton("START", 84, 16f) { race.rivals.forEach { if (!it.human) it.friend = false }; hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
+        card.addView(roundButton("START", 84, 16f) { race.rivals.forEach { if (!it.human) it.friend = false }; seats?.here()?.forEach { if (Nearby.seen.containsKey(it.id)) Nearby.met(this, it.id, it.name) }; Nearby.leave(this); hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
         (window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as FrameLayout).addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         waitCard = card; waitText = t
         ui.post(waitTick)
@@ -834,7 +835,10 @@ class RaceActivity : Activity() {
     /** Joined a friend's Grand Prix race (it counts in this phone's own season). */
     private val gpShared: Boolean get() = joined && intent.getBooleanExtra("gpShared", false)
     private var seats: Link.Seats? = null; private var guest: Link.Guest? = null; private var hostGo = false
-    private val myId = (System.nanoTime() and 0x7fffffff).toInt().coerceAtLeast(1)
+    /** The same number every time, so phones that raced before know each other (since 0.68; it was a new one per race). */
+    private val myId by lazy { Nearby.myId(this) }
+    /** Racing with my own other phone: the season is one, so its race must not count twice. */
+    private var metHost = false; private var hostIsMine = false
     private var waitCard: LinearLayout? = null; private var waitText: TextView? = null; private var hostStarted = false
     private var listener: Link.Feed? = null; private var sender: Link.Sender? = null; private var linkMeta: Link.Meta? = null
     private var web: WebWatch? = null; private lateinit var linkBtn: TextView
@@ -958,7 +962,7 @@ class RaceActivity : Activity() {
                 if (g.left || g.right) sm.steer(race, g.left)
                 if (g.up || g.down) sm.speed(race, g.up)
                 guest?.let { gu -> if (g.up) gu.up++; if (g.down) gu.down++; if (g.left) gu.left++; if (g.right) gu.right++; if (g.use) gu.use++; gu.send() } }
-            ui.post(guestTick)
+            Nearby.use(this, this); ui.postDelayed({ Nearby.leave(this) }, 30_000); ui.post(guestTick)
         }
         started = true; view.running = true
         nightlifeStart()
@@ -977,6 +981,7 @@ class RaceActivity : Activity() {
                 fun fx(i: Int) = if (gpShared) 1f + Race.PART_STEP[i] * lv[i] * (if (ps[i] >= 0 && ps[i] == sun) 1.5f else 1f) else 1f
                 guest = Link.Guest(this@RaceActivity, it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity), if (gpShared) Link.pack(lv) else 0) }
             guest?.send()
+            if (!metHost) { val h = Nearby.idAt(l.from); if (h > 0) { metHost = true; hostIsMine = Nearby.isMine(this@RaceActivity, h); Nearby.met(this@RaceActivity, h, intent.getStringExtra("host") ?: ""); Nearby.leave(this@RaceActivity) } }
             val st = l.latest?.let { Link.started(it) } ?: false
             if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)
             if (st && !hostStarted) { hostStarted = true; sounds.play("go"); say("GO!", 1200) }
@@ -1005,7 +1010,7 @@ class RaceActivity : Activity() {
         if (remote || testStep != null || watching || tutorial != null || (!Settings.share(this) && !together) || sender != null) return
         val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
         linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, Settings.shownName(this), together, gp = gpPlanet != null && together)
-        if (together) { val st = Link.Seats(race.rivals.size); seats = st; view.beforeStep = { r -> st.apply(r) } }
+        if (together) { Nearby.use(this, this, hosting = true); val st = Link.Seats(race.rivals.size); seats = st; view.beforeStep = { r -> st.apply(r) } }
         sender = Link.Sender(this); ui.post(shareTick)
         if (together) ui.post(hostIdleTick)
         // watch by link: any browser on this wifi (iPhones, the bar's TV) can watch this race
@@ -1529,7 +1534,7 @@ class RaceActivity : Activity() {
     }
 
     override fun onDestroy() {
-        super.onDestroy()
+        super.onDestroy(); Nearby.leave(this)
         if (RecService.running && isFinishing) RecService.end(this)
         if (door != null) ForNightlife.close()   // the podium (above this screen) has always ended by now
         stopRecording(); listener?.stop(); sender?.close(); web?.stop(); seats?.stop(); guest?.close()

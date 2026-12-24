@@ -55,7 +55,7 @@ object Ships {
 
 /** The names are in place before any screen opens. */
 class SixSunsApp : Application() {
-    override fun onCreate() { super.onCreate(); PilotNames.apply(this); if (android.os.Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(Edges) }
+    override fun onCreate() { super.onCreate(); PilotNames.apply(this); Season.init(this); if (android.os.Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(Edges) }
 }
 
 /**

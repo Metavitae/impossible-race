@@ -49,6 +49,7 @@ class GpActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Season.changed = { recreate() }; Nearby.use(this, this, sync = true)   // my other phone raced: this screen starts again where the season stands now
         for (s in sunViews) s.onResume()
         // the names were changed on the PILOTS page: draw this screen again with them
         val nms = (1..5).joinToString { Gp.pilotName(it) }; if (nms != shownNames) { shownNames = nms; shownRace = -2; shownResult = false }
@@ -77,7 +78,7 @@ class GpActivity : Activity() {
         }
         if (shownRace != race || current == null) { shownRace = race; val pl = Gp.planet(this)!!; show(trackPanel(pl), col(pl.color)) }
     }
-    override fun onPause() { super.onPause(); for (s in sunViews) s.onPause() }
+    override fun onPause() { super.onPause(); Season.changed = null; Nearby.leave(this); for (s in sunViews) s.onPause() }
 
     // ---------- the depth-swap ----------
     private fun show(next: View, color: Int = tintColor) {

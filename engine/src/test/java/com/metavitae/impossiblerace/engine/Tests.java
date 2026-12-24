@@ -231,6 +231,7 @@ public final class Tests {
         String part = a.length > 0 ? a[0] : "";   // "a" to "e" = one part (they can run at the same time), nothing = everything
         if (part.isEmpty() || part.equals("a")) newChecks(t, none);
         for (String q : new String[]{"b", "d", "e"}) if (part.isEmpty() || part.equals(q)) rivalChecks(q);
+        if (part.isEmpty() || part.equals("f")) twinChecks();
         if (part.isEmpty() || part.equals("c")) { tutorialChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
 
         for (String line : out) System.out.println(line);
@@ -764,6 +765,49 @@ public final class Tests {
         check("lag fix: after half a second the host's lane wins", j.lane == 1, "lane " + j.lane);
         sm.speed(j, true); int st = j.speedStep;
         check("lag fix: my speed tap shows at once", st >= 2 || j.speedStep == Physics.STEP_V.length, "step " + st);
+    }
+    /** Two ends of a cable; what `spy` does to each message is the attacker. */
+    static java.io.InputStream[] ins = new java.io.InputStream[2]; static java.io.OutputStream[] outs = new java.io.OutputStream[2];
+    static void cable() { try { java.io.PipedInputStream a = new java.io.PipedInputStream(1 << 18), b = new java.io.PipedInputStream(1 << 18); ins[0] = a; ins[1] = b; outs[1] = new java.io.PipedOutputStream(a); outs[0] = new java.io.PipedOutputStream(b); } catch (java.io.IOException e) { throw new RuntimeException(e); } }
+    interface End<T> { T run() throws Exception; }
+    @SuppressWarnings("unchecked") static <T> T[] both(End<T> x, End<T> y) { Object[] r = new Object[2]; Thread t = new Thread(() -> { try { r[1] = y.run(); } catch (Exception e) { } }), u = new Thread(() -> { try { r[0] = x.run(); } catch (Exception e) { } }); t.start(); u.start(); try { t.join(8000); u.join(8000); } catch (InterruptedException e) { } return (T[]) r; }
+    /** Founder 2026-12-23: "one owner of several devices", one shared season. */
+    static void twinChecks() {
+        String[] code = new String[2]; cable();
+        Object[] p = both(() -> Twin.link(ins[0], outs[0], true, 8, "8T", c -> { code[0] = c; return true; }), () -> Twin.link(ins[1], outs[1], false, 9, "POCO", c -> { code[1] = c; return true; }));
+        Twin.Peer a = (Twin.Peer) p[0], b = (Twin.Peer) p[1];
+        check("my phones: both show the same six digits and know each other", a != null && b != null && code[0].equals(code[1]) && code[0].length() == 6 && a.id == 9 && b.id == 8 && a.name.equals("POCO") && java.util.Arrays.equals(a.key, b.key), "");
+        cable(); p = both(() -> Twin.link(ins[0], outs[0], true, 8, "8T", c -> true), () -> Twin.link(ins[1], outs[1], false, 9, "POCO", c -> false));
+        check("my phones: a no on one phone links neither", p[0] == null && p[1] == null, "");
+        // somebody in the middle links to each phone as if they were the other: the digits differ
+        String[] m = new String[4]; cable(); both(() -> Twin.link(ins[0], outs[0], true, 8, "8T", c -> { m[0] = c; return false; }), () -> Twin.link(ins[1], outs[1], false, 9, "POCO", c -> { m[1] = c; return false; }));
+        cable(); both(() -> Twin.link(ins[0], outs[0], true, 8, "8T", c -> { m[2] = c; return false; }), () -> Twin.link(ins[1], outs[1], false, 9, "POCO", c -> { m[3] = c; return false; }));
+        check("my phones: someone in the middle shows different digits", !m[0].equals(m[3]), "");
+        StringBuilder big = new StringBuilder(); for (int i = 0; i < 6000; i++) big.append("Ñandú "); String save = big.toString();
+        cable(); p = both(() -> Twin.swap(ins[0], outs[0], true, 8, 9, id -> id == 9 ? a.key : null, save), () -> Twin.swap(ins[1], outs[1], false, 9, 0, id -> id == 8 ? b.key : null, "hers"));
+        check("my phones: linked phones swap their saves", p[0] != null && p[1] != null && ((Twin.Said) p[0]).text.equals("hers") && ((Twin.Said) p[1]).text.equals(save) && ((Twin.Said) p[1]).id == 8, "");
+        byte[] wrong = a.key.clone(); wrong[3] ^= 1; cable(); p = both(() -> Twin.swap(ins[0], outs[0], true, 8, 9, id -> wrong, "x"), () -> { Object r = Twin.swap(ins[1], outs[1], false, 9, 0, id -> b.key, "y"); outs[1].close(); return r; });
+        check("my phones: a stranger with a wrong key gets nothing", p[0] == null && p[1] == null, "");
+        cable(); p = both(() -> Twin.swap(ins[0], outs[0], true, 77, 9, id -> a.key, "x"), () -> { Object r = Twin.swap(ins[1], outs[1], false, 9, 0, id -> id == 8 ? b.key : null, "y"); outs[1].close(); return r; });
+        check("my phones: an unknown phone gets nothing", p[1] == null, "");
+        Twin.Verdict S = Twin.Verdict.SAME, M = Twin.Verdict.MINE, T = Twin.Verdict.THEIRS, G = Twin.Verdict.MERGE, Q = Twin.Verdict.ASK;
+        check("one season: the phone that raced last is newer, on both phones alike", Twin.decide("8:3,9:2", "x", false, "8:3,9:1", "y", false) == M && Twin.decide("8:3,9:1", "y", false, "8:3,9:2", "x", false) == T, "");
+        check("one season: both raced apart: ask, never guess", Twin.decide("8:4,9:1", "x", false, "8:3,9:2", "y", false) == Q && Twin.decide("8:1", "x", false, "9:1", "y", false) == Q, "");
+        check("one season: a new phone takes the season it meets", Twin.decide("8:1", "x", true, "9:1", "y", false) == T && Twin.decide("9:1", "y", false, "8:1", "x", true) == M, "");
+        check("one season: starting over on purpose is never undone in silence", Twin.decide("8:4,9:1", "x", true, "8:3,9:2", "y", false) == Q && Twin.decide("8:4,9:1", "x", true, "8:3,9:1", "y", false) == M, "");
+        check("one season: the same season on both needs no question", Twin.decide("8:4,9:1", "x", false, "8:3,9:2", "x", false) == G && Twin.decide("8:1", "x", false, "8:1", "x", false) == S, "");
+        // two phones, 3000 random days: races played here and there, meeting now and then. No race may vanish without a question.
+        java.util.Random r = new java.util.Random(4); String[] ck = {"", ""}; java.util.TreeSet<Integer>[] had = new java.util.TreeSet[]{new java.util.TreeSet<Integer>(), new java.util.TreeSet<Integer>()}; int lost = 0, asked = 0, apart = 0;
+        for (int d = 1; d <= 3000; d++) {
+            if (r.nextInt(3) > 0) { int k = r.nextInt(2); had[k].add(d); ck[k] = Twin.bump(ck[k], 8 + k); continue; }
+            Twin.Verdict v = Twin.decide(ck[0], Twin.hash(had[0].toString()), had[0].isEmpty(), ck[1], Twin.hash(had[1].toString()), had[1].isEmpty()), w = Twin.decide(ck[1], Twin.hash(had[1].toString()), had[1].isEmpty(), ck[0], Twin.hash(had[0].toString()), had[0].isEmpty());
+            if ((v == M) != (w == T) || (v == Q) != (w == Q)) lost++;
+            int keep = v == M ? 0 : v == T ? 1 : v == Q ? r.nextInt(2) : -1; if (keep < 0) continue;
+            if (v == Q) { asked++; ck[keep] = Twin.bump(Twin.join(ck[0], ck[1]), 8 + keep); } else if (!had[keep].containsAll(had[1 - keep])) lost++;
+            ck[1 - keep] = ck[keep]; had[1 - keep] = new java.util.TreeSet<>(had[keep]);
+            if (Twin.decide(ck[0], Twin.hash(had[0].toString()), false, ck[1], Twin.hash(had[1].toString()), false) != S) apart++;
+        }
+        check("one season: 3000 random days, no race lost without asking", lost == 0 && apart == 0 && asked > 50, asked + " questions, " + lost + " lost");
     }
     static float[] area(Track t, int floor) { float[] b = t.floorBounds(floor); return new float[]{(b[2] - b[0]) * (b[3] - b[1])}; }
 }

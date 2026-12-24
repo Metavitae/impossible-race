@@ -182,6 +182,14 @@ class Wrecks(private val toon: Toon) {
         if (sinceHit < 0.22f) { val u = sinceHit / 0.22f; flash(body, PLACE[hit.coerceIn(0, 3)], 0.0135f * (if (u < 0.3f) 0.6f + u * 1.33f else 1f - (u - 0.3f) / 0.7f), view, vp, gc) }
     }
 
+    /** The broken-off wing by itself (the pit garage): out and down from its place, turned deg about the ship's length. */
+    fun wing(key: String, tex: Int, body: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, dm: FloatArray, out: Float, down: Float, deg: Float) {
+        val g = wrecks[key]?.wing ?: return; val at = loose(body, g.mid, 0f, down, out, deg, 1f, 0.12f, 0.2f)
+        toon.ship(g.skin, tex, at, view, vp, gc, none, Wreck.burnt(dm)); toon.toy(g.torn, at, view, vp, gc, none, 0.6f)
+    }
+    /** Where the wing joins the ship. */
+    fun stump(key: String): FloatArray { val m = wrecks[key]?.wing?.mid ?: return floatArrayOf(-0.014f, 0f, 0.010f); return floatArrayOf(m[0], m[1], m[2] * 0.6f) }
+
     /** Blown apart: its own pieces and parts fly off round a ball of fire that turns to smoke. True when it is over. */
     fun crash(c: Crash, whole: ShipBody?, tex: Int, board: FloatArray, view: FloatArray, vp: FloatArray, gc: FloatArray, t: Float): Boolean {
         val u = t - c.t0; if (u > LAST || u < -0.01f) return true

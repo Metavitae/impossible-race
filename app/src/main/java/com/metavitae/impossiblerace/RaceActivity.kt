@@ -572,7 +572,10 @@ class RaceActivity : Activity() {
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
         val where = view.sky.planet?.let { "${it.sun.name} · ${it.name}" } ?: view.sky.sun?.name ?: "Six Suns GP"
-        startActivity(PodiumActivity.intent(this, names, faces, ships, cols, finalRace, where))
+        val film = PodiumActivity.intent(this, names, faces, ships, cols, finalRace, where); val p = race.place()
+        // 4th or lower, or a broken ship: then the pit garage (founder, Dec 23: "We're missing a losers screen")
+        if (!watching && (!remote || joined) && (race.out || p > 3)) film.putExtra("next", GarageActivity.intent(this, p, race.out, finalRace, race.dmg, race.parts, cols.copyOf(3)))
+        startActivity(film)
     }
 
     // ---------- Nightlife's door (Nightlife CC, 2026-12-02) ----------
@@ -618,6 +621,18 @@ class RaceActivity : Activity() {
         val p = race.place()
         if (p != 1) sounds.play("lap")   // a win has its own fanfare (onWinner)
         if (testStep != null) return
+        afterFriends(System.currentTimeMillis()) { closing() }
+    }
+    /** Friends' ships fly inside the host's race, and the podium pauses it: the host waits for them (90 s at most) before the podium. */
+    private fun afterFriends(t0: Long, then: () -> Unit) {
+        if (isFinishing) return
+        val left = if (together && !remote) race.rivals.filter { it.human && !it.out && !it.finished() }.map { it.name.removePrefix("★") } else emptyList()
+        if (left.isEmpty() || System.currentTimeMillis() - t0 > 90_000) { then(); return }
+        say("Waiting for ${left.joinToString(", ")} to finish", 1500)
+        ui.postDelayed({ afterFriends(t0, then) }, 1000)
+    }
+    private fun closing() {
+        val p = race.place()
         ui.postDelayed({ if (!isFinishing) showPodium() }, 1200)   // the podium first; the results wait under it
         ui.postDelayed({
             val rows = race.order().filter { it != null || !watching }.map { rv ->
@@ -797,7 +812,7 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing || hostGo) return
             val names = seats?.names() ?: emptyList()
-            waitText?.text = "On the other phones: open Six Suns GP, tap RACE A FRIEND, then JOIN.\n(Same wifi. Up to 5 friends.)\n" + (if (gpPlanet != null) "A Grand Prix race: it counts in everyone's own season.\n" else "") + "\n" +
+            waitText?.text = "On the other phones: open Six Suns GP, tap RACE A FRIEND, then JOIN.\n(Same wifi or this phone's hotspot. Up to 5 friends.)\n" + (if (gpPlanet != null) "A Grand Prix race: it counts in everyone's own season.\n" else "") + "\n" +
                 (if (names.isEmpty()) "Nobody has joined yet." else "Joined: " + names.joinToString(", ")) + "\nEmpty seats are flown by the computer."
             ui.postDelayed(this, 500)
         }

@@ -29,6 +29,7 @@ class ScenesActivity : Activity() {
         row(col, listOf(
             Item("How it began", Palette.player, need = 0) { cinema("origin") },
             Item("The podium", GOLD, need = 1) { podium(false) },
+            Item("The pit garage", GOLD, need = 1) { startActivity(GarageActivity.intent(this, 5, false, false, floatArrayOf(0.5f, 0.6f, 0.4f, 0.3f), intArrayOf(1, 1, 1, 1, 0), Palette.player)) },
             Item("The Final's podium", GOLD, need = Gp.RACES) { podium(true) },
             Item("The credits", GOLD, need = ENDING) { alone(EndingActivity::class.java) },
             Item("The two roads", floatArrayOf(0.75f, 0.85f, 1f), need = ENDING) { alone(RoadsActivity::class.java) }), 0)

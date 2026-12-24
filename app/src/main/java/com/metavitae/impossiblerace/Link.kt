@@ -52,8 +52,9 @@ object Link {
                 try { val p = DatagramPacket(buf, buf.size); sock?.receive(p) ?: break
                     if (p.length > 8 && ByteBuffer.wrap(p.data, 0, 4).int == MAGIC) {
                         val got = p.data.copyOf(p.length)
+                        latestAt = System.currentTimeMillis()   // still there, even if nothing moves yet (waiting for START)
                         if (latest?.contentEquals(got) == true) continue   // the same packet twice (broadcast + direct)
-                        latest = got; latestAt = System.currentTimeMillis(); from = p.address }
+                        latest = got; from = p.address }
                 } catch (e: Exception) { }
             }
         }.apply { isDaemon = true; start() }

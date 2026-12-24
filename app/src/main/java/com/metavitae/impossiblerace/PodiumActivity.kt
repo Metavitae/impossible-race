@@ -87,7 +87,9 @@ class PodiumActivity : Activity() {
         setContentView(gl)
         player = try { MediaPlayer.create(this, if (final) R.raw.fanfare_final else R.raw.fanfare_podium)?.apply { val v = Settings.musicVol(this@PodiumActivity); setVolume(v, v); start() } } catch (e: Exception) { null }
     }
-    private fun end() { if (done) return; done = true; ForNightlife.podiumDone(); try { player?.stop(); player?.release() } catch (e: Exception) { }; player = null; finish(); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
+    private fun end() { if (done) return; done = true; ForNightlife.podiumDone(); try { player?.stop(); player?.release() } catch (e: Exception) { }; player = null
+        @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>("next")?.let { startActivity(it) }   // the pit garage, for those who missed the podium
+        finish(); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
     override fun onPause() { super.onPause(); gl.onPause(); if (!done) player?.pause() }
     override fun onResume() { super.onResume(); gl.onResume(); if (!done) player?.start() }
     override fun onDestroy() { super.onDestroy(); player?.release(); player = null }

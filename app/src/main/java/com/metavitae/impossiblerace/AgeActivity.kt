@@ -97,7 +97,11 @@ class AgeActivity : Activity() {
     private fun show(v: View) {
         typed = ""; stage.removeAllViews()
         val hold = FrameLayout(this).apply { minimumHeight = resources.displayMetrics.heightPixels - px(8) }
-        hold.addView(v, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); v.setPadding(px(20), px(12), px(20), px(12))
+        v.setPadding(px(20), px(12), px(20), px(12))
+        // The page keeps its own width and shrinks as a whole when the phone is narrower (side buttons, small phones), so no key is ever cut off.
+        val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED); v.measure(free, free)
+        hold.addView(v, FrameLayout.LayoutParams(v.measuredWidth, -2, Gravity.CENTER))
+        hold.addOnLayoutChangeListener { h, _, _, _, _, _, _, _, _ -> if (v.width > 0 && h.width > 0) { val k = minOf(1f, h.width / v.width.toFloat()); v.scaleX = k; v.scaleY = k } }
         stage.addView(ScrollView(this).apply { isFillViewport = true; addView(hold, FrameLayout.LayoutParams(-1, -2)) }, FrameLayout.LayoutParams(-1, -1))
         v.alpha = 0f; v.translationY = 12 * dp; v.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
     }
@@ -125,11 +129,11 @@ class AgeActivity : Activity() {
     private fun askAge() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val crew = col().apply { gravity = Gravity.CENTER_HORIZONTAL }; val two = LinearLayout(this)
-        two.addView(face("player_w.jpg", Palette.argb(Palette.player)), LinearLayout.LayoutParams(px(118), px(118))); two.addView(face("player_m.jpg", gold), LinearLayout.LayoutParams(px(118), px(118)).apply { marginStart = -px(20) })
-        crew.addView(two, lp()); crew.addView(say("Your answer stays on this phone.", 13f, soft), lp(top = 16)); row.addView(crew, lp())
+        two.addView(face("player_w.jpg", Palette.argb(Palette.player)), LinearLayout.LayoutParams(px(104), px(104))); two.addView(face("player_m.jpg", gold), LinearLayout.LayoutParams(px(104), px(104)).apply { marginStart = -px(20) })
+        crew.addView(two, lp()); crew.addView(say("Your answer stays on this phone.", 13f, soft).apply { maxWidth = px(188); gravity = Gravity.CENTER }, lp(top = 16)); row.addView(crew, lp())
         val mid = col(); val b = box(226, 74, 44f)
-        mid.addView(say("Welcome, pilot.\nHow old are you?", 25f, bold = true), lp()); mid.addView(b, lp(px(226), px(74), 20)); row.addView(mid, lp(start = 40))
-        row.addView(pad(3, "NEXT", { (it.toIntOrNull() ?: 0) in 1..120 }, { b.text = it }) { Age.set(this, it.toInt()); passed = true; finish() }, lp(start = 40))
+        mid.addView(say("Welcome, pilot.\nHow old are you?", 25f, bold = true), lp()); mid.addView(b, lp(px(226), px(74), 20)); row.addView(mid, lp(start = 32))
+        row.addView(pad(3, "NEXT", { (it.toIntOrNull() ?: 0) in 1..120 }, { b.text = it }) { Age.set(this, it.toInt()); passed = true; finish() }, lp(start = 32))
         show(row)
     }
 

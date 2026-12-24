@@ -119,12 +119,9 @@ object Link {
             val b = ByteBuffer.wrap(bytes); b.int; b.get(); b.long; b.float; b.get(); b.get(); b.get(); val n = b.get().toInt()
             val hn = b.get().toInt(); b.position(b.position() + hn); b.get()
             r.time = b.float
-            r.s = b.float; r.off = b.float; r.v = b.float; r.drop = b.float; r.spinT = b.float; r.lane = b.get().toInt(); r.lapsDone = b.get().toInt(); r.out = b.get().toInt() != 0; r.finishTime = b.float
-            val ph = b.get().toInt(); val pst = b.get().toInt(); r.held = Item.values().getOrNull(ph); r.speedStep = pst.coerceIn(1, 3)
-            val held = arrayOfNulls<Item>(n); val steps = IntArray(n)
-            for (i in 0 until n) { val s = b.float; val off = b.float; val v = b.float; val drop = b.float; val spin = b.float; val lane = b.get().toInt(); val laps = b.get().toInt(); val out = b.get().toInt() != 0; val fin = b.float
-                held[i] = Item.values().getOrNull(b.get().toInt()); steps[i] = b.get().toInt()
-                r.rivals.getOrNull(i)?.let { rv -> rv.s = s; rv.off = off; rv.v = v; rv.drop = drop; rv.spinT = spin; rv.lane = lane; rv.lapsDone = laps; rv.out = out; rv.finishTime = fin; rv.held = held[i]; rv.step = steps[i] } }
+            // every ship is read first and written once, when it is known who flies what: another thread may look at any moment, and
+            // for a blink it used to see the host's finish as this phone's own (Dec 23: the friend's race ended the moment the host's did)
+            val ships = Array(n + 1) { Read(b.float, b.float, b.float, b.float, b.float, b.get().toInt(), b.get().toInt(), b.get().toInt() != 0, b.float, Item.values().getOrNull(b.get().toInt()), b.get().toInt()) }
             val nt = b.get().toInt() and 0xff; val items = Item.values(); val owners = Race.Owner.values()
             val list = ArrayList<Race.Thing>(nt)
             for (i in 0 until nt) { val k = items[b.get().toInt()]; val o = owners[b.get().toInt()]; val s = b.float; val off = b.float; val st = b.get().toInt() != 0; list.add(r.remoteThing(k, o, s, off, st)) }
@@ -135,26 +132,24 @@ object Link {
             for (i in 0 until n) { val sid = b.int; val nm = ByteArray(b.get().toInt()); b.get(nm)
                 val rv = r.rivals.getOrNull(i) ?: continue
                 if (sid != 0 && sid == myId) seat = i else { if (sid != 0) rv.friend = true; if (nm.isNotEmpty()) rv.name = String(nm) } }   // the computer's pilots too: the host may have named them
-            if (b.remaining() >= n + 1) { r.shieldT = if (b.get().toInt() != 0) 1f else 0f; for (i in 0 until n) { val up = b.get().toInt() != 0; r.rivals.getOrNull(i)?.shieldT = if (up) 1f else 0f } }
-            if (b.remaining() >= n + 1) { val h = b.get().toInt(); r.heat = h.coerceAtMost(100) / 100f; r.overT = if (h > 100) 1f else 0f; for (i in 0 until n) { val q = b.get().toInt(); r.rivals.getOrNull(i)?.let { it.heat = q.coerceAtMost(100) / 100f; it.overT = if (q > 100) 1f else 0f } } }
-            if (b.remaining() >= 5 * (n + 1)) {
-                fun hurt(d: FloatArray, k: IntArray) { for (i in 0..3) d[i] = b.get() / 100f; unpack(b.get().toInt() and 0xff, k) }
-                hurt(r.dmg, r.parts); for (i in 0 until n) { val rv = r.rivals.getOrNull(i); hurt(rv?.dmg ?: FloatArray(4), rv?.kit ?: IntArray(4)) } }
-            if (seat >= 0) {
-                // swap: my ship into the player's place, the host's ship into my seat
-                val rv = r.rivals[seat]
-                val hs = r.s; val ho = r.off; val hv = r.v; val hd = r.drop; val hsp = r.spinT; val hl = r.lane; val hlp = r.lapsDone; val hout = r.out; val hf = r.finishTime
-                r.s = rv.s; r.off = rv.off; r.v = rv.v; r.drop = rv.drop; r.spinT = rv.spinT; r.lane = rv.lane; r.lapsDone = rv.lapsDone; r.out = rv.out; r.finishTime = rv.finishTime
-                r.held = rv.held; r.speedStep = rv.step.coerceIn(1, 3)
-                val hsh = r.shieldT; r.shieldT = rv.shieldT; rv.shieldT = hsh
-                for (k in 0..3) { val d = r.dmg[k]; r.dmg[k] = rv.dmg[k]; rv.dmg[k] = d; val p = r.parts[k]; r.parts[k] = rv.kit[k]; rv.kit[k] = p }
-                val hh = r.heat; r.heat = rv.heat; rv.heat = hh; val hov = r.overT; r.overT = rv.overT; rv.overT = hov
-                rv.s = hs; rv.off = ho; rv.v = hv; rv.drop = hd; rv.spinT = hsp; rv.lane = hl; rv.lapsDone = hlp; rv.out = hout; rv.finishTime = hf; rv.friend = true; rv.name = "★" + hostName.ifBlank { "Host" }
-            }
-            if (r.finishTime >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < r.finishTime }
+            val mine = if (r.rivals.getOrNull(seat) == null) -1 else seat   // the rival place this phone's own ship was sent in
+            for (i in 0 until n) { val rv = r.rivals.getOrNull(i) ?: continue; val q = ships[if (i == mine) 0 else i + 1]
+                rv.s = q.s; rv.off = q.off; rv.v = q.v; rv.drop = q.drop; rv.spinT = q.spin; rv.lane = q.lane; rv.lapsDone = q.laps; rv.out = q.out; rv.finishTime = q.fin; rv.held = q.held; rv.step = q.step
+                if (i == mine) { rv.friend = true; rv.name = "★" + hostName.ifBlank { "Host" } } }
+            val me = ships[mine + 1]
+            if (me.fin >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < me.fin }
+            r.s = me.s; r.off = me.off; r.v = me.v; r.drop = me.drop; r.spinT = me.spin; r.lane = me.lane; r.lapsDone = me.laps; r.held = me.held; r.speedStep = me.step.coerceIn(1, 3); r.out = me.out; r.finishTime = me.fin
+            // the rest comes in the same order: the host first, then the seats. k = 0 the host, 1.. the seats; null = this phone's own ship
+            fun who(k: Int) = if (k == mine + 1) null else r.rivals.getOrNull(if (k == 0) mine else k - 1)
+            fun has(k: Int) = k == mine + 1 || who(k) != null
+            if (b.remaining() >= n + 1) for (k in 0..n) { val t = if (b.get().toInt() != 0) 1f else 0f; if (!has(k)) continue; val rv = who(k); if (rv == null) r.shieldT = t else rv.shieldT = t }
+            if (b.remaining() >= n + 1) for (k in 0..n) { val h = b.get().toInt(); if (!has(k)) continue; val rv = who(k); val a = h.coerceAtMost(100) / 100f; val o = if (h > 100) 1f else 0f; if (rv == null) { r.heat = a; r.overT = o } else { rv.heat = a; rv.overT = o } }
+            if (b.remaining() >= 5 * (n + 1)) for (k in 0..n) { val rv = who(k); val d = if (!has(k)) FloatArray(4) else rv?.dmg ?: r.dmg; val kit = if (!has(k)) IntArray(4) else rv?.kit ?: r.parts
+                for (i in 0..3) d[i] = b.get() / 100f; unpack(b.get().toInt() and 0xff, kit) }
         } catch (e: Exception) { }
         return seat
     }
+    private class Read(val s: Float, val off: Float, val v: Float, val drop: Float, val spin: Float, val lane: Int, val laps: Int, val out: Boolean, val fin: Float, val held: Item?, val step: Int)
     fun started(bytes: ByteArray): Boolean = meta(bytes)?.started ?: true
 
     // ---------- racing together ----------

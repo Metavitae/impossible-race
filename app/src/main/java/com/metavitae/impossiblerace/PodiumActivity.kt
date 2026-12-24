@@ -90,6 +90,12 @@ class PodiumActivity : Activity() {
     private fun end() { if (done) return; done = true; ForNightlife.podiumDone(); try { player?.stop(); player?.release() } catch (e: Exception) { }; player = null
         @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>("next")?.let { startActivity(it) }   // the pit garage, for those who missed the podium
         finish(); overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out) }
+    /** The film fills the whole screen: no phone buttons over it. */
+    private fun fullScreen() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) window.insetsController?.let { it.hide(android.view.WindowInsets.Type.systemBars()); it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE }
+        else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = (android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN) }
+    }
+    override fun onWindowFocusChanged(has: Boolean) { super.onWindowFocusChanged(has); if (has) fullScreen() }
     override fun onPause() { super.onPause(); gl.onPause(); if (!done) player?.pause() }
     override fun onResume() { super.onResume(); gl.onResume(); if (!done) player?.start() }
     override fun onDestroy() { super.onDestroy(); player?.release(); player = null }

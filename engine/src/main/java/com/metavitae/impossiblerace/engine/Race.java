@@ -213,7 +213,9 @@ public final class Race {
     public float progress() { return lapsDone * track.length() + s; }
     /** 1 = in front. After the line the place is kept. */
     public int place() {
-        if (finishTime >= 0 || out) return finishPlace;
+        if (out) return finishPlace;
+        // the same rule as order(): the title, the list, the podium and the season's points must never disagree (founder, Dec 23)
+        if (finishTime >= 0) { int q = 1; for (Rival r : rivals) if (!r.out && r.finished() && r.finishTime < finishTime) q++; return q; }
         int p = 1; float me = progress();
         for (Rival r : rivals) if (!r.out && (r.finished() || r.progress(track) > me)) p++;
         return p;
@@ -243,7 +245,7 @@ public final class Race {
             boolean oa = a == null ? out : a.out, ob = b == null ? out : b.out;
             if (oa != ob) return oa ? 1 : -1;   // the eliminated come last
             float fa = a == null ? finishTime : a.finishTime, fb = b == null ? finishTime : b.finishTime;
-            if (fa >= 0 && fb >= 0) return Float.compare(fa, fb);
+            if (fa >= 0 && fb >= 0) { int c = Float.compare(fa, fb); return c != 0 ? c : a == null ? -1 : b == null ? 1 : 0; }   // a dead heat goes to the player, as in place()
             if (fa >= 0) return -1; if (fb >= 0) return 1;
             float pa = a == null ? progress() : a.progress(track), pb = b == null ? progress() : b.progress(track);
             return Float.compare(pb, pa);
@@ -256,6 +258,7 @@ public final class Race {
         for (Rival r : rivals) if (!r.out) stepRival(r, dt);
         blockShips();
         rivalHits();
+        if (atLine) finishNow();
         int p = place();
         if (p != lastPlace) { if (lastPlace > 0 && finishTime < 0 && !out && time > 1f) ev(p < lastPlace ? "PASS" : "PASSED", String.valueOf(p)); lastPlace = p; }
     }
@@ -398,7 +401,7 @@ public final class Race {
         if (r.s >= L) {
             r.s -= L; r.lapsDone++;
             for (int i = 0; i < 4; i++) r.dmg[i] *= 1f - Physics.REPAIR;   // the repair strip
-            if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = time; ev("RIVAL_FINISH", r.name); }
+            if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = crossed(r.s, r.v); ev("RIVAL_FINISH", r.name); }
         }
         Track.Segment now = track.segmentAt(r.s);
         if (r.cleanRamp && !now.air()) { r.cleanRamp = false; r.boostT = Physics.BOOST_T; }
@@ -1127,6 +1130,11 @@ public final class Race {
         }
     }
 
+    /** The exact moment a ship crossed the line, when it is already `past` metres beyond it (two ships can cross within one step). */
+    private float crossed(float past, float v) { return v > 0.01f ? time - Math.min(past / v, 0.1f) : time; }
+    private boolean atLine;
+    private void finishNow() { atLine = false; finishPlace = place(); ev("FINISH", String.valueOf(finishPlace)); }
+
     private void finishLap() {
         float lt = lapTime();
         current.time = lt;
@@ -1140,8 +1148,8 @@ public final class Race {
             if (lt < best.time) { best = current; ev("BEST", fmt(lt)); }
         }
         if (raceLaps > 0 && lapsDone >= raceLaps && finishTime < 0) {
-            int p = 1; for (Rival r : rivals) if (r.finished()) p++;
-            finishPlace = p; finishTime = time; ev("FINISH", String.valueOf(p));
+            finishTime = crossed(s, v); atLine = true;
+            if (rivals.isEmpty()) finishNow();   // with rivals: after they moved too, one may have crossed a hair earlier in this same step
         }
         if (damageOn() && hull() > 0.01f) { for (int i = 0; i < 4; i++) dmg[i] *= 1f - Physics.REPAIR; ev("REPAIR", ""); }
         current = new Lap();

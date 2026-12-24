@@ -324,6 +324,24 @@ public final class Tests {
                 && Math.abs(r.gapSeconds(a) - 0.07f / Physics.STEP_V[0]) < 0.01f && Math.abs(r.gapSeconds(b) - 0.05f / Physics.STEP_V[0]) < 0.01f,
                 (a == null ? "-" : a.name) + " / " + (b == null ? "-" : b.name));
         }
+        {   // founder 2026-12-23: "Place 5 of 6 said the title, yet the place on the list was 6th": two ships over the line in the same step
+            Track t = Track.generate(5, 2f, 0.11f); int agree = 0, fair = 0, same = 0, said = 0, m = 400; java.util.Random dice = new java.util.Random(9); Race.Input in = new Race.Input();
+            for (int k = 0; k < m; k++) {
+                Race r = new Race(t); r.addRivals(5, 3, 5); float L = t.length(); r.time = 60f;
+                for (Rival x : r.rivals) { x.s = 0.3f; x.lapsDone = 0; }
+                Rival a = r.rivals.get(2); a.lapsDone = r.lapsDone = r.raceLaps - 1; a.step = r.speedStep = 3; a.v = r.v = Physics.STEP_V[2];
+                a.lane = -1; a.off = Track.laneOffset(-1); r.lane = 1; r.off = Track.laneOffset(1);
+                float my = dice.nextFloat() * r.v * DT, his = dice.nextFloat() * a.v * DT; r.s = L - my; a.s = L - his;
+                int told = -1; for (int i = 0; i < 12; i++) { r.step(DT, in); for (Race.Event e : r.events) if (e.type.equals("FINISH")) told = Integer.parseInt(e.detail); r.events.clear(); }
+                if (r.finishTime < 0 || !a.finished()) continue;
+                int inList = r.order().indexOf(null) + 1;
+                if (Math.abs(r.finishTime - a.finishTime) <= DT) same++;
+                if (r.place() == inList) agree++; if (told == inList && r.finishPlace == inList) said++;
+                if (Math.abs(my - his) < 1e-4f || (my < his) == (inList == 1)) fair++;
+            }
+            check("photo finish: the title and the list always give the same place", agree == m && said == m && same == m, agree + " agree, " + said + " announced right, " + same + " within one step, of " + m);
+            check("photo finish: whoever reached the line first is ahead", fair >= m * 0.97f, fair + "/" + m);
+        }
         {   // the player's rocket hits a rival in its lane
             Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5);
             Rival k = r.rivals.get(1); r.lane = k.lane; r.off = k.off; r.held = Item.ROCKET;

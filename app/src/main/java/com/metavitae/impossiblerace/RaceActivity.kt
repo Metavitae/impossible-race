@@ -632,9 +632,9 @@ class RaceActivity : Activity() {
         ui.postDelayed({ afterFriends(t0, then) }, 1000)
     }
     private fun closing() {
-        val p = race.place()
         ui.postDelayed({ if (!isFinishing) showPodium() }, 1200)   // the podium first; the results wait under it
         ui.postDelayed({
+            val p = race.place()   // read together with the list, so they always agree
             val rows = race.order().filter { it != null || !watching }.map { rv ->
                 val who = if (rv == null) 0 else race.rivals.indexOf(rv) + 1
                 ResultCard.Row(if (rv == null || (who in 1..5 && !rv.friend)) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {

@@ -23,6 +23,7 @@ import com.metavitae.impossiblerace.engine.Item
 import com.metavitae.impossiblerace.engine.Physics
 import com.metavitae.impossiblerace.engine.Cosmos
 import com.metavitae.impossiblerace.engine.Race
+import com.metavitae.impossiblerace.engine.Rival
 import com.metavitae.impossiblerace.engine.Terrain
 import com.metavitae.impossiblerace.engine.Track
 import com.metavitae.impossiblerace.engine.Climate
@@ -564,6 +565,10 @@ class RaceActivity : Activity() {
         // a watching phone never finishes a race of its own: its podium comes a moment after the winner crosses
         if (remote && !joined) ui.postDelayed({ if (!isFinishing) showPodium() }, 3500)
     }
+    /** Whose picture stands for a ship at the end: 0 = the player's pilots, 1..5 = the rivals', -1 = a real person's nickname (a letter).
+     *  A friend without a nickname races as the pilot they fly, so that pilot's picture (founder, Dec 24: "letters instead of character pics"). */
+    private fun pictureOf(rv: Rival?): Int = if (rv == null) (if (watching) PilotNames.whose(intent.getStringExtra("host") ?: "") else if (asPilot) mySeat + 1 else 0)
+        else if (rv.friend) PilotNames.whose(rv.name.removePrefix("★")) else race.rivals.indexOf(rv) + 1
     /** The podium film: the top three as they stand (ships still racing by their place now). */
     private fun showPodium() {
         if (testStep != null || isFinishing) return
@@ -571,7 +576,7 @@ class RaceActivity : Activity() {
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
             names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else if (asPilot) PilotNames.character(mySeat) else PilotNames.me(this)
-            faces[i] = if (rv == null) (if (watching) "" else if (asPilot) Faces.of(mySeat) else Faces.MINE) else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
+            faces[i] = pictureOf(rv).let { if (it < 0) "" else if (it == 0) Faces.MINE else Faces.of(it - 1) }
             ships[i] = rv?.ship ?: -1
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
@@ -641,8 +646,7 @@ class RaceActivity : Activity() {
         ui.postDelayed({
             val p = race.place()   // read together with the list, so they always agree
             val rows = race.order().filter { it != null || !watching }.map { rv ->
-                val who = if (rv == null) 0 else race.rivals.indexOf(rv) + 1
-                ResultCard.Row(if (rv == null || (who in 1..5 && !rv.friend)) who else -1, rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
+                ResultCard.Row(pictureOf(rv), rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: Palette.player, when {
                     if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.clock(race.finishTime) + " s"; rv.finished() -> Race.clock(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
             val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
             if (joined && gpShared && hostIsMine) ResultCard.show(this, title, rows, "Your other phone keeps this race in your shared season.", "DONE", { finish() })

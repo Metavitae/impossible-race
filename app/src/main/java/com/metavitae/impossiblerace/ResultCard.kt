@@ -11,7 +11,7 @@ import android.widget.LinearLayout
 
 /** The end of a race: the place big in the winner's light, every pilot with face and time, then what to do next (it was a plain grey box). */
 object ResultCard {
-    /** who = pilot 0..5 for the portrait, or -1 (a friend: their first letter in their colour). */
+    /** who = pilot 0..5 for the portrait, or -1 (a friend with a nickname: its first letter in their colour). */
     class Row(val who: Int, val name: String, val color: FloatArray, val time: String, val me: Boolean)
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
 
@@ -29,7 +29,7 @@ object ResultCard {
         for ((i, r) in rows.withIndex()) {
             val line = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(12), px(3), px(14), px(3)); if (r.me) background = Look.glass(a, 12f, Color.argb(0x40, 255, 255, 255), Palette.argb(r.color, 0.8f)) }
             line.addView(Look.text(a, 16f, bold = true).apply { text = "${i + 1}" }, LinearLayout.LayoutParams(px(26), -2))
-            val face = if (r.who >= 0) Pilots.face(a, r.who, 30) else Look.text(a, 14f, Palette.argb(r.color, 1f), true).apply { text = r.name.take(1).uppercase(); gravity = Gravity.CENTER
+            val face = if (r.who >= 0) Pilots.face(a, r.who, 30, r.color) else Look.text(a, 14f, Palette.argb(r.color, 1f), true).apply { text = r.name.take(1).uppercase(); gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.rgb(30, 30, 40)); setStroke(px(2), Palette.argb(r.color, 1f)) } }
             line.addView(face, LinearLayout.LayoutParams(px(30), px(30)).apply { marginEnd = px(12) })
             line.addView(Look.text(a, 15f, bold = true).apply { text = r.name; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, -2, 1f))

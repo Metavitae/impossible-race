@@ -28,10 +28,10 @@ object Pilots {
     private fun file(who: Int) = if (who == 0) Faces.MINE else Faces.of(who - 1)
 
     /** A round face, `size` dp across, with a ring in the pilot's colour. */
-    fun face(a: Activity, who: Int, size: Int): View = round(a, who, file(who), size)
-    private fun round(a: Activity, who: Int, f: String, size: Int): View {
+    fun face(a: Activity, who: Int, size: Int, color: FloatArray = Gp.pilotColor(who)): View = round(a, who, file(who), size, color)
+    private fun round(a: Activity, who: Int, f: String, size: Int, color: FloatArray = Gp.pilotColor(who)): View {
         val dp = a.resources.displayMetrics.density
-        val ring = Palette.argb(Gp.pilotColor(who))
+        val ring = Palette.argb(color)
         val bmp = if (f.isEmpty()) null else try { a.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null }
         val frame = FrameLayout(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0xFF, 30, 30, 40)); setStroke((1.5f * dp).toInt().coerceAtLeast(1), ring) }; clipToOutline = true
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }

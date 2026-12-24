@@ -28,6 +28,8 @@ object PilotNames {
     private val OWN = Array(Rival.ROSTER_TEMPLATE.size) { Rival.ROSTER_TEMPLATE[it].name }
     private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun character(i: Int) = OWN[i]
+    /** Whose name this is: 0 = the player's pilot, 1..5 = the rivals, -1 = a real person's nickname. */
+    fun whose(name: String): Int = if (name == MINE) 0 else OWN.indexOf(name).let { if (it < 0) -1 else it + 1 }
     /** The player's pilot is a character too: this name stands wherever the player has not typed one (founder, Dec 22: never "You"). Works for both faces. */
     const val MINE = "Nica Aurel"
     /** The second pilot of each ship (founder's yes, Dec 23): 0 = the player's ship, then the rivals in roster order. */

@@ -575,6 +575,7 @@ class RaceActivity : Activity() {
         val film = PodiumActivity.intent(this, names, faces, ships, cols, finalRace, where); val p = race.place()
         // 4th or lower, or a broken ship: then the pit garage (founder, Dec 23: "We're missing a losers screen")
         if (!watching && (!remote || joined) && (race.out || p > 3)) film.putExtra("next", GarageActivity.intent(this, p, race.out, finalRace, race.dmg, race.parts, cols.copyOf(3)))
+        if (::diary.isInitialized) { diary.line("END SCREENS podium" + (if (film.hasExtra("next")) " + garage" else "") + ", P$p"); diary.save() }
         startActivity(film)
     }
 

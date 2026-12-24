@@ -83,7 +83,9 @@ class PodiumActivity : Activity() {
         gl = GLSurfaceView(this); gl.setEGLContextClientVersion(2); gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         gl.setRenderer(PodiumRenderer(this, intent.getStringArrayExtra("names") ?: arrayOf("", "", ""), intent.getStringArrayExtra("faces") ?: arrayOf("", "", ""),
             intent.getIntArrayExtra("ships") ?: intArrayOf(-1, 0, 1), intent.getFloatArrayExtra("cols") ?: FloatArray(9) { 1f }, final, intent.getStringExtra("where") ?: "") { runOnUiThread { end() } })
-        gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) end(); true }
+        // the first moments don't count: a player still tapping to race must not skip the film by accident (Dec 23)
+        val born = android.os.SystemClock.uptimeMillis()
+        gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN && android.os.SystemClock.uptimeMillis() - born > 2000) end(); true }
         setContentView(gl)
         player = try { MediaPlayer.create(this, if (final) R.raw.fanfare_final else R.raw.fanfare_podium)?.apply { val v = Settings.musicVol(this@PodiumActivity); setVolume(v, v); start() } } catch (e: Exception) { null }
     }

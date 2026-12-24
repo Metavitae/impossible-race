@@ -38,7 +38,9 @@ class GarageActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
         gl = GLSurfaceView(this); gl.setEGLContextClientVersion(2); gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
         gl.setRenderer(Film(this, intent.getFloatArrayExtra("dmg") ?: FloatArray(4), intent.getIntArrayExtra("parts") ?: IntArray(5), intent.getFloatArrayExtra("winner") ?: floatArrayOf(1f, 0.8f, 0.3f), { runOnUiThread { play() } }, { runOnUiThread { end() } }))
-        gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN) end(); true }
+        // the first moments don't count: a player still tapping to race must not skip the film by accident (Dec 23)
+        val born = android.os.SystemClock.uptimeMillis()
+        gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN && android.os.SystemClock.uptimeMillis() - born > 2000) end(); true }
         val root = FrameLayout(this); root.addView(gl, ViewGroup.LayoutParams(-1, -1))
         val w = resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) }; val h = resources.displayMetrics.let { minOf(it.widthPixels, it.heightPixels) }
         fun words(s: String, size: Float, col: Int, top: Float) = root.addView(TextView(this).apply { text = s; setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, h * size); setTextColor(col); typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD); letterSpacing = 0.06f; gravity = Gravity.CENTER; setShadowLayer(h * 0.012f, 0f, 0f, Color.BLACK) },

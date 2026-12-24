@@ -570,8 +570,8 @@ class RaceActivity : Activity() {
         val ord = race.celebrated(forFun).take(3)
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
-            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else PilotNames.me(this)
-            faces[i] = if (rv == null) (if (watching) "" else Faces.MINE) else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
+            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else if (asPilot) PilotNames.character(mySeat) else PilotNames.me(this)
+            faces[i] = if (rv == null) (if (watching) "" else if (asPilot) Faces.of(mySeat) else Faces.MINE) else if (rv.friend) "" else Faces.of(race.rivals.indexOf(rv))
             ships[i] = rv?.ship ?: -1
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
@@ -832,6 +832,9 @@ class RaceActivity : Activity() {
     /** Racing together: this phone hosts (friends join and fly the rivals' ships), or this phone joined one. */
     private val together: Boolean get() = intent.getBooleanExtra("together", false)
     private val joined: Boolean get() = intent.getBooleanExtra("join", false)
+    /** The rival seat this phone flies in a friend's race (-1 = not known yet), and whether it goes under that pilot's name: no nickname sent. */
+    @Volatile private var mySeat = -1
+    private val asPilot: Boolean get() = joined && mySeat in 0..4 && Settings.nick(this).isBlank()
     /** Joined a friend's Grand Prix race (it counts in this phone's own season). */
     private val gpShared: Boolean get() = joined && intent.getBooleanExtra("gpShared", false)
     private var seats: Link.Seats? = null; private var guest: Link.Guest? = null; private var hostGo = false
@@ -954,7 +957,7 @@ class RaceActivity : Activity() {
         val sm = com.metavitae.impossiblerace.engine.Smooth(); var seen: ByteArray? = null
         view.remoteApply = { dt ->
             val b = l.latest
-            if (b != null && b !== seen) { seen = b; sm.beforePacket(race); Link.apply(b, race, if (joined) myId else 0, hostName); sm.afterPacket(race) }
+            if (b != null && b !== seen) { seen = b; sm.beforePacket(race); val st = Link.apply(b, race, if (joined) myId else 0, hostName); if (st >= 0) mySeat = st; sm.afterPacket(race) }
             sm.advance(race, dt)
         }
         if (joined) {
@@ -979,7 +982,7 @@ class RaceActivity : Activity() {
                 // a Grand Prix race: my ship flies with my own Engine, Steering, Weapons and Shield parts (made under this Sun = 1.5x)
                 val sun = intent.getIntExtra("sun", 0); val lv = Gp.parts(this@RaceActivity); val ps = Gp.partSun(this@RaceActivity)
                 fun fx(i: Int) = if (gpShared) 1f + Race.PART_STEP[i] * lv[i] * (if (ps[i] >= 0 && ps[i] == sun) 1.5f else 1f) else 1f
-                guest = Link.Guest(this@RaceActivity, it, myId, Settings.shownName(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity), if (gpShared) Link.pack(lv) else 0) }
+                guest = Link.Guest(this@RaceActivity, it, myId, Settings.nick(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity), if (gpShared) Link.pack(lv) else 0) }
             guest?.send()
             if (!metHost) { val h = Nearby.idAt(l.from); if (h > 0) { metHost = true; hostIsMine = Nearby.isMine(this@RaceActivity, h); Nearby.met(this@RaceActivity, h, intent.getStringExtra("host") ?: ""); Nearby.leave(this@RaceActivity) } }
             val st = l.latest?.let { Link.started(it) } ?: false

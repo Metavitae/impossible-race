@@ -73,17 +73,6 @@ object Look {
         card.alpha = 0f; card.translationY = 12 * d
         card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(DecelerateInterpolator()).start()
     }
-    /** Racing with friends needs a name the other phones show (asked once; SETTINGS changes it). Already has one: go straight on. */
-    fun withName(a: Activity, then: () -> Unit) {
-        if (Settings.name(a).isNotBlank()) { then(); return }
-        val d = a.resources.displayMetrics.density
-        val box = android.widget.EditText(a).apply { inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO   // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
-            hint = "Nickname (up to 12 letters)"; isSingleLine = true; filters = arrayOf(android.text.InputFilter.LengthFilter(12))
-            setTextColor(Color.WHITE); setHintTextColor(Color.argb(0x88, 255, 255, 255)); setPadding((8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt(), (8 * d).toInt()) }
-        android.app.AlertDialog.Builder(a, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle("Your pilot name").setMessage("Use a nickname, not your full name. Your friends see it on your ship and in the results.").setView(box)
-            .setPositiveButton("OK") { _, _ -> val n = box.text.toString().trim(); if (n.isNotEmpty()) { Settings.setName(a, n); then() } }
-            .setNegativeButton("Cancel", null).show()
-    }
 }
 
 class HomeActivity : Activity() {
@@ -231,9 +220,9 @@ class HomeActivity : Activity() {
             box.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams((200 * dp).toInt(), -2))
             return box
         }
-        row.addView(door("HOST", "Start the race.\nYour friend's ship joins in.", Palette.player) { Age.need(this) { Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) } } })
+        row.addView(door("HOST", "Start the race.\nYour friend's ship joins in.", Palette.player) { Age.need(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) } })
         row.addView(View(this), LinearLayout.LayoutParams((24 * dp).toInt(), 1))
-        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Age.need(this) { Look.withName(this) { joinFriend(b) } } })
+        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Age.need(this) { joinFriend(b) } })
         col.addView(row)
         // who you fly as when you JOIN (founder, Dec 22: "the characters they picked"): the host's race and the credits show it
         col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "When you JOIN, you play:"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (14 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
@@ -571,7 +560,7 @@ class HomeActivity : Activity() {
         offerText = Look.text(this@HomeActivity, 15f, bold = true); addView(offerText)
         addView(small("NOT NOW") { refusedId = offerFrom?.id ?: 0; refused = System.currentTimeMillis(); showOffer(null) }, LinearLayout.LayoutParams((96 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (16 * dp).toInt() })
         var b: TextView? = null
-        b = big("JOIN", Palette.floors[1]) { val s = offerFrom; if (s != null) Look.withName(this@HomeActivity) { joinFriend(b!!, s) } }; addView(b, LinearLayout.LayoutParams((112 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (12 * dp).toInt() }) }
+        b = big("JOIN", Palette.floors[1]) { val s = offerFrom; if (s != null) joinFriend(b!!, s) }; addView(b, LinearLayout.LayoutParams((112 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (12 * dp).toInt() }) }
     private fun showOffer(s: Nearby.Seen?) {
         val was = offerFrom != null; offerFrom = s; offer.animate().cancel()
         if (s == null) { if (was) offer.animate().alpha(0f).translationY(-24 * dp).setDuration(160).withEndAction { offer.visibility = View.GONE }.start(); return }

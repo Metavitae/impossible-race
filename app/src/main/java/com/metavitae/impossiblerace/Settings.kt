@@ -32,9 +32,11 @@ object Settings {
     /** The name the other phones see (founder, Nov 15: "the name fix for everyone"); empty = not chosen yet. */
     fun name(c: Context): String = p(c).getString("name", "") ?: ""
     fun setName(c: Context, v: String) = p(c).edit().putString("name", v.trim().take(12)).apply()
-    /** What goes over the wifi: the name, or the phone's model when none was chosen. */
+    /** What goes over the wifi: the nickname typed in SETTINGS, or else the pilot's own name. Nobody has to type one (founder, Dec 23). */
     /** Without a grown-up's yes a child's phone says only the character's name (Age). */
-    fun shownName(c: Context): String = if (Age.names(c)) name(c).ifBlank { android.os.Build.MODEL } else PilotNames.MINE
+    fun shownName(c: Context): String = nick(c).ifBlank { PilotNames.MINE }
+    /** Only a typed nickname, or nothing: a friend who joins without one gets the name of the pilot they fly (Link.Seats). */
+    fun nick(c: Context): String = if (Age.names(c)) name(c) else ""
     fun set(c: Context, key: String, v: Float) = p(c).edit().putFloat(key, v).apply()
     fun set(c: Context, key: String, v: Boolean) = p(c).edit().putBoolean(key, v).apply()
 }

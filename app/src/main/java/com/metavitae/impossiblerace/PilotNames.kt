@@ -38,7 +38,7 @@ object PilotNames {
     fun me(c: Context): String = Settings.name(c).ifBlank { MINE }
     fun typed(c: Context, i: Int): String = p(c).getString("rival$i", "") ?: ""
     /** Who plays character i in the credits: the friends who flew it this Grand Prix, else the name typed for it, else the character as itself. */
-    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { "Themselves" }
+    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).filter { it != OWN[i] }.take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { "Themselves" }
     /** The pilot this phone asks for when it joins a friend's race (0..4). */
     fun wish(c: Context) = p(c).getInt("wishPilot", 0).coerceIn(0, OWN.size - 1)
     fun setWish(c: Context, i: Int) = p(c).edit().putInt("wishPilot", i).apply()

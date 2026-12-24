@@ -186,7 +186,7 @@ object Link {
                     var f = friends[id]
                     if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val wish = if (b.remaining() >= 17) b.get(b.position() + 16).toInt() else 0
                         val free = wish.takeIf { it in 0 until seatsMax && it !in taken } ?: (0 until seatsMax).firstOrNull { it !in taken } ?: continue
-                        f = Friend(id, String(nm), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
+                        f = Friend(id, String(nm).takeIf { it.isNotBlank() && it != PilotNames.MINE } ?: PilotNames.character(free), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
                     if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
                     if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }
                     if (b.remaining() >= 2) { b.get(); f.kit = b.get().toInt() and 0xff }

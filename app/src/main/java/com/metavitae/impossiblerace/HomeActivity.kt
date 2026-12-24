@@ -224,16 +224,25 @@ class HomeActivity : Activity() {
         row.addView(View(this), LinearLayout.LayoutParams((24 * dp).toInt(), 1))
         row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Age.need(this) { joinFriend(b) } })
         col.addView(row)
-        // who you fly as when you JOIN (founder, Dec 22: "the characters they picked"): the host's race and the credits show it
-        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "When you JOIN, you play:"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (14 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
-        val cast = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }; val picks = ArrayList<LinearLayout>()
-        fun paint() { for ((k, v) in picks.withIndex()) { val on = k == PilotNames.wish(this); v.alpha = if (on) 1f else 0.5f; v.isSelected = on
-            v.background = if (on) Look.glass(this, 12f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(k + 1), 1f)) else null } }
-        for (k in 0 until 5) { val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt()); contentDescription = "Play " + PilotNames.character(k) }
-            v.addView(Pilots.face(this, k + 1, 44), LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()))
-            v.addView(Look.text(this, 12f, bold = true).apply { text = PilotNames.character(k).substringBefore(' '); gravity = Gravity.CENTER })
-            v.setOnClickListener { PilotNames.setWish(this, k); paint() }; picks.add(v); cast.addView(v, LinearLayout.LayoutParams((76 * dp).toInt(), -2).apply { if (k > 0) marginStart = (8 * dp).toInt() }) }
-        paint(); col.addView(cast)
+        // who you fly as: one pilot alone, out of your ship's two when you HOST, out of the ten others when you JOIN (founder, Dec 24)
+        val cast = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }; val picks = ArrayList<Triple<View, Int, Boolean>>()
+        val cell = ((resources.displayMetrics.widthPixels / dp - 80) / 12.6f).coerceIn(44f, 62f); val pic = (cell - 14).toInt()
+        fun chosen(who: Int, two: Boolean) = if (who == 0) PilotNames.isSecond(this) == two else PilotNames.wish(this) == who - 1 && PilotNames.wishSecond(this) == two
+        fun paint() { for ((v, who, two) in picks) { val on = chosen(who, two); v.alpha = if (on) 1f else 0.5f; v.isSelected = on
+            v.background = if (on) Look.glass(this, 12f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(who), 1f)) else null } }
+        for ((title, ships) in listOf("HOST as:" to 0..0, "JOIN as:" to 1..5)) {
+            val row12 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (who in ships) for (two in listOf(false, true)) { val nm = PilotNames.of(who, two)
+                val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, (6 * dp).toInt()); contentDescription = "Play $nm" }
+                v.addView(Pilots.round(this, who, Faces.pic(who, two), pic), LinearLayout.LayoutParams((pic * dp).toInt(), (pic * dp).toInt()))
+                v.addView(Look.text(this, 11f, bold = true).apply { text = nm.substringBefore(' '); gravity = Gravity.CENTER; maxLines = 1 })
+                v.setOnClickListener { if (who == 0) PilotNames.setSecond(this, two) else PilotNames.setWish(this, who - 1, two); paint() }
+                picks.add(Triple(v, who, two)); row12.addView(v, LinearLayout.LayoutParams((cell * dp).toInt(), -2)) }
+            val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
+            box.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = title; gravity = Gravity.CENTER; setPadding(0, 0, 0, (6 * dp).toInt()) }); box.addView(row12)
+            cast.addView(box, LinearLayout.LayoutParams(-2, -2).apply { if (ships.first > 0) marginStart = (18 * dp).toInt() })
+        }
+        paint(); col.addView(cast, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (14 * dp).toInt() })
         friendNote = Look.text(this, 12f, Color.rgb(255, 200, 120)).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         col.addView(friendNote, LinearLayout.LayoutParams((420 * dp).toInt(), -2).apply { topMargin = (12 * dp).toInt() })
         col.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))

@@ -67,6 +67,8 @@ public final class Race {
 
     public final Track track;
     // the ship
+    /** Which of the ship's two pilots the player chose (as Rival.second). */
+    public boolean second;
     public float s, v, off; public int lane = 0; public Item held;
     /** The chosen speed step, 1 to 3. */
     public int speedStep = 1;

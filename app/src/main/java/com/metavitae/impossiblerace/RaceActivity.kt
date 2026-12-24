@@ -555,18 +555,20 @@ class RaceActivity : Activity() {
         // a watching phone never finishes a race of its own: its podium comes a moment after the winner crosses
         if (remote && !joined) ui.postDelayed({ if (!isFinishing) showPodium() }, 3500)
     }
-    /** Whose picture stands for a ship at the end: 0 = the player's pilots, 1..5 = the rivals', -1 = a real person's nickname (a letter).
-     *  A friend without a nickname races as the pilot they fly, so that pilot's picture (founder, Dec 24: "letters instead of character pics"). */
-    private fun pictureOf(rv: Rival?): Int = if (rv == null) (if (watching) PilotNames.whose(intent.getStringExtra("host") ?: "") else if (asPilot) mySeat + 1 else 0)
-        else if (rv.friend) PilotNames.whose(rv.name.removePrefix("★")) else race.rivals.indexOf(rv) + 1
+    /** The picture that stands for a ship at the end: always the one pilot its player chose, nickname or not (founder, Dec 24). */
+    private fun pictureOf(rv: Rival?): String = when {
+        rv == null -> if (!remote) Faces.mine(this) else Faces.pic(if (!watching && mySeat >= 0) mySeat + 1 else 0, race.second)
+        joined && race.rivals.indexOf(rv) == mySeat -> Faces.pic(0, rv.second)   // the host, drawn in this phone's place
+        else -> Faces.pic(race.rivals.indexOf(rv) + 1, rv.second)
+    }
     /** The podium film: the top three as they stand (ships still racing by their place now). */
     private fun showPodium() {
         if (testStep != null || isFinishing) return
         val ord = race.celebrated(forFun).take(3)
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
-            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else if (asPilot) PilotNames.character(mySeat) else PilotNames.me(this)
-            faces[i] = pictureOf(rv).let { if (it < 0) "" else if (it == 0) Faces.MINE else Faces.of(it - 1) }
+            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else if (asPilot) PilotNames.of(mySeat + 1, race.second) else PilotNames.me(this)
+            faces[i] = pictureOf(rv)
             ships[i] = rv?.ship ?: -1
             val c = rv?.color ?: Palette.player; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
@@ -974,7 +976,7 @@ class RaceActivity : Activity() {
                 // a Grand Prix race: my ship flies with my own Engine, Steering, Weapons and Shield parts (made under this Sun = 1.5x)
                 val sun = intent.getIntExtra("sun", 0); val lv = Gp.parts(this@RaceActivity); val ps = Gp.partSun(this@RaceActivity)
                 fun fx(i: Int) = if (gpShared) 1f + Race.PART_STEP[i] * lv[i] * (if (ps[i] >= 0 && ps[i] == sun) 1.5f else 1f) else 1f
-                guest = Link.Guest(this@RaceActivity, it, myId, Settings.nick(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity), if (gpShared) Link.pack(lv) else 0) }
+                guest = Link.Guest(this@RaceActivity, it, myId, Settings.nick(this@RaceActivity), fx(0), fx(1), fx(2), fx(3), PilotNames.wish(this@RaceActivity) or (if (PilotNames.wishSecond(this@RaceActivity)) 8 else 0), if (gpShared) Link.pack(lv) else 0) }
             guest?.send()
             if (!metHost) { val h = Nearby.idAt(l.from); if (h > 0) { metHost = true; hostIsMine = Nearby.isMine(this@RaceActivity, h); Nearby.met(this@RaceActivity, h, intent.getStringExtra("host") ?: ""); Nearby.leave(this@RaceActivity) } }
             val st = l.latest?.let { Link.started(it) } ?: false
@@ -1018,6 +1020,7 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing) return
             val s = sender ?: return; val m = linkMeta ?: return
+            if (!remote) race.second = PilotNames.isSecond(this@RaceActivity)   // the pilot I chose, for the other phones
             if (started || together) s.send(Link.encode(race, m.copy(started = started), sendNames), seats?.addresses() ?: emptyList())
             ui.postDelayed(this, if (together) 33 else 66)   // racing together: 30 a second (Nov 23)
         }
@@ -1037,6 +1040,7 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing) return
             val rc = recorder ?: return; val m = recMeta ?: return
+            if (!remote) race.second = PilotNames.isSecond(this@RaceActivity)   // the pilot I chose, for the other phones
             if (started) rc.add(Link.encode(race, m))
             ui.postDelayed(this, 66)
         }

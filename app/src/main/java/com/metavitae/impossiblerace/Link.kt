@@ -88,6 +88,8 @@ object Link {
         // damage and bought parts (0.66): the host's ship, then each rival ship, so everyone sees the same battered ships
         fun hurt(d: FloatArray, k: IntArray) { for (i in 0..3) b.put((d[i] * 100).toInt().coerceIn(0, 100).toByte()); b.put(pack(k).toByte()) }
         hurt(r.dmg, r.parts); for (rv in r.rivals) hurt(rv.dmg, rv.look())
+        // which of each ship's two pilots flies it (0.71): the host's, then each rival ship's
+        b.put(if (r.second) 1 else 0); for (rv in r.rivals) b.put(if (rv.second) 1 else 0)
         return b.array().copyOf(b.position())
     }
     /** Four levels of 0..3 in one byte. */
@@ -146,6 +148,7 @@ object Link {
             if (b.remaining() >= n + 1) for (k in 0..n) b.get()   // the old engine heat
             if (b.remaining() >= 5 * (n + 1)) for (k in 0..n) { val rv = who(k); val d = if (!has(k)) FloatArray(4) else rv?.dmg ?: r.dmg; val kit = if (!has(k)) IntArray(4) else rv?.kit ?: r.parts
                 for (i in 0..3) d[i] = b.get() / 100f; unpack(b.get().toInt() and 0xff, kit) }
+            if (b.remaining() >= n + 1) for (k in 0..n) { val two = b.get().toInt() != 0; if (!has(k)) continue; val rv = who(k); if (rv == null) r.second = two else rv.second = two }
         } catch (e: Exception) { }
         return seat
     }
@@ -171,7 +174,7 @@ object Link {
 
     /** The host: friends who join get the ship of the pilot they picked (the next free one if it's taken), and lose it to the computer after 5 s of silence. */
     class Seats(private val seatsMax: Int) {
-        class Friend(val id: Int, var name: String, val seat: Int) { @Volatile var addr: InetAddress? = null; var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; @Volatile var kit = 0; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
+        class Friend(val id: Int, var name: String, val seat: Int) { @Volatile var addr: InetAddress? = null; @Volatile var second = false; var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; @Volatile var kit = 0; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
         val friends = java.util.concurrent.ConcurrentHashMap<Int, Friend>()
         @Volatile private var running = true
         private val sock = try { DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(java.net.InetSocketAddress(SEAT_PORT)) } } catch (e: Exception) { null }
@@ -183,12 +186,12 @@ object Link {
                     val b = ByteBuffer.wrap(p.data, 0, p.length); if (p.length < 29 || b.int != TAPS) continue
                     val id = b.int; val up = b.int; val dn = b.int; val l = b.int; val rt = b.int; val us = b.int; val nm = ByteArray(b.get().toInt().coerceIn(0, 16)); b.get(nm)
                     var f = friends[id]
-                    if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val wish = if (b.remaining() >= 17) b.get(b.position() + 16).toInt() else 0
+                    if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val pick = if (b.remaining() >= 17) b.get(b.position() + 16).toInt() else 0; val wish = pick and 7
                         val free = wish.takeIf { it in 0 until seatsMax && it !in taken } ?: (0 until seatsMax).firstOrNull { it !in taken } ?: continue
-                        f = Friend(id, String(nm).takeIf { it.isNotBlank() && it != PilotNames.MINE } ?: PilotNames.character(free), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
+                        f = Friend(id, String(nm).takeIf { it.isNotBlank() && PilotNames.whose(it) != 0 } ?: PilotNames.of(free + 1, pick and 8 != 0), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
                     if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
                     if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }
-                    if (b.remaining() >= 2) { b.get(); f.kit = b.get().toInt() and 0xff }
+                    if (b.remaining() >= 2) { f.second = b.get().toInt() and 8 != 0; f.kit = b.get().toInt() and 0xff }
                     f.addr = p.address
                     // the same phone came back after leaving: its counts start again from zero (its number stays the same since 0.68)
                     if (up + dn + l + rt + us == 0 && System.currentTimeMillis() - f.seen > 500) synchronized(f) { f.got.fill(0) }
@@ -204,7 +207,7 @@ object Link {
                 if (now - f.seen > 5000) { rv.human = false; continue }
                 if (!rv.human) { rv.human = true; rv.humanStep = rv.step.coerceIn(1, 3) }
                 rv.humanSpeedX = f.speedX; rv.humanSteerX = f.steerX; rv.humanWeaponX = f.weaponX; rv.humanShieldX = f.shieldX; unpack(f.kit, rv.friendKit)
-                rv.friend = true; if (f.name.isNotBlank()) rv.name = f.name   // the friend's own name on their ship, on every phone (Nov 15)
+                rv.friend = true; rv.second = f.second; if (f.name.isNotBlank()) rv.name = f.name   // the friend's own name on their ship, on every phone (Nov 15)
                 ids[f.seat] = f.id   // keeps the pilot's name; the places strip marks it with a star (was the phone model, "231")
                 val inp = Race.Input()
                 synchronized(f) {

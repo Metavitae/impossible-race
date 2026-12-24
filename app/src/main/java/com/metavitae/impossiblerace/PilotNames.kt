@@ -29,7 +29,7 @@ object PilotNames {
     private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun character(i: Int) = OWN[i]
     /** Whose name this is: 0 = the player's pilot, 1..5 = the rivals, -1 = a real person's nickname. */
-    fun whose(name: String): Int = if (name == MINE) 0 else OWN.indexOf(name).let { if (it < 0) -1 else it + 1 }
+    fun whose(name: String): Int = if (name == MINE) 0 else OWN.indexOf(name).let { if (it < 0) SECOND.indexOf(name) else it + 1 }
     /** The player's pilot is a character too: this name stands wherever the player has not typed one (founder, Dec 22: never "You"). Works for both faces. */
     const val MINE = "Nica Aurel"
     /** The second pilot of each ship (founder's yes, Dec 23): 0 = the player's ship, then the rivals in roster order. */
@@ -37,13 +37,20 @@ object PilotNames {
     fun second(who: Int) = SECOND.getOrElse(who) { "" }
     /** Both characters of a ship: "Kessa Vane & Ren Halvar". */
     fun both(who: Int) = (if (who == 0) MINE else OWN[who - 1]) + " & " + second(who)
-    fun me(c: Context): String = Settings.name(c).ifBlank { MINE }
+    /** One pilot's name. */
+    fun of(who: Int, second: Boolean) = if (second) second(who) else if (who == 0) MINE else OWN[who - 1]
+    /** The one of the two this player chose for their own ship, and for the ship they fly when they join a friend. */
+    fun isSecond(c: Context) = p(c).getBoolean("avatarMan", false)
+    fun setSecond(c: Context, v: Boolean) = p(c).edit().putBoolean("avatarMan", v).apply()
+    fun wishSecond(c: Context) = p(c).getBoolean("wishSecond", false)
+    fun mine(c: Context) = of(0, isSecond(c))
+    fun me(c: Context): String = Settings.name(c).ifBlank { mine(c) }
     fun typed(c: Context, i: Int): String = p(c).getString("rival$i", "") ?: ""
     /** Who plays character i in the credits: the friends who flew it this Grand Prix, else the name typed for it, else the character as itself. */
-    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).filter { it != OWN[i] }.take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { "Themselves" }
+    fun actor(c: Context, i: Int): String = Gp.castOf(c, i + 1).filter { it != OWN[i] && it != second(i + 1) }.take(3).joinToString(" · ").ifBlank { typed(c, i) }.ifBlank { "Themselves" }
     /** The pilot this phone asks for when it joins a friend's race (0..4). */
     fun wish(c: Context) = p(c).getInt("wishPilot", 0).coerceIn(0, OWN.size - 1)
-    fun setWish(c: Context, i: Int) = p(c).edit().putInt("wishPilot", i).apply()
+    fun setWish(c: Context, i: Int, second: Boolean) = p(c).edit().putInt("wishPilot", i).putBoolean("wishSecond", second).apply()
     fun renamed(i: Int) = Rival.ROSTER_TEMPLATE[i].name != OWN[i]
     fun set(c: Context, i: Int, v: String) { p(c).edit().putString("rival$i", v.trim().take(MAX)).apply(); Rival.ROSTER_TEMPLATE[i].name = v.trim().take(MAX).ifBlank { OWN[i] } }
     fun apply(c: Context) { for (i in OWN.indices) Rival.ROSTER_TEMPLATE[i].name = typed(c, i).ifBlank { OWN[i] } }
@@ -120,7 +127,8 @@ fun pilotCard(a: Activity, who: Int, boxes: ArrayList<EditText>): View {
     val dp = a.resources.displayMetrics.density; fun px(v: Int) = (v * dp).toInt()
     val c = Palette.argb(Gp.pilotColor(who), 1f)
     val card = LinearLayout(a).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(a, 14f, Color.argb(0x66, 10, 12, 30), Palette.argb(Gp.pilotColor(who), 0.65f)); setPadding(px(12), px(8), px(14), px(8)) }
-    card.addView(Pilots.face(a, who, 52), LinearLayout.LayoutParams(px(52), px(52)).apply { marginEnd = px(12) })
+    if (who == 0) card.addView(Pilots.choice(a, 52, false), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(12) })
+    else card.addView(Pilots.face(a, who, 52), LinearLayout.LayoutParams(px(52), px(52)).apply { marginEnd = px(12) })
     val side = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
     side.addView(Look.text(a, 10f, c, true).apply { text = (if (who == 0) "YOU · " else "") + (Ships.name(who) + " · " + Cosmos.SUNS[Gp.homeSun(who)].name).uppercase(); letterSpacing = 0.12f })
     val box = EditText(a).apply {

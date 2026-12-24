@@ -76,7 +76,7 @@ class ScenesActivity : Activity() {
     private fun podium(final: Boolean) {
         val r = Rival.ROSTER_TEMPLATE; val a = r[0]; val c = r[2]
         startActivity(PodiumActivity.intent(this, arrayOf(PilotNames.me(this), a.name, c.name),
-            arrayOf(Faces.MINE, Faces.of(0), Faces.of(2)),
+            arrayOf(Faces.mine(this), Faces.one(1), Faces.one(3)),
             intArrayOf(-1, a.ship, c.ship), Palette.player.copyOf(3) + a.color.copyOf(3) + c.color.copyOf(3), final,
             Cosmos.planet(if (final) Gp.RACES - 1 else 0).let { "${it.sun.name} · ${it.name}" }))
     }

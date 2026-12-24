@@ -53,6 +53,8 @@ public final class Rival {
      */
     /** A real friend's ship (or the host's), on any phone: their own name, no character's face. */
     public boolean friend;
+    /** Which of the ship's two pilots flies it: false = the first, true = the second (each player chooses one, founder, Dec 24). */
+    public boolean second;
     public boolean human; public int humanStep = 2; boolean humanFire;
     /** A friend's ship racing together: their own Engine and Steering parts from their own Grand Prix (founder's pick, Nov 15: each phone keeps its own season). */
     public float humanSpeedX = 1f, humanSteerX = 1f;

@@ -7,7 +7,7 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * The race's own music (founder, Dec 23: "Loved Surf take 1", surf 2 and drumline 2 are fine, big band 1 is not used).
+ * The race's own music (founder, Dec 23: "Loved Surf take 1", and on Dec 24 "all five" surf tunes, one for each other Sun).
  * It starts on GO and repeats until someone wins; it steps back while Lyra or Dex speak, so every word is heard.
  * The pieces are cut to repeat on the beat by narration/band/race_loops.py. The MUSIC slider in Settings rules it.
  */
@@ -49,7 +49,7 @@ class RaceMusic(ctx: Context, sun: Int, private val talking: () -> Boolean) {
 
     companion object {
         /** One piece per Sun: Auren, Cobre, Brasa, Cian, Albor, Umbra. The favourite opens the game. */
-        val PIECES = listOf("surf_1", "surf_2", "drum_2", "surf_1", "surf_2", "drum_2")
+        val PIECES = listOf("surf_1", "sun_cobre", "sun_brasa", "sun_cian", "sun_albor", "sun_umbra")   // every Sun its own surf tune (founder, Dec 24)
         private const val FULL = 0.62f; private const val UNDER = 0.24f
     }
 }

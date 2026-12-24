@@ -5,7 +5,8 @@ import subprocess, sys, os
 import numpy as np
 SR = 44100; HOP = 512; N = 2048
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../app/src/main/assets/race_music")
-TAKES = {"surf_1": "race_surf_1", "surf_2": "race_surf_2", "drum_2": "race_drum_2"}
+TAKES = {"surf_1": "race_surf_1", "surf_2": "race_surf_2", "drum_2": "race_drum_2",
+         **{f"sun_{n}": f"race_sun_{n}" for n in ("cobre", "brasa", "cian", "albor", "umbra")}}   # one surf piece for each Sun (founder, Dec 24: "all five")
 LOUD = -17.0   # every piece equally loud (LUFS); the game turns it down under the voices
 
 def read(f):
@@ -26,7 +27,7 @@ def beat(F, bpm):
     def score(p): return sum(np.interp(p * 4 * k * fps, np.arange(n), ac) for k in range(1, 17))
     ps = 60 / np.linspace(bpm * 0.93, bpm * 1.07, 1401); return float(ps[int(np.argmax([score(p) for p in ps]))])
 os.makedirs(OUT, exist_ok=True)
-BPM = {"surf_1": 168, "surf_2": 168, "drum_2": 160}
+BPM = {"surf_1": 168, "surf_2": 168, "drum_2": 160, "sun_cobre": 160, "sun_brasa": 174, "sun_cian": 166, "sun_albor": 170, "sun_umbra": 172}
 for name, take in TAKES.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     x = read(f"{sys.argv[1]}/{take}/{take}.ogg"); m = x.mean(1); F = feats(m); fps = SR / HOP

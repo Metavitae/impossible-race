@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
  *   /state      where everyone is now (the page asks ~8 times a second)
  */
 class WebWatch(private val ctx: Context, private val track: Track, private val raceNow: () -> Race, private val title: String) {
+    private val names = Age.names(ctx)
     private val server = try { ServerSocket(PORT) } catch (e: Exception) { null }
     private val pool = Executors.newFixedThreadPool(4)
     @Volatile private var running = server != null
@@ -86,7 +87,7 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
             val s0 = if (me) r.s else rv!!.s; val off = if (me) r.off else rv!!.off; val drop = if (me) r.drop else rv!!.drop
             val q = track.pose(s0, off)
             if (!first) sb.append(','); first = false
-            val name = if (me) "PILOT" else rv!!.name.substringBefore(' ').uppercase()
+            val name = if (me) "PILOT" else (if (names || rv!!.friend) rv!!.name else PilotNames.character(r.rivals.indexOf(rv))).substringBefore(' ').uppercase()
             val out = if (me) r.out else rv!!.out
             sb.append("{\"n\":\"$name\",\"c\":${hex(if (me) Palette.player else rv!!.color)},\"p\":${i + 1},\"me\":$me,\"k\":\"${if (me) "ship" else "rival${rv!!.ship}"}\",\"out\":$out,\"x\":${f(q[0])},\"y\":${f(q[1] - drop)},\"z\":${f(q[2])},\"h\":${f(q[3])}}")
         }

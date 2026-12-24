@@ -196,7 +196,7 @@ class RaceActivity : Activity() {
         view.forFun = { forFun }
         view.onWinner = { who -> ui.post { onWinner(who) } }
         // Nightlife (bar nights): this phone's own screen can go to the bar's TVs; nothing is sent without Nightlife on the wifi
-        if (testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay")) {
+        if (testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay") && Age.friends(this)) {
             door = ForNightlife.door(this)
             view.afterFrame = { w, h -> ForNightlife.afterFrame(w, h) }
         }
@@ -1009,19 +1009,21 @@ class RaceActivity : Activity() {
     private fun startSharing() {
         if (remote || testStep != null || watching || tutorial != null || (!Settings.share(this) && !together) || sender != null) return
         val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
+        sendNames = Age.names(this)
         linkMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, Settings.shownName(this), together, gp = gpPlanet != null && together)
         if (together) { Nearby.use(this, this, hosting = true); val st = Link.Seats(race.rivals.size); seats = st; view.beforeStep = { r -> st.apply(r) } }
         sender = Link.Sender(this); ui.post(shareTick)
         if (together) ui.post(hostIdleTick)
         // watch by link: any browser on this wifi (iPhones, the bar's TV) can watch this race
-        web = WebWatch(this, track, { race }, (view.sky.planet?.let { "${it.sun.name.uppercase()} · ${it.name.uppercase()}" } ?: "SIX SUNS GP").let { "SIX SUNS GP · $it" })
+        if (Age.watch(this)) web = WebWatch(this, track, { race }, (view.sky.planet?.let { "${it.sun.name.uppercase()} · ${it.name.uppercase()}" } ?: "SIX SUNS GP").let { "SIX SUNS GP · $it" })
         if (web?.ok == true) linkBtn.visibility = View.VISIBLE
     }
+    private var sendNames = false
     private val shareTick = object : Runnable {
         override fun run() {
             if (isFinishing) return
             val s = sender ?: return; val m = linkMeta ?: return
-            if (started || together) s.send(Link.encode(race, m.copy(started = started)), seats?.addresses() ?: emptyList())
+            if (started || together) s.send(Link.encode(race, m.copy(started = started), sendNames), seats?.addresses() ?: emptyList())
             ui.postDelayed(this, if (together) 33 else 66)   // racing together: 30 a second (Nov 23)
         }
     }

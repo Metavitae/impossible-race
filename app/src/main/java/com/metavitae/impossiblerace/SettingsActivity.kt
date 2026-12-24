@@ -96,7 +96,9 @@ class SettingsActivity : Activity() {
         toggle("Speed lines", "speedLines", Settings.speedLines(this))
 
         head("PLAYING TOGETHER", null)
-        toggle("Share my races on this wifi", "share", Settings.share(this))
+        if (Age.watch(this)) toggle("Share my races on this wifi", "share", Settings.share(this))
+        row("Grown-ups: what this phone shares", Look.text(this, 13f, bold = true).apply { text = "OPEN"; gravity = Gravity.CENTER; minHeight = px(48); background = Look.glass(this@SettingsActivity, 24f); setPadding(px(24), 0, px(24), 0)
+            setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, AgeActivity::class.java).putExtra("mode", "grownups")) } }, -2)
 
         root.addView(ScrollView(this).apply { addView(col) }, FrameLayout.LayoutParams(-1, -1))
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(24), px(8)); setBackgroundColor(Color.argb(0xE6, 6, 5, 20)) }

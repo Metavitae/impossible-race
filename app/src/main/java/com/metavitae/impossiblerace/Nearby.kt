@@ -49,13 +49,13 @@ object Nearby {
     /** The last 20 people raced, newest first. */
     fun players(c: Context): List<Player> = try { val a = JSONArray(p(c).getString("players", "[]")); (0 until a.length()).map { val o = a.getJSONObject(it); Player(o.getInt("id"), o.getString("name"), o.getLong("last"), o.getInt("races")) } } catch (e: Exception) { emptyList() }
     private fun put(c: Context, l: List<Player>) { val a = JSONArray(); for (x in l.take(20)) a.put(JSONObject().put("id", x.id).put("name", x.name).put("last", x.last).put("races", x.races)); p(c).edit().putString("players", a.toString()).apply() }
-    fun met(c: Context, id: Int, name: String) { if (id <= 0 || id == myId(c) || isMine(c, id)) return; val l = players(c); val o = l.firstOrNull { it.id == id }
+    fun met(c: Context, id: Int, name: String) { if (!Age.remember(c) || id <= 0 || id == myId(c) || isMine(c, id)) return; val l = players(c); val o = l.firstOrNull { it.id == id }
         put(c, listOf(Player(id, name.removePrefix("★").take(16).ifBlank { o?.name ?: "A friend" }, System.currentTimeMillis(), (o?.races ?: 0) + 1)) + l.filter { it.id != id }) }
     fun forget(c: Context, id: Int) = put(c, players(c).filter { it.id != id })
     /** The phone at this address, or 0. */
     fun idAt(a: InetAddress?): Int = if (a == null) 0 else seen.values.filter { it.addr == a }.maxByOrNull { it.at }?.id ?: 0
     /** Someone I know is waiting for pilots right now. */
-    fun knownHost(c: Context): Seen? { val know = players(c).map { it.id } + mine(c).map { it.id }; return seen.values.filter { it.hosting && it.id in know }.maxByOrNull { it.at } }
+    fun knownHost(c: Context): Seen? { if (!Age.friends(c)) return null; val know = (if (Age.remember(c)) players(c).map { it.id } else emptyList()) + mine(c).map { it.id }; return seen.values.filter { it.hosting && it.id in know }.maxByOrNull { it.at } }
 
     // ---------- on while a screen needs it ----------
     private class Use(val hosting: Boolean, val linking: Boolean, val sync: Boolean)
@@ -64,7 +64,7 @@ object Nearby {
     val syncing get() = flags and SYNCING != 0
     private fun count() { flags = users.values.fold(0) { f, u -> f or (if (u.hosting) HOSTING else 0) or (if (u.linking) LINKING else 0) or (if (u.sync) SYNCING else 0) } }
     /** Main thread: from onResume (or when a race starts to wait for friends) until leave(). */
-    fun use(c: Context, who: Any, hosting: Boolean = false, linking: Boolean = false, sync: Boolean = false) { app = c.applicationContext; ui.removeCallbacks(rest); users[who] = Use(hosting, linking, sync); count(); if (run == null) run = Run(app).also { it.open() } }
+    fun use(c: Context, who: Any, hosting: Boolean = false, linking: Boolean = false, sync: Boolean = false) { app = c.applicationContext; if (!Age.friends(c)) return; ui.removeCallbacks(rest); users[who] = Use(hosting, linking, sync); count(); if (run == null) run = Run(app).also { it.open() } }
     fun leave(who: Any) { if (users.remove(who) == null) return; count(); if (users.isEmpty()) ui.postDelayed(rest, 1500) }   // the next screen usually takes over within a moment
     private val rest = Runnable { if (users.isEmpty()) { run?.close(); run = null } }
     /** The save is only read on the main thread, between two taps: never halfway through a purchase or a race being written down. */
@@ -100,7 +100,7 @@ object Nearby {
             while (on) {
                 try {
                     val own = mine(c); val f = flags; val mineNow = game?.let { calm { it.stamp() } } ?: ""
-                    if (f and (HOSTING or LINKING) != 0 || own.isNotEmpty() || Settings.share(c)) {
+                    if (f and (HOSTING or LINKING) != 0 || own.isNotEmpty() || Age.remember(c)) {
                         val n = clip(if (f and LINKING != 0) label(c) else Settings.shownName(c)); val b = ByteBuffer.allocate(80).putInt(MAGIC).put(1).putInt(me).put(f.toByte()).putLong(short(mineNow)).put(n.size.toByte()).put(n)
                         near.toAll(b.array().copyOf(b.position()), PORT)
                     }

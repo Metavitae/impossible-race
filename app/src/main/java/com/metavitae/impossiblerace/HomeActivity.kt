@@ -231,9 +231,9 @@ class HomeActivity : Activity() {
             box.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams((200 * dp).toInt(), -2))
             return box
         }
-        row.addView(door("HOST", "Start the race.\nYour friend's ship joins in.", Palette.player) { Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) } })
+        row.addView(door("HOST", "Start the race.\nYour friend's ship joins in.", Palette.player) { Age.need(this) { Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("together", true)) } } })
         row.addView(View(this), LinearLayout.LayoutParams((24 * dp).toInt(), 1))
-        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Look.withName(this) { joinFriend(b) } })
+        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Age.need(this) { Look.withName(this) { joinFriend(b) } } })
         col.addView(row)
         // who you fly as when you JOIN (founder, Dec 22: "the characters they picked"): the host's race and the credits show it
         col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "When you JOIN, you play:"; gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (14 * dp).toInt(); bottomMargin = (6 * dp).toInt() })
@@ -284,7 +284,7 @@ class HomeActivity : Activity() {
         for ((label, act) in listOf<Pair<String, () -> Unit>>(
             "PRACTICE · any track, no points" to { swap(1) },
             "GUIDED LAP · learn every piece" to { startTutorial() },
-            "MY PHONES · one season on all of them" to { startActivity(Intent(this, PhonesActivity::class.java)) },
+            "MY PHONES · one season on all of them" to { Age.need(this) { startActivity(Intent(this, PhonesActivity::class.java)) } },
             "WATCH · live and saved races" to { swap(3) },
             "PILOTS · put in the players' names" to { startActivity(Intent(this, NamesActivity::class.java)) },
             "SCENES · the story, the Suns, the ending" to { startActivity(Intent(this, ScenesActivity::class.java)) },
@@ -453,7 +453,7 @@ class HomeActivity : Activity() {
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", join))
                 if (m.together) android.app.AlertDialog.Builder(this).setTitle("Race together")
                     .setMessage("${m.host} has a race waiting on this wifi. Join it and fly one of the ships?")
-                    .setPositiveButton("JOIN THE RACE") { _, _ -> go(true) }.setNegativeButton("WATCH ON SCREEN") { _, _ -> go(false) }
+                    .setPositiveButton("JOIN THE RACE") { _, _ -> Age.need(this@HomeActivity) { go(true) } }.setNegativeButton("WATCH ON SCREEN") { _, _ -> go(false) }
                     .apply { if (RaceView.arAvailable(this@HomeActivity)) setNeutralButton("WATCH IN THE ROOM") { _, _ -> go(false, true) } }.show()
                 else if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle("A race is on nearby")
                     .setMessage("${m.host} is racing right now on this wifi. Watch it live in the room (the race on the floor or table, walk round it) or on the screen?")
@@ -640,6 +640,7 @@ class HomeActivity : Activity() {
 
     override fun onResume() { super.onResume()
         if (!Tester.allowed(this)) { startActivity(Intent(this, GateActivity::class.java)); return }
+        if (!Age.known(this)) { startActivity(Intent(this, AgeActivity::class.java)); @Suppress("DEPRECATION") overridePendingTransition(0, 0); sunPic.onResume(); return }
         if (BuildConfig.TESTER) { showTester(); Tester.checkLatest(this) { showTester() }; Tester.maybeDaily(this) }
         Season.changed = { from -> SeasonAsk.close(this); showGpLine(); Toast.makeText(this, "Your season came over from $from", Toast.LENGTH_LONG).show() }; Season.question = { SeasonAsk.show(this) }; Season.answered = { SeasonAsk.close(this) }
         Nearby.use(this, this, sync = true); ui.removeCallbacks(lookAround); ui.post(lookAround); if (Season.waiting != null) Season.question?.invoke()

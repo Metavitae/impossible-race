@@ -194,7 +194,7 @@ class GpActivity : Activity() {
         p.add(button("START  ›", Palette.player) { start(Gp.race(this)) })
         // founder, Nov 15: up to six pilots. Friends on the same wifi tap RACE A FRIEND › JOIN; the race counts in each one's own season
         p.add(gap(8))
-        p.add(button("START WITH FRIENDS  ›") { if (!Prefs.tutorialDone(this)) start(Gp.race(this)) else Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", Gp.race(this)).putExtra("together", true)) } })
+        p.add(button("START WITH FRIENDS  ›") { if (!Prefs.tutorialDone(this)) start(Gp.race(this)) else Age.need(this) { Look.withName(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", Gp.race(this)).putExtra("together", true)) } } })
         return p
     }
     private var pendingRace = -1

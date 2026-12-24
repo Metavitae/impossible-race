@@ -62,7 +62,8 @@ object Link {
     }
 
     // ---------- the packet ----------
-    fun encode(r: Race, m: Meta): ByteArray {
+    /** typedNames = false: the computer's pilots go out under their characters' names, whatever was typed on this phone (Age). */
+    fun encode(r: Race, m: Meta, typedNames: Boolean = true): ByteArray {
         val b = ByteBuffer.allocate(2048)
         b.putInt(MAGIC); b.put(2)
         b.putLong(m.seed); b.putFloat(m.sizeM); b.put(m.sun.toByte()); b.put(m.planet.toByte()); b.put(m.laps.toByte()); b.put(r.rivals.size.toByte())
@@ -79,7 +80,7 @@ object Link {
         if (nb > 0) b.put(bits.toByte())
         val bl = r.blasts.toTypedArray().take(8); b.put(bl.size.toByte()); for (x in bl) { b.putFloat(x[0]); b.putFloat(x[1]); b.putFloat(x[2]) }
         // racing together: who flies each rival ship (0 = the computer, else the friend's phone id) and their names
-        for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = r.rivals[i].name.take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
+        for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = (if (sid == 0 && !typedNames) PilotNames.character(i) else r.rivals[i].name).take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
         // shields up (Nov 16): the host's ship, then each rival ship (a friend's shield shows on every phone)
         b.put(if (r.shieldT > 0) 1 else 0); for (rv in r.rivals) b.put(if (rv.shieldT > 0) 1 else 0)
         // Brasa (0.65): the engines' heat, 0..100, or 101 = overheated

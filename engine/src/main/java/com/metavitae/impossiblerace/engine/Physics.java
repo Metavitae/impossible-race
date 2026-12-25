@@ -40,6 +40,8 @@ public final class Physics {
     public static final float SLOW_GHOST_T = 2.5f, SLOW_GHOST_RATE = 0.6f;
     public static final float SLICK_T = 1.6f, GLUE_T = 1.8f, GLUE_X = 0.55f, ICE_T = 1.2f;
     public static final float SPIN_T = 1.0f;
+    /** Spinning out of a corner stops the ship, for this long (founder, Dec 25: a ship at full speed that never steered won 8 races of 30; now 1). Every ship pays it. */
+    public static final float CORNER_SPIN_T = 3.0f;
     public static final float GHOST_HIT_DELAY = 1.2f;
 
     public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f, SHOT_LAT = 0.20f;

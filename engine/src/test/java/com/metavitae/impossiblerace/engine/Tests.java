@@ -255,6 +255,13 @@ public final class Tests {
     /** Races run side by side, one per processor (each has its own track and ships), and come back in order. */
     interface Job { int[] run(int k); }
     static int[][] many(int n, Job j) { return java.util.stream.IntStream.range(0, n).parallel().mapToObj(j::run).toArray(int[][]::new); }
+    /** Planet k's Grand Prix race, flown at step 3 with no hands. */
+    static int[] flatOut(int k) {
+        Cosmos.Planet p = Cosmos.planet(k); Track t = Track.generate(p.seed, 2f, 0.11f); Race r = new Race(t, Terrain.make(t, p)); r.addRivals(5, 3, p.seed);
+        r.rivalLevel = k / 5 / 5f; r.season = k / 29f; r.climate = k / 5; Race.Input in = new Race.Input();
+        for (int i = 0; i < 60 * 700 && r.finishTime < 0 && !r.out; i++) { in.clear(); in.up = r.speedStep < 3; r.step(DT, in); r.events.clear(); }
+        return new int[]{r.out || r.finishTime < 0 ? 9 : r.place()};
+    }
     /** One race against the 5 rivals; mode 0 = the autopilot, 1 = lazy (never step 3, never steers). {place, rivals finished, overlaps, rival fires, rival falls}. */
     static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level) { return rivalRace(t, g, seed, mode, level, 0f); }
     static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level, float season) {
@@ -321,15 +328,17 @@ public final class Tests {
         }
         check("rivals: a full race finishes on every planet (rivals harder Sun by Sun)", planetsOk == 30, planetsOk + "/30");
         }
+        if (q.equals("d")) {   // Dec 25: full speed, no hands on the phone, must not be a way to win
+            int flat = 0; for (int[] a : many(30, k -> flatOut(k))) if (a[0] == 1) flat++;
+            check("corners: full speed without ever steering or braking hardly ever wins", flat <= 4, flat + " wins on the 30 planets");
+        }
         if (!q.equals("e")) return;
         {   // founder 2026-12-02 "season grows": the last race of a Grand Prix is a real fight, the first stays as it was
-            int w0 = 0, w1 = 0, fin = 0, m = 20;
-            int[][] runs = many(m * 2, k -> rivalRace(Track.generate(k / 2 + 1, 2f, 0.11f), null, k / 2 + 1, 0, k % 2, k % 2));
-            for (int k = 0; k < m; k++) {
-                if (runs[k * 2][0] == 1) w0++;
-                int[] z = runs[k * 2 + 1]; if (z[0] == 1) w1++; if (z[1] == 5 && z[0] != 9) fin++;
-            }
-            check("season grows: the last race is much harder than the first", w1 < w0 && w1 <= m * 0.6f, w0 + " wins first race, " + w1 + " last race, of " + m);
+            // the last race over 48 tracks: a win there is about 1 in 10, and 20 tracks can miss them all (Dec 25)
+            int w0 = 0, w1 = 0, fin = 0, m = 48, m0 = 20;
+            for (int[] z : many(m0, k -> rivalRace(Track.generate(k + 1, 2f, 0.11f), null, k + 1, 0, 0, 0))) if (z[0] == 1) w0++;
+            for (int[] z : many(m, k -> rivalRace(Track.generate(k + 1, 2f, 0.11f), null, k + 1, 0, 1, 1))) { if (z[0] == 1) w1++; if (z[1] == 5 && z[0] != 9) fin++; }
+            check("season grows: the last race is much harder than the first", w1 / (float) m < w0 / (float) m0 && w1 <= m * 0.6f, w0 + " of " + m0 + " won in the first race, " + w1 + " of " + m + " in the last");
             check("season grows: the last race still finishes and can be won", fin == m && w1 > 0, fin + " finished, " + w1 + " wins");
         }
         {   // the ghost sits out, places add up, the finish order has everyone

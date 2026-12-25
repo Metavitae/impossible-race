@@ -379,7 +379,7 @@ public final class Race {
         }
         // corners: too fast for too long and it spins, like the player
         float safe = track.safeSpeed(r.s, r.off, r.cornerX * ground(r.s, time)) * (r.boostT > 0 ? Physics.BOOST_X : 1f);
-        if (!air && r.spinT <= 0 && r.v > safe) { r.skid += (r.v - safe) / safe * Physics.SKID_RATE * dt; if (r.skid > 1f) { r.spinT = Physics.SPIN_T; r.v *= 0.25f; r.skid = 0; } }
+        if (!air && r.spinT <= 0 && r.v > safe) { r.skid += (r.v - safe) / safe * Physics.SKID_RATE * dt; if (r.skid > 1f) { r.spinT = Physics.CORNER_SPIN_T; r.v = 0; r.skid = 0; } }
         else r.skid = Math.max(0, r.skid - 2f * dt);
         // lanes: away from danger ahead (seen sooner by better pilots), around a slower ship ahead
         if (!r.human && !air && r.spinT <= 0 && Math.abs(r.off - Track.laneOffset(r.lane)) < 0.004f) {
@@ -1039,7 +1039,8 @@ public final class Race {
     }
 
     private void spin(String why) {
-        v *= 0.25f; spinT = Physics.SPIN_T; skid = 0; ev("SPIN", why);
+        boolean corner = why.equals("corner");
+        v = corner ? 0 : v * 0.25f; spinT = corner ? Physics.CORNER_SPIN_T : Physics.SPIN_T; skid = 0; ev("SPIN", why);
     }
 
     private void use() {

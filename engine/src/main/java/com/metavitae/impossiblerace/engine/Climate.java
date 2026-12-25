@@ -17,7 +17,7 @@ public final class Climate {
 
     public static final float CALM_GRIP = 1.06f;
     /** Cobre: seconds for the wind to go once round, how much it helps or slows, how often it blows hard, the warning, how much from the side it must come. */
-    public static final float WIND_TURN = 66f, WIND_SPEED = 0.08f, BLOW_EVERY = 16f, WARN = 2.2f, SIDE_MIN = 0.55f;
+    public static final float WIND_TURN = 66f, WIND_SPEED = 0.08f, BLOW_EVERY = 16f, WARN = 3.1f, SIDE_MIN = 0.55f;
     /** Cian: corners, brakes and sideways speed (1 = normal). */
     public static final float COLD_GRIP = 0.95f, COLD_BRAKE = 0.55f, COLD_STEER = 0.6f;
     /** Albor: the pull comes every so many seconds, once to each side. */

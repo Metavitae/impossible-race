@@ -1206,8 +1206,12 @@ public final class Race {
     /**
      * How fast the whole race runs (founder, Dec 23 2026: "We need faster ships", 50% faster). The app steps the race this much
      * quicker, so ships, corners, ramps, rivals and hazards keep their balance; every rule and test here stays in race seconds.
+     * 1.5 until 0.76; 1.4 times that since the tracks grew ("it needs more speed", Dec 25). Warnings and signs got longer by the same
+     * 1.4, so the player has as much time to act on them as before.
      */
-    public static final float PACE = 1.5f;
+    public static final float PACE = 2.1f;
+    /** The pace this race was run at (a watched or saved race keeps the one of its time: 1.5 until 0.76). */
+    public volatile float pace = PACE;
     /** A race time as the player's own watch shows it. */
     public static String clock(float t) { return fmt(t / PACE); }
     public static String fmt(float t) { return String.format(java.util.Locale.US, "%.2f", t); }

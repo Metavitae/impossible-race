@@ -13,7 +13,7 @@ public final class Physics {
     public static final float LAT_ACC = 0.75f / Track.GROW;    // how hard a corner can be taken (corners grew with the track: each is still taken at the speed it always was)
     public static final float LANE_SPEED = 0.95f; // sideways speed of a lane change (0.60 on the narrow lanes)
     /** A steering tap that comes while the ship can't steer (in the air, spinning) waits this long, then is dropped. */
-    public static final float STEER_WAIT = 0.6f;
+    public static final float STEER_WAIT = 0.85f;
     /** Ramps: how far below / above the step's own speed still counts as the right speed. */
     public static final float RAMP_LOW = 0.025f, RAMP_HIGH = 0.025f;
     /** A ramp always lands (founder, Dec 23: too many things to watch). Taken on its own step it gives a push for a moment. */

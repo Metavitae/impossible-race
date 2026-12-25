@@ -53,10 +53,10 @@ public final class Terrain {
     public static final float PULL_PERIOD = 1.3f, PULL_PERIOD_SIGNATURE = 2.2f, PULL_FIRST = 0.2f;
     public static final float ICE_GRIP = 0.72f, ICE_BRAKE = 0.45f;
     public static final float GLUE_ZONE_X = 0.6f;
-    public static final float GUST_PERIOD = 3.2f, GUST_T = 0.55f, GUST_WARN = 1.2f;
-    public static final float HEAT_PERIOD = 4.0f, HEAT_WARN = 1.4f, HEAT_T = 0.7f, HEAT_SLOW = 0.72f;
+    public static final float GUST_PERIOD = 3.2f, GUST_T = 0.55f, GUST_WARN = 1.7f;
+    public static final float HEAT_PERIOD = 4.0f, HEAT_WARN = 2.0f, HEAT_T = 0.7f, HEAT_SLOW = 0.72f;
     public static final float RING_BOOST_T = 0.7f;
-    public static final float ECLIPSE_PERIOD = 30f, ECLIPSE_FIRST = 14f, ECLIPSE_WARN = 3f, ECLIPSE_T = 11f, ECLIPSE_GRIP = 0.85f;
+    public static final float ECLIPSE_PERIOD = 30f, ECLIPSE_FIRST = 14f, ECLIPSE_WARN = 4.2f, ECLIPSE_T = 11f, ECLIPSE_GRIP = 0.85f;
     /** No twist this close after the start line (the portal and the run-up stay clean). */
     static final float CLEAN_START = 0.35f;
 

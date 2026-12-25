@@ -795,9 +795,9 @@ public final class Tests {
         check("lag fix: my lane tap shows at once", j.lane == 2, "lane " + j.lane);
         sm.beforePacket(j); j.lane = 1; sm.afterPacket(j);
         check("lag fix: my tap waits for the host's answer", j.lane == 2, "lane " + j.lane);
-        for (int i = 0; i < 40; i++) sm.advance(j, DT);
+        for (float w = 0; w < Smooth.PREDICT_T + 0.1f; w += DT) sm.advance(j, DT);
         sm.beforePacket(j); j.lane = 1; sm.afterPacket(j);
-        check("lag fix: after half a second the host's lane wins", j.lane == 1, "lane " + j.lane);
+        check("lag fix: after a third of a second (PREDICT_T) the host's lane wins", j.lane == 1, "lane " + j.lane);
         sm.speed(j, true); int st = j.speedStep;
         check("lag fix: my speed tap shows at once", st >= 2 || j.speedStep == Physics.STEP_V.length, "step " + st);
     }

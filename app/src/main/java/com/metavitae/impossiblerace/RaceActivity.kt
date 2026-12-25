@@ -1220,9 +1220,9 @@ class RaceActivity : Activity() {
         val lvl = r.speedLevel()
         // a Moon pass is announced from further away (it is the most dangerous piece)
         if (moonSlowUntil > 0 && System.currentTimeMillis() > moonSlowUntil) { view.slowMo = 1f; moonSlowUntil = 0 }
-        val moonAhead = if (r.falling == 0) r.rampAhead(Physics.MOON_CLEAN)?.takeIf { it[2] > 0.5f } else null
+        val moonAhead = if (r.falling == 0) r.rampAhead(Physics.MOON_CLEAN * 1.4f)?.takeIf { it[2] > 0.5f } else null
         if (moonAhead == null) moonWarned = false
-        val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK * 1.25f) else null   // the sign comes a little sooner since the ships fly 50% faster
+        val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK * 1.75f) else null   // the sign comes sooner since the ships fly faster
         if (ramp != null) {
             val need = ramp[1].toInt(); val on = lvl == need || need >= 3 && lvl > need; val moon = ramp[2] > 0.5f
             rampChip.text = if (moon) (if (need >= 3) "MOON · FULL SPEED" else "MOON · STEP $need") + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"

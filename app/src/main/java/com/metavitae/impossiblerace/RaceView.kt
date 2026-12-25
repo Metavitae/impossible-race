@@ -313,7 +313,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         scene.gravity = r.gravity()
         if (paused) return   // PAUSE (solo): the race stands still, the view still turns and resizes
         remoteApply?.let {
-            it(dt * Race.PACE)
+            it(dt * r.pace)
             celebrate(r, dt)
             guestTaps?.let { send ->
                 val g = guestIn.clear()
@@ -342,8 +342,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             steerScreen = 0
         }
         beforeStep?.invoke(r)
-        // the guided lap keeps the old, gentler speed; races run at PACE, in small steps so nothing is jumped over
-        val rd = if (tu != null) dt * tu.timeScale() * slowMo else dt * Race.PACE * slowMo
+        // the guided lap keeps the old, gentler speed while a lesson shows and flies faster in between (0.77); races run at PACE, in small steps so nothing is jumped over
+        val rd = if (tu != null) dt * tu.timeScale() * (1f + 0.4f * ((tu.timeScale() - 0.45f) / 0.55f).coerceIn(0f, 1f)) * slowMo else dt * Race.PACE * slowMo
         val parts = kotlin.math.ceil(rd / 0.034f).toInt().coerceIn(1, 6)
         for (k in 0 until parts) { if (k == 1) input.clear(); r.step(rd / parts, input) }
         tu?.after(r, ArrayList(r.events), dt)
@@ -608,7 +608,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private fun speedLines(r: Race, t: Float, aspect: Float) {
         if (!speedLinesOn) return
         val sp = com.metavitae.impossiblerace.engine.Physics.STEP_V
-        val k = (((r.v - sp[1]) / (com.metavitae.impossiblerace.engine.Physics.WARP_V - sp[1])).coerceIn(0f, 1f) * 0.8f + kick * 0.6f).coerceAtMost(1f)
+        val k = (((r.v - sp[1]) / (com.metavitae.impossiblerace.engine.Physics.WARP_V - sp[1])).coerceIn(0f, 1f) * 1.05f + kick * 0.6f).coerceAtMost(1f)
         if (k > 0.03f && r.falling == 0) scene.drawSpeedLines(k, t, aspect)
     }
 

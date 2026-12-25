@@ -11,9 +11,9 @@ package com.metavitae.impossiblerace.engine;
  * Ship 0 = the race's own ship (on a friend's phone, their ship: Link.apply swaps it in), 1.. = the rivals.
  */
 public final class Smooth {
-    public static final float SETTLE = 0.12f;
+    public static final float SETTLE = 0.17f;
     public static final float SNAP_S = 0.3f, SNAP_OFF = 0.20f;
-    public static final float PREDICT_T = 0.5f;
+    public static final float PREDICT_T = 0.7f;
 
     private float[] tS = new float[0], tOff = new float[0], eS = new float[0], eOff = new float[0], dS = new float[0], dOff = new float[0];
     private boolean have;

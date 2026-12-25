@@ -15,7 +15,9 @@ object Gp {
     val PTS = intArrayOf(10, 7, 5, 3, 2, 1)
     val PRIZE = intArrayOf(1200, 900, 700, 500, 350, 200)
     /** What the next level of a part costs (level 0→1, 1→2, 2→3). */
-    val PRICE = intArrayOf(500, 1000, 1700)
+    val PRICE: IntArray = com.metavitae.impossiblerace.engine.Shop.PRICE
+    /** What the computer's pilot in place `i` has bought by now, from its own points (founder, Dec 25: "rivals buy parts too"). */
+    fun rivalParts(c: Context, i: Int): IntArray = com.metavitae.impossiblerace.engine.Shop.parts(Crew.shipAt(i), points(c)[i], race(c) + if (result(c) != null) 1 else 0)
     const val MAX_LEVEL = 3
 
     private fun p(c: Context) = c.getSharedPreferences("gp", Context.MODE_PRIVATE)

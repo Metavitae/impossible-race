@@ -372,6 +372,15 @@ public final class Tests {
             for (int i = 0; i < 240; i++) h.step(DT, in.clear()); fl += f.leaps; pl += h.leaps; }
         check("score: a friend's clean leap counts as the player's does", fl >= 1 && pl >= 1 && fl == pl, "friend " + fl + ", player " + pl);
 
+        // rivals buy parts too: never more than their money, more as they win more, all the shelf only for the best near the end
+        boolean fair = true, grows = true; int[] cost = {0, 500, 1500, 3200};
+        for (int who = 0; who < 6; who++) for (int k = 0; k <= 30; k++) for (int p = k; p <= 10 * k; p += 3) { int[] lv = Shop.parts(who, p, k); int c = 0, n = 0, m = 0; for (int x : lv) { c += cost[x]; n += x; } for (int x : Shop.parts(who, p + 3, k)) m += x; fair &= c <= Shop.earned(p, k) && lv[3] == 0; grows &= m >= n; }
+        check("shop: rivals never spend more than they won, and winning buys more", fair && grows, "fair " + fair + ", grows " + grows);
+        check("shop: nobody starts with parts; a front runner has them all by the end", java.util.Arrays.stream(Shop.parts(3, 0, 0)).sum() == 0 && java.util.Arrays.stream(Shop.parts(3, 170, 29)).sum() == 9, java.util.Arrays.toString(Shop.parts(3, 170, 29)));
+        float[] went = new float[2];
+        for (int d = 0; d < 2; d++) { Race h = new Race(t); h.addRivals(1, 3, 1); h.things.clear(); h.crossings.clear(); h.pickups.clear(); Rival f = h.rivals.get(0); if (d == 1) f.parts[0] = 3; h.s = at + 0.02f; float p0 = f.progress(t); for (int i = 0; i < 240; i++) { h.step(DT, in.clear()); } went[d] = f.progress(t) - p0; }
+        check("shop: a bought engine really makes a rival faster", went[1] > went[0] * 1.02f, went[0] + " / " + went[1]);
+
         // the aiming line is the shot's real flight, and the marked ship is the one that gets hit
         float worst = 0; int marks = 0, right = 0, points = 0, bent = 0;
         for (int seed = 1; seed <= 10; seed++) for (Item k : new Item[]{Item.ROCKET, Item.METEOR}) { Track w = Track.generate(seed, 2f, 0.11f);

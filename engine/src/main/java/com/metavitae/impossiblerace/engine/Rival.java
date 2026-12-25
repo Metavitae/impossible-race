@@ -80,6 +80,9 @@ public final class Rival {
     public float humanSpeedX = 1f, humanSteerX = 1f;
     /** ...and their own Weapons (shot and rocket speed) and Shield (how long it lasts) parts (Nov 16). */
     public float humanWeaponX = 1f, humanShieldX = 1f;
+    /** Parts a computer pilot bought in the Grand Prix (Shop): engine, steering, weapons, as the player's own. All 0 outside it. */
+    public final int[] parts = new int[4];
+    float partX(int i) { return 1f + Race.PART_STEP[i] * parts[i]; }
     /** Bought parts to show on the ship (engine, steering, weapons, shield, 0..3): the computer's own, and a friend's. Only for the eyes. */
     public final int[] kit = new int[4], friendKit = new int[4];
     public int[] look() { return human ? friendKit : kit; }

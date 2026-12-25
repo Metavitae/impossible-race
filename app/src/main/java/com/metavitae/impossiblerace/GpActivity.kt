@@ -222,6 +222,10 @@ class GpActivity : Activity() {
         val p = panel()
         p.add(label("MARKETPLACE"))
         p.add(body("Parts made under ${sn.name}, the Sun of your next race: there they work 1.5 times as well.").apply { textSize = 12f; setTextColor(col(sn.color)) })
+        // the best of the computer's pilots shops here too: what it flies with next (founder, Dec 25)
+        Gp.standings(this).firstOrNull { it.first != 0 }?.let { (i, _) -> val own = Gp.rivalParts(this, i)
+            val what = (0 until 3).filter { own[it] > 0 }.joinToString(", ") { "${Race.PART_NAMES[it]} ${own[it]}" }
+            p.add(body(if (what.isEmpty()) "Your rivals shop here too. ${Gp.pilotName(i)} is still saving up." else "${Gp.pilotName(i)} shops here too: $what").apply { textSize = 12f; setTextColor(col(Gp.pilotColor(i))) }) }
         val money = Look.text(this, 15f, Color.rgb(255, 230, 140), true).apply { gravity = Gravity.CENTER }
         p.add(money)
         p.add(gap(6))

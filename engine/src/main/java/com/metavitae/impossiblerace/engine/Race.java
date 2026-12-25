@@ -372,7 +372,7 @@ public final class Race {
         }
         if (r.human) { want = r.humanStep; rampMode = false; r.catchUp = 0; }
         r.step = want;
-        float pace = r.human ? r.humanSpeedX / r.topX : PACE_KIND + PACE_LEVEL * rivalLevel + SEASON_PACE * season; // kindest Sun: a touch faster than a plain ship; harshest: a little more
+        float pace = r.human ? r.humanSpeedX / r.topX : PACE_KIND + PACE_LEVEL * rivalLevel + SEASON_PACE * season + r.partX(0) - 1f; // kindest Sun: a touch faster than a plain ship; harshest: a little more
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
         // a friend's ship too: its plain step on the run-up to a ramp or Moon, so a hurt engine can't hang it there (like engineX for the player)
         if (r.human && rampAt(r.s, Physics.RAMP_ASK) != null) target = Physics.STEP_V[r.step - 1];
@@ -404,7 +404,7 @@ public final class Race {
                 if (best >= 0) r.lane = best;
             }
         }
-        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * Climate.steer(climate) * (r.human ? r.humanSteerX : 1f) * dt;
+        float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * Climate.steer(climate) * (r.human ? r.humanSteerX : r.partX(1)) * dt;
         r.off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
         // ammo: rolling over a pickup spot fills its hold (more likely when behind the player)
         if (r.human) {
@@ -1187,7 +1187,7 @@ public final class Race {
     }
     private float quiet() { return Physics.QUIET_T * (1f - 0.4f * season); }
     private void shoot(Rival r, int w) {
-        fire(r.held, Owner.RIVAL, r.s, r.off, r.v); things.get(things.size() - 1).by = r; r.held = null; r.fireWait = 6f - 3f * season;
+        fire(r.held, Owner.RIVAL, r.s, r.off, r.v, r.partX(2)); things.get(things.size() - 1).by = r; r.held = null; r.fireWait = 6f - 3f * season;
         if (w < 0) { quietUntil = time + quiet(); ev("AT_ME", r.name); }
     }
     private void mark(int w, float k, int by) { if (w < 0) { if (k >= lockT) { lockT = k; lockBy = by; } } else { Rival x = rivals.get(w); if (k >= x.lockT) { x.lockT = k; x.lockBy = by; } } }

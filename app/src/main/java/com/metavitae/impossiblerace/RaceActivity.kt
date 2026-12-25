@@ -1165,6 +1165,8 @@ class RaceActivity : Activity() {
             if (watching) r.watchOnly()
         }
         if (testStep == null) board(r)
+        // in a Grand Prix the computer's pilots fly with the parts they bought, and their ships show them
+        if (withRivals && testStep == null && gpPlanet != null) for (rv in r.rivals) { val own = Gp.rivalParts(this, Crew.placeOf(rv.who())); own.copyInto(rv.parts); own.copyInto(rv.kit) }
         return r
     }
 

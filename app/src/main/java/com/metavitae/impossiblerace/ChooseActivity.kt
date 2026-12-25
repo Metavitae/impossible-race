@@ -64,7 +64,7 @@ class ChooseActivity : Activity() {
                 v.setOnClickListener { if (s !in taken) { ship = s; second = two; paint() } }
                 cells.add(Cell(v, l, s, two)); col.addView(v, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(2) }) }
             grid.addView(col, LinearLayout.LayoutParams(px(78), -2).apply { if (s > 0) marginStart = px(2) }) }
-        right.addView(grid); row.addView(right, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(28) })
+        right.addView(grid, LinearLayout.LayoutParams(-2, -2)); row.addView(right, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(28) })
         root.addView(row, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         root.addView(Look.text(this, 13f, bold = true).apply { text = "‹ BACK"; gravity = Gravity.CENTER; background = Look.glass(this@ChooseActivity, 16f); setPadding(px(14), px(10), px(14), px(10)); setOnClickListener { finish() } },
             FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = px(14); topMargin = px(10) })

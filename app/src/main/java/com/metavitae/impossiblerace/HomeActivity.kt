@@ -123,7 +123,7 @@ class HomeActivity : Activity() {
                 val availW = root.width - 24 * dp; val availH = root.height - (if (i == 0) arNote.height + 28 * dp else 56 * dp)   // Home keeps clear of Google's line at the bottom
                 if (i == 0) {   // Home sits in the middle of what Google's line leaves free
                     fit[0] = minOf(1f, availW / needW, availH / needH)
-                    pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { bottomMargin = arNote.height }
+                    pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { bottomMargin = arNote.height / 2 }   // a centred view moves by the whole margin
                 } else if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
                     fit[i] = minOf(availW / needW, availH / needH)
                     pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { topMargin = (20 * dp).toInt() }

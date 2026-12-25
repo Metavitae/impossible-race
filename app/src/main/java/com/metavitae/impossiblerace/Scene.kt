@@ -895,15 +895,23 @@ class Scene(val track: Track) {
     @Volatile var aimOn = false
     private var aim: List<FloatArray>? = null
     private val LOCKED = floatArrayOf(0.25f, 1f, 0.35f); private val SEEK = floatArrayOf(1f, 0.95f, 0.8f)   // green = fire now (red is for danger); pale while it finds nobody
+    private val AIM_DASH = 0.030f; private val AIM_GAP = 0.022f
     /** A thin line along the real flight, bends and bounces included; a ring where it ends; two rings on the ship it would hit now. */
     private fun drawAim(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
         if (!frozenTrails) aim = race.aimLine()
         val l = aim ?: return; if (l.size < 2) return
         val hit = race.rivals.getOrNull(race.aimHit); val c = if (hit != null) LOCKED else SEEK
-        val st = fs.reset(); st.begin()
-        for ((i, p) in l.withIndex()) { val q = track.pose(p[0], p[1]); val a = l[maxOf(0, i - 1)]; val b = l[minOf(l.size - 1, i + 1)]; val qa = track.pose(a[0], a[1]); val qb = track.pose(b[0], b[1])
-            val dx = qb[0] - qa[0]; val dz = qb[2] - qa[2]; val n = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6f)
-            st.pt(q[0], q[1] + 0.003f, q[2], -dz / n, 0f, dx / n, 0.009f, 1f - 0.35f * i / l.size) }
+        // cut into thin dashes, all the same length on the road (founder, Dec 25)
+        val st = fs.reset(); val w = l.map { track.pose(it[0], it[1]) }; val all = AIM_DASH + AIM_GAP; var gone = 0f; var open = false
+        for (i in 1 until w.size) { val a = w[i - 1]; val b = w[i]; val dx = b[0] - a[0]; val dy = b[1] - a[1]; val dz = b[2] - a[2]; val n = sqrt(dx * dx + dy * dy + dz * dz); if (n < 1e-5f) continue
+            val flat = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6f); val sx = -dz / flat; val sz = dx / flat; val glow = 1f - 0.35f * i / w.size
+            fun put(d: Float) = st.pt(a[0] + dx * d / n, a[1] + dy * d / n + 0.003f, a[2] + dz * d / n, sx, 0f, sz, 0.005f, glow)
+            var k = (gone / all).toInt()
+            while (k * all < gone + n) { val from = k * all - gone; val to = from + AIM_DASH
+                if (to > 0f) { if (from >= 0f || !open) { st.begin(); put(maxOf(from, 0f)); open = true }; put(minOf(to, n)) }
+                if (to <= n) open = false
+                k++ }
+            gone += n }
         val sm = st.into(fm); lines(sm, m, vp, c, if (hit != null) 0.95f else 0.75f, 0.02f, false); lines(sm, m, vp, c, 0.6f, 1.2f)   // a solid core, and its glow (glow alone was too faint, 0.81)
         if (hit != null) { val q = track.pose(hit.s, hit.off); val k = 0.5f + 0.5f * sin(t * 14f)
             floorRing(m, vp, q, 0.030f + 0.004f * k, 0.005f, LOCKED, 0.95f); floorRing(m, vp, q, 0.044f - 0.006f * k, 0.003f, LOCKED, 0.6f) }

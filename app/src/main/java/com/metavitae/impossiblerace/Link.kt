@@ -68,7 +68,7 @@ object Link {
         b.putInt(MAGIC); b.put(2)
         b.putLong(m.seed); b.putFloat(m.sizeM); b.put(m.sun.toByte()); b.put(m.planet.toByte()); b.put(m.laps.toByte()); b.put(r.rivals.size.toByte())
         val hn = m.host.take(24).toByteArray(); b.put(hn.size.toByte()); b.put(hn)
-        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0) or 8).toByte())   // 8: tracks made by rules 2 (since 0.65; saved races from before play on their own old track)
+        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0) or 8 or 16).toByte())   // 8: tracks made by rules 2 (since 0.65; saved races from before play on their own old track); 16: rules 3, the big tracks with four lanes (0.76)
         //   // 4: a Grand Prix race, it counts in every pilot's own season
         b.putFloat(r.time)
         ship(b, r.s, r.off, r.v, r.drop, r.spinT, r.lane, r.lapsDone, r.out, r.finishTime, r.held, r.speedStep)
@@ -108,7 +108,7 @@ object Link {
         val b = ByteBuffer.wrap(bytes); b.int; b.get()
         val seed = b.long; val size = b.float; val sun = b.get().toInt(); val planet = b.get().toInt(); val laps = b.get().toInt(); val n = b.get().toInt()
         val hn = ByteArray(b.get().toInt()); b.get(hn); val fl = b.get().toInt()
-        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, if (fl and 8 != 0) 2 else 1)
+        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, if (fl and 16 != 0) 3 else if (fl and 8 != 0) 2 else 1)
     } catch (e: Exception) { null }
 
     /** Which ships are taken in a race waiting on the wifi, and by whom (the pilot page turns them grey): the host's, then each friend's. */
@@ -132,18 +132,19 @@ object Link {
         var seat = -1
         try {
             val b = ByteBuffer.wrap(bytes); b.int; b.get(); b.long; b.float; b.get(); b.get(); b.get(); val n = b.get().toInt()
-            val hn = b.get().toInt(); b.position(b.position() + hn); b.get()
+            val hn = b.get().toInt(); b.position(b.position() + hn); r.old = b.get().toInt() and 16 == 0
+            val g = if (r.old) com.metavitae.impossiblerace.engine.Track.GROW else 1f   // a saved race from before the tracks grew: every place grows with its track
             r.time = b.float
             // every ship is read first and written once, when it is known who flies what: another thread may look at any moment, and
             // for a blink it used to see the host's finish as this phone's own (Dec 23: the friend's race ended the moment the host's did)
-            val ships = Array(n + 1) { Read(b.float, b.float, b.float, b.float, b.float, b.get().toInt(), b.get().toInt(), b.get().toInt() != 0, b.float, Item.values().getOrNull(b.get().toInt()), b.get().toInt()) }
+            val ships = Array(n + 1) { Read(b.float * g, b.float * g, b.float * g, b.float * g, b.float, b.get().toInt(), b.get().toInt(), b.get().toInt() != 0, b.float, Item.values().getOrNull(b.get().toInt()), b.get().toInt()) }
             val nt = b.get().toInt() and 0xff; val items = Item.values(); val owners = Race.Owner.values()
             val list = ArrayList<Race.Thing>(nt)
-            for (i in 0 until nt) { val k = items[b.get().toInt()]; val o = owners[b.get().toInt()]; val s = b.float; val off = b.float; val st = b.get().toInt() != 0; list.add(r.remoteThing(k, o, s, off, st)) }
+            for (i in 0 until nt) { val k = items[b.get().toInt()]; val o = owners[b.get().toInt()]; val s = b.float * g; val off = b.float * g; val st = b.get().toInt() != 0; list.add(r.remoteThing(k, o, s, off, st)) }
             synchronized(r.things) { r.things.clear(); r.things.addAll(list) }
             val np = b.get().toInt() and 0xff; var i = 0
             while (i < np) { val bits = b.get().toInt(); for (k in 0 until 8) { if (i + k < np && i + k < r.pickups.size) r.pickups[i + k].taken = (bits shr k) and 1 == 1 }; i += 8 }
-            val nbl = b.get().toInt() and 0xff; r.blasts.clear(); for (k in 0 until nbl) r.blasts.add(floatArrayOf(b.float, b.float, b.float))
+            val nbl = b.get().toInt() and 0xff; r.blasts.clear(); for (k in 0 until nbl) r.blasts.add(floatArrayOf(b.float * g, b.float * g, b.float))
             for (i in 0 until n) { val sid = b.int; val nm = ByteArray(b.get().toInt()); b.get(nm)
                 val rv = r.rivals.getOrNull(i) ?: continue
                 if (sid != 0 && sid == myId) seat = i else { if (sid != 0) rv.friend = true; if (nm.isNotEmpty()) rv.name = String(nm) } }   // the computer's pilots too: the host may have named them

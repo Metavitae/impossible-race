@@ -263,7 +263,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                     Matrix.setIdentityM(model, 0); Matrix.translateM(model, 0, p[0], p[1], p[2])
                     scene.drawReticle(model, view, vp, t, c)
                     // the outline of the track's board, the size from the slider, turned to face away from you
-                    trackModel(p[0], p[1], p[2], phiFromCamera(), sizeM / (track.sizeX / track.width.coerceAtLeast(1f)))
+                    trackModel(p[0], p[1], p[2], phiFromCamera(), sizeM / track.roomLength())
                     scene.drawOutline(model, vp, c)
                 }
             }
@@ -457,14 +457,14 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     /** AR, two fingers (founder, Nov 12): the track on the floor or table grows or shrinks, 0.5 to 20 m, also once it is set. GL thread. */
     fun resizeAr(m: Float) {
         sizeM = m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M)
-        if (phase == Phase.PLACED) { scale = sizeM / (track.sizeX / track.width.coerceAtLeast(1f)); boardSizeM = sizeM }
+        if (phase == Phase.PLACED) { scale = sizeM / track.roomLength(); boardSizeM = sizeM }
     }
 
     /** One tap sets the track: its middle at the +, its long side pointing away from you, its size from the slider. */
     private fun placeCorner(hit: com.google.ar.core.HitResult) {
         if (phase != Phase.CORNER_A && phase != Phase.CORNER_B) return
         anchor?.detach(); anchor = hit.createAnchor()
-        phi = phiFromCamera(); scale = sizeM / (track.sizeX / track.width.coerceAtLeast(1f))
+        phi = phiFromCamera(); scale = sizeM / track.roomLength()
         boardSizeM = sizeM
         placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
     }
@@ -559,7 +559,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         // a race camera turns a little after the ship (not with the rail, like a roller coaster)
         val k = (dt * (if (chase) 3.2f else 5f)).coerceAtMost(1f)
         look[0] += (dx - look[0]) * k; look[1] += (dy - look[1]) * k; look[2] += (dz - look[2]) * k
-        val lean = ((r.off - Track.laneOffset(r.lane)) * 12f).coerceIn(-0.35f, 0.35f)
+        val lean = (r.offLane() * 6f).coerceIn(-0.35f, 0.35f)
         if (chase) {
             val hl = sqrt(look[0] * look[0] + look[2] * look[2]).coerceAtLeast(1e-3f); val fx = look[0] / hl; val fz = look[2] / hl
             // the faster you go, the further back and lower the camera sits

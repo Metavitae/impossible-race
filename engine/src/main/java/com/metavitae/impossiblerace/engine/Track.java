@@ -7,13 +7,18 @@ import java.util.List;
  * A floating track in board units: the board is a 1 x 1 square (x and z from 0 to 1), y is up.
  * The course is drawn like a turtle (straight, arc, spiral, jump) and closed by a PORTAL:
  * the end of the track (s = length) leads back to the start (s = 0), which is also the finish line.
- * Lanes: 5, side by side (3 until Dec 24); offset > 0 is the left side of the direction of travel.
+ * Lanes: 4, side by side (3 until Dec 24 2026, 5 for one evening); offset > 0 is the left side of the direction of travel.
  */
 public final class Track {
-    /** Five lanes (founder, Dec 24: "two extra lanes and spread the weapons and perils"). */
-    public static final int LANES = 5, MID = LANES / 2;
-    /** As wide as five lanes can be without two pieces of road running into each other on the 30 planets' tracks. */
-    public static final float LANE_W = 0.033f;
+    /**
+     * How much bigger every track is than it is laid out (founder, Dec 24: "keep the shapes and still make them as big as needed").
+     * Like enlarging a photo: the layout, its numbers and its shapes stay as they always were; the finished track then grows as a
+     * whole, and the ships keep their size and their speed.
+     */
+    public static final float GROW = 1.75f;
+    /** Four lanes (founder, Dec 24), each wide enough for the widest ship (Salamandra, 0.0704 as drawn). There is no middle lane: MID is the start lane. */
+    public static final int LANES = 4, MID = LANES / 2;
+    public static final float LANE_W = 0.0735f;
     /** Half the width between the side rails. */
     public static final float HALF_W = LANE_W * LANES / 2f + 0.004f;
     /** Tracks are still laid out with the road of the three-lane days, so every number keeps the shape it always had (planets, saved races). */
@@ -25,6 +30,8 @@ public final class Track {
     public static final class Segment {
         public final String name; public final Kind kind; public final int floor; // floor -1 = link between floors
         public float s0, s1;
+        /** The same two places as the track was laid out, before it grew. */
+        float l0, l1;
         /** A ramp's speed window: the step (1 to 3) the ship must be on when it takes off. 0 = not a ramp. */
         public int need;
         /** A Moon pass (ORBIT): where its Moon floats and how big it is (board units). */
@@ -43,7 +50,7 @@ public final class Track {
     public final float[] floorY;
     public final String name;
     /** The board is sizeX long (x) and 1 wide (z). The first track is 1 x 1. */
-    public final float sizeX;
+    public float sizeX;
     /** The board's short side in track units (1 for the hand-made tracks; bigger for the long generated laps). */
     public float width = 1f;
     /** Generated tracks are designed on a canvas this many times bigger than the old board, then shown shrunk to fit
@@ -58,6 +65,30 @@ public final class Track {
     private float x, y, z, th;
     /** True: the lap closes on itself (the end runs back into the start line), no portal. */
     public boolean closed;
+    /** The distance between two samples, and how hard a corner can be taken: both change when the track grows. */
+    private float ds = DS, latAcc = Physics.LAT_ACC * GROW;
+    /** 1 while the track is laid out, GROW once it is finished. */
+    public float grown = 1f;
+    /** The lap's length as it was laid out, before it grew. */
+    float laid;
+    /** The rules it was made by (saved races play on the track of their time). */
+    public int rules = RULES;
+
+    /** The finished track, GROW times bigger in every direction. Every corner is taken at the same speed as before. */
+    private Track grow() {
+        if (grown != 1f) return this;
+        float g = GROW; grown = g; ds *= g; latAcc = Physics.LAT_ACC;
+        for (float[] p : pts) { p[0] *= g; p[1] *= g; p[2] *= g; p[4] /= g; }
+        laid = (pts.size() - 1) * DS;
+        for (Segment s : segments) { s.l0 = s.s0; s.l1 = s.s1; s.s0 *= g; s.s1 *= g; s.mx *= g; s.my *= g; s.mz *= g; s.mr *= g; }
+        for (int i = 0; i < floorY.length; i++) floorY[i] *= g;
+        sizeX *= g; width *= g; x *= g; y *= g; z *= g;
+        if (fieldS0 >= 0) { fieldS0 *= g; fieldS1 *= g; }
+        return this;
+    }
+    /** How long the board is for its width before it grew, in board units: what a size in metres is measured with, so a track keeps its size in the room. */
+    public float roomLength() { return sizeX / Math.max(1f, width / grown); }
+
     /** An asteroid field the track runs through (scenery only, nothing to hit): from s, to s. -1 = none. */
     public float fieldS0 = -1, fieldS1 = -1;
 
@@ -68,7 +99,7 @@ public final class Track {
         pts.add(new float[]{x, y, z, th, 0, 0});
     }
 
-    public float length() { return (pts.size() - 1) * DS; }
+    public float length() { return (pts.size() - 1) * ds; }
     public int floors() { return floorY.length; }
 
     // ---------- the turtle ----------
@@ -203,7 +234,7 @@ public final class Track {
          .straight("Top straight", 2, 0.12f)
          .arc("Turn 7", 2, 0.08f, 90)
          .straight("To the portal", 2, 0.05f);
-        return t;
+        return t.grow();
     }
 
 
@@ -228,7 +259,7 @@ public final class Track {
          .spiral("Spiral up", 2, 0.12f, -360)
          .arc("Top turn", 2, 0.20f, -180)
          .straight("To the portal", 2, 1.40f); // ends above the start, so the portal is near the start line
-        return t;
+        return t.grow();
     }
 
     // ---------- random tracks ----------
@@ -243,7 +274,7 @@ public final class Track {
         Segment g = segmentAt(s);
         if (!isLeap(g)) return 0f;
         float u = (s - g.s0) / (g.s1 - g.s0);
-        return 4f * 0.07f * (1f / Math.max(0.4f, gravity) - 1f) * u * (1 - u);
+        return 4f * 0.07f * grown * (1f / Math.max(0.4f, gravity) - 1f) * u * (1 - u);
     }
     public static float rampLength(int need) { return need == 1 ? 0.10f : need == 2 ? 0.15f : 0.21f; }
 
@@ -255,8 +286,8 @@ public final class Track {
      * is taken back and another is tried. The end leads through the portal back to the start.
      */
     public static Track generate(long seed, float sizeX, float floorGap) { return generate(seed, sizeX, floorGap, RULES); }
-    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed. */
-    public static final int RULES = 2;
+    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed, 3 = the same shapes with four wide lanes (0.76). */
+    public static final int RULES = 3;
     public static Track generate(long seed, float sizeX, float floorGap, int rules) {
         // make up to 3 tracks and keep the one whose end portal is closest to the start line
         // (AR: the player should not have to swing round to the far side); stop early when one ends close
@@ -274,7 +305,8 @@ public final class Track {
             if (d < bestD) { best = t; bestD = d; }
             if (d <= Gen.HOME) break;
         }
-        return best != null ? best : first();
+        if (best == null) return first();
+        best.rules = rules; return best.grow();
     }
 
     /** How far apart (along the floor) the end portal and the start line are. */
@@ -623,7 +655,7 @@ public final class Track {
     private float[] sample(float s, float[] out) {
         float L = length();
         s = ((s % L) + L) % L;
-        float f = s / DS; int i = (int) f; if (i >= pts.size() - 1) i = pts.size() - 2;
+        float f = s / ds; int i = (int) f; if (i >= pts.size() - 1) i = pts.size() - 2;
         float u = f - i; float[] a = pts.get(i), b = pts.get(i + 1);
         for (int k = 0; k < 5; k++) out[k] = a[k] + (b[k] - a[k]) * u;
         out[5] = a[5];
@@ -636,8 +668,8 @@ public final class Track {
     public float[] pose(float s, float off) {
         float[] p = sample(s, new float[6]);
         float th = p[3];
-        float[] q = sample(s + DS, new float[6]);
-        float slope = (q[1] - p[1]) / DS;
+        float[] q = sample(s + ds, new float[6]);
+        float slope = (q[1] - p[1]) / ds;
         Segment g = segments.get((int) p[5]);
         if (g.vertical) {   // the lanes roll over together: side by side all the way, the other way up at the top
             float[] a = roll(s); float k = off * (float) Math.cos(a[1]), u = -off * (float) Math.sin(a[1]), f = -u * (float) Math.sin(a[0]);
@@ -649,7 +681,7 @@ public final class Track {
 
     /** In a Moon pass straight up: how far the nose has pulled up and the roll at s (radians). */
     private float[] roll(float s) {
-        float f = wrap(s) / DS; int i = Math.min((int) f, pts.size() - 2); float u = f - i; float[] a = pts.get(i), b = pts.get(i + 1);
+        float f = wrap(s) / ds; int i = Math.min((int) f, pts.size() - 2); float u = f - i; float[] a = pts.get(i), b = pts.get(i + 1);
         if (a.length < 8) return b.length < 8 ? new float[]{0, 0} : new float[]{b[6] * u, b[7] * u};
         if (b.length < 8) return new float[]{a[6], a[7]};
         return new float[]{a[6] + (b[6] - a[6]) * u, a[7] + (b[7] - a[7]) * u};
@@ -695,7 +727,7 @@ public final class Track {
     /** Centre-line points between s0 and s1, every `every` samples: x, y, z, theta. */
     public List<float[]> points(float s0, float s1, int every) {
         List<float[]> out = new ArrayList<>();
-        int i0 = Math.max(0, Math.round(s0 / DS)), i1 = Math.min(pts.size() - 1, Math.round(s1 / DS));
+        int i0 = Math.max(0, Math.round(s0 / ds)), i1 = Math.min(pts.size() - 1, Math.round(s1 / ds));
         for (int i = i0; i <= i1; i += every) out.add(pts.get(i).clone());
         if ((i1 - i0) % every != 0) out.add(pts.get(i1).clone());
         return out;
@@ -718,8 +750,8 @@ public final class Track {
         float k = kappa(s);
         if (Math.abs(k) < 1e-4f) return Float.MAX_VALUE;
         float r = 1f / Math.abs(k) - off * Math.signum(k);
-        return (float) Math.sqrt(Physics.LAT_ACC * grip * Math.max(r, 0.02f));
+        return (float) Math.sqrt(latAcc * grip * Math.max(r, 0.02f * grown));
     }
 
-    public static float laneOffset(int lane) { return (lane - MID) * LANE_W; }
+    public static float laneOffset(int lane) { return (lane - (LANES - 1) / 2f) * LANE_W; }
 }

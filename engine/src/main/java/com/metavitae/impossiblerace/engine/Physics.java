@@ -10,8 +10,8 @@ public final class Physics {
     public static final float V_MAX = WARP_V;
     public static final float ACC = 0.38f;        // how fast the ship reaches a higher step
     public static final float BRAKE = 0.9f;       // how fast it drops to a lower step
-    public static final float LAT_ACC = 0.75f;    // how hard a corner can be taken
-    public static final float LANE_SPEED = 0.60f; // sideways speed of a lane change (was 0.32: felt laggy)
+    public static final float LAT_ACC = 0.75f / Track.GROW;    // how hard a corner can be taken (corners grew with the track: each is still taken at the speed it always was)
+    public static final float LANE_SPEED = 0.95f; // sideways speed of a lane change (0.60 on the narrow lanes)
     /** A steering tap that comes while the ship can't steer (in the air, spinning) waits this long, then is dropped. */
     public static final float STEER_WAIT = 0.6f;
     /** Ramps: how far below / above the step's own speed still counts as the right speed. */
@@ -42,12 +42,12 @@ public final class Physics {
     public static final float SPIN_T = 1.0f;
     public static final float GHOST_HIT_DELAY = 1.2f;
 
-    public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f, SHOT_LAT = 0.10f;
+    public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f, SHOT_LAT = 0.20f;
     public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
-    public static final float HIT_DS = 0.024f, HIT_DOFF = 0.024f;   // (across: less than a lane)
+    public static final float HIT_DS = 0.024f, HIT_DOFF = 0.040f;   // (across: about half a ship and half a box, less than a lane)
     public static final int MAX_PLAYER_HAZARDS = 8;
     /** Meteorites crossing the track: how often one comes, how long it takes to fly across, how far out it starts. */
-    public static final float METEOR_PERIOD = 2.8f, METEOR_CROSS_T = 1.6f, METEOR_START = 0.32f;
+    public static final float METEOR_PERIOD = 2.8f, METEOR_CROSS_T = 1.6f, METEOR_START = 0.45f;
     /** How fast corner skid builds up (lower = more forgiving) and when the warning sounds. */
-    public static final float SKID_RATE = 3.6f, SKID_WARN = 0.45f;
+    public static final float SKID_RATE = 3.6f / Track.GROW, SKID_WARN = 0.45f;
 }

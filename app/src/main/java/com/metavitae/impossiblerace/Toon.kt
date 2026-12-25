@@ -268,7 +268,7 @@ class Road {
             val k = off((halfW + KERB / 2) * g); val n = 3; var i = 0; var even = true
             while (i < pts.size - 1) { val j = minOf(i + n, pts.size - 1); (if (even) kerbA else kerbB).ribbon(k.subList(i, j + 1), sd.subList(i, j + 1), KERB); even = !even; i = j }
             inkS.ribbon(off(halfW * g), sd, 0.0022f)
-            for (h in floatArrayOf(0.5f, 1.5f)) { val d = off(laneW * h * g); i = 0
+            for (h in if (g > 0) floatArrayOf(0f, 1f) else floatArrayOf(1f)) { val d = off(laneW * h * g); i = 0
                 while (i + 4 < pts.size) { mark.ribbon(d.subList(i, i + 5), sd.subList(i, i + 5), 0.0036f); i += 10 } }
         }
     }

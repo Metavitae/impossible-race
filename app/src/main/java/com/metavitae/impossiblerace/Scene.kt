@@ -240,7 +240,7 @@ class Scene(val track: Track) {
             (lk?.road ?: roads[f]!!).add(pts, Track.HALF_W, Track.LANE_W)
             if (lk != null) { lk.done(); lk.road.done(); links.add(lk); continue }
             // dashed lane dividers
-            for (sgn in floatArrayOf(-1.5f, -0.5f, 0.5f, 1.5f)) {
+            for (sgn in floatArrayOf(-1f, 0f, 1f)) {
                 var i = 0
                 while (i + 3 < pts.size) {
                     val dash = pts.subList(i, i + 4)
@@ -297,7 +297,7 @@ class Scene(val track: Track) {
             gr.ribbon(pts, pts.map { floatArrayOf(1f, 0f, 0f) }, 0.004f) { k -> val gz = -R + 2 * R * k / 24f; (1f - sqrt(gx * gx + gz * gz) / R).coerceIn(0f, 1f) }
             val pz = (0..24).map { k -> val gz = -R + 2 * R * k / 24f; floatArrayOf(cx + gz, 0f, track.width / 2 + gx) }
             gr.ribbon(pz, pz.map { floatArrayOf(0f, 0f, 1f) }, 0.004f) { k -> val gz = -R + 2 * R * k / 24f; (1f - sqrt(gx * gx + gz * gz) / R).coerceIn(0f, 1f) }
-            gx += 0.25f
+            gx += 0.25f * Track.GROW
         }
         ground = gr.mesh()
 
@@ -1017,7 +1017,7 @@ val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.
         val at = track.attitude(s); val over = track.segmentAt(s).vertical
         val yaw = Math.toDegrees(-(if (over) at[0] else q[3]).toDouble()).toFloat() + driftDeg + if (spinning) (t * 900f) % 360f else 0f
         val pitch = Math.toDegrees(if (over) at[1].toDouble() else kotlin.math.atan(q[4].toDouble())).toFloat()
-        val bank = if (over) Math.toDegrees(at[2].toDouble()).toFloat() else if (race != null) ((race.off - Track.laneOffset(race.lane)) * 900f).coerceIn(-25f, 25f) else 0f
+        val bank = if (over) Math.toDegrees(at[2].toDouble()).toFloat() else if (race != null) (race.offLane() * 900f).coerceIn(-25f, 25f) else 0f
         val tumble = if (drop > 0.005f) (drop * 900f).coerceAtMost(160f) else 0f
         val up = track.up(s)   // over a Moon the ship floats on its own up side
         val body = place(m, q[0] + up[0] * lift, q[1] + up[1] * lift, q[2] + up[2] * lift, yaw, pitch + tumble, shipScale); if (bank != 0f) Matrix.rotateM(body, 0, bank, 1f, 0f, 0f)

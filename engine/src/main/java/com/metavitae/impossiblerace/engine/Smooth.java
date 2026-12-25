@@ -12,7 +12,7 @@ package com.metavitae.impossiblerace.engine;
  */
 public final class Smooth {
     public static final float SETTLE = 0.12f;
-    public static final float SNAP_S = 0.3f, SNAP_OFF = 0.15f;
+    public static final float SNAP_S = 0.3f, SNAP_OFF = 0.20f;
     public static final float PREDICT_T = 0.5f;
 
     private float[] tS = new float[0], tOff = new float[0], eS = new float[0], eOff = new float[0], dS = new float[0], dOff = new float[0];
@@ -59,7 +59,7 @@ public final class Smooth {
         for (int i = 0; i < tS.length; i++) {
             if (still(r, i)) { eS[i] = 0; eOff[i] = 0; continue; }
             tS[i] = r.track.wrap(tS[i] + v(r, i) * dt);
-            float d = Track.laneOffset(lane(r, i)) - tOff[i], mv = Physics.LANE_SPEED * dt;
+            float d = r.old ? 0 : Track.laneOffset(lane(r, i)) - tOff[i], mv = Physics.LANE_SPEED * dt;
             tOff[i] += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
             eS[i] *= k; eOff[i] *= k;
         }

@@ -20,6 +20,8 @@ public final class Tutorial {
         Lesson(String id, float s0, float s1, Point point, String text) { this.id = id; this.s0 = s0; this.s1 = s1; this.point = point; this.text = text; }
     }
 
+    /** The one lane without slick in its lesson: not the lane the ship starts in, so there is something to do. */
+    static final int FREE = 1;
     public final List<Lesson> lessons = new ArrayList<>();
     private final Track track;
     private int at = 0;              // the lesson now (or next)
@@ -37,7 +39,7 @@ public final class Tutorial {
             warp = seg("Warp straight"), met = seg("Meteor straight"), spi = seg("Spiral up"), end = seg("To the portal");
         // pieces
         for (int l = 0; l < Track.LANES; l++) r.addPickup(Item.ROCKET, st.at(0.72f), l);
-        for (int l = 0; l < Track.LANES; l++) if (l != Track.MID) r.addHazard(Item.SLICK, sl.at(0.6f), l);
+        for (int l = 0; l < Track.LANES; l++) if (l != FREE) r.addHazard(Item.SLICK, sl.at(0.6f), l);
         for (int l = 0; l < Track.LANES; l++) r.addPickup(Item.WARP, warp.at(0.18f), l);
         for (int l = 0; l < Track.LANES; l++) r.addPickup(Item.SHIELD, met.at(0.10f), l);
         r.addCrossing(met.at(0.62f), 0f, 1);
@@ -46,7 +48,7 @@ public final class Tutorial {
         lessons.add(new Lesson("speed", st.at(0.34f), st.at(0.58f), Point.UP, "Tap ▲ to go faster. Get up to STEP 3."));
         lessons.add(new Lesson("rocket", st.at(0.62f), st.at(0.95f), Point.FIRE, "A rocket! Drive through it to grab it, then tap FIRE."));
         lessons.add(new Lesson("corner", st.at(0.955f), turn.at(0.15f), Point.DOWN, "Tight turn ahead! Tap ▼ down to STEP 2 or you will spin out."));
-        lessons.add(new Lesson("slick", sl.at(0.05f), sl.at(0.75f), Point.STEER, "Purple slick! Only the middle lane is free: steer into it."));
+        lessons.add(new Lesson("slick", sl.at(0.05f), sl.at(0.75f), Point.STEER, "Purple slick! Only one lane is free: steer into it."));
         lessons.add(new Lesson("ramp", up.s0 - Physics.RAMP_ASK + 0.30f, seg("Landing").s1, Point.NONE, "RAMP! Just fly: you always land. Good speed gives you a push when you touch down."));
         lessons.add(new Lesson("warp", warp.at(0.04f), warp.at(0.95f), Point.FIRE, "This is WARP (blue). Grab it and tap FIRE: a burst faster than step 3."));
         lessons.add(new Lesson("shield", met.at(0.02f), met.at(0.85f), Point.FIRE, "SHIELD: grab it and tap FIRE. It takes one hit, like the meteorite crossing ahead."));
@@ -131,7 +133,7 @@ public final class Tutorial {
             case "speed": in.down = false; in.up = r.speedStep < 3; break;
             case "rocket": case "warp": case "shield": in.use = r.held != null; break;
             case "corner": in.up = false; in.down = r.speedStep > 2; break;
-            case "slick": if (r.lane != Track.MID && helperN % 10 == 0) { if (r.lane < Track.MID) in.left = true; else in.right = true; } break;
+            case "slick": if (r.lane != FREE && helperN % 10 == 0) { if (r.lane < FREE) in.left = true; else in.right = true; } break;
             default: break;
         }
         return in;

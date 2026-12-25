@@ -66,7 +66,7 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
 
     private fun f(x: Float) = String.format(Locale.US, "%.4f", x)
     private fun buildTrack(): String {
-        val L = track.length(); val n = (L / 0.01f).toInt().coerceIn(200, 4000)
+        val L = track.length(); val n = (L / 0.0175f).toInt().coerceIn(200, 4000)
         val sb = StringBuilder("{\"len\":${f(L)},\"floors\":[")
         sb.append(Palette.floors.joinToString(",") { c -> "\"#%02x%02x%02x\"".format((c[0] * 255).toInt(), (c[1] * 255).toInt(), (c[2] * 255).toInt()) })
         sb.append("],\"pts\":[")

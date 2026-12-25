@@ -66,6 +66,10 @@ public final class Race {
     }
 
     public final Track track;
+    /** A saved race from before the tracks grew (drawn only): its ships fly on the lanes of their time, not on these. */
+    public boolean old;
+    /** How far the player's ship is from the middle of its lane (the lean of a lane change). */
+    public float offLane() { return old ? 0f : off - Track.laneOffset(lane); }
     // the ship
     /** Which of the ship's two pilots the player chose (as Rival.second). */
     public boolean second;
@@ -127,7 +131,9 @@ public final class Race {
      */
     public float season = 0f;
     /** How fast the computer's pilots fly next to the player's ship (founder, Dec 23: "tougher rivals"; it was 0.975 and 0.04). */
-    static final float PACE_KIND = 1.015f, PACE_LEVEL = 0.017f;
+    static final float PACE_KIND = 1.008f, PACE_LEVEL = 0.017f;   // (1.015 until the tracks grew: the same wins and places as then, in races this much longer)
+    /** What a whole Grand Prix adds to their speed (0.05 until the tracks grew: in a race this much longer the same edge weighs more). */
+    static final float SEASON_PACE = 0.02f;
     /** A rival's skill this race: the season takes away up to 60% of its mistakes. */
     float skillOf(Rival r) { return r.skill + (1f - r.skill) * 0.6f * season; }
     /**
@@ -200,11 +206,13 @@ public final class Race {
     }
     /** How long a ship is, nose to tail: ships in the same lane can't come closer than this. */
     public static final float SHIP_LEN = 0.040f;
+    /** Closer than this across the road, two ships are in each other's way (ships are 0.03 to 0.07 wide, a lane 0.0735). */
+    public static final float SIDE = 0.045f;
 
     /** Put `n` rivals (1 to 5) on the start grid for a race of `laps` laps. Two start ahead of the player, two behind. */
     public void addRivals(int n, int laps, long seed) {
         raceLaps = laps; float L = track.length();
-        float[][] grid = {{0.11f, 3}, {0.07f, 1}, {-0.05f, 4}, {-0.09f, 0}, {-0.13f, 2}};   // six pilots: two ahead, three behind
+        float[][] grid = {{0.11f, 3}, {0.07f, 1}, {-0.05f, 3}, {-0.09f, 0}, {-0.13f, 1}};   // six pilots: two ahead, three behind
         lane = Track.MID; off = Track.laneOffset(lane);
         for (int i = 0; i < Math.min(n, Rival.ROSTER_TEMPLATE.length); i++) {
             Rival r = Rival.ROSTER_TEMPLATE[i].copy(seed * 31L + i);
@@ -323,7 +331,7 @@ public final class Race {
             if (r.fallT >= Physics.FALL_T) {
                 r.s = track.wrap(returnPoint(g)); r.v = 0;
                 // put back in a free lane (two ships that failed together must not land on the same spot)
-                r.lane = Track.MID; for (int ln : new int[]{2, 1, 3, 0, 4}) if (!laneTaken(ln, r.s, r)) { r.lane = ln; break; }
+                r.lane = Track.MID; for (int ln : new int[]{2, 1, 3, 0}) if (!laneTaken(ln, r.s, r)) { r.lane = ln; break; }
                 r.off = Track.laneOffset(r.lane); r.drop = 0; r.falling = 0; r.fallRamp = null; r.skid = 0; r.plannedRamp = null; // a new try: it decides the step again
             }
             return;
@@ -355,7 +363,7 @@ public final class Race {
         }
         if (r.human) { want = r.humanStep; rampMode = false; r.catchUp = 0; }
         r.step = want;
-        float pace = r.human ? r.humanSpeedX / r.topX : PACE_KIND + PACE_LEVEL * rivalLevel + 0.05f * season; // kindest Sun: a touch faster than a plain ship; harshest: a little more
+        float pace = r.human ? r.humanSpeedX / r.topX : PACE_KIND + PACE_LEVEL * rivalLevel + SEASON_PACE * season; // kindest Sun: a touch faster than a plain ship; harshest: a little more
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
         // a friend's ship too: its plain step on the run-up to a ramp or Moon, so a hurt engine can't hang it there (like engineX for the player)
         if (r.human && rampAt(r.s, Physics.RAMP_ASK) != null) target = Physics.STEP_V[r.step - 1];
@@ -382,7 +390,7 @@ public final class Race {
                 for (int d : new int[]{1, -1}) {
                     int nl = r.lane + d;
                     if (nl < 0 || nl >= Track.LANES || laneDanger(nl, r.s, look) || laneTaken(nl, r.s, r)) continue;
-                    if (best < 0 || Math.abs(nl - Track.MID) < Math.abs(best - Track.MID)) best = nl;
+                    if (best < 0 || Math.abs(Track.laneOffset(nl)) < Math.abs(Track.laneOffset(best))) best = nl;
                 }
                 if (best >= 0) r.lane = best;
             }
@@ -408,8 +416,8 @@ public final class Race {
         if (!r.human && r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0 && !out) {
             boolean drop = dropsBehind(r.held);
             float ahead = drop ? dist(s, r.s) : dist(r.s, s);   // a pool: the player must be just behind
-            boolean inLine = (r.held != Item.ROCKET && !drop) || Math.abs(off - r.off) < Physics.HIT_DOFF * (drop ? 1.5f : 1f);
-            if (ahead > (drop ? 0.08f : 0.06f) && ahead < (drop ? 0.30f : 0.40f) && inLine && r.rnd.nextFloat() < r.aggression * (0.8f + 0.5f * season) * dt) {
+            boolean inLine = (r.held != Item.ROCKET && !drop) || Math.abs(off - r.off) < (drop ? Track.LANE_W * 1.1f : Physics.HIT_DOFF);   // a pool: also from the lane beside
+            if (ahead > (drop ? 0.08f : 0.06f) && ahead < (drop ? 0.35f : 0.45f) && inLine && r.rnd.nextFloat() < r.aggression * (0.8f + 0.5f * season) * dt) {
                 fire(r.held, Owner.RIVAL, r.s, r.off, r.v, r.held == Item.ROCKET ? 0 : (r.rnd.nextBoolean() ? 1 : -1) * Physics.SHOT_LAT * 0.5f);
                 r.held = null; r.fireWait = 7f - 3f * season;
             }
@@ -444,15 +452,15 @@ public final class Race {
     /** A slower ship ahead in this lane within `look`. */
     private boolean shipAhead(int ln, float from, float look, float myV, Rival me) {
         float o = Track.laneOffset(ln);
-        if (falling == 0 && !out) { float a = dist(from, s); if (a > 0 && a < look && Math.abs(off - o) < 0.015f && v < myV + 0.01f) return true; }
-        for (Rival r : rivals) { if (r == me || r.falling > 0 || r.out) continue; float a = dist(from, r.s); if (a > 0 && a < look && Math.abs(r.off - o) < 0.015f && r.v < myV + 0.01f) return true; }
+        if (falling == 0 && !out) { float a = dist(from, s); if (a > 0 && a < look && Math.abs(off - o) < SIDE && v < myV + 0.01f) return true; }
+        for (Rival r : rivals) { if (r == me || r.falling > 0 || r.out) continue; float a = dist(from, r.s); if (a > 0 && a < look && Math.abs(r.off - o) < SIDE && r.v < myV + 0.01f) return true; }
         return false;
     }
     /** Another ship right beside, in that lane (no room to move over). */
     private boolean laneTaken(int ln, float at, Rival me) {
         float o = Track.laneOffset(ln);
-        if (falling == 0 && !out && Math.abs(dist(at, s)) < SHIP_LEN * 1.3f && Math.abs(off - o) < 0.022f) return true;
-        for (Rival r : rivals) if (r != me && r.falling == 0 && !r.out && Math.abs(dist(at, r.s)) < SHIP_LEN * 1.3f && Math.abs(r.off - o) < 0.022f) return true;
+        if (falling == 0 && !out && Math.abs(dist(at, s)) < SHIP_LEN * 1.3f && Math.abs(off - o) < 0.050f) return true;
+        for (Rival r : rivals) if (r != me && r.falling == 0 && !r.out && Math.abs(dist(at, r.s)) < SHIP_LEN * 1.3f && Math.abs(r.off - o) < 0.050f) return true;
         return false;
     }
 
@@ -467,7 +475,7 @@ public final class Race {
             float bs = iP ? s : rivals.get(i).s, bo = iP ? off : rivals.get(i).off;      // the one behind
             float fs = jP ? s : rivals.get(j).s, fo = jP ? off : rivals.get(j).off;      // the one in front
             boolean bAir = iP ? airborne() : rivals.get(i).airborne(track), fAir = jP ? airborne() : rivals.get(j).airborne(track);
-            if (bAir || fAir || Math.abs(bo - fo) > 0.0205f) continue;
+            if (bAir || fAir || Math.abs(bo - fo) > SIDE) continue;
             float gap = dist(bs, fs);
             if (gap <= 0 || gap >= SHIP_LEN) continue;
             float fv = jP ? v : rivals.get(j).v;
@@ -529,16 +537,16 @@ public final class Race {
         if (track.seed < 0) return; // the guided lap places its own pieces
         if (track.seed != 0) { placeAuto(); return; }
         pick(Item.ROCKET, "Start straight", 0.40f, 0);
-        pick(Item.WARP, "Start straight", 0.40f, 4);
+        pick(Item.WARP, "Start straight", 0.40f, 3);
         pick(Item.SLICK, "Long side", 0.35f, 2);
         pick(Item.ICE, "Back straight", 0.25f, 0);
-        pick(Item.SHIELD, "Back straight", 0.25f, 4);
+        pick(Item.SHIELD, "Back straight", 0.25f, 3);
         pick(Item.GRIP, "Floor 2 entry", 0.50f, 0);
         pick(Item.GLUE, "Floor 2 straight", 0.30f, 2);
-        pick(Item.ROCKET, "Floor 2 straight", 0.30f, 4);
-        pick(Item.METEOR, "Top straight", 0.40f, 4);
+        pick(Item.ROCKET, "Floor 2 straight", 0.30f, 3);
+        pick(Item.METEOR, "Top straight", 0.40f, 3);
         pick(Item.SLOW_GHOST, "Top straight", 0.40f, 0);
-        hazard(Item.SLICK, "Long side", 0.75f, 4);
+        hazard(Item.SLICK, "Long side", 0.75f, 3);
         hazard(Item.GLUE, "Back straight", 0.70f, 2);
         hazard(Item.ICE, "Floor 2 straight", 0.75f, 0);
         crossings.add(new Crossing(track.segment("Back straight").at(0.45f), 0.0f, 1));
@@ -553,15 +561,17 @@ public final class Race {
         Item[] ammo = {Item.ROCKET, Item.SLICK, Item.ICE, Item.GLUE, Item.METEOR, Item.ROCKET};
         Item[] power = {Item.WARP, Item.SHIELD, Item.GRIP, Item.SLOW_GHOST};
         Item[] lying = {Item.SLICK, Item.GLUE, Item.ICE};
+        // worked out on the track as it was laid out, then moved to the grown one: everything keeps its place on the shape
+        final float G = track.grown, len0 = track.laid;
         java.util.List<float[]> spots = new ArrayList<>(); // usable stretches: s0, s1
         for (Track.Segment g : track.segments) {
-            if (g.kind != Track.Kind.FLOOR || g.s1 - g.s0 < 0.12f) continue;
+            if (g.kind != Track.Kind.FLOOR || g.l1 - g.l0 < 0.12f) continue;
             if (g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
-            float a = Math.max(g.s0 + 0.04f, 0.30f), b = g.s1 - 0.04f;
+            float a = Math.max(g.l0 + 0.04f, 0.30f), b = g.l1 - 0.04f;
             // a Moon pass needs a clean run from where a fallen ship is put back to the launch: nothing lies there
             // (before a ramp there are boxes since Dec 23: it asks for no speed any more; only traps stay away from it, below)
             for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT) {
-                float c0 = j.s0 - Physics.MOON_CLEAN, c1 = j.s0;
+                float c0 = j.l0 - 0.90f, c1 = j.l0;
                 if (b > c0 && a < c1) { if (a < c0) b = Math.min(b, c0); else a = Math.max(a, c1); }
             }
             if (b > a) spots.add(new float[]{a, b});
@@ -569,8 +579,8 @@ public final class Race {
         if (spots.isEmpty()) return;
         float total = 0; for (float[] sp : spots) total += sp[1] - sp[0];
         // founder, Nov 12: the same number of crates, power-ups and traps as before the tracks grew; only the space perils grow
-        float before = track.width > 1.01f ? track.length() / Track.LONGER : track.length();
-        int nPick = Math.max(4, Math.round(before * 2.5f)), nHaz = Math.max(2, Math.round(before * 0.7f)), nCross = Math.max(2, Math.round(track.length() * 0.6f));
+        float before = track.width / G > 1.01f ? len0 / Track.LONGER : len0;
+        int nPick = Math.max(4, Math.round(before * 2.5f)), nHaz = Math.max(2, Math.round(before * 0.7f)), nCross = Math.max(2, Math.round(len0 * 0.6f));
         java.util.List<Float> used = new ArrayList<>();
         // what goes where, mixed: 0 pickup, 1 hazard, 2 crossing
         java.util.List<Integer> kinds = new ArrayList<>();
@@ -586,11 +596,11 @@ public final class Race {
                 float u = r.nextFloat() * total, c = 0;
                 for (float[] sp : spots) { float len = sp[1] - sp[0]; if (u <= c + len) { s = sp[0] + (u - c); break; } c += len; }
                 float gap = tries < 20 ? 0.18f : 0.12f;   // crowded: a little closer together
-                for (float o : used) if (Math.abs(dist(o, s)) < gap) { s = -1; break; }
-                if (kind != 0 && s >= 0) for (Track.Segment j : track.segments) if (j.kind == Track.Kind.JUMP) { float d = dist(s, j.s0); if (d > 0 && d < 0.35f) { s = -1; break; } }
+                for (float o : used) if (Math.abs(near(o, s, len0)) < gap) { s = -1; break; }
+                if (kind != 0 && s >= 0) for (Track.Segment j : track.segments) if (j.kind == Track.Kind.JUMP) { float d = near(s, j.l0, len0); if (d > 0 && d < 0.35f) { s = -1; break; } }
             }
             if (s < 0) continue;
-            used.add(s);
+            used.add(s); s *= G;
             if (kind == 0) {
                 int lane = r.nextInt(3);   // (spread() gives the real lanes; these draws stay so every spot stays where it was)
                 if (r.nextFloat() < 0.6f) pickups.add(new Pickup(ammo[r.nextInt(ammo.length)], s, lane));
@@ -609,19 +619,20 @@ public final class Race {
      * has been empty the longest among those far enough from what lies just before it, so there is always a clear way through.
      */
     private void spread(java.util.Random r) {
+        final int n = track.rules < 3 ? 5 : Track.LANES;   // a saved race: the five lanes of its time
         java.util.List<float[]> all = new ArrayList<>();   // s, 0 = box / 1 = peril, its place in its list
         for (int i = 0; i < pickups.size(); i++) all.add(new float[]{pickups.get(i).s, 0, i});
         for (int i = 0; i < placedHazards.size(); i++) all.add(new float[]{placedHazards.get(i).s, 1, i});
         all.sort((a, b) -> a[0] != b[0] ? Float.compare(a[0], b[0]) : a[1] != b[1] ? Float.compare(a[1], b[1]) : Float.compare(a[2], b[2]));
-        float[] last = new float[Track.LANES]; java.util.Arrays.fill(last, -9f); float ps = -9f; int pl = -9;
+        float[] last = new float[n]; java.util.Arrays.fill(last, -9f); float ps = -9f; int pl = -9;
         for (float[] x : all) {
             int best = 0; float top = -99f;
-            for (int ln = 0; ln < Track.LANES; ln++) {
+            for (int ln = 0; ln < n; ln++) {
                 float free = Math.min(1.5f, x[0] - last[ln]) + r.nextFloat() * 0.35f;
                 if (x[0] - ps < SPREAD && Math.abs(ln - pl) < 2) free -= 3f;   // never right beside, or right behind, its neighbour
                 if (free > top) { top = free; best = ln; }
             }
-            last[best] = x[0]; ps = x[0]; pl = best; int i = (int) x[2];
+            last[best] = x[0]; ps = x[0]; pl = best; if (n > Track.LANES) best = best * (Track.LANES - 1) / (n - 1); int i = (int) x[2];
             if (x[1] == 0) { Pickup p = pickups.get(i); pickups.set(i, new Pickup(p.kind, p.s, best)); }
             else { Thing h = placedHazards.get(i); placedHazards.set(i, new Thing(h.kind, Owner.TRACK, h.s, Track.laneOffset(best), 0, 0)); }
         }
@@ -643,8 +654,9 @@ public final class Race {
     private void ev(String type, String detail) { events.add(new Event(type, detail, time)); }
 
     /** Shortest distance along the track from a to b (can be negative). */
-    public float dist(float a, float b) {
-        float L = track.length(), d = ((b - a) % L + L) % L;
+    public float dist(float a, float b) { return near(a, b, track.length()); }
+    private static float near(float a, float b, float L) {
+        float d = ((b - a) % L + L) % L;
         return d > L / 2 ? d - L : d;
     }
 
@@ -726,7 +738,7 @@ public final class Race {
     private void knock(int dir, String what) {
         int nl = lane + dir;
         if (nl < 0 || nl >= Track.LANES) { nl = lane; v *= 0.7f; }
-        lane = nl; off += dir * 0.02f; v *= 0.6f;
+        lane = nl; off += dir * 0.04f; v *= 0.6f;
         ev("HIT", what);
     }
 
@@ -952,12 +964,12 @@ public final class Race {
                 // too slow: the orbit shrinks, the ship spirals into the Moon
                 float stopAt = g.s0 + (g.s1 - g.s0) * 0.45f;
                 if (s < stopAt) s = Math.min(stopAt, s + v * 0.8f * dt);
-                off += inward * 0.12f * dt * (1f + fallT);
+                off += inward * 0.21f * dt * (1f + fallT);
                 if (fallT > 0.9f && fallT - dt <= 0.9f) ev("CRASH", "moon");
             } else {
                 // too fast: it breaks out of the orbit and drifts off into space
                 s = Math.min(g.s1 + 0.15f, s + v * dt);
-                off -= inward * 0.30f * dt; drop = -0.05f * fallT;
+                off -= inward * 0.50f * dt; drop = -0.05f * fallT;
             }
         } else if (falling == 1) {
             // carries on along the flight, slower, then can't reach the landing
@@ -1235,7 +1247,7 @@ public final class Race {
             float o = Track.laneOffset(lane);
             for (Rival r : rivals) {
                 float a = dist(s, r.s);
-                if (r.falling == 0 && a > 0 && a < 0.12f && Math.abs(r.off - o) < 0.015f && r.v < v + 0.02f) {
+                if (r.falling == 0 && a > 0 && a < 0.12f && Math.abs(r.off - o) < SIDE && r.v < v + 0.02f) {
                     boolean l = lane < Track.LANES - 1 && !laneTaken(lane + 1, s, null), rt = lane > 0 && !laneTaken(lane - 1, s, null);
                     if (l && (!rt || lane == 0)) in.left = true; else if (rt) in.right = true;
                     break;

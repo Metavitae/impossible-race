@@ -89,7 +89,7 @@ object TrackChoice {
     /** "2.4 × 1.2 m, 3 floors, 2 ramps" */
     fun describe(t: Track, sizeM: Float): String {
         // the slider sets one screenful (today's board); a long lap's board is CANVAS times bigger each way
-        val k = t.width.coerceAtLeast(1f); val perUnit = sizeM / (t.sizeX / k)
+        val perUnit = sizeM / t.roomLength()
         val w = t.width * perUnit
         val ramps = t.segments.count { it.kind == Track.Kind.JUMP }
         val lapM = t.length() * perUnit

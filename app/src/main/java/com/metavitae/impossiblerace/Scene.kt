@@ -715,7 +715,7 @@ class Scene(val track: Track) {
         lastRace = race
         if (!frozenTrails) watchDamage(race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
-        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v, rv.dmg, rv.shieldT > 0, rv.look(), i)
+        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, shipKey(rv.who()), rv.v, rv.dmg, rv.shieldT > 0, rv.look(), i)
         val mine = com.metavitae.impossiblerace.engine.Rival.colorOf(race.me)   // the colour of the ship this player chose
         if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, mine, false, race.spinT > 0, t, trail, race, race.drop, model = shipKey(race.me), dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
         drawCrashes(m, vp, t, hidePlayer)
@@ -890,6 +890,16 @@ class Scene(val track: Track) {
         }
     }
 
+    /** A meteor breaking apart: a puff, and eight chunks that fly out, tumble, fall and shrink away. k = 0 the crack .. 1 gone. */
+    private fun pieces(m: FloatArray, vp: FloatArray, q: FloatArray, k: Float, seed: Float) {
+        if (k >= 1f) return
+        val y0 = q[1] + 0.012f; val puff = (1f - k * 2.5f).coerceAtLeast(0f)
+        if (puff > 0f) solid(solids["ball"], place(m, q[0], y0, q[2], 0f, 0f, 1.5f + 9f * k), vp, dim(METEOR_C, 0.02f), dim(METEOR_C, 0.6f * puff), 1f, true)
+        for (i in 0 until 8) {
+            val a = seed + i * 2.4f; val far = (0.05f + 0.02f * (i % 3)) * kotlin.math.sqrt(k); val up = (0.030f + 0.010f * (i % 4)) * 4f * k * (1f - k)
+            toon.toy(toys["meteor"], place(m, q[0] + cos(a) * far, y0 + up - 0.010f * k, q[2] + sin(a) * far, a * 57f + k * 500f, k * 400f, (0.55f - 0.05f * (i % 4)) * (1f - k * k)), viewM, vp, globe)
+        }
+    }
     private fun drawThings(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
         for (p in race.pickups) {
             if (p.taken) continue
@@ -909,6 +919,7 @@ class Scene(val track: Track) {
             toon.toy(toys[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt, 1.25f * PK), viewM, vp, globe)
             toon.bubble(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.35f * PK), viewM, vp, globe, c, (0.55f + 0.15f * pulse) * near)
         }
+        for (b in race.breaks.toTypedArray()) pieces(m, vp, track.pose(b[0], b[1]), b[2] / Race.BREAK_T, b[0] * 50f)
         // rocket blasts: a hot core and an orange shell that swell and fade in 0.6 s
         for (b in race.blasts.toTypedArray()) {
             val q = track.pose(b[0], b[1]); val k = (b[2] / Race.BLAST_T).coerceIn(0f, 1f); val fade = (1f - k) * (1f - k)
@@ -958,7 +969,7 @@ class Scene(val track: Track) {
             val line = fs.reset()
             line.seg(p0[0] - nx * Track.HALF_W, p0[1] + 0.001f, p0[2] - nz * Track.HALF_W, p0[0] + nx * Track.HALF_W, p0[1] + 0.001f, p0[2] + nz * Track.HALF_W, cos(th), 0f, sin(th), 0.010f)
             lines(line.into(fm), m, vp, METEOR_C, 0.5f * warn, 1.5f)
-            if (mt == null) continue
+            if (mt == null) { race.meteorEnd(cr)?.let { e -> pieces(m, vp, track.pose(cr.s, e[0]), e[1] / (com.metavitae.impossiblerace.engine.Physics.METEOR_PERIOD - com.metavitae.impossiblerace.engine.Physics.METEOR_CROSS_T), cr.s * 50f) }; continue }
             val off = mt[0]; val u = mt[1]
             val y = p0[1] + 0.012f + 0.03f * sin(PI.toFloat() * u) * 0.4f
             val x = p0[0] + nx * off; val z = p0[2] + nz * off

@@ -1275,6 +1275,7 @@ class RaceActivity : Activity() {
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
                 "BLAST" -> sounds.play("boom", 0.55f, 1.15f)
+                "BREAK" -> sounds.play("hit", 0.6f, 0.7f)   // a thrown rock breaks apart
                 "BUMP" -> sounds.play("hit", 0.4f, 1.5f)   // my thrown rock bounces off a rail
                 "JUMP" -> sounds.play("jump")
                 "MOON" -> { sounds.play("jump"); sounds.play("swish", 0.7f, 0.6f) }

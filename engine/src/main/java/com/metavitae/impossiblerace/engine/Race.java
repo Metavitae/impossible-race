@@ -106,7 +106,12 @@ public final class Race {
     public Thing remoteThing(Item k, Owner o, float ts, float toff, boolean stopped, float dir) { Thing t = new Thing(k, o, ts, toff, 0, dir); t.stopped = stopped; return t; }
     /** Rocket blasts for the drawing: {s, off, age}; they last BLAST_T seconds. */
     public final List<float[]> blasts = new ArrayList<>();
-    public static final float BLAST_T = 0.6f;
+    public static final float BLAST_T = 1.2f;   // race seconds (0.6 s on the phone)
+    /** Thrown rocks that broke apart, for the drawing: {s, off, age}; the pieces fly for BREAK_T seconds. */
+    public final List<float[]> breaks = new ArrayList<>();
+    public static final float BREAK_T = 1.6f;
+    /** Every thrown rock ends in pieces (founder, Dec 25): on a ship, at the fourth rail, at a ramp, or when it runs out of speed. */
+    private void breakUp(Thing t) { breaks.add(new float[]{t.s, t.off, 0f}); ev("BREAK", t.kind.name()); }
     private void blast(float bs, float boff) { blasts.add(new float[]{bs, boff, 0f}); ev("BLAST", "rocket"); }
     /** Pickups that come back every lap (founder): Warp and Rockets reload; everything else is gone once taken. */
     public static boolean reloads(Item k) { return k == Item.WARP || k == Item.ROCKET; }
@@ -510,7 +515,7 @@ public final class Race {
                 boolean byP = t.owner == Owner.PLAYER;
                 if (r.shieldT > 0) { r.shieldT = 0; if (byP) ev("SHIELD_RIVAL", r.name); if (t.isRocket()) explode(t, r, false); break; }   // a friend's shield takes the hit
                 if (t.kind == Item.ROCKET) { explode(t, r, false); r.spinT = Physics.SPIN_T; r.v *= 0.25f; damageRival(r, 0, 0.25f, byP); damageRival(r, 2, 0.08f, byP); }
-                else if (t.kind == Item.METEOR) { r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
+                else if (t.kind == Item.METEOR) { breakUp(t); r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
                 else { r.v *= 0.8f; r.slowT = 1.4f; damageRival(r, t.kind == Item.GLUE ? 0 : 1, 0.12f, byP); }
                 if (t.owner == Owner.PLAYER) ev("HIT_RIVAL", r.name);
                 break;
@@ -723,6 +728,11 @@ public final class Race {
         return new float[]{c.dir * (-Physics.METEOR_START + 2 * Physics.METEOR_START * u), u};
     }
 
+    /** A crossing meteorite that has just flown out of sight: {off, how long ago}, while its pieces fly; else null (only drawn). */
+    public float[] meteorEnd(Crossing c) {
+        float a = (time + c.phase) % Physics.METEOR_PERIOD - Physics.METEOR_CROSS_T;
+        return a <= 0 ? null : new float[]{c.dir * Physics.METEOR_START, a};
+    }
     private void meteorHits() {
         if (airborne()) return;
         for (Crossing c : crossings) {
@@ -1099,19 +1109,20 @@ public final class Race {
 
     private void moveThings(float dt) {
         for (int i = blasts.size() - 1; i >= 0; i--) { float[] b = blasts.get(i); b[2] += dt; if (b[2] > BLAST_T) blasts.remove(i); }
+        for (int i = breaks.size() - 1; i >= 0; i--) { float[] b = breaks.get(i); b[2] += dt; if (b[2] > BREAK_T) breaks.remove(i); }
         for (int i = things.size() - 1; i >= 0; i--) {
             Thing t = things.get(i);
             t.age += dt;
             if (t.stopped) continue;
             fly(t, dt);
             if (track.segmentAt(t.s).air()) {
-                things.remove(i); if (t.isRocket()) explode(t, null, false); else ev("DROP", t.kind.name()); continue; // DROP = a shot sliding off at a ramp (not the ship falling)
+                things.remove(i); if (t.isRocket()) explode(t, null, false); else breakUp(t); continue;
             }
             if (t.isRocket()) {
                 if (t.travelled > Physics.ROCKET_RANGE || Math.abs(t.off) > RAIL) { t.off = Math.max(-RAIL, Math.min(RAIL, t.off)); things.remove(i); explode(t, null, false); }
                 continue;
             }
-            // a thrown rock: bounces off the side rails three times, slows and stops; a fourth rail stops it at once
+            // a thrown rock: bounces off the side rails three times; a fourth rail, or running out of speed, breaks it apart
             if (Math.abs(t.off) > RAIL) {
                 float side = Math.signum(t.off); t.off = side * RAIL;
                 if (++t.bounces > Physics.ROCK_BOUNCES) t.v = 0;
@@ -1122,8 +1133,7 @@ public final class Race {
             }
             t.v -= Physics.SHOT_FRICTION * dt;
             if (t.v < Physics.SHOT_STOP) {
-                t.v = 0; t.stopped = true; ev("STOP", t.kind.name());
-                if (t.owner == Owner.PLAYER) capPlayerHazards();
+                things.remove(i); breakUp(t);
             }
         }
     }
@@ -1214,7 +1224,7 @@ public final class Race {
                 if (nd >= 0 && nd < Track.LANES) lane = nd; else v *= 0.8f; // already on the edge: scrapes the rail
                 ev("HIT", "ICE"); damage(1, 0.12f); break;
             case GLUE: glueT = Physics.GLUE_T; ev("HIT", "GLUE"); damage(0, 0.10f); break;
-            case METEOR: knock(t.off > off ? -1 : 1, "METEOR"); damage(3, 0.15f); damage(0, 0.08f); break;
+            case METEOR: breakUp(t); knock(t.off > off ? -1 : 1, "METEOR"); damage(3, 0.15f); damage(0, 0.08f); break;
             case ROCKET: explode(t, null, true); spin("rocket"); damage(0, 0.25f); damage(2, 0.08f); break;
             default: break;
         }

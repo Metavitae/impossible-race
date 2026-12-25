@@ -319,8 +319,15 @@ public final class Tests {
         for (int seed = 1; seed <= 12; seed++) { Track g = Track.generate(seed, 2f, 0.11f); Race m = new Race(g); m.things.clear(); m.s = 0;
             for (int j = 0; j < 8; j++) { Race.Thing z = new Race.Thing(Item.METEOR, Race.Owner.PLAYER, g.length() * j / 8f, Track.laneOffset(j % Track.LANES), 1.3f, 0); if (g.segmentAt(z.s).air()) continue; m.things.clear(); m.things.add(z); m.events.clear();
                 for (int i = 0; i < 900 && m.things.contains(z) && !z.stopped; i++) { m.s = g.wrap(z.s + g.length() / 2); m.v = 0; m.spinT = 1; m.step(DT, none); inside &= Math.abs(z.off) <= Track.HALF_W; }
-                int n = 0; for (Race.Event e : m.events) if (e.type.equals("BUMP")) n++; most = Math.max(most, n); rest &= z.stopped || !m.things.contains(z); } }
-        check("a thrown rock bounces three times at most, stays on the road and comes to rest", most == Physics.ROCK_BOUNCES && rest && inside, "most " + most + ", rest " + rest + ", inside " + inside);
+                int n = 0; for (Race.Event e : m.events) if (e.type.equals("BUMP")) n++; most = Math.max(most, n); rest &= !m.things.contains(z) && has(m, "BREAK", "METEOR") && !has(m, "STOP", "METEOR"); } }
+        check("a thrown rock bounces three times at most, stays on the road and always ends in pieces", most == Physics.ROCK_BOUNCES && rest && inside, "most " + most + ", rest " + rest + ", inside " + inside);
+        Race bh = new Race(t); bh.addRivals(1, 3, 1); bh.things.clear(); bh.s = 0; Rival hr = bh.rivals.get(0); hold(hr, 1f, 1);
+        Race.Thing bz = new Race.Thing(Item.METEOR, Race.Owner.PLAYER, 1f, Track.laneOffset(1), 0.5f, 0); bz.age = 1; bh.things.add(bz); bh.step(DT, none);
+        check("a rock that hits a ship breaks apart on it", hr.slowT > 0 && has(bh, "BREAK", "METEOR") && bh.breaks.size() == 1, "");
+        boolean boom = true; for (int seed = 1; seed <= 12; seed++) { Track g = Track.generate(seed, 2f, 0.11f); Race m = new Race(g);
+            for (int j = 0; j < 8; j++) { Race.Thing z = new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, g.length() * j / 8f, Track.laneOffset(j % Track.LANES), 1.4f, 0); if (g.segmentAt(z.s).air()) continue; m.things.clear(); m.things.add(z); m.events.clear();
+                for (int i = 0; i < 300 && m.things.contains(z); i++) { m.s = g.wrap(z.s + g.length() / 2); m.v = 0; m.spinT = 1; m.step(DT, none); } boom &= !m.things.contains(z) && has(m, "BLAST", "rocket"); } }
+        check("every rocket ends in an explosion", boom, "");
         Race s = new Race(t); s.things.clear(); s.s = 0; Race.Thing z = new Race.Thing(Item.METEOR, Race.Owner.PLAYER, turn.s0 - 0.1f, o0, 1.2f, 0); s.things.add(z); s.step(DT, none);
         check("a rock on a straight keeps its lane", Math.abs(z.off - o0) < 0.002f, "off " + z.off);
     }

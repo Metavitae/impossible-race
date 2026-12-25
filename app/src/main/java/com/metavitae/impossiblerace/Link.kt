@@ -94,6 +94,8 @@ object Link {
         b.put(r.me.toByte())
         // which way each rocket and rock flies (0.79), in hundredths of a radian
         for (t in th) b.put((t.dir * 100).toInt().coerceIn(-127, 127).toByte())
+        // thrown rocks in pieces (0.80)
+        val bk = r.breaks.toTypedArray().take(8); b.put(bk.size.toByte()); for (x in bk) { b.putFloat(x[0]); b.putFloat(x[1]); b.putFloat(x[2]) }
         return b.array().copyOf(b.position())
     }
     /** Four levels of 0..3 in one byte. */
@@ -168,6 +170,7 @@ object Link {
             val h = if (b.remaining() >= 1) b.get().toInt().coerceIn(0, 5) else 0
             r.me = if (mine >= 0) Rival.swap(h, mine + 1) else h
             if (b.remaining() >= nt) for (x in list) x.dir = b.get() / 100f
+            r.breaks.clear(); if (b.remaining() >= 1) { val nk = b.get().toInt(); for (k in 0 until nk) r.breaks.add(floatArrayOf(b.float, b.float, b.float)) }
             for (i in 0 until n) { val rv = r.rivals.getOrNull(i) ?: continue; val ship = if (i == mine) h else Rival.swap(h, i + 1); if (rv.who() != ship) rv.become(ship) }
         } catch (e: Exception) { }
         return seat

@@ -45,7 +45,7 @@ public final class Physics {
     public static final float GHOST_HIT_DELAY = 1.2f;
 
     public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f;
-    /** How many times a thrown rock bounces off the side rails before it lies still (founder, Dec 25). */
+    /** How many times a thrown rock bounces off the side rails before it breaks apart (founder, Dec 25). */
     public static final int ROCK_BOUNCES = 3;
     public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
     /** How far a rocket's blast reaches: the lanes next to it, not two lanes away. Those ships take half of a direct hit. */

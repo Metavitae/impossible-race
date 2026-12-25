@@ -915,8 +915,11 @@ class Scene(val track: Track) {
             solid(solids["ball"], place(m, q[0], q[1] + 0.01f, q[2], 0f, 0f, 1.5f + 5f * k), vp, dim(BLAST_HOT, 0.02f), dim(BLAST_HOT, 0.9f * fade), 1f, true)
             solid(solids["ball"], place(m, q[0], q[1] + 0.01f, q[2], k * 90f, 0f, 2.5f + 9f * k), vp, dim(ROCKET_FLAME, 0.02f), dim(ROCKET_FLAME, 0.5f * fade), 1f, true)
         }
+        // ...and a ring on the road that opens as far as the blast reaches (the lanes beside it)
+        for (b in race.blasts.toTypedArray()) { val k = (b[2] / Race.BLAST_T).coerceIn(0f, 1f)
+            floorRing(m, vp, track.pose(b[0], b[1]), com.metavitae.impossiblerace.engine.Physics.SPLASH * (0.25f + 0.75f * kotlin.math.sqrt(k)), 0.006f, ROCKET_FLAME, 0.9f * (1f - k)) }
         for (th in race.things.toTypedArray()) {
-            val q = track.pose(th.s, th.off); val c = Palette.item(th.kind); val yaw = Math.toDegrees(-q[3].toDouble()).toFloat()
+            val q = track.pose(th.s, th.off); val c = Palette.item(th.kind); val yaw = Math.toDegrees(-(q[3] + (if (th.stopped) 0f else th.dir)).toDouble()).toFloat()
             val slope = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
             when {
                 th.isRocket() -> {

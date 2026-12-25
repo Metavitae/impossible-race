@@ -92,6 +92,8 @@ object Link {
         b.put(if (r.second) 1 else 0); for (rv in r.rivals) b.put(if (rv.second) 1 else 0)
         // the ship the host flies (0.72): it says which ship is in every place (Rival.swap). Saved races from before end here: Daybreak
         b.put(r.me.toByte())
+        // which way each rocket and rock flies (0.79), in hundredths of a radian
+        for (t in th) b.put((t.dir * 100).toInt().coerceIn(-127, 127).toByte())
         return b.array().copyOf(b.position())
     }
     /** Four levels of 0..3 in one byte. */
@@ -140,7 +142,7 @@ object Link {
             val ships = Array(n + 1) { Read(b.float * g, b.float * g, b.float * g, b.float * g, b.float, b.get().toInt(), b.get().toInt(), b.get().toInt() != 0, b.float, Item.values().getOrNull(b.get().toInt()), b.get().toInt()) }
             val nt = b.get().toInt() and 0xff; val items = Item.values(); val owners = Race.Owner.values()
             val list = ArrayList<Race.Thing>(nt)
-            for (i in 0 until nt) { val k = items[b.get().toInt()]; val o = owners[b.get().toInt()]; val s = b.float * g; val off = b.float * g; val st = b.get().toInt() != 0; list.add(r.remoteThing(k, o, s, off, st)) }
+            for (i in 0 until nt) { val k = items[b.get().toInt()]; val o = owners[b.get().toInt()]; val s = b.float * g; val off = b.float * g; val st = b.get().toInt() != 0; list.add(r.remoteThing(k, o, s, off, st, 0f)) }
             synchronized(r.things) { r.things.clear(); r.things.addAll(list) }
             val np = b.get().toInt() and 0xff; var i = 0
             while (i < np) { val bits = b.get().toInt(); for (k in 0 until 8) { if (i + k < np && i + k < r.pickups.size) r.pickups[i + k].taken = (bits shr k) and 1 == 1 }; i += 8 }
@@ -165,6 +167,7 @@ object Link {
             if (b.remaining() >= n + 1) for (k in 0..n) { val two = b.get().toInt() != 0; if (!has(k)) continue; val rv = who(k); if (rv == null) r.second = two else rv.second = two }
             val h = if (b.remaining() >= 1) b.get().toInt().coerceIn(0, 5) else 0
             r.me = if (mine >= 0) Rival.swap(h, mine + 1) else h
+            if (b.remaining() >= nt) for (x in list) x.dir = b.get() / 100f
             for (i in 0 until n) { val rv = r.rivals.getOrNull(i) ?: continue; val ship = if (i == mine) h else Rival.swap(h, i + 1); if (rv.who() != ship) rv.become(ship) }
         } catch (e: Exception) { }
         return seat

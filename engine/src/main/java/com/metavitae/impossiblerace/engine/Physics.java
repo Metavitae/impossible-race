@@ -44,8 +44,12 @@ public final class Physics {
     public static final float CORNER_SPIN_T = 3.0f;
     public static final float GHOST_HIT_DELAY = 1.2f;
 
-    public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f, SHOT_LAT = 0.20f;
+    public static final float SHOT_SPEED = 0.30f, SHOT_FRICTION = 0.20f, SHOT_STOP = 0.03f;
+    /** How many times a thrown rock bounces off the side rails before it lies still (founder, Dec 25). */
+    public static final int ROCK_BOUNCES = 3;
     public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
+    /** How far a rocket's blast reaches: the lanes next to it, not two lanes away. Those ships take half of a direct hit. */
+    public static final float SPLASH = Track.LANE_W * 1.5f;
     public static final float HIT_DS = 0.024f, HIT_DOFF = 0.040f;   // (across: about half a ship and half a box, less than a lane)
     public static final int MAX_PLAYER_HAZARDS = 8;
     /** Meteorites crossing the track: how often one comes, how long it takes to fly across, how far out it starts. */

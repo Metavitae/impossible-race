@@ -575,7 +575,7 @@ class RaceActivity : Activity() {
         for ((i, rv) in ord.withIndex()) {
             names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else myName
             faces[i] = pictureOf(rv)
-            ships[i] = rv?.ship ?: -1
+            ships[i] = rv?.ship ?: (race.me - 1)   // the ship I fly (it always showed the pink one)
             val c = rv?.color ?: mineC; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
         }
         val where = view.sky.planet?.let { "${it.sun.name} · ${it.name}" } ?: view.sky.sun?.name ?: "Six Suns GP"
@@ -1384,7 +1384,7 @@ class RaceActivity : Activity() {
                 if (isFinishing) return@postDelayed
                 view.running = false; card.animate().alpha(0f).setDuration(200).start()
                 if (testStep != null) return@postDelayed
-                Look.confirm(this, "Guided lap done!", "You know every piece now: steering, speed steps, rockets, tight turns, slick, ramps, Warp, Shield, spirals and the portal. Replay it any time from GUIDED LAP on the home screen.", "RACE NOW") {
+                Look.confirm(this, "Guided lap done!", "You know every piece now: steering, speed steps, rockets, tight turns, slick, ramps, Warp, Shield, spirals and the portal. Fly it again any time: Home, PRACTICE, GUIDED LAP.", "RACE NOW") {
                     startActivity(Intent(this, RaceActivity::class.java)); finish()
                 }
             }, 1800)

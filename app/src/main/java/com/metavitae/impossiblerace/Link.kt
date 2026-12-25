@@ -215,6 +215,18 @@ object Link {
                 } catch (e: Exception) { }
             }
         }.apply { isDaemon = true; start() }
+        /** While the race waits for START: who sits where, so every phone sees its own ship and the pilot page greys the taken ones. Taps don't count yet. */
+        fun sit(r: Race) {
+            val now = System.currentTimeMillis(); val ids = IntArray(r.rivals.size)
+            for ((id, f) in friends) {
+                if (now - f.seen > 5000) { friends.remove(id); continue }   // left again before the start: the ship is free
+                val rv = r.rivals.getOrNull(f.seat) ?: continue
+                rv.friend = true; rv.second = f.second; if (f.name.isNotBlank()) rv.name = f.name; ids[f.seat] = f.id
+                synchronized(f) { f.got[0] = f.up; f.got[1] = f.down; f.got[2] = f.left; f.got[3] = f.right; f.got[4] = f.use }
+            }
+            for ((i, rv) in r.rivals.withIndex()) if (ids[i] == 0 && rv.friend) { rv.friend = false; rv.second = false; rv.name = PilotNames.of(rv.who(), false) }
+            seatIds = ids
+        }
         /** On the race's own thread, before each step: the friends' new taps go to their ships. */
         fun apply(r: Race) {
             val now = System.currentTimeMillis(); val ids = IntArray(r.rivals.size)

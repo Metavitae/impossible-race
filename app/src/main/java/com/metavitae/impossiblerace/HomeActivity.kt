@@ -233,7 +233,7 @@ class HomeActivity : Activity() {
             val w = d.width * 0.36f; val h = w * 0.486f; val x = (d.width * at[i].first - w / 2).toInt(); val y = (d.height * at[i].second - h / 2).toInt().coerceAtLeast(0)
             val b = d.decodeRegion(android.graphics.Rect(x, y, x + w.toInt(), y + h.toInt()), android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }); d.recycle(); ui.post { v.setImageBitmap(b) } } catch (e: Exception) { } }.start() }
 
-    /** RACE A FRIEND: two phones on the same wifi. One taps HOST, the other taps JOIN; nothing else to find. */
+    /** RACE FRIENDS: two phones on the same wifi. One taps HOST, the other taps JOIN; nothing else to find. */
     private fun buildFriend(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }   // room so JOIN's edge isn't cut
         col.addView(Look.text(this, 22f, bold = true).apply { text = "RACE FRIENDS"; letterSpacing = 0.1f; gravity = Gravity.CENTER; friendTitle = this }, LinearLayout.LayoutParams(-2, -2))

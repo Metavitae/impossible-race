@@ -819,7 +819,7 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing || hostGo) return
             val names = seats?.names() ?: emptyList()
-            waitText?.text = "On the other phones: open Six Suns GP, tap RACE A FRIEND, then JOIN.\n(Same wifi or this phone's hotspot. Up to 5 friends.)\n" + (if (gpPlanet != null) "A Grand Prix race: it counts in everyone's own season.\n" else "") + "\n" +
+            waitText?.text = "On the other phones: open Six Suns GP, tap RACE FRIENDS, then JOIN.\n(Same wifi or this phone's hotspot. Up to 5 friends.)\n" + (if (gpPlanet != null) "A Grand Prix race: it counts in everyone's own season.\n" else "") + "\n" +
                 (if (names.isEmpty()) "Nobody has joined yet." else "Joined: " + names.joinToString(", ")) + "\nEmpty seats are flown by the computer."
             ui.postDelayed(this, 500)
         }
@@ -1025,6 +1025,7 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing) return
             val s = sender ?: return; val m = linkMeta ?: return
+            if (!started && together) seats?.let { st -> view.queueEvent { if (!started) st.sit(race) } }
             if (started || together) s.send(Link.encode(race, m.copy(started = started)), seats?.addresses() ?: emptyList())
             ui.postDelayed(this, if (together) 33 else 66)   // racing together: 30 a second (Nov 23)
         }

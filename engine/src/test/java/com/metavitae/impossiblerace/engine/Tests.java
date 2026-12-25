@@ -487,6 +487,15 @@ public final class Tests {
             float after = r.targetSpeed();
             check("damage: rockets hurt the engine, the top speed drops", r.dmg[0] > 0.3f && after < before * 0.95f, "engine " + Math.round(r.dmg[0] * 100) + "%, top " + Race.fmt(before) + " -> " + Race.fmt(after));
             // on the run-up to a ramp or Moon pass the engine gives full power (a pass can always be made)
+            {   // founder, Dec 24: a friend's ship with a hurt engine hung at a Moon for ever, on the right step
+                Object[] fm = moonTrack(); Track ft = (Track) fm[0]; Track.Segment orb = null; for (Track.Segment g : ft.segments) if (g.kind == Track.Kind.ORBIT) orb = g;
+                boolean ok = true; for (float hurt : new float[]{0f, 0.5f, 0.95f}) for (float part : new float[]{1f, 1.15f}) {
+                    Race fr = new Race(ft); fr.addRivals(5, 3, 5); fr.out = true; Rival f = fr.rivals.get(3); f.human = true; f.humanStep = orb.need; f.humanSpeedX = part; f.dmg[0] = hurt; f.lane = Track.MID; f.off = Track.laneOffset(f.lane);
+                    f.s = ft.wrap(orb.s0 - 0.8f); f.v = Physics.STEP_V[orb.need - 1] * 0.8f; for (Rival o : fr.rivals) if (o != f) o.out = true;
+                    Race.Input none = new Race.Input(); boolean fell = false, flew = false; for (int i = 0; i < 60 * 8; i++) { fr.step(1 / 60f, none); fell |= f.falling > 0; flew |= f.airborne(ft); }
+                    ok &= flew && !fell; }
+                check("a friend's ship on the right step always makes the Moon, however hurt its engine or good its parts", ok, "");
+            }
             Object[] mt = moonTrack(); r = new Race((Track) mt[0]); r.addRivals(5, 3, 5); r.dmg[0] = 0.6f; r.s = ((Track.Segment) mt[1]).s0 - 0.2f;
             r.speedStep = 3;
             check("damage: full power on a Moon pass's run-up (the pass stays possible)", Math.abs(r.targetSpeed() - Physics.STEP_V[2]) < 1e-4f, "");

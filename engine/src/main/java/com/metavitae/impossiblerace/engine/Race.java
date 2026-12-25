@@ -357,6 +357,8 @@ public final class Race {
         r.step = want;
         float pace = r.human ? r.humanSpeedX / r.topX : PACE_KIND + PACE_LEVEL * rivalLevel + 0.05f * season; // kindest Sun: a touch faster than a plain ship; harshest: a little more
         float target = Physics.STEP_V[r.step - 1] * (rampMode ? 1f : r.topX * pace * (1 + r.catchUp) * (1f - Physics.DMG_EFFECT * r.dmg[0]) * (r.homeSun >= 0 && r.homeSun == raceSun ? HOME_SPEED : 1f));
+        // a friend's ship too: its plain step on the run-up to a ramp or Moon, so a hurt engine can't hang it there (like engineX for the player)
+        if (r.human && rampAt(r.s, Physics.RAMP_ASK) != null) target = Physics.STEP_V[r.step - 1];
         if (!rampMode && rampAt(r.s, Physics.RAMP_ASK) == null) target *= Climate.speed(climate, track, r.s, time);
         if (slowTimeT > 0 && ramp == null) target *= Physics.SLOW_TIME_X;
         if (r.boostT > 0) { r.boostT -= dt; if (!rampMode) target *= Physics.BOOST_X; }

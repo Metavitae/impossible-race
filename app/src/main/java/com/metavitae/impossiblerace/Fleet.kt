@@ -3,6 +3,9 @@ package com.metavitae.impossiblerace
 import android.opengl.GLES20
 import android.opengl.Matrix
 
+/** The files of a ship, 0..5: "ship" (Daybreak) or "rival0".."rival4". */
+fun shipKey(who: Int) = if (who <= 0) "ship" else "rival${who - 1}"
+
 /** The six ships in their new bodies and paint, for everything outside the race: the opening, the podium, the Suns' and planets' films, the endings. k = -1 the player's, 0..4 the others'. */
 class Fleet(private val ctx: android.content.Context) {
     private val toon = Toon(); private val body = arrayOfNulls<ShipBody>(6); private val tex = IntArray(6); private val em = FloatArray(4); private val o = FloatArray(4); private val w = FloatArray(4)

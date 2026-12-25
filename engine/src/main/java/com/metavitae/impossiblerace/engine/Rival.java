@@ -16,7 +16,21 @@ public final class Rival {
         new Rival("Mira Doshan",  new float[]{0.88f, 0.90f, 1.00f}, 4, 0.99f, 1.00f, 0.85f, 0.45f), // all-rounder, brakes late (silver: red was too close to the player pink)
     };
 
-    public String name; public final float[] color; public final int ship;
+    public String name; public float[] color; public int ship;
+    // ---------- the six ships and their twelve pilots (founder, Dec 24: any of them can be the player's) ----------
+    /** By ship: 0 Daybreak (Auren), 1 Icicle (Cian), 2 Anvil (Cobre), 3 Twinspark (Albor), 4 Nightjar (Umbra), 5 Salamandra (Brasa). */
+    private static final float[] PINK = {1.0f, 0.32f, 0.62f};
+    private static final String[] FIRST = {"Nica Aurel", "Kessa Vane", "Bram Okoro", "Ilse Maru", "Tavo Rennick", "Mira Doshan"};
+    private static final String[] SECOND = {"Leo Aurel", "Ren Halvar", "Zuri Tamm", "Lio Serrat", "Vex Moray", "Idris Kohl"};
+    public static float[] colorOf(int who) { return who == 0 ? PINK : ROSTER_TEMPLATE[who - 1].color; }
+    public static int sunOf(int who) { return who == 0 ? 0 : HOME_SUN[who - 1]; }
+    public static String pilot(int who, boolean second) { return (second ? SECOND : FIRST)[who]; }
+    /** Which ship stands in a rival's place when the player flies ship `me`: the player's old ship takes the place of the one they took. */
+    public static int swap(int me, int who) { return who == me ? 0 : who == 0 ? me : who; }
+    /** The ship this rival flies, 0..5. */
+    public int who() { return ship + 1; }
+    /** Put this rival in ship `who` (its look and home Sun; the driving stays its own). */
+    public void become(int who) { ship = who - 1; color = colorOf(who); homeSun = sunOf(who); }
     /** Top speed (never above the player's ship, 1) and corner grip, near 1. Skill = chance of getting a ramp or a corner right. */
     public final float topX, cornerX, skill, aggression;
 

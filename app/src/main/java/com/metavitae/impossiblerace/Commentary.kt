@@ -132,8 +132,8 @@ class Commentary(private val ctx: Context) {
     }
     /** The ship a pilot flies (the race knows pilots by name). */
     private fun shipOf(r: Race, pilot: String?): String? = r.rivals.firstOrNull { it.name == pilot }?.let { Ships.name(it.ship + 1) }
-    /** The ship this phone's player flies: the one no rival has. */
-    private fun mine(r: Race): String { val taken = r.rivals.map { it.ship + 1 }.toSet(); return Ships.name(if (0 !in taken) 0 else (0..5).firstOrNull { it !in taken } ?: 0) }
+    /** The ship this phone's player flies. */
+    private fun mine(r: Race): String = Ships.name(r.me)
 
     /** The lights go out. */
     fun start(r: Race, sun: String, planet: String) {

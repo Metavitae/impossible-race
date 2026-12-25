@@ -60,7 +60,7 @@ class PhonesActivity : Activity() {
         head("LINKED PHONES", if (mine.isEmpty()) "Do you play on more than one phone? Link them once: start a season on one, carry on with it on the other." else "They trade the season by themselves when both have the game's menu open on the same wifi or hotspot.")
         for (m in mine) row(m.name, if (Nearby.seen[m.id]?.fresh == true) "Here now" else "Not nearby", "UNLINK") { Look.confirm(this, "Unlink ${m.name}?", "Each phone keeps the season it has now, and they stop sharing. Do the same on the other phone.", "UNLINK") { Nearby.unlink(this, m.id); note = "" } }
 
-        head(if (mine.isEmpty()) "LINK A PHONE" else "LINK ANOTHER PHONE", "Open this same page on your other phone (Home, MORE, MY PHONES), on the same wifi or hotspot. It appears here.")
+        head(if (mine.isEmpty()) "LINK A PHONE" else "LINK ANOTHER PHONE", "Open this same page on your other phone (Settings, My phones), on the same wifi or hotspot. It appears here.")
         for (s in near) row(s.name, "On this page now", if (trying) "WAIT…" else "LINK", true) { if (!trying) { trying = true; note = ""; Nearby.link(s); ui.postDelayed({ if (codeCard == null) trying = false }, 9000) } }
         if (near.isEmpty()) line("Looking for your other phone…", 14f, Color.argb(0x99, 255, 255, 255))
 

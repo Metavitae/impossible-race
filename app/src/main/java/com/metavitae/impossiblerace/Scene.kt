@@ -596,8 +596,8 @@ class Scene(val track: Track) {
         val hull = floatArrayOf(0.62f + 0.25f * c[0], 0.62f + 0.25f * c[1], 0.62f + 0.25f * c[2])
         val b = bodies[key]; val tex = skinTex[key]; val rc = lastRace
         if (b != null && tex != null) {   // as it is in the race right now: its parts, its burns, what it has lost
-            val rv = if (k < 0) null else rc?.rivals?.firstOrNull { it.ship == k }
-            wrecks.ship(key, b, tex, body, viewM, vp, globe, FloatArray(4), rv?.dmg ?: (if (k < 0) rc?.dmg else null) ?: NO_DM, rv?.look() ?: (if (k < 0) rc?.parts else null) ?: NO_LV, t, 9f, 0, false, false); return }
+            val own = rc != null && k + 1 == rc.me; val rv = if (own) null else rc?.rivals?.firstOrNull { it.ship == k }
+            wrecks.ship(key, b, tex, body, viewM, vp, globe, FloatArray(4), rv?.dmg ?: (if (own) rc?.dmg else null) ?: NO_DM, rv?.look() ?: (if (own) rc?.parts else null) ?: NO_LV, t, 9f, 0, false, false); return }
         solid(solids[key], body.clone(), vp, hull, dim(c, 0.14f))
         solid(solids[key + "_glow"], body.clone(), vp, dim(c, 0.4f), dim(c, 0.75f + 0.25f * sin(t * 3f)))
     }
@@ -716,7 +716,8 @@ class Scene(val track: Track) {
         if (!frozenTrails) watchDamage(race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
         for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, "rival${rv.ship}", rv.v, rv.dmg, rv.shieldT > 0, rv.look(), i)
-        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, Palette.player, false, race.spinT > 0, t, trail, race, race.drop, dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
+        val mine = com.metavitae.impossiblerace.engine.Rival.colorOf(race.me)   // the colour of the ship this player chose
+        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, mine, false, race.spinT > 0, t, trail, race, race.drop, model = shipKey(race.me), dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
         drawCrashes(m, vp, t, hidePlayer)
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
@@ -725,13 +726,13 @@ class Scene(val track: Track) {
         if (beacon && !hidePlayer && !race.out) {
             val q = track.pose(race.s, race.off); q[1] -= race.drop
             val pulse = 0.7f + 0.3f * sin(t * 5f)
-            floorRing(m, vp, q, 0.024f + 0.004f * pulse, 0.005f, Palette.player, 0.95f * pulse)
-            floorRing(m, vp, q, 0.036f + 0.010f * pulse, 0.003f, Palette.player, 0.45f * (1.2f - pulse))
-            solid(solids["ball"], place(m, q[0], q[1] + 0.008f, q[2], 0f, 0f, 3.0f), vp, dim(Palette.player, 0.03f), dim(Palette.player, 0.30f * pulse), 1f, true)
+            floorRing(m, vp, q, 0.024f + 0.004f * pulse, 0.005f, mine, 0.95f * pulse)
+            floorRing(m, vp, q, 0.036f + 0.010f * pulse, 0.003f, mine, 0.45f * (1.2f - pulse))
+            solid(solids["ball"], place(m, q[0], q[1] + 0.008f, q[2], 0f, 0f, 3.0f), vp, dim(mine, 0.03f), dim(mine, 0.30f * pulse), 1f, true)
             // a pillar of light straight up from your ship: found across the whole board at a glance
-            solid(solids["ball"], place(m, q[0], q[1] + 0.07f, q[2], 0f, 0f, 0.35f, 6.5f, 0.35f), vp, dim(Palette.player, 0.02f), dim(Palette.player, 0.55f * pulse), 1f, true)
+            solid(solids["ball"], place(m, q[0], q[1] + 0.07f, q[2], 0f, 0f, 0.35f, 6.5f, 0.35f), vp, dim(mine, 0.02f), dim(mine, 0.55f * pulse), 1f, true)
             val bob = 0.060f + 0.008f * sin(t * 4f)
-            solid(solids["crystal"], place(m, q[0], q[1] + bob, q[2], t * 90f, 180f, 2.0f), vp, dim(Palette.player, 0.5f), Palette.player, 0.95f, true)
+            solid(solids["crystal"], place(m, q[0], q[1] + bob, q[2], t * 90f, 180f, 2.0f), vp, dim(mine, 0.5f), mine, 0.95f, true)
         }
     }
 

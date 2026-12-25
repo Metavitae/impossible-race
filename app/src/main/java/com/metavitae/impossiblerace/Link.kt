@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.wifi.WifiManager
 import com.metavitae.impossiblerace.engine.Item
 import com.metavitae.impossiblerace.engine.Race
+import com.metavitae.impossiblerace.engine.Rival
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
@@ -62,8 +63,7 @@ object Link {
     }
 
     // ---------- the packet ----------
-    /** typedNames = false: the computer's pilots go out under their characters' names, whatever was typed on this phone (Age). */
-    fun encode(r: Race, m: Meta, typedNames: Boolean = true): ByteArray {
+    fun encode(r: Race, m: Meta): ByteArray {
         val b = ByteBuffer.allocate(2048)
         b.putInt(MAGIC); b.put(2)
         b.putLong(m.seed); b.putFloat(m.sizeM); b.put(m.sun.toByte()); b.put(m.planet.toByte()); b.put(m.laps.toByte()); b.put(r.rivals.size.toByte())
@@ -80,7 +80,7 @@ object Link {
         if (nb > 0) b.put(bits.toByte())
         val bl = r.blasts.toTypedArray().take(8); b.put(bl.size.toByte()); for (x in bl) { b.putFloat(x[0]); b.putFloat(x[1]); b.putFloat(x[2]) }
         // racing together: who flies each rival ship (0 = the computer, else the friend's phone id) and their names
-        for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = (if (sid == 0 && !typedNames) PilotNames.character(i) else r.rivals[i].name).take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
+        for (i in r.rivals.indices) { val sid = seatIds.getOrElse(i) { 0 }; b.putInt(sid); val nm = r.rivals[i].name.take(16).toByteArray(); b.put(nm.size.toByte()); b.put(nm) }
         // shields up (Nov 16): the host's ship, then each rival ship (a friend's shield shows on every phone)
         b.put(if (r.shieldT > 0) 1 else 0); for (rv in r.rivals) b.put(if (rv.shieldT > 0) 1 else 0)
         // (the engines' heat of 0.65 to 0.69: its place stays, empty, so saved races still read)
@@ -90,6 +90,8 @@ object Link {
         hurt(r.dmg, r.parts); for (rv in r.rivals) hurt(rv.dmg, rv.look())
         // which of each ship's two pilots flies it (0.71): the host's, then each rival ship's
         b.put(if (r.second) 1 else 0); for (rv in r.rivals) b.put(if (rv.second) 1 else 0)
+        // the ship the host flies (0.72): it says which ship is in every place (Rival.swap). Saved races from before end here: Daybreak
+        b.put(r.me.toByte())
         return b.array().copyOf(b.position())
     }
     /** Four levels of 0..3 in one byte. */
@@ -108,6 +110,17 @@ object Link {
         val hn = ByteArray(b.get().toInt()); b.get(hn); val fl = b.get().toInt()
         Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, if (fl and 8 != 0) 2 else 1)
     } catch (e: Exception) { null }
+
+    /** Which ships are taken in a race waiting on the wifi, and by whom (the pilot page turns them grey): the host's, then each friend's. */
+    fun taken(bytes: ByteArray, myId: Int): Map<Int, String> { val out = LinkedHashMap<Int, String>()
+        try { val b = ByteBuffer.wrap(bytes); fun skip(k: Int) { b.position(b.position() + k) }
+            skip(4 + 1 + 8 + 4 + 3); val n = b.get().toInt(); val hn = ByteArray(b.get().toInt()); b.get(hn); skip(1 + 4 + 29 * (n + 1))
+            skip((b.get().toInt() and 0xff) * 11); skip(((b.get().toInt() and 0xff) + 7) / 8); skip((b.get().toInt() and 0xff) * 12)
+            val who = ArrayList<Pair<Int, String>>(); for (i in 0 until n) { val sid = b.int; val nm = ByteArray(b.get().toInt()); b.get(nm); if (sid != 0 && sid != myId) who.add(i to String(nm)) }
+            skip(8 * (n + 1)); val h = if (b.remaining() >= 1) b.get().toInt().coerceIn(0, 5) else 0
+            out[h] = String(hn); for ((i, nm) in who) out[Rival.swap(h, i + 1)] = nm
+        } catch (e: Exception) { }
+        return out }
 
     /** Put what the racing phone sent into the watching phone's race (it is never stepped there, only drawn). */
     /**
@@ -149,6 +162,9 @@ object Link {
             if (b.remaining() >= 5 * (n + 1)) for (k in 0..n) { val rv = who(k); val d = if (!has(k)) FloatArray(4) else rv?.dmg ?: r.dmg; val kit = if (!has(k)) IntArray(4) else rv?.kit ?: r.parts
                 for (i in 0..3) d[i] = b.get() / 100f; unpack(b.get().toInt() and 0xff, kit) }
             if (b.remaining() >= n + 1) for (k in 0..n) { val two = b.get().toInt() != 0; if (!has(k)) continue; val rv = who(k); if (rv == null) r.second = two else rv.second = two }
+            val h = if (b.remaining() >= 1) b.get().toInt().coerceIn(0, 5) else 0
+            r.me = if (mine >= 0) Rival.swap(h, mine + 1) else h
+            for (i in 0 until n) { val rv = r.rivals.getOrNull(i) ?: continue; val ship = if (i == mine) h else Rival.swap(h, i + 1); if (rv.who() != ship) rv.become(ship) }
         } catch (e: Exception) { }
         return seat
     }
@@ -173,8 +189,8 @@ object Link {
     }
 
     /** The host: friends who join get the ship of the pilot they picked (the next free one if it's taken), and lose it to the computer after 5 s of silence. */
-    class Seats(private val seatsMax: Int) {
-        class Friend(val id: Int, var name: String, val seat: Int) { @Volatile var addr: InetAddress? = null; @Volatile var second = false; var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; @Volatile var kit = 0; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
+    class Seats(private val seatsMax: Int, private val shipOf: (Int) -> Int) {
+        class Friend(val id: Int, var name: String, val seat: Int, val asked: Boolean) { @Volatile var addr: InetAddress? = null; @Volatile var second = false; var speedX = 1f; var steerX = 1f; var weaponX = 1f; var shieldX = 1f; @Volatile var kit = 0; var up = 0; var down = 0; var left = 0; var right = 0; var use = 0; var seen = 0L; val got = IntArray(5) }
         val friends = java.util.concurrent.ConcurrentHashMap<Int, Friend>()
         @Volatile private var running = true
         private val sock = try { DatagramSocket(null).apply { reuseAddress = true; soTimeout = 500; bind(java.net.InetSocketAddress(SEAT_PORT)) } } catch (e: Exception) { null }
@@ -186,12 +202,12 @@ object Link {
                     val b = ByteBuffer.wrap(p.data, 0, p.length); if (p.length < 29 || b.int != TAPS) continue
                     val id = b.int; val up = b.int; val dn = b.int; val l = b.int; val rt = b.int; val us = b.int; val nm = ByteArray(b.get().toInt().coerceIn(0, 16)); b.get(nm)
                     var f = friends[id]
-                    if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val pick = if (b.remaining() >= 17) b.get(b.position() + 16).toInt() else 0; val wish = pick and 7
+                    if (f == null) { val taken = friends.values.map { it.seat }.toSet(); val pick = if (b.remaining() >= 17) b.get(b.position() + 16).toInt() else 0; val wish = (0 until seatsMax).firstOrNull { shipOf(it) == (pick and 7) } ?: -1   // the ship they picked; -1 = it's mine
                         val free = wish.takeIf { it in 0 until seatsMax && it !in taken } ?: (0 until seatsMax).firstOrNull { it !in taken } ?: continue
-                        f = Friend(id, String(nm).takeIf { it.isNotBlank() && PilotNames.whose(it) != 0 } ?: PilotNames.of(free + 1, pick and 8 != 0), free); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
+                        f = Friend(id, String(nm).takeIf { it.isNotBlank() && PilotNames.whose(it) < 0 } ?: PilotNames.of(shipOf(free), free == wish && pick and 8 != 0), free, free == wish); f.got[0] = up; f.got[1] = dn; f.got[2] = l; f.got[3] = rt; f.got[4] = us; friends[id] = f }
                     if (b.remaining() >= 8) { f.speedX = b.float.coerceIn(0.8f, 1.3f); f.steerX = b.float.coerceIn(0.8f, 2f) }
                     if (b.remaining() >= 8) { f.weaponX = b.float.coerceIn(0.8f, 1.6f); f.shieldX = b.float.coerceIn(0.8f, 2.2f) }
-                    if (b.remaining() >= 2) { f.second = b.get().toInt() and 8 != 0; f.kit = b.get().toInt() and 0xff }
+                    if (b.remaining() >= 2) { f.second = b.get().toInt() and 8 != 0 && f.asked; f.kit = b.get().toInt() and 0xff }
                     f.addr = p.address
                     // the same phone came back after leaving: its counts start again from zero (its number stays the same since 0.68)
                     if (up + dn + l + rt + us == 0 && System.currentTimeMillis() - f.seen > 500) synchronized(f) { f.got.fill(0) }

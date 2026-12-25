@@ -21,7 +21,7 @@ import java.util.Locale
 /**
  * The Grand Prix journey (founder, Nov 11), one screen after another with the depth-swap
  * (the screen you leave sinks back, the next comes forward, each tinted by its Sun or planet):
- *   the Sun (once, before its first planet) → the planet → the track (START) → the race
+ *   the pilot (once, when it starts) → the films (each once) → the race, straight away (founder, Dec 24: no track page)
  *   → results and points → prize money → the marketplace (parts made under the next Sun) → the next planet …
  * Progress lives in [Gp]; leaving and coming back carries on where you were.
  */
@@ -34,10 +34,12 @@ class GpActivity : Activity() {
     private var tintColor = Color.TRANSPARENT
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
     private var sunViews = ArrayList<SunCardView>()
-    private var shownRace = -2; private var shownResult = false; private var shownNames = ""
+    private var shownRace = -2; private var shownResult = false
+    /** This race was opened from here; coming back without a result means the player left it. */
+    private var raced = false; private var askedPilot = false
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
+        super.onCreate(b); raced = b?.getBoolean("raced") ?: false; askedPilot = b?.getBoolean("asked") ?: false
         val root = FrameLayout(this).apply { background = Look.space() }
         tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
         stage = FrameLayout(this); root.addView(stage, FrameLayout.LayoutParams(-1, -1))
@@ -47,26 +49,30 @@ class GpActivity : Activity() {
         setContentView(root)
     }
 
+    override fun onSaveInstanceState(o: Bundle) { super.onSaveInstanceState(o); o.putBoolean("raced", raced); o.putBoolean("asked", askedPilot) }
+
     override fun onResume() {
         super.onResume()
         Season.changed = { recreate() }; Nearby.use(this, this, sync = true)   // my other phone raced: this screen starts again where the season stands now
         for (s in sunViews) s.onResume()
-        // the names were changed on the PILOTS page: draw this screen again with them
-        val nms = (1..5).joinToString { Gp.pilotName(it) }; if (nms != shownNames) { shownNames = nms; shownRace = -2; shownResult = false }
         // where the Grand Prix stands decides the first screen: the results of the race just run, or the next race's way in
         val race = Gp.race(this); val res = Gp.result(this) != null
         if (res) { if (!(shownResult && race == shownRace && current != null)) { shownRace = race; shownResult = true; show(resultsPanel()) }; return }
         shownResult = false
         if (race >= Gp.RACES) { if (shownRace != race || current == null) { shownRace = race; show(finalePanel()) }; return }
+        if (asking) return
         nextStep(race)
     }
+    private var asking = false
 
     /**
      * The way into a race: the cinematic presentations play first, each once (the Grand Prix's origin before race 1,
      * the Sun's system before its first planet, then the planet), told by the narrator over the founder's sheets.
-     * Then the track and START.
+     * Then the race.
      */
     private fun nextStep(race: Int) {
+        if (Gp.needsPilot(this)) { if (askedPilot) finish() else { askedPilot = true; startActivity(ChooseActivity.gp(this)) }; return }
+        if (raced) { finish(); return }
         val want = listOfNotNull(if (race == 0) "origin" else null, if (race % 5 == 0) "sun" else null, "planet")
         val st = Gp.cineStage(this, race)
         if (st < want.size) {
@@ -76,7 +82,7 @@ class GpActivity : Activity() {
             @Suppress("DEPRECATION") overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
             return
         }
-        if (shownRace != race || current == null) { shownRace = race; val pl = Gp.planet(this)!!; show(trackPanel(pl), col(pl.color)) }
+        shownRace = race; start(race)
     }
     override fun onPause() { super.onPause(); Season.changed = null; Nearby.leave(this); for (s in sunViews) s.onPause() }
 
@@ -140,78 +146,23 @@ class GpActivity : Activity() {
     }
     private fun raceLine(n: Int): String { val pl = Cosmos.planet(n); return "RACE ${n + 1} OF ${Gp.RACES}  ·  SUN ${pl.sun.index + 1}  ·  PLANET ${pl.index + 1} OF 5" }
 
-    // ---------- 1. the Sun ----------
-    private fun sunPanel(sn: Cosmos.Sun): View {
-        val p = panel()
-        p.add(label("SUN ${sn.index + 1} OF 6"))
-        val pic = SunCardView(this).apply { kind = sn.index }; sunViews.add(pic)
-        p.add(pic, 300, 130)
-        p.add(title(sn.name, col(sn.color)))
-        p.add(gap(4))
-        p.add(body(Gp.SUN_STORY[sn.index]))
-        p.add(gap(8))
-        p.add(body("On every planet here: ${sn.force().lowercase()}. ${sn.forceHow()}").apply { setTextColor(col(sn.color)) })
-        val home = (0 until 6).filter { Gp.homeSun(it) == sn.index }.joinToString(", ") { if (it == 0) "your" else Gp.pilotName(it).substringBefore(' ') + "'s" }
-        if (home.isNotEmpty()) { p.add(gap(6)); p.add(body("Home Sun of $home ship: faster here.").apply { textSize = 12f }) }
-        p.add(gap(16))
-        p.add(button("MEET ITS PLANETS  ›", sn.color) { show(planetPanel(Gp.planet(this)!!), col(Gp.planet(this)!!.color)) })
-        paintTint(col(sn.color)); tintColor = col(sn.color)
-        return p
-    }
-
-    // ---------- 2. the planet ----------
-    private fun planetPanel(pl: Cosmos.Planet): View {
-        val p = panel()
-        p.add(label(raceLine(Gp.race(this))))
-        p.add(gap(10))
-        val disc = View(this).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL
-            colors = intArrayOf(col(pl.color), Palette.argb(pl.band, 1f)); gradientType = GradientDrawable.RADIAL_GRADIENT; gradientRadius = 60 * dp
-            if (pl.rings) setStroke((3 * dp).toInt(), Color.argb(0xAA, 255, 255, 255)) } }
-        p.add(disc, 96, 96)
-        p.add(gap(8))
-        p.add(title(pl.name, col(pl.color)))
-        p.add(label("UNDER ${pl.sun.name.uppercase()}", col(pl.sun.color)))
-        p.add(gap(8))
-        p.add(body("${pl.twist.label}: ${pl.twist.how}\nUnder ${pl.sun.name}: ${pl.sun.forceHow()}"))
-        p.add(gap(16))
-        p.add(button("SEE THE TRACK  ›", pl.color) { show(trackPanel(pl)) })
-        if (current == null) { paintTint(col(pl.color)); tintColor = col(pl.color) }
-        return p
-    }
-
-    // ---------- 3. the track, and START ----------
-    private fun trackPanel(pl: Cosmos.Planet): View {
-        val p = panel()
-        p.add(label("${pl.name.uppercase()} · THE TRACK"))
-        val pv = TrackPreview(this); p.add(pv, 300, 120)
-        val info = body("Making the track..."); p.add(info)
-        val m = TrackChoice.sizeM(this)
-        Thread { val t = TrackChoice.track(pl.seed, m); ui.post { if (!isFinishing) { pv.track = t; info.text = TrackChoice.describe(t, m) + "\n3 laps · 6 pilots"; refit(p) } } }.start()
-        p.add(gap(8))
-        val st = Gp.standings(this); val me = st.indexOfFirst { it.first == 0 } + 1
-        p.add(body(if (Gp.race(this) == 0) "The Grand Prix starts here. Points for the first six, prize money for you." else "You are P$me in the Grand Prix with ${Gp.points(this)[0]} points · ${Gp.money(this)} credits").apply { textSize = 12f })
-        p.add(gap(14))
-        p.add(button("START  ›", Palette.player) { start(Gp.race(this)) })
-        // founder, Nov 15: up to six pilots. Friends on the same wifi tap RACE A FRIEND › JOIN; the race counts in each one's own season
-        p.add(gap(8))
-        p.add(button("START WITH FRIENDS  ›") { if (!Prefs.tutorialDone(this)) start(Gp.race(this)) else Age.need(this) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", Gp.race(this)).putExtra("together", true)) } })
-        return p
-    }
     private var pendingRace = -1
     private fun start(n: Int) {
-        if (!Prefs.tutorialDone(this)) { Prefs.setTutorialDone(this); startActivity(Intent(this, RaceActivity::class.java).putExtra("tutorial", true).putExtra("space", true)); return }
+        if (!Prefs.tutorialDone(this)) { asking = true; HomeActivity.learnFirst(this, { asking = false; startActivity(Intent(this, RaceActivity::class.java).putExtra("tutorial", true).putExtra("space", true)) }) { asking = false; start(n) }; return }
+        if (intent.getBooleanExtra("friends", false)) { raced = true; startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("gp", n).putExtra("together", true)); return }
         val ar = RaceView.arAvailable(this)
-        if (ar && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { pendingRace = n; requestPermissions(arrayOf(Manifest.permission.CAMERA), 1); return }
-        startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !ar).putExtra("gp", n))
+        if (ar && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { asking = true; pendingRace = n; requestPermissions(arrayOf(Manifest.permission.CAMERA), 1); return }
+        raced = true; startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !ar).putExtra("gp", n))
     }
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         if (pendingRace < 0) return
+        asking = false; raced = true
         startActivity(Intent(this, RaceActivity::class.java).putExtra("space", res.firstOrNull() != PackageManager.PERMISSION_GRANTED).putExtra("gp", pendingRace)); pendingRace = -1
     }
 
     // ---------- 4. results and points ----------
     private fun resultsPanel(): View {
-        val res = Gp.result(this) ?: return trackPanel(Gp.planet(this)!!)
+        val res = Gp.result(this) ?: return panel()
         val pl = Cosmos.planet(Gp.race(this))
         val p = panel()
         p.add(label("RESULTS · ${pl.name.uppercase()}"))
@@ -300,7 +251,7 @@ class GpActivity : Activity() {
         p.add(rows)
         p.add(gap(12))
         p.add(button(if (Gp.race(this) + 1 >= Gp.RACES) "THE FINALE  ›" else "NEXT RACE  ›", Palette.player) {
-            Gp.advance(this); shownResult = false
+            Gp.advance(this); shownResult = false; raced = false
             val n = Gp.race(this)
             if (n >= Gp.RACES) { shownRace = n; show(finalePanel()) } else { shownRace = -2; nextStep(n) }
         })
@@ -320,7 +271,7 @@ class GpActivity : Activity() {
         p.add(gap(8))
         for ((i, e) in st.withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))
         p.add(gap(14))
-        p.add(button("NEW GRAND PRIX", Palette.player) { Gp.reset(this); shownRace = -2; nextStep(0) })
+        p.add(button("NEW GRAND PRIX", Palette.player) { Season.keep(); Gp.reset(this); shownRace = -2; raced = false; askedPilot = false; nextStep(0) })
         return p
     }
 }

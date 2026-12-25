@@ -38,7 +38,6 @@ object Faces {
     /** Every ship has two pilots to choose from, one(who) and two(who); a picture always shows one alone, the one the player chose
      *  (founder, Dec 24; the pairs of Dec 23 are gone). who: 0 = the player's ship, 1..5 = the rivals in roster order. */
     fun pic(who: Int, second: Boolean) = if (second) two(who) else one(who)
-    fun mine(c: Context) = pic(0, PilotNames.isSecond(c))
     fun one(who: Int): String = arrayOf("player_w", "kessa", "bram", "ilse", "tavo", "mira").getOrElse(who) { "" }
     fun two(who: Int): String = arrayOf("player_m", "kessa_b", "bram_b", "ilse_b", "tavo_b", "mira_b").getOrElse(who) { "" }
     /** The phantom face shader: the portrait's light only, tinted, soft round edges, added like light; it blinks and breathes. */

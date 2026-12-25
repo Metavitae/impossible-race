@@ -327,6 +327,11 @@ public final class Tests {
                 (a == null ? "-" : a.name) + " / " + (b == null ? "-" : b.name));
         }
         {   // founder 2026-12-23: friends racing for fun celebrate the best friend, a Grand Prix the real winner
+            boolean all = true, home = true;
+            for (int w = 0; w < 6; w++) { Race fl = new Race(Track.generate(5, 2f, 0.11f)); fl.addRivals(5, 3, 5); fl.fly(w, true); int seen = 1 << w;
+                for (Rival v : fl.rivals) { seen |= 1 << v.who(); if (v.homeSun != Rival.sunOf(v.who()) || !v.name.equals(Rival.pilot(v.who(), false)) || v.color != Rival.colorOf(v.who())) home = false; }
+                if (seen != 63 || fl.homeSun != Rival.sunOf(w)) all = false; for (int k = 0; k < 6; k++) if (Rival.swap(w, Rival.swap(w, k)) != k) all = false; }
+            check("pilots: whichever ship the player takes, all six ships race once", all, ""); check("pilots: each rival has its own ship's name, colour and home Sun", home, "");
             Race r = new Race(Track.generate(5, 2f, 0.11f)); r.addRivals(5, 3, 5); Rival bram = r.rivals.get(1), ana = r.rivals.get(3); ana.friend = true; r.time = 140f;
             bram.finishTime = 120f; check("celebration: the computer crosses first: nobody yet among friends, itself in a Grand Prix", r.firstHome(true) == -2 && r.firstHome(false) == 1, r.firstHome(true) + " / " + r.firstHome(false));
             ana.finishTime = 125f; r.finishTime = 130f;

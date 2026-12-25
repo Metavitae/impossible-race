@@ -45,8 +45,8 @@ open class SpaceKit(private val starSize: Float = 1f) {
     /** The player's ship crossing a film, in its paint, with its two flames; yaw 0 = flying to the right. */
     protected fun ship(x: Float, y: Float, z: Float, sc: Float, yaw: Float = 0f, rim: FloatArray = GOLD) {
         Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); Matrix.rotateM(m, 0, yaw - 8f, 0f, 1f, 0f); Matrix.rotateM(m, 0, 4f, 1f, 0f, 0f); Matrix.scaleM(m, 0, sc, sc, sc)
-        val f = fleet ?: return; f.draw(-1, m, view, vp, aspect)
-        f.flames(-1, m, sc) { a, b, c, r -> flame(a, b, c, r * 2.6f, rim); flame(a, b, c, r * 1.2f, WHITE) }
+        val f = fleet ?: return; f.draw(Crew.ship - 1, m, view, vp, aspect)
+        f.flames(Crew.ship - 1, m, sc) { a, b, c, r -> flame(a, b, c, r * 2.6f, rim); flame(a, b, c, r * 1.2f, WHITE) }
     }
     private val flameQ by lazy { fb(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)) }
     private fun flame(x: Float, y: Float, z: Float, r: Float, c: FloatArray) {

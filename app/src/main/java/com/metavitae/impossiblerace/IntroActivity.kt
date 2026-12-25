@@ -86,8 +86,8 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
     private val LENGTH = SHORT + D
     /** face file, name, ship (Models.shipModel), colour, home Sun, ship and Sun names */
     private class Pilot(val who: Int, val name: String, val ship: Int, val col: FloatArray, val sun: Int, val sub: String) { var tFace = 0; var tTwo = 0; var tName = 0; var tSub = 0;  }
-    /** The two pilots of a ship; a name typed for them stands for both. */
-    private fun crew(who: Int): String = (if (who == 0) youName else if (PilotNames.renamed(who - 1)) com.metavitae.impossiblerace.engine.Rival.ROSTER_TEMPLATE[who - 1].name else "").ifBlank { PilotNames.both(who) }.uppercase()
+    /** The two pilots of a ship; the player's nickname stands over their own ship. */
+    private fun crew(who: Int): String = (if (who == Crew.ship) youName else "").ifBlank { PilotNames.both(who) }.uppercase()
     private val pilots = listOf(
         Pilot(1, crew(1), 0, floatArrayOf(0.20f, 0.85f, 0.95f), 3, "ICICLE · CIAN"),
         Pilot(2, crew(2), 1, floatArrayOf(1.00f, 0.62f, 0.15f), 1, "ANVIL · COBRE"),

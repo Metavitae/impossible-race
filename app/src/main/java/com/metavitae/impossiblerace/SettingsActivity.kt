@@ -14,7 +14,6 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.Gravity
 import android.view.View
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -53,7 +52,7 @@ class Buzz(ctx: Context, private val room: Boolean) {
     }
 }
 
-/** SETTINGS: every volume, the vibration, the players' names, and what the screen shows. Each slider plays an example when you let go. */
+/** SETTINGS: every volume, the vibration, the nickname, and what the screen shows. Each slider plays an example when you let go. */
 class SettingsActivity : Activity() {
     private val dp get() = resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
@@ -61,7 +60,6 @@ class SettingsActivity : Activity() {
     private val sounds by lazy { Sounds(this) }
     private var soundsMade = false
     private var sample: MediaPlayer? = null
-    private val boxes = ArrayList<EditText>()
     private lateinit var col: LinearLayout
 
     override fun onCreate(b: Bundle?) {
@@ -69,12 +67,9 @@ class SettingsActivity : Activity() {
         val root = FrameLayout(this).apply { background = Look.space() }
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(24), px(68), px(24), px(28)) }
 
-        head("PLAYERS", "Tap a name and type who is racing. Leave it empty and the character's own name comes back.")
-        for (r in 0 until 3) {
-            val row = LinearLayout(this)
-            for (k in 0 until 2) row.addView(pilotCard(this, r * 2 + k, boxes), LinearLayout.LayoutParams(0, -2, 1f).apply { if (k > 0) marginStart = px(16) })
-            col.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(12) })
-        }
+        head("YOU", "Your nickname in every race. Leave it empty and you race under your pilot's name.")
+        row("Nickname", nicknameBox(this), px(250))
+        row("My phones: one season on all of them", open { Age.need(this) { startActivity(android.content.Intent(this, PhonesActivity::class.java)) } }, -2)
 
         head("VOLUME", "Let go of a slider to hear it. The phone's own volume buttons still change everything together.")
         slider("Music", "musicVol", Settings.musicVol(this)) { v -> hear(v) { MediaPlayer.create(this, R.raw.fanfare_track) } }
@@ -97,8 +92,7 @@ class SettingsActivity : Activity() {
 
         head("PLAYING TOGETHER", null)
         if (Age.watch(this)) toggle("Share my races on this wifi", "share", Settings.share(this))
-        row("Grown-ups: what this phone shares", Look.text(this, 13f, bold = true).apply { text = "OPEN"; gravity = Gravity.CENTER; minHeight = px(48); background = Look.glass(this@SettingsActivity, 24f); setPadding(px(24), 0, px(24), 0)
-            setOnClickListener { startActivity(android.content.Intent(this@SettingsActivity, AgeActivity::class.java).putExtra("mode", "grownups")) } }, -2)
+        row("Grown-ups: what this phone shares", open { startActivity(android.content.Intent(this, AgeActivity::class.java).putExtra("mode", "grownups")) }, -2)
 
         root.addView(ScrollView(this).apply { addView(col) }, FrameLayout.LayoutParams(-1, -1))
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(24), px(8)); setBackgroundColor(Color.argb(0xE6, 6, 5, 20)) }
@@ -108,6 +102,7 @@ class SettingsActivity : Activity() {
         setContentView(root)
     }
 
+    private fun open(go: () -> Unit) = Look.text(this, 13f, bold = true).apply { text = "OPEN"; gravity = Gravity.CENTER; minHeight = px(48); background = Look.glass(this@SettingsActivity, 24f); setPadding(px(24), 0, px(24), 0); setOnClickListener { go() } }
     private fun head(t: String, line: String?) {
         col.addView(Look.text(this, 15f, Color.rgb(255, 205, 110), true).apply { text = t; letterSpacing = 0.14f }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (col.childCount == 0) 6 else 30) })
         if (line != null) col.addView(Look.text(this, 13f, Color.argb(0xBB, 255, 255, 255)).apply { text = line }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6) })

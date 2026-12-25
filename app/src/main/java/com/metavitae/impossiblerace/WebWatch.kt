@@ -87,9 +87,9 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
             val s0 = if (me) r.s else rv!!.s; val off = if (me) r.off else rv!!.off; val drop = if (me) r.drop else rv!!.drop
             val q = track.pose(s0, off)
             if (!first) sb.append(','); first = false
-            val name = if (me) "PILOT" else (if (names || rv!!.friend) rv!!.name else PilotNames.character(r.rivals.indexOf(rv))).substringBefore(' ').uppercase()
+            val name = if (me) "PILOT" else (if (names || !rv!!.friend) rv!!.name else PilotNames.of(rv.who(), rv.second)).substringBefore(' ').uppercase()
             val out = if (me) r.out else rv!!.out
-            sb.append("{\"n\":\"$name\",\"c\":${hex(if (me) Palette.player else rv!!.color)},\"p\":${i + 1},\"me\":$me,\"k\":\"${if (me) "ship" else "rival${rv!!.ship}"}\",\"out\":$out,\"x\":${f(q[0])},\"y\":${f(q[1] - drop)},\"z\":${f(q[2])},\"h\":${f(q[3])}}")
+            sb.append("{\"n\":\"$name\",\"c\":${hex(if (me) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else rv!!.color)},\"p\":${i + 1},\"me\":$me,\"k\":\"${shipKey(if (me) r.me else rv!!.who())}\",\"out\":$out,\"x\":${f(q[0])},\"y\":${f(q[1] - drop)},\"z\":${f(q[2])},\"h\":${f(q[3])}}")
         }
         sb.append("],\"things\":[")
         val th = r.things.toTypedArray(); first = true

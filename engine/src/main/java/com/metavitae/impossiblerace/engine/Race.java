@@ -69,6 +69,13 @@ public final class Race {
     // the ship
     /** Which of the ship's two pilots the player chose (as Rival.second). */
     public boolean second;
+    /** The ship the player flies, 0..5 (0 = Daybreak). */
+    public int me;
+    /** The player takes ship `who` with one of its two pilots; Daybreak takes that ship's place among the rivals. Call after addRivals. */
+    public void fly(int who, boolean second) {
+        me = who; this.second = second; homeSun = Rival.sunOf(who);
+        for (int i = 0; i < rivals.size(); i++) { Rival r = rivals.get(i); r.become(Rival.swap(who, i + 1)); r.name = Rival.pilot(r.who(), false); }
+    }
     public float s, v, off; public int lane = 0; public Item held;
     /** The chosen speed step, 1 to 3. */
     public int speedStep = 1;

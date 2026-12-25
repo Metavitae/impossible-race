@@ -7,7 +7,7 @@ import com.metavitae.impossiblerace.engine.Rival
 /**
  * The Grand Prix, saved on the phone (founder, Nov 11): 30 races, five planets under each of the six Suns, in order.
  * After each race: points and prize money by place, then the marketplace (parts made under a Sun work best there).
- * Pilots: 0 = the player (from Auren), 1..5 = the rivals in roster order.
+ * Pilots by PLACE: 0 = the player, 1..5 = the computer's, the same ones for all 30 races (Crew says which ship is in each place).
  */
 object Gp {
     const val RACES = 30
@@ -34,9 +34,13 @@ object Gp {
     fun parts(c: Context): IntArray = ints(c, "parts", 5, 0)
     fun partSun(c: Context): IntArray = ints(c, "partSun", 5, -1)
 
-    fun pilotName(i: Int): String = if (i == 0) "YOU" else Rival.ROSTER_TEMPLATE[i - 1].name
-    fun pilotColor(i: Int): FloatArray = if (i == 0) Palette.player else Rival.ROSTER_TEMPLATE[i - 1].color
-    fun homeSun(i: Int): Int = if (i == 0) 0 else Rival.HOME_SUN[i - 1]
+    fun pilotName(i: Int): String = if (i == 0) "YOU" else PilotNames.of(Crew.shipAt(i), false)
+    fun pilotColor(i: Int): FloatArray = Rival.colorOf(Crew.shipAt(i))
+    fun homeSun(i: Int): Int = Rival.sunOf(Crew.shipAt(i))
+    /** A new Grand Prix with nobody chosen for it yet. */
+    fun needsPilot(c: Context) = !p(c).contains("pilotShip") && race(c) == 0 && result(c) == null
+    /** The pilot for this Grand Prix, until it ends or a new one starts. */
+    fun choose(c: Context, ship: Int, second: Boolean) { p(c).edit().putInt("pilotShip", ship).putBoolean("pilotSecond", second).commit(); Crew.load(c); PilotNames.setLast(c, ship, second) }
 
     /** The race just run, waiting to be shown: (pilot, place 1..6, finish time or -1 = out). */
     fun result(c: Context): List<Triple<Int, Int, Float>>? {
@@ -110,7 +114,7 @@ object Gp {
     /** The ending (credits and the plain room) plays once per Grand Prix won. */
     fun endingSeen(c: Context) = p(c).getBoolean("endingSeen", false)
     fun setEndingSeen(c: Context) { c.getSharedPreferences("scenes", Context.MODE_PRIVATE).edit().putBoolean("ending", true).apply(); p(c).edit().putBoolean("endingSeen", true).apply() }
-    fun reset(c: Context) { sceneReached(c, scenesTo(c)); val a = after(c); p(c).edit().clear().apply(); if (a != null) setAfter(c, a) }
+    fun reset(c: Context) { sceneReached(c, scenesTo(c)); val a = after(c); p(c).edit().clear().apply(); if (a != null) setAfter(c, a); Crew.load(c) }
 
     /** How many of a race's presentations have played (origin, the Sun, the planet): each plays once per race. */
     fun cineStage(c: Context, race: Int): Int = if (p(c).getInt("cineRace", -1) == race) p(c).getInt("cineStage", 0) else 0

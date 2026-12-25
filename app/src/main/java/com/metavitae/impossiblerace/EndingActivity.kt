@@ -43,7 +43,7 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
         val cw = (w * 0.50f).toInt(); col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         fun line(s: String, size: Float = 16f) = col.addView(Look.text(this, size, Color.argb(0xEE, 255, 255, 255)).apply { text = s; gravity = Gravity.CENTER })
         fun head(s: String, vararg pic: String) { val v = Look.text(this, 12f, Color.rgb(214, 190, 128), true).apply { text = s; letterSpacing = 0.3f; gravity = Gravity.CENTER; setPadding(0, (34 * dp).toInt(), 0, (6 * dp).toInt()) }; col.addView(v); heads.add(v to pic.toList()) }
-        val me = Faces.mine(this)
+        val me = Crew.picture(0)
         head("KITHE PRESENTS", "suns/${Cosmos.SUNS[0].texture().substringAfterLast('/')}")
         col.addView(Look.text(this, 34f, bold = true).apply { text = "SIX SUNS GP"; letterSpacing = 0.08f; gravity = Gravity.CENTER; setShadowLayer(18f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)) })
         line("501 AGP", 13f)
@@ -54,12 +54,12 @@ class EndingActivity : Activity(), android.view.Choreographer.FrameCallback {
             col.addView(r, LinearLayout.LayoutParams(-1, -2)) }
         // any of the six can be the Star Captain; the other five are the cast
         val who = intent.getIntExtra("who", 0).coerceIn(0, 5); val star = Gp.starName(this, who)
-        fun character(i: Int) = PilotNames.of(i, i == 0 && PilotNames.isSecond(this))
-        fun pic(i: Int) = "pilots/${if (i == 0) me else Faces.one(i)}.jpg"
+        fun character(i: Int) = PilotNames.of(Crew.shipAt(i), i == 0 && Crew.second)
+        fun pic(i: Int) = "pilots/${Crew.picture(i)}.jpg"
         head("STARRING", pic(who)); line(star, 24f); line(if (who == 0 || star == character(who)) "as the Star Captain" else "as ${character(who)}, the Star Captain", 14f)
         val rest = (0..5).filter { it != who }
         head("THE CAST", *rest.map { pic(it) }.toTypedArray())
-        for (k in rest) cast(character(k), if (k == 0) Settings.name(this).ifBlank { "Themselves" } else PilotNames.actor(this, k - 1))
+        for (k in rest) cast(character(k), if (k == 0) Settings.name(this).ifBlank { "Themselves" } else PilotNames.actor(this, k))
         head("THE SIX SUNS", "systems/auren.jpg", "systems/cobre.jpg", "systems/brasa.jpg", "systems/cian.jpg", "systems/albor.jpg", "systems/umbra.jpg")
         for (s in Cosmos.SUNS) line(s.name)
         head("IN THE COMMENTARY BOOTH", "systems/cian.jpg"); line("Lyra and Dex")

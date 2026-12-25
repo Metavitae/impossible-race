@@ -42,8 +42,8 @@ object Season : Nearby.Game {
         val line get() = (if (race >= Gp.RACES) "Grand Prix finished" else "Race ${race + 1} of ${Gp.RACES}") + " · $points pts · $money credits" }
     /** A save another version or a broken phone wrote must never reach the season. */
     private fun sane(k: Card): Boolean = k.o.optInt("v") == 1 && k.race in 0..Gp.RACES && k.money >= 0 && Twin.hash(content(k.gp)) == k.o.optString("hash") && k.o.optString("clock").isNotBlank() &&
-        listOf("race", "money", "lastPrize", "lastLeapBonus", "cineRace", "cineStage").all { k.gp[it] == null || k.gp[it] is Int } && listOf("points", "parts", "partSun", "result", "friendPts").all { k.gp[it] == null || k.gp[it] is String }
-    private fun write(p: SharedPreferences, m: Map<String, Any>) { val e = p.edit().clear(); for ((k, v) in m) when (v) { is Int -> e.putInt(k, v); is Boolean -> e.putBoolean(k, v); is String -> e.putString(k, v) }; e.commit() }
+        listOf("race", "money", "lastPrize", "lastLeapBonus", "cineRace", "cineStage").all { k.gp[it] == null || k.gp[it] is Int } && (k.gp["pilotShip"] ?: 0).let { it is Int && it in 0..5 } && (k.gp["pilotSecond"] ?: false) is Boolean && listOf("points", "parts", "partSun", "result", "friendPts").all { k.gp[it] == null || k.gp[it] is String }
+    private fun write(p: SharedPreferences, m: Map<String, Any>) { val e = p.edit().clear(); for ((k, v) in m) when (v) { is Int -> e.putInt(k, v); is Boolean -> e.putBoolean(k, v); is String -> e.putString(k, v) }; e.commit(); Crew.load(app) }
 
     // ---------- meeting my other phone ----------
     /** The open screen: the season was changed by another phone / a choice is waiting. */
@@ -83,6 +83,8 @@ object Season : Nearby.Game {
     // ---------- copies ----------
     private fun dir() = File(app.filesDir, "seasons").apply { mkdirs() }
     private fun copy(name: String?, text: String) { val f = File(dir(), name ?: "copy-${System.currentTimeMillis()}.json"); val t = File(dir(), "new.tmp"); t.writeText(text); t.renameTo(f); copies().drop(10).forEach { it.first.delete() } }
+    /** Before a new Grand Prix starts over this one: the old season stays as a copy (MY PHONES brings it back). */
+    fun keep() = copy(null, save())
     fun copies(): List<Pair<File, Card>> = (dir().listFiles() ?: emptyArray()).filter { it.name.startsWith("copy-") }.sortedByDescending { it.name }.mapNotNull { f -> try { f to Card(f.readText()) } catch (e: Exception) { null } }
     /** A kept season comes back; the present one becomes a copy in its place. */
     fun bringBack(f: File) { val k = try { Card(f.readText()).takeIf { sane(it) } } catch (e: Exception) { null } ?: return; val n = now(); copy(null, save()); take(k, Twin.bump(Twin.join(n.clock, k.o.getString("clock")), Nearby.myId(app))); f.delete() }

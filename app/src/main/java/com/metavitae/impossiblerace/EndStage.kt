@@ -148,7 +148,7 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
     /** The cast of this ending: role 0 = the Star Captain, roles 1..5 = the other five pilots. Any of the six can win. */
     private val role: IntArray by lazy { val w = (ctx as? EndFilm)?.who ?: 0; intArrayOf(w) + (0..5).filter { it != w } }
     protected fun pilot(r: Int) = role[r]
-    protected fun faceOf(r: Int): String = role[r].let { if (it == 0) Faces.mine(ctx) else Faces.one(it) }
+    protected fun faceOf(r: Int): String = Crew.picture(role[r])
     protected val mine: String get() = faceOf(0)
     private val locs = HashMap<String, Int>()
     private fun u(p: Int, n: String) = locs.getOrPut("$p/$n") { GLES20.glGetUniformLocation(p, n) }
@@ -218,7 +218,7 @@ open class EndSpace(protected val ctx: Context) : SpaceKit(2.4f) {
         GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tx); GLES20.glUniform1i(u(faceProg, "tx"), 0); GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4); off(faceProg, "q") }
     /** A painted race ship, by role: 0 = the Star Captain's, 1..5 = the others'. Nose along +x at yaw 0. The first ship of a picture clears the depth. */
     protected fun racer(r: Int, x: Float, y: Float, z: Float, sc: Float, yaw: Float = 0f, pitch: Float = 0f, roll: Float = 0f, lit: Float = 1f, fire: Float = 1f) {
-        val k = role[r] - 1; val col = colour(r); val f = fleet ?: return
+        val k = Crew.shipAt(role[r]) - 1; val col = colour(r); val f = fleet ?: return
         Matrix.setIdentityM(m, 0); Matrix.translateM(m, 0, x, y, z); Matrix.rotateM(m, 0, yaw, 0f, 1f, 0f); Matrix.rotateM(m, 0, pitch, 0f, 0f, 1f); Matrix.rotateM(m, 0, roll, 1f, 0f, 0f); Matrix.scaleM(m, 0, sc, sc, sc)
         f.draw(k, m, view, vp, aspect, lit)
         if (fire > 0f) f.flames(k, m, sc) { fx, fy, fz, fr -> glow(fx, fy, fz, fr * 2.8f * fire, FloatArray(3) { 0.4f + 0.6f * col[it] }, 1.1f); glow(fx, fy, fz, fr * 1.2f * fire, WHITE, 1f) }

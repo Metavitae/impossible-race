@@ -29,15 +29,15 @@ class GarageActivity : Activity() {
 
     companion object {
         /** place 1..6; out = the ship broke; dmg and parts as the race left them; winner = the winning ship's colour. */
-        fun intent(c: Context, place: Int, out: Boolean, final: Boolean, dmg: FloatArray, parts: IntArray, winner: FloatArray): Intent =
-            Intent(c, GarageActivity::class.java).putExtra("place", place).putExtra("out", out).putExtra("final", final).putExtra("dmg", dmg.copyOf(4)).putExtra("parts", parts.copyOf(5)).putExtra("winner", winner.copyOf(3))
+        fun intent(c: Context, place: Int, out: Boolean, final: Boolean, dmg: FloatArray, parts: IntArray, winner: FloatArray, ship: Int = Crew.ship): Intent =
+            Intent(c, GarageActivity::class.java).putExtra("ship", ship).putExtra("place", place).putExtra("out", out).putExtra("final", final).putExtra("dmg", dmg.copyOf(4)).putExtra("parts", parts.copyOf(5)).putExtra("winner", winner.copyOf(3))
     }
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
         gl = GLSurfaceView(this); gl.setEGLContextClientVersion(2); gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-        gl.setRenderer(Film(this, intent.getFloatArrayExtra("dmg") ?: FloatArray(4), intent.getIntArrayExtra("parts") ?: IntArray(5), intent.getFloatArrayExtra("winner") ?: floatArrayOf(1f, 0.8f, 0.3f), { runOnUiThread { play() } }, { runOnUiThread { end() } }))
+        gl.setRenderer(Film(this, intent.getIntExtra("ship", 0).coerceIn(0, 5), intent.getFloatArrayExtra("dmg") ?: FloatArray(4), intent.getIntArrayExtra("parts") ?: IntArray(5), intent.getFloatArrayExtra("winner") ?: floatArrayOf(1f, 0.8f, 0.3f), { runOnUiThread { play() } }, { runOnUiThread { end() } }))
         // the first moments don't count: a player still tapping to race must not skip the film by accident (Dec 23)
         val born = android.os.SystemClock.uptimeMillis()
         gl.setOnTouchListener { _, e -> if (e.actionMasked == MotionEvent.ACTION_DOWN && android.os.SystemClock.uptimeMillis() - born > 2000) end(); true }
@@ -62,8 +62,9 @@ class GarageActivity : Activity() {
     override fun onResume() { super.onResume(); gl.onResume(); if (!done) player?.start() }
     override fun onDestroy() { super.onDestroy(); player?.release(); player = null }
 
-    private class Film(private val c: Context, private val dmg: FloatArray, private val parts: IntArray, private val winner: FloatArray, private val onStart: () -> Unit, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
+    private class Film(private val c: Context, private val who: Int, private val dmg: FloatArray, private val parts: IntArray, private val winner: FloatArray, private val onStart: () -> Unit, private val onEnd: () -> Unit) : GLSurfaceView.Renderer {
         private val toon = Toon(); private val wrecks = Wrecks(toon); private val garage = Garage(toon, wrecks); private var skin: ShipBody? = null; private var tex = 0; private val heads = IntArray(2)
+        private val key = shipKey(who)
         private var made = 0L; private var t0 = 0L; private var ended = false; private var w = 1; private var h = 1
         private fun bytes(f: String) = c.assets.open(f).use { it.readBytes() }
         private fun texture(b: Bitmap, soft: Boolean): Int { val id = IntArray(1); GLES20.glGenTextures(1, id, 0); GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id[0])
@@ -72,12 +73,12 @@ class GarageActivity : Activity() {
             GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, b, 0); if (soft) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D); b.recycle(); return id[0] }
         override fun onSurfaceCreated(g: GL10?, cfg: EGLConfig?) {
             GLES20.glClearColor(0.03f, 0.035f, 0.10f, 1f); toon.init(); toon.inkCap = 0.0036f; wrecks.init()
-            garage.init(floatArrayOf(0.95f, 0.16f, 0.45f), floatArrayOf(0.95f, 0.95f, 0.98f), winner)
+            garage.init(if (who == 0) floatArrayOf(0.95f, 0.16f, 0.45f) else FloatArray(3) { com.metavitae.impossiblerace.engine.Rival.colorOf(who)[it] * 0.86f }, floatArrayOf(0.95f, 0.95f, 0.98f), winner)
             try {
-                val size = bytes("ships/ship.txt").decodeToString(); val sz = size.trim().split(" ").map { it.toFloat() }
-                skin = ShipBody.read(bytes("ships/ship.mesh"), sz[0], sz[1]); tex = texture(c.assets.open("ships/ship.webp").use { BitmapFactory.decodeStream(it) }, true)
-                for ((i, n) in listOf("player_w", "player_m").withIndex()) heads[i] = texture(c.assets.open("pilots/head_$n.webp").use { BitmapFactory.decodeStream(it) }, false)
-                if (!wrecks.ready) wrecks.load(mapOf("ship" to bytes("ships/ship.wreck")), mapOf("ship" to size))
+                val size = bytes("ships/$key.txt").decodeToString(); val sz = size.trim().split(" ").map { it.toFloat() }
+                skin = ShipBody.read(bytes("ships/$key.mesh"), sz[0], sz[1]); tex = texture(c.assets.open("ships/$key.webp").use { BitmapFactory.decodeStream(it) }, true)
+                for ((i, n) in listOf(Faces.one(who), Faces.two(who)).withIndex()) heads[i] = texture(c.assets.open("pilots/head_$n.webp").use { BitmapFactory.decodeStream(it) }, false)
+                if (!wrecks.ready) wrecks.load(mapOf(key to bytes("ships/$key.wreck")), mapOf(key to size))
             } catch (e: Exception) { android.util.Log.w("SixSuns", "garage: $e"); ended = true; onEnd() }
             if (made == 0L) made = System.nanoTime()
         }
@@ -86,7 +87,7 @@ class GarageActivity : Activity() {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT); val now = System.nanoTime(); val s = skin ?: return
             if (t0 == 0L) { if (!wrecks.ready && now - made < 3_000_000_000L) return; t0 = now; onStart() }   // the wing must be read before it can fall off
             val t = (now - t0) / 1e9f; if (t > Garage.LENGTH && !ended) { ended = true; onEnd() }
-            garage.size(w, h, t); garage.draw(t, "ship", s, tex, dmg, parts, heads)
+            garage.size(w, h, t); garage.draw(t, key, s, tex, dmg, parts, heads)
         }
     }
 }

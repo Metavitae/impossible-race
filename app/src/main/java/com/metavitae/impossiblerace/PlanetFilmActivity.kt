@@ -118,7 +118,7 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) {
             sky.sun = sun; sky.planet = pl; sky.around = false
             sky.init(try { act.assets.open(sun.texture()).use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null })
-            initSpace(); fleet = Fleet(act).also { it.init(listOf(-1)) }; GLES20.glClearColor(0f, 0f, 0f, 1f)
+            initSpace(); fleet = Fleet(act).also { it.init(listOf(Crew.ship - 1)) }; GLES20.glClearColor(0f, 0f, 0f, 1f)
         }
         override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { GLES20.glViewport(0, 0, w, h); aspect = w / h.toFloat().coerceAtLeast(1f) }
         override fun onDrawFrame(g: GL10?) {

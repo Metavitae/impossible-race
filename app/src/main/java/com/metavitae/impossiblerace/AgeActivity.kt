@@ -121,20 +121,20 @@ class AgeActivity : Activity() {
             g.addView(row, lp(top = if (g.childCount > 0) 9 else 0)) }
         paint(); return g
     }
-    private fun face(f: String, edge: Int) = ImageView(this).apply { try { setImageBitmap(assets.open("pilots/$f").use { BitmapFactory.decodeStream(it) }) } catch (e: Exception) { }
-        scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; outlineProvider = object : ViewOutlineProvider() { override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) } }
-        foreground = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setStroke(px(2), edge) } }
-
     // ---------- 1. how old are you? ----------
-    /** Neutral, as Google asks: an empty box, no example, and no word about what an age opens. */
+    /** Age and nickname on one page, the first time only (founder, Dec 24). Neutral, as Google asks: an empty box, no example, and no word about what an age opens. */
     private fun askAge() {
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        val crew = col().apply { gravity = Gravity.CENTER_HORIZONTAL }; val two = LinearLayout(this)
-        two.addView(face("player_w.jpg", Palette.argb(Palette.player)), LinearLayout.LayoutParams(px(104), px(104))); two.addView(face("player_m.jpg", gold), LinearLayout.LayoutParams(px(104), px(104)).apply { marginStart = -px(20) })
-        crew.addView(two, lp()); crew.addView(say("Your answer stays on this phone.", 13f, soft).apply { maxWidth = px(188); gravity = Gravity.CENTER }, lp(top = 16)); row.addView(crew, lp())
-        val mid = col(); val b = box(226, 74, 44f)
-        mid.addView(say("Welcome, pilot.\nHow old are you?", 25f, bold = true), lp()); mid.addView(b, lp(px(226), px(74), 20)); row.addView(mid, lp(start = 32))
-        row.addView(pad(3, "NEXT", { (it.toIntOrNull() ?: 0) in 1..120 }, { b.text = it }) { Age.set(this, it.toInt()); passed = true; finish() }, lp(start = 32))
+        val b = Look.text(this, 26f, Color.WHITE, true).apply { gravity = Gravity.CENTER; background = Look.glass(this@AgeActivity, 16f, Color.argb(0x99, 10, 12, 30), gold) }
+        fun ok(t: String) = (t.toIntOrNull() ?: 0) in 1..120
+        val next = button("NEXT", true) { if (ok(typed)) { Age.set(this, typed.toInt()); passed = true; finish() } }.apply { textSize = 18f }
+        row.addView(pad(3, null, ::ok, { b.text = it; next.isEnabled = ok(it); next.alpha = if (ok(it)) 1f else 0.4f }) { }, lp())
+        val right = col(); right.addView(say("Welcome, pilot.", 30f, bold = true), lp())
+        val boxes = LinearLayout(this).apply { isBaselineAligned = false }; val one = col(); val two = col()
+        one.addView(say("Age", 15f, bold = true), lp()); one.addView(b, lp(px(110), px(56), 6)); two.addView(say("Nickname", 15f, bold = true), lp()); two.addView(nicknameBox(this, 20f), lp(px(250), px(56), 6))
+        boxes.addView(one, lp()); boxes.addView(two, lp(start = 16)); right.addView(boxes, lp(top = 16))
+        right.addView(say("Your age stays on this phone. No nickname? You race under your pilot's name.", 13f, soft).apply { maxWidth = px(376) }, lp(top = 12))
+        right.addView(next, lp(px(376), px(54), 16)); row.addView(right, lp(start = 44))
         show(row)
     }
 

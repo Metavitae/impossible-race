@@ -11,8 +11,8 @@ android {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
         targetSdk = 36
-        versionCode = 125
-        versionName = "0.71"
+        versionCode = 126
+        versionName = "0.72"
     }
     buildFeatures { buildConfig = true; resValues = true }
 

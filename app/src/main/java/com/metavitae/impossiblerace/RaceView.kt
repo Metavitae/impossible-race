@@ -296,7 +296,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private fun celebrate(r: Race, dt: Float) {
         if (!winnerSeen && r.time > 1f) {
             val who = r.firstHome(forFun?.invoke() == true)
-            if (who != -2) { winnerSeen = true; celebT = 5f; celebC = if (who < 0) Palette.player else r.rivals[who].color; onWinner?.invoke(who) }
+            if (who != -2) { winnerSeen = true; celebT = 5f; celebC = if (who < 0) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else r.rivals[who].color; onWinner?.invoke(who) }
         }
         if (celebT <= 0f) return
         celebT -= dt; fwT -= dt
@@ -797,8 +797,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             parkedFor = parkWho
         }
         val rv = if (parkWho >= 0) r.rivals.getOrNull(parkWho) else null
-        val k = if (parkWho < 0) -1 else rv?.ship ?: return
-        val c = rv?.color ?: Palette.player
+        val k = if (parkWho < 0) r.me - 1 else rv?.ship ?: return
+        val c = rv?.color ?: com.metavitae.impossiblerace.engine.Rival.colorOf(r.me)
         scene.drawParked(baseModel, vp, k, c, parkAt[0], parkAt[1] + 0.02f / scale, parkAt[2], parkYaw, 1.2f / (0.076f * scale), t)   // about 1.2 m long
     }
 

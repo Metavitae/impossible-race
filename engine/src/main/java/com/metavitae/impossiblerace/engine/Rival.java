@@ -51,6 +51,10 @@ public final class Rival {
     public Item held;
     // decisions it has made (once per ramp / corner, so it doesn't change its mind every frame)
     Track.Segment plannedRamp; int plannedStep; float boldUntil; float fireWait = 3f;
+    /** Being aimed at: 0 no, up to 1 = the shot can come any moment; and by which rival. */
+    public float lockT; public int lockBy = -1;
+    /** The ship it aims at / is after (-1 = the player, a rival's index, NOBODY), and for how long. */
+    static final int NOBODY = -9; int aimAt = NOBODY, grudge = NOBODY; float aimT, grudgeT;
     java.util.Random rnd;
 
     Rival(String name, float[] color, int ship, float topX, float cornerX, float skill, float aggression) {

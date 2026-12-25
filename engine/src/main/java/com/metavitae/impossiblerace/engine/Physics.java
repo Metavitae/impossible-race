@@ -49,6 +49,12 @@ public final class Physics {
     public static final int ROCK_BOUNCES = 3;
     public static final float ROCKET_SPEED = 0.55f, ROCKET_RANGE = 1.1f;
     /** How far a rocket's blast reaches: the lanes next to it, not two lanes away. Those ships take half of a direct hit. */
+    /** Rivals aim for this long before a shot ahead (1.2 s on the phone), so the ship they aim at can get out of the way. */
+    public static final float LOCK_T = 2.5f;
+    /** After a shot at the player (or a pool dropped for them) nobody aims at them for this long; less towards the season's end. */
+    public static final float QUIET_T = 9f;
+    /** How long a pilot goes after whoever hit them. */
+    public static final float GRUDGE_T = 25f;
     public static final float SPLASH = Track.LANE_W * 1.5f;
     public static final float HIT_DS = 0.024f, HIT_DOFF = 0.040f;   // (across: about half a ship and half a box, less than a lane)
     public static final int MAX_PLAYER_HAZARDS = 8;

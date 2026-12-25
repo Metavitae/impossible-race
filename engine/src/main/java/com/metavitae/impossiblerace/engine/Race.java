@@ -29,12 +29,12 @@ public final class Race {
     public static final class Thing {
         public final Item kind; public final Owner owner;
         /** dir: where it flies, in radians away from the road's own direction (+ = towards the left lanes). */
-        public float s, off, v, dir, travelled, age;
+        public float s, off, v, dir, travelled, age; final float off0;
         public boolean stopped; public int bounces;
         /** The rival that fired it (its own blast spares it). */
         Rival by;
         Thing(Item kind, Owner owner, float s, float off, float v, float dir) {
-            this.kind = kind; this.owner = owner; this.s = s; this.off = off; this.v = v; this.dir = dir;
+            this.kind = kind; this.owner = owner; this.s = s; this.off = off; this.off0 = off; this.v = v; this.dir = dir;
         }
         public boolean isRocket() { return kind == Item.ROCKET; }
     }
@@ -292,6 +292,7 @@ public final class Race {
 
     private void stepRivals(float dt) {
         if (rivals.isEmpty()) return;
+        lockT = Math.max(0, lockT - 1.25f * dt); for (Rival r : rivals) r.lockT = Math.max(0, r.lockT - 1.25f * dt);   // a warning fades; whoever still aims renews it
         for (Rival r : rivals) if (!r.out) stepRival(r, dt);
         blockShips();
         rivalHits();
@@ -323,6 +324,7 @@ public final class Race {
     /** What a friend can pick up and fire (the rest of the pickups are for the host's own ship). */
     private static boolean humanCanFire(Item k) { return k == Item.SHIELD || k == Item.ROCKET || k == Item.SLICK || k == Item.ICE || k == Item.GLUE || k == Item.METEOR; }
 
+    private static Item arm(java.util.Random q) { float x = q.nextFloat(); return x < 0.35f ? Item.ROCKET : x < 0.6f ? Item.METEOR : x < 0.75f ? Item.SLICK : x < 0.88f ? Item.ICE : Item.GLUE; }
     private void stepRival(Rival r, float dt) {
         r.spinT = Math.max(0, r.spinT - dt); r.slowT = Math.max(0, r.slowT - dt); r.shieldT = Math.max(0, r.shieldT - dt); r.guardT = Math.max(0, r.guardT - dt); r.fireWait -= dt;
         if (r.falling > 0) {
@@ -416,21 +418,10 @@ public final class Race {
             }
         } else if (r.held == null) for (Pickup p : pickups) {
             if (crossedPoint(r.s, r.s + r.v * dt, p.s) && p.lane == r.lane && r.rnd.nextFloat() < (r.progress(track) < progress() ? 0.8f : 0.45f)) {
-                r.held = r.rnd.nextFloat() < r.aggression * 0.35f ? Item.ROCKET : Item.SLICK; break;
+                r.held = p.kind.ammo ? p.kind : arm(r.rnd); break;
             }
         }
-        // fire at the player when they are just ahead (the bolder the pilot, the sooner)
-        if (!r.human && r.held != null && r.fireWait <= 0 && !air && r.spinT <= 0 && finishTime < 0 && !out) {
-            boolean drop = dropsBehind(r.held);
-            float ahead = drop ? dist(s, r.s) : dist(r.s, s);   // a pool: the player must be just behind
-            boolean near = ahead > (drop ? 0.08f : 0.06f) && ahead < (drop ? 0.35f : 0.45f);
-            // a pool: also from the lane beside; a rocket: where its straight flight crosses the player's place (round a corner that is another lane)
-            boolean inLine = near && (drop ? Math.abs(off - r.off) < Track.LANE_W * 1.1f : r.held != Item.ROCKET || Math.abs(off - rocketOff(r.s, r.off, r.v + Physics.ROCKET_SPEED, ahead, v)) < Physics.HIT_DOFF);
-            if (inLine && r.rnd.nextFloat() < r.aggression * (0.8f + 0.5f * season) * dt) {
-                fire(r.held, Owner.RIVAL, r.s, r.off, r.v); things.get(things.size() - 1).by = r;
-                r.held = null; r.fireWait = 7f - 3f * season;
-            }
-        }
+        if (!r.human) fight(r, dt);
         // move, laps, the finish
         float before = r.s;
         r.s += r.v * dt;
@@ -509,16 +500,17 @@ public final class Race {
             }
             for (int i = things.size() - 1; i >= 0; i--) {
                 Thing t = things.get(i);
-                if (t.owner == Owner.RIVAL && !t.stopped && t.age < 0.6f) continue;
+                if (t.by == r && !t.stopped && (t.isRocket() || t.age < 0.6f)) continue;   // its own shot
                 if (Math.abs(dist(r.s, t.s)) >= Physics.HIT_DS || Math.abs(r.off - t.off) >= Physics.HIT_DOFF) continue;
                 if (t.owner == Owner.TRACK && r.slowT > 0) continue;
                 things.remove(i);
-                boolean byP = t.owner == Owner.PLAYER;
+                boolean byP = t.owner == Owner.PLAYER; grudge(r, t);
                 if (r.shieldT > 0) { r.shieldT = 0; if (byP) ev("SHIELD_RIVAL", r.name); if (t.isRocket()) explode(t, r, false); break; }   // a friend's shield takes the hit
                 if (t.kind == Item.ROCKET) { explode(t, r, false); r.spinT = Physics.SPIN_T; r.v *= 0.25f; damageRival(r, 0, 0.25f, byP); damageRival(r, 2, 0.08f, byP); }
                 else if (t.kind == Item.METEOR) { breakUp(t); r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
                 else { r.v *= 0.8f; r.slowT = 1.4f; damageRival(r, t.kind == Item.GLUE ? 0 : 1, 0.12f, byP); }
-                if (t.owner == Owner.PLAYER) ev("HIT_RIVAL", r.name);
+                if (byP) ev("HIT_RIVAL", r.name);
+                if (byP && t.isRocket() && Math.abs(t.off - t.off0) > Track.LANE_W * 0.75f) { bends++; ev("BEND", r.name); }
                 break;
             }
         }
@@ -1075,8 +1067,7 @@ public final class Race {
     private void fire(Item k, Owner o, float fs, float foff, float fv) { fire(k, o, fs, foff, fv, 1f); }
     /** rivalWx: a friend's ship fires with their own Weapons part (computer rivals: 1). */
     private void fire(Item k, Owner o, float fs, float foff, float fv, float rivalWx) {
-        float wx = o == Owner.PLAYER ? partX(2) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f) : rivalWx;
-        float sp = k == Item.ROCKET ? fv + Physics.ROCKET_SPEED * wx : fv + Physics.SHOT_SPEED * wx;
+        float wx = o == Owner.PLAYER ? myWeapons() : rivalWx, sp = fv + shotSpeed(k) * wx;
         Thing t;
         if (dropsBehind(k)) {
             // oil plasma, ice and glue are dropped on the track behind the ship, for the ones following (founder)
@@ -1118,29 +1109,102 @@ public final class Race {
             Thing t = things.get(i);
             t.age += dt;
             if (t.stopped) continue;
-            fly(t, dt);
-            if (track.segmentAt(t.s).air()) {
-                things.remove(i); if (t.isRocket()) explode(t, null, false); else breakUp(t); continue;
-            }
-            if (t.isRocket()) {
-                if (t.travelled > Physics.ROCKET_RANGE || Math.abs(t.off) > RAIL) { t.off = Math.max(-RAIL, Math.min(RAIL, t.off)); things.remove(i); explode(t, null, false); }
-                continue;
-            }
-            // a thrown rock: bounces off the side rails three times; a fourth rail, or running out of speed, breaks it apart
-            if (Math.abs(t.off) > RAIL) {
-                float side = Math.signum(t.off); t.off = side * RAIL;
-                if (++t.bounces > Physics.ROCK_BOUNCES) t.v = 0;
-                else {
-                    t.dir = -side * Math.max(0.5f, Math.min(1.0f, Math.abs(t.dir))); t.v *= 0.9f;   // never flatter than half a radian: a bounce has to be seen
-                    if (t.owner == Owner.PLAYER) ev("BUMP", t.kind.name());
-                }
-            }
-            t.v -= Physics.SHOT_FRICTION * dt;
-            if (t.v < Physics.SHOT_STOP) {
-                things.remove(i); breakUp(t);
-            }
+            int was = t.bounces; boolean end = advance(t, dt);
+            if (t.bounces > was && t.owner == Owner.PLAYER) ev("BUMP", t.kind.name());
+            if (end) { things.remove(i); if (t.isRocket()) explode(t, null, false); else breakUp(t); }
         }
     }
+    /** A flying rocket or rock, one step on; true when its flight is over (a ramp, the rail, no speed or range left). */
+    private boolean advance(Thing t, float dt) {
+        fly(t, dt);
+        if (track.segmentAt(t.s).air()) return true;
+        float side = Math.signum(t.off); boolean rail = Math.abs(t.off) > RAIL; if (rail) t.off = side * RAIL;
+        if (t.isRocket()) return rail || t.travelled > Physics.ROCKET_RANGE;
+        // a thrown rock: bounces off the side rails three times; a fourth rail, or running out of speed, breaks it apart
+        if (rail) {
+            if (t.bounces >= Physics.ROCK_BOUNCES) return true;
+            t.bounces++; t.dir = -side * Math.max(0.5f, Math.min(1.0f, Math.abs(t.dir))); t.v *= 0.9f;   // never flatter than half a radian: a bounce has to be seen
+        }
+        t.v -= Physics.SHOT_FRICTION * dt;
+        return t.v < Physics.SHOT_STOP;
+    }
+
+    // ---------- the player's aim (founder, Dec 25): where the rocket or rock they carry would fly ----------
+    /** The ship a shot fired this moment would hit (a rival's index), or -1. Filled by aimLine(). */
+    public int aimHit = -1;
+    /** The flight of the shot the player carries, as {s, off} points from the nose on; null when there is nothing to aim. */
+    public List<float[]> aimLine() {
+        aimHit = -1;
+        if (held != Item.ROCKET && held != Item.METEOR || airborne() || out || spinT > 0 || finishTime >= 0) return null;
+        Thing t = new Thing(held, Owner.PLAYER, track.wrap(s + 0.035f), off, v + shotSpeed(held) * myWeapons(), 0);
+        List<float[]> l = new ArrayList<>(); l.add(new float[]{t.s, t.off}); float dt = 1 / 60f;
+        for (int i = 1; i < 240; i++) {
+            boolean end = advance(t, dt); if (i % 2 == 0 || end) l.add(new float[]{t.s, t.off});
+            if (end || t.travelled > 1.6f) break;
+            for (int k = 0; k < rivals.size(); k++) { Rival r = rivals.get(k);
+                if (r.out || r.spinT > 0 || r.airborne(track) || Math.abs(r.off - t.off) >= Physics.HIT_DOFF || Math.abs(dist(track.wrap(r.s + r.v * dt * i), t.s)) >= Physics.HIT_DS) continue;
+                aimHit = k; l.add(new float[]{t.s, t.off}); return l; }
+        }
+        return l;
+    }
+    private static float shotSpeed(Item k) { return k == Item.ROCKET ? Physics.ROCKET_SPEED : Physics.SHOT_SPEED; }
+    private float myWeapons() { return partX(2) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f); }
+    /** Direct hits with a rocket that crossed at least one lane on its way (bonus credits in the Grand Prix, like a clean leap). */
+    public int bends;
+
+    // ---------- the rivals' fights ----------
+    /** The player being aimed at (as Rival.lockT / lockBy). */
+    public float lockT; public int lockBy = -1;
+    private float quietUntil;
+    /** Aim at, or drop a pool for, any ship; the one that hit this pilot first of all. */
+    private void fight(Rival r, float dt) {
+        r.grudgeT -= dt; if (r.grudgeT <= 0) r.grudge = Rival.NOBODY;
+        boolean can = r.held != null && !r.airborne(track) && r.spinT <= 0 && !r.finished() && !r.out;
+        if (!can) { r.aimAt = Rival.NOBODY; return; }
+        if (r.aimAt != Rival.NOBODY) {
+            int w = r.aimAt; r.aimT += dt; float ahead = open(w) ? dist(r.s, sOf(w)) : 9;
+            if (ahead < 0.05f || ahead > 0.60f || r.aimT > Physics.LOCK_T + 3f) { r.aimAt = Rival.NOBODY; r.fireWait = 1.5f; return; }   // out of reach, or it kept out of the line
+            mark(w, Math.min(1f, r.aimT / Physics.LOCK_T), rivals.indexOf(r));
+            if (r.aimT >= Physics.LOCK_T && Math.abs(offOf(w) - shotOff(r, ahead, vOf(w))) < Physics.HIT_DOFF * 0.8f) { shoot(r, w); r.aimAt = Rival.NOBODY; }
+            return;
+        }
+        boolean angry = r.grudge != Rival.NOBODY;
+        if (r.fireWait > 0 || r.rnd.nextFloat() > (0.6f + r.aggression) * (1f + 0.5f * season) * (angry ? 3f : 1f) * dt) return;
+        // late in the season they leave each other alone more and more (their fights slow them all down, which made the last races easy)
+        boolean onlyMe = r.rnd.nextFloat() < 0.92f * season;
+        boolean drop = dropsBehind(r.held); int best = Rival.NOBODY; float near = 9;
+        for (int w = -1; w < rivals.size(); w++) {
+            if (w >= 0 && rivals.get(w) == r || !open(w) || w < 0 && time < quietUntil || w >= 0 && onlyMe && w != r.grudge) continue;
+            float d = drop ? dist(sOf(w), r.s) : dist(r.s, sOf(w));
+            if (d < 0.08f || d > (drop ? 0.35f : 0.45f) || drop && Math.abs(offOf(w) - r.off) > Track.LANE_W * 1.1f) continue;
+            if (w == r.grudge) d -= 5; if (d < near) { near = d; best = w; }
+        }
+        if (best == Rival.NOBODY) return;
+        if (drop) shoot(r, best); else { r.aimAt = best; r.aimT = 0; if (best < 0) quietUntil = time + quiet(); }
+    }
+    private float quiet() { return Physics.QUIET_T * (1f - 0.4f * season); }
+    private void shoot(Rival r, int w) {
+        fire(r.held, Owner.RIVAL, r.s, r.off, r.v); things.get(things.size() - 1).by = r; r.held = null; r.fireWait = 6f - 3f * season;
+        if (w < 0) { quietUntil = time + quiet(); ev("AT_ME", r.name); }
+    }
+    private void mark(int w, float k, int by) { if (w < 0) { if (k >= lockT) { lockT = k; lockBy = by; } } else { Rival x = rivals.get(w); if (k >= x.lockT) { x.lockT = k; x.lockBy = by; } } }
+    /** Somebody was hit: they go after whoever did it. */
+    private void grudge(Rival r, Thing t) {
+        int w = t.owner == Owner.PLAYER ? -1 : t.by != null ? rivals.indexOf(t.by) : Rival.NOBODY;
+        if (r.human || w == Rival.NOBODY || w >= 0 && rivals.get(w) == r) return;
+        r.grudge = w; r.grudgeT = Physics.GRUDGE_T; r.fireWait = Math.min(r.fireWait, 1f); if (w < 0) ev("GRUDGE", r.name); else ev("RIVAL_HITS", t.by.name + " > " + r.name);
+    }
+    private boolean open(int w) { if (w < 0) return !out && finishTime < 0 && !airborne() && spinT <= 0; Rival x = rivals.get(w); return !x.out && !x.finished() && !x.airborne(track) && x.spinT <= 0; }
+    private float sOf(int w) { return w < 0 ? s : rivals.get(w).s; }
+    private float offOf(int w) { return w < 0 ? off : rivals.get(w).off; }
+    private float vOf(int w) { return w < 0 ? v : rivals.get(w).v; }
+    /** How far across this rival's shot will be when it reaches a ship `ahead` that drives at tv; far off the road if it never gets there. */
+    private float shotOff(Rival r, float ahead, float tv) {
+        Thing t = new Thing(r.held, Owner.RIVAL, track.wrap(r.s + 0.035f), r.off, r.v + shotSpeed(r.held), 0); float gap = ahead - 0.035f;
+        for (int i = 0; i < 150 && gap > 0; i++) { float s0 = t.s; if (advance(t, 0.02f)) return 9f; gap -= dist(s0, t.s) - tv * 0.02f; }
+        return gap > 0 ? 9f : t.off;
+    }
+    private static final float RAIL = Track.HALF_W - 0.012f;
 
     /**
      * Rockets and thrown rocks fly in a straight line over the board (founder, Dec 25): the road turns away under them, so fired into
@@ -1155,17 +1219,6 @@ public final class Race {
         }
         t.travelled += t.v * dt;
     }
-    /** How far across a rocket fired here will be when it reaches a ship `ahead` that drives at tv; far off the road if it never gets there. */
-    private float rocketOff(float fs, float foff, float rv, float ahead, float tv) {
-        Thing t = new Thing(Item.ROCKET, Owner.RIVAL, track.wrap(fs + 0.035f), foff, rv, 0);
-        float gap = ahead - 0.035f;
-        for (float dt = 0.02f; gap > 0; ) {
-            float s0 = t.s; fly(t, dt); gap -= dist(s0, t.s) - tv * dt;
-            if (t.travelled > Physics.ROCKET_RANGE || Math.abs(t.off) > RAIL || track.segmentAt(t.s).air()) return 9f;
-        }
-        return t.off;
-    }
-    private static final float RAIL = Track.HALF_W - 0.012f;
 
     /** A rocket goes off: the ship it struck (`hit`, or the player) is dealt with by the caller; ships within one lane take half of it. */
     private void explode(Thing t, Rival hit, boolean hitMe) {
@@ -1174,7 +1227,7 @@ public final class Race {
         for (Rival r : rivals) {
             if (r == hit || r == t.by || r.out || r.spinT > 0 || r.airborne(track) || !inBlast(t, r.s, r.off)) continue;
             if (r.shieldT > 0) { r.shieldT = 0; if (byP) ev("SHIELD_RIVAL", r.name); continue; }
-            r.spinT = Physics.SPIN_T / 2; r.v *= 0.625f; damageRival(r, 0, 0.125f, byP); damageRival(r, 2, 0.04f, byP);
+            grudge(r, t); r.spinT = Physics.SPIN_T / 2; r.v *= 0.625f; damageRival(r, 0, 0.125f, byP); damageRival(r, 2, 0.04f, byP);
             if (byP) ev("HIT_RIVAL", r.name);
         }
         if (hitMe || byP || out || spinT > 0 || airborne() || !inBlast(t, s, off)) return;
@@ -1297,6 +1350,14 @@ public final class Race {
             for (float a = 0; a <= 0.3f && !bad; a += 0.03f) for (Terrain.Zone z : terrain.zones)
                 if ((z.kind == Cosmos.Twist.GLUE || z.kind == Cosmos.Twist.HEAT) && z.lane == lane && z.covers(track, s + a)) { bad = true; break; }
             if (bad) { if (lane < Track.LANES - 1) in.left = true; else in.right = true; }
+        }
+        // someone aims at me and their shot would hit: change lanes
+        if (lockT > 0.5f && lockBy >= 0 && lockBy < rivals.size() && !airborne() && !in.left && !in.right) {
+            Rival r = rivals.get(lockBy);
+            if (r.held != null && Math.abs(off - shotOff(r, dist(r.s, s), v)) < Physics.HIT_DOFF * 1.2f) {
+                if (lane < Track.LANES - 1 && !laneTaken(lane + 1, s, null) && !laneDanger(lane + 1, s, 0.22f)) in.left = true;
+                else if (lane > 0 && !laneTaken(lane - 1, s, null) && !laneDanger(lane - 1, s, 0.22f)) in.right = true;
+            }
         }
         // a hazard lying ahead in this lane (only in races with rivals: the ghost tests keep their old driver)
         if (!rivals.isEmpty() && !airborne() && !in.left && !in.right && laneDanger(lane, s, 0.22f)) {

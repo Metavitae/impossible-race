@@ -245,7 +245,7 @@ public final class Tests {
         if (part.isEmpty() || part.equals("a")) newChecks(t, none);
         for (String q : new String[]{"b", "d", "e"}) if (part.isEmpty() || part.equals(q)) rivalChecks(q);
         if (part.isEmpty() || part.equals("f")) twinChecks();
-        if (part.isEmpty() || part.equals("c")) { tutorialChecks(); shotChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
+        if (part.isEmpty() || part.equals("c")) { tutorialChecks(); shotChecks(); fightChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");
@@ -336,6 +336,40 @@ public final class Tests {
         check("every rocket ends in an explosion", boom, "");
         Race s = new Race(t); s.things.clear(); s.s = 0; Race.Thing z = new Race.Thing(Item.METEOR, Race.Owner.PLAYER, turn.s0 - 0.1f, o0, 1.2f, 0); s.things.add(z); s.step(DT, none);
         check("a rock on a straight keeps its lane", Math.abs(z.off - o0) < 0.002f, "off " + z.off);
+    }
+    /** Dec 25: rivals that fight back, and the player's aiming line. */
+    static void fightChecks() {
+        Race.Input in = new Race.Input(); int atMe = 0, warned = 0, each = 0, kinds = 0; float gapMin = 99; java.util.Set<String> used = new java.util.HashSet<>();
+        for (int seed = 1; seed <= 6; seed++) {
+            Race r = new Race(Track.generate(seed, 2f, 0.11f)); r.addRivals(5, 3, seed); float since = -1, last = -99;
+            for (int i = 0; i < 60 * 400 && !r.raceDone(); i++) { r.events.clear(); r.autopilot(in); r.step(DT, in);
+                if (r.lockT <= 0) since = -1; else if (since < 0) since = r.time;
+                boolean ahead = false; for (Race.Event e : r.events) if (e.type.equals("RIVAL_FIRE")) { used.add(e.detail); ahead = e.detail.equals("ROCKET") || e.detail.equals("METEOR"); }
+                for (Race.Event e : r.events) { if (e.type.equals("RIVAL_HITS")) each++; if (e.type.equals("AT_ME")) { atMe++; gapMin = Math.min(gapMin, r.time - last); last = r.time; if (!ahead || since >= 0 && r.time - since >= Physics.LOCK_T - 0.1f) warned++; } } } }
+        check("fight: rivals shoot at the player and at each other", atMe >= 3 && each >= 6, atMe + " at me, " + each + " hits on each other in 6 races");
+        check("fight: rivals use every weapon", used.size() == 5, used.toString());
+        check("fight: a shot from behind always comes after a full warning", warned == atMe, warned + " of " + atMe);
+        check("fight: the player gets a rest between shots", gapMin >= Physics.QUIET_T * 0.9f, "shortest " + gapMin);
+
+        // the lock on a straight road: stay and be hit, change lanes and be missed
+        Track t = Track.first(); float at = t.segment("Start straight").s0; boolean[] got = new boolean[2];
+        for (int d = 0; d < 2; d++) { Race q = new Race(t); q.addRivals(1, 3, 2); q.pickups.clear(); q.things.clear(); q.crossings.clear(); Rival r = q.rivals.get(0); r.held = Item.ROCKET; r.fireWait = 0; Race.Input none = new Race.Input();
+            for (int i = 0; i < 60 * 14; i++) { int ln = d == 1 && q.lockT > 0.6f ? 3 : 1; q.s = at + 0.25f; q.v = 0; q.lane = ln; q.off = Track.laneOffset(ln); hold(r, at + 0.02f, 1); q.events.clear(); q.step(DT, none); got[d] |= has(q, "SPIN", "rocket"); } }
+        check("fight: staying in the lane gets hit, changing lanes gets away", got[0] && !got[1], got[0] + " / " + got[1]);
+
+        Race g = new Race(t); g.addRivals(2, 3, 1); g.things.clear(); Rival v = g.rivals.get(0); hold(v, at + 0.1f, 1); Race.Thing z = new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, v.s, v.off, 0, 0); z.age = 1; g.things.add(z); g.step(DT, in.clear());
+        check("fight: a rival I hit comes after me", v.grudge == -1 && has(g, "GRUDGE", v.name), "grudge " + v.grudge);
+
+        // the aiming line is the shot's real flight, and the marked ship is the one that gets hit
+        float worst = 0; int marks = 0, right = 0, points = 0, bent = 0;
+        for (int seed = 1; seed <= 10; seed++) for (Item k : new Item[]{Item.ROCKET, Item.METEOR}) { Track w = Track.generate(seed, 2f, 0.11f);
+            for (int j = 0; j < 12; j++) { Race a = new Race(w); a.addRivals(1, 3, 1); a.things.clear(); a.pickups.clear(); a.crossings.clear(); a.s = w.length() * j / 12f; a.lane = j % 4; a.off = Track.laneOffset(a.lane); a.v = Physics.STEP_V[2]; Rival o = a.rivals.get(0); o.human = true; o.humanStep = 1;
+                hold(o, w.wrap(a.s + 0.35f), (j + seed) % 4); a.held = k; List<float[]> l = a.aimLine(); if (l == null) continue; int hit = a.aimHit;
+                if (hit >= 0) { marks++; Race.Input use = new Race.Input(); use.use = true; boolean ok = false; for (int i = 0; i < 240; i++) { hold(o, w.wrap(o.s), o.lane); o.spinT = Math.min(o.spinT, 0); a.events.clear(); a.step(DT, i == 0 ? use : in.clear()); if (has(a, "HIT_RIVAL", o.name)) { ok = true; break; } } if (ok) right++; }
+                else { Race.Thing f = new Race.Thing(k, Race.Owner.PLAYER, l.get(0)[0], l.get(0)[1], a.v + (k == Item.ROCKET ? Physics.ROCKET_SPEED : Physics.SHOT_SPEED), 0); Race b = new Race(w); b.things.clear(); b.things.add(f); b.s = w.wrap(f.s + w.length() / 2);
+                    for (int i = 1; i < l.size() - 1; i++) { b.v = 0; b.spinT = 1; b.step(DT, in.clear()); b.v = 0; b.spinT = 1; b.step(DT, in.clear()); if (!b.things.contains(f)) break; points++; if (Math.abs(f.off - l.get(0)[1]) > 0.03f) bent++; worst = Math.max(worst, Math.max(Math.abs(b.dist(f.s, l.get(i)[0])), Math.abs(f.off - l.get(i)[1]))); } } } }
+        check("aim: the line is the real flight", worst < 0.004f && points > 500 && bent > 100, "worst " + worst + " over " + points + " places, " + bent + " of them off the lane");
+        check("aim: the marked ship is the one that gets hit", marks >= 8 && right >= marks * 0.9f, right + " of " + marks);
     }
     private static void hold(Rival r, float s, int lane) { r.s = s; r.lane = lane; r.off = Track.laneOffset(lane); r.v = 0; }
 

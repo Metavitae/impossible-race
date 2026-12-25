@@ -43,6 +43,8 @@ class RaceActivity : Activity() {
     private lateinit var race: Race
     private var sizeM = 1f
     private lateinit var rampChip: TextView
+    /** Someone aims at me: who, and when to get out of the way. */
+    private lateinit var lockChip: TextView; private var lockShown = false; private var lockBeep = 0L
     private var lastSteerSide = 0
     // the guided lap
     private var tutorial: Tutorial? = null
@@ -192,6 +194,7 @@ class RaceActivity : Activity() {
         view.tutorial = tutorial
         view.race = race
         view.autopilot = (auto && testStep?.id in setOf("T9", "T10", "T11", "T12", "T13", "T14", "T15", "T16", "T17", "T18", "T19", "T20", null)) || selfFly
+        view.aimOn = !watching && (!remote || joined)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.forFun = { forFun }
         view.onWinner = { who -> ui.post { onWinner(who) } }
@@ -416,6 +419,8 @@ class RaceActivity : Activity() {
         // a ramp coming: which step it needs (green when you are on it)
         rampChip = text(13f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((12 * dp).toInt(), (7 * dp).toInt(), (12 * dp).toInt(), (7 * dp).toInt()); alpha = 0f }
         root.addView(rampChip, lp(-2, -2, Gravity.BOTTOM or Gravity.END, r = 100, bt = 150))
+        lockChip = text(14f, Color.WHITE, true).apply { gravity = Gravity.CENTER; setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt()); alpha = 0f }
+        root.addView(lockChip, lp(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, bt = 62))   // just above the places
 
         // colour signal: the screen edge flashes
         edge = View(this).apply { alpha = 0f; isClickable = false }
@@ -528,7 +533,7 @@ class RaceActivity : Activity() {
         // racing together: friends' (and the host's) real names on the ships they flew
         val names = HashMap<Int, String>(); val friends = race.rivals.filter { it.friend }.map { place(it) }.toSet()
         for (rv in race.rivals) { val nm = rv.name.removePrefix("★"); if (rv.friend && nm.isNotBlank() && nm != Gp.pilotName(place(rv))) names[place(rv)] = nm }
-        Gp.record(this, ord, race.leaps, names, est, friends)
+        Gp.record(this, ord, race.leaps, names, est, friends, race.bends)
         if (::diary.isInitialized) { diary.line("GP RECORDED race ${intent.getIntExtra("gp", -1) + 1}: " + ord.joinToString { "${Gp.pilotName(it.first)} ${it.second}" }); diary.save() }
     }
 
@@ -1184,6 +1189,19 @@ class RaceActivity : Activity() {
         rivalLine.visibility = View.GONE   // folded into the strip (gap on the one ahead, red ▼ on the one closing)
     }
 
+    /** The rivals' lock (founder, Dec 25: rivals that fight back): who aims at me, red and beeping faster as the shot comes. */
+    private fun showLock(r: Race) {
+        val k = if (watching || remote && !joined || r.out || r.raceDone() || r.lockT < 0.04f) 0f else r.lockT
+        if (k <= 0f) { if (lockShown) { lockShown = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
+        val now = android.os.SystemClock.uptimeMillis(); val hot = k > 0.75f
+        lockChip.text = if (hot) "CHANGE LANE!" else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: "A RIVAL") + " AIMS AT YOU"
+        lockChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) }
+        if (!lockShown) { lockShown = true; lockChip.animate().cancel(); lockChip.scaleX = 1.3f; lockChip.scaleY = 1.3f; lockChip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start(); buzz.touch(60, 0.8f) }
+        if (now - lockBeep > (420 - 270 * k).toLong()) { lockBeep = now; sounds.play("beep", 0.35f + 0.25f * k, 1f + 0.5f * k) }
+    }
+    /** How loud something at `at` on the track is for me: full beside me, silent far away. */
+    private fun loud(at: Float?): Float = if (at == null) 0f else (1f - kotlin.math.abs(race.dist(race.s, at)) / 1.5f).coerceIn(0f, 1f)
+
     private fun updateHud() {
         val r = race
         // Nightlife: I just took the lead in my own race: my screen to the TVs at once
@@ -1234,6 +1252,7 @@ class RaceActivity : Activity() {
             if (!rampShown) { rampShown = true; commentary?.warnRamp(need, moon, lvl) }
             else commentary?.rampStep(need, moon, lvl)
         } else if (rampShown) { rampShown = false; if (signShown) { signShown = false; gustOut(rampChip) } }
+        showLock(r)
         for (i in 0 until 4) {
             val on = i < lvl
             val c = if (i == 3) Palette.item(Item.WARP) else Palette.player
@@ -1274,8 +1293,10 @@ class RaceActivity : Activity() {
                 "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); hint("Ghost hit! It lost 1.2 s", 1600) }
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
-                "BLAST" -> sounds.play("boom", 0.55f, 1.15f)
-                "BREAK" -> sounds.play("hit", 0.6f, 0.7f)   // a thrown rock breaks apart
+                "BLAST" -> loud(race.blasts.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("boom", 0.55f * it, 1.15f) }
+                "BEND" -> { sounds.play("chime", 0.8f); say("AROUND THE BEND!" + if (gpPlanet != null) " +${Gp.BEND_BONUS}" else "", 1700) }
+                "GRUDGE" -> say("${e.detail.substringBefore(' ').uppercase()} WANTS REVENGE!", 1500)
+                "BREAK" -> loud(race.breaks.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.6f * it, 0.7f) }   // a thrown rock breaks apart
                 "BUMP" -> sounds.play("hit", 0.4f, 1.5f)   // my thrown rock bounces off a rail
                 "JUMP" -> sounds.play("jump")
                 "MOON" -> { sounds.play("jump"); sounds.play("swish", 0.7f, 0.6f) }
@@ -1310,7 +1331,7 @@ class RaceActivity : Activity() {
                 "PASSED" -> { sounds.play("swish", 0.5f, 0.8f); hint("Overtaken: P${e.detail}", 1000) }
                 "BLOCKED" -> { sounds.play("hit", 0.35f, 0.8f); hint("${e.detail} is in your lane: go round", 1100) }
                 "HIT_RIVAL" -> { sounds.play("boom", 0.7f); flash(floatArrayOf(1f, 0.8f, 0.3f), 0.5f); hint("Hit ${e.detail}!", 1100) }
-                "RIVAL_FIRE" -> sounds.play(if (e.detail == "ROCKET") "rocket" else "shot", 0.35f, 0.85f)
+                "RIVAL_FIRE" -> loud(race.things.lastOrNull()?.s).let { if (it > 0.05f) sounds.play(if (e.detail == "ROCKET") "rocket" else "shot", 0.35f * it, 0.85f) }
                 "RIVAL_FALL" -> hint("${e.detail} came off!", 1100)
                 "FINISH" -> showFinish()
                 "DAMAGE" -> { val part = Race.PARTS.indexOf(e.detail.substringBefore(' ')); val pc = e.detail.substringAfter(' ').toIntOrNull() ?: 0

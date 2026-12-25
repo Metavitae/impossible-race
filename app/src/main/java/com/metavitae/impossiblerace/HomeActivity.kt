@@ -120,8 +120,11 @@ class HomeActivity : Activity() {
             for ((i, pnl) in panels.withIndex()) {
                 pnl.measure(free, free)
                 val needW = pnl.measuredWidth.toFloat(); val needH = pnl.measuredHeight.toFloat()
-                val availW = root.width - 24 * dp; val availH = root.height - (if (i == 0) maxOf(56 * dp, 2f * arNote.height + 28 * dp) else 56 * dp)   // Home keeps clear of Google's line at the bottom
-                if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
+                val availW = root.width - 24 * dp; val availH = root.height - (if (i == 0) arNote.height + 28 * dp else 56 * dp)   // Home keeps clear of Google's line at the bottom
+                if (i == 0) {   // Home sits in the middle of what Google's line leaves free
+                    fit[0] = minOf(1f, availW / needW, availH / needH)
+                    pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { bottomMargin = arNote.height }
+                } else if (needW > 0 && needH > 0 && (needW > availW || needH > availH)) {
                     fit[i] = minOf(availW / needW, availH / needH)
                     pnl.layoutParams = FrameLayout.LayoutParams(needW.toInt(), needH.toInt(), Gravity.CENTER).apply { topMargin = (20 * dp).toInt() }
                 }
@@ -311,7 +314,7 @@ class HomeActivity : Activity() {
         }
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
         ctl.addView(big("START", Palette.player) { if (hosting) startActivity(ChooseActivity.host(this)) else startRace(!(RaceView.arAvailable(this) && practiceRoom())) }.apply { textSize = 20f; trackGo = this }, LinearLayout.LayoutParams(w, (56 * dp).toInt()))
-        ctl.addView(small("GUIDED LAP · learn every piece") { startTutorial() }.also { soloOnly.add(it) }, LinearLayout.LayoutParams(w, (44 * dp).toInt()).apply { topMargin = (10 * dp).toInt() })
+        ctl.addView(small("GUIDED LAP") { startTutorial() }.also { soloOnly.add(it) }, LinearLayout.LayoutParams(w, (44 * dp).toInt()).apply { topMargin = (10 * dp).toInt() })
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
         ctl.addView(small("‹ BACK") { swap(if (hosting) 4 else 0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         cols.addView(ctl)

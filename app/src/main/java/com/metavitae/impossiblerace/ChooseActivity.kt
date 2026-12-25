@@ -69,8 +69,9 @@ class ChooseActivity : Activity() {
         root.addView(Look.text(this, 13f, bold = true).apply { text = "‹ BACK"; gravity = Gravity.CENTER; background = Look.glass(this@ChooseActivity, 16f); setPadding(px(14), px(10), px(14), px(10)); setOnClickListener { finish() } },
             FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = px(14); topMargin = px(10) })
         setContentView(root)
-        // the page shrinks as a whole on a smaller phone, so no pilot is ever cut off
-        root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (row.width > 0 && v.width > 0) { val k = minOf(1.12f, (v.width - px(24)) / row.width.toFloat(), (v.height - px(12)) / row.height.toFloat()); if (row.scaleX != k) { row.scaleX = k; row.scaleY = k } } }
+        // measured at its natural size, then the page shrinks as a whole on a smaller phone, so no pilot is ever cut off
+        val free = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED); row.measure(free, free); row.layoutParams = FrameLayout.LayoutParams(row.measuredWidth, row.measuredHeight, Gravity.CENTER)
+        root.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> if (row.width > 0 && v.width > 0) { val k = minOf(1.12f, (v.width - px(32)) / row.width.toFloat(), (v.height - px(12)) / row.height.toFloat()); if (row.scaleX != k) { row.scaleX = k; row.scaleY = k } } }
         if (mode == "join") intent.getByteArrayExtra("seen")?.let { taken = Link.taken(it, Nearby.myId(this)) }
         paint()
     }

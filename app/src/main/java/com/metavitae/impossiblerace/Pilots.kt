@@ -33,6 +33,7 @@ object Pilots {
         val ring = Palette.argb(color)
         val bmp = if (f.isEmpty()) null else try { a.assets.open("pilots/$f.jpg").use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = if (size * dp <= 256) 2 else 1 }) } } catch (e: Exception) { null }
         val frame = FrameLayout(a).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(0xFF, 30, 30, 40)); setStroke((1.5f * dp).toInt().coerceAtLeast(1), ring) }; clipToOutline = true
+            foreground = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.TRANSPARENT); setStroke(((if (size > 80) 3f else 2f) * dp).toInt(), ring) }   // over the picture, or its square corners hide the ring at the sides
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND }
         if (bmp != null) frame.addView(ImageView(a).apply { setImageBitmap(bmp); scaleType = ImageView.ScaleType.CENTER_CROP; val pad = (1.5f * dp).toInt(); setPadding(pad, pad, pad, pad) }, FrameLayout.LayoutParams(-1, -1))
         return frame

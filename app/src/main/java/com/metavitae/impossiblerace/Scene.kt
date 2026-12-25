@@ -894,17 +894,17 @@ class Scene(val track: Track) {
     /** The player's own race: show where the rocket or rock they carry would fly. */
     @Volatile var aimOn = false
     private var aim: List<FloatArray>? = null
-    private val LOCKED = floatArrayOf(1f, 0.25f, 0.2f)
+    private val LOCKED = floatArrayOf(0.25f, 1f, 0.35f); private val SEEK = floatArrayOf(1f, 0.95f, 0.8f)   // green = fire now (red is for danger); pale while it finds nobody
     /** A thin line along the real flight, bends and bounces included; a ring where it ends; two rings on the ship it would hit now. */
     private fun drawAim(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
         if (!frozenTrails) aim = race.aimLine()
-        val l = aim ?: return; val held = race.held ?: return; if (l.size < 2) return
-        val hit = race.rivals.getOrNull(race.aimHit); val c = if (hit != null) LOCKED else Palette.item(held)
+        val l = aim ?: return; if (l.size < 2) return
+        val hit = race.rivals.getOrNull(race.aimHit); val c = if (hit != null) LOCKED else SEEK
         val st = fs.reset(); st.begin()
         for ((i, p) in l.withIndex()) { val q = track.pose(p[0], p[1]); val a = l[maxOf(0, i - 1)]; val b = l[minOf(l.size - 1, i + 1)]; val qa = track.pose(a[0], a[1]); val qb = track.pose(b[0], b[1])
             val dx = qb[0] - qa[0]; val dz = qb[2] - qa[2]; val n = sqrt(dx * dx + dz * dz).coerceAtLeast(1e-6f)
-            st.pt(q[0], q[1] + 0.003f, q[2], -dz / n, 0f, dx / n, 0.006f, 0.95f - 0.5f * i / l.size) }
-        lines(st.into(fm), m, vp, c, if (hit != null) 0.95f else 0.65f, 1.2f)
+            st.pt(q[0], q[1] + 0.003f, q[2], -dz / n, 0f, dx / n, 0.009f, 1f - 0.35f * i / l.size) }
+        val sm = st.into(fm); lines(sm, m, vp, c, if (hit != null) 0.95f else 0.75f, 0.02f, false); lines(sm, m, vp, c, 0.6f, 1.2f)   // a solid core, and its glow (glow alone was too faint, 0.81)
         if (hit != null) { val q = track.pose(hit.s, hit.off); val k = 0.5f + 0.5f * sin(t * 14f)
             floorRing(m, vp, q, 0.030f + 0.004f * k, 0.005f, LOCKED, 0.95f); floorRing(m, vp, q, 0.044f - 0.006f * k, 0.003f, LOCKED, 0.6f) }
         else { val e = l.last(); floorRing(m, vp, track.pose(e[0], e[1]), 0.016f, 0.004f, c, 0.7f) }

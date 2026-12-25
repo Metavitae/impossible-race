@@ -44,7 +44,7 @@ class RaceActivity : Activity() {
     private var sizeM = 1f
     private lateinit var rampChip: TextView
     /** Someone aims at me: who, and when to get out of the way. */
-    private lateinit var lockChip: TextView; private var lockShown = false; private var lockBeep = 0L
+    private lateinit var lockChip: TextView; private var lockShown = false; private var lockHot = false; private var lockBeep = 0L
     private var lastSteerSide = 0
     // the guided lap
     private var tutorial: Tutorial? = null
@@ -1192,8 +1192,8 @@ class RaceActivity : Activity() {
     /** The rivals' lock (founder, Dec 25: rivals that fight back): who aims at me, red and beeping faster as the shot comes. */
     private fun showLock(r: Race) {
         val k = if (watching || remote && !joined || r.out || r.raceDone() || r.lockT < 0.04f) 0f else r.lockT
-        if (k <= 0f) { if (lockShown) { lockShown = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
-        val now = android.os.SystemClock.uptimeMillis(); val hot = k > 0.75f
+        if (k <= 0f) { if (lockShown) { lockShown = false; lockHot = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
+        val now = android.os.SystemClock.uptimeMillis(); if (k > 0.75f) lockHot = true; val hot = lockHot   // once the shot is coming it stays red until it is over
         lockChip.text = if (hot) "CHANGE LANE!" else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: "A RIVAL") + " AIMS AT YOU"
         lockChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) }
         if (!lockShown) { lockShown = true; lockChip.animate().cancel(); lockChip.scaleX = 1.3f; lockChip.scaleY = 1.3f; lockChip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start(); buzz.touch(60, 0.8f) }

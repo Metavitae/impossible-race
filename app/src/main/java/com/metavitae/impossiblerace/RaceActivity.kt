@@ -962,7 +962,8 @@ class RaceActivity : Activity() {
         val sm = com.metavitae.impossiblerace.engine.Smooth(); var seen: ByteArray? = null
         view.remoteApply = { dt ->
             val b = l.latest
-            if (b != null && b !== seen) { seen = b; sm.beforePacket(race); val st = Link.apply(b, race, if (joined) myId else 0, hostName); if (st >= 0) mySeat = st; sm.afterPacket(race) }
+            if (b != null && b !== seen) { seen = b; sm.beforePacket(race); val bends = race.bends; val st = Link.apply(b, race, if (joined) myId else 0, hostName); if (st >= 0) mySeat = st; sm.afterPacket(race)
+                if (joined && race.bends > bends) ui.post { sounds.play("chime", 0.8f); say("AROUND THE BEND!" + if (gpShared) " +${Gp.BEND_BONUS}" else "", 1700) } }
             sm.advance(race, dt)
         }
         if (joined) {

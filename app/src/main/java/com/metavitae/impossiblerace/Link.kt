@@ -99,6 +99,8 @@ object Link {
         // who is being aimed at, and by whom (0.81): the host's ship, then each rival ship
         fun lock(t: Float, by: Int) { b.put((t * 100).toInt().coerceIn(0, 100).toByte()); b.put(by.toByte()) }
         lock(r.lockT, r.lockBy); for (rv in r.rivals) lock(rv.lockT, rv.lockBy)
+        // clean leaps and rockets round a bend (0.82): the host's ship, then each rival ship. A friend's phone pays its own Grand Prix bonuses from these
+        b.put(r.leaps.coerceAtMost(100).toByte()); b.put(r.bends.coerceAtMost(100).toByte()); for (rv in r.rivals) { b.put(rv.leaps.coerceAtMost(100).toByte()); b.put(rv.bends.coerceAtMost(100).toByte()) }
         return b.array().copyOf(b.position())
     }
     /** Four levels of 0..3 in one byte. */
@@ -175,6 +177,7 @@ object Link {
             if (b.remaining() >= nt) for (x in list) x.dir = b.get() / 100f
             r.breaks.clear(); if (b.remaining() >= 1) { val nk = b.get().toInt(); for (k in 0 until nk) r.breaks.add(floatArrayOf(b.float, b.float, b.float)); r.matchBreaks() }
             if (b.remaining() >= 2 * (n + 1)) for (k in 0..n) { val t = b.get() / 100f; val by = b.get().toInt(); if (!has(k)) continue; val rv = who(k); if (rv == null) { r.lockT = t; r.lockBy = by } else { rv.lockT = t; rv.lockBy = by } }
+            if (b.remaining() >= 2 * (n + 1)) for (k in 0..n) { val lp = b.get().toInt(); val bn = b.get().toInt(); if (!has(k)) continue; val rv = who(k); if (rv == null) { r.leaps = lp; r.bends = bn } else { rv.leaps = lp; rv.bends = bn } }
             for (i in 0 until n) { val rv = r.rivals.getOrNull(i) ?: continue; val ship = if (i == mine) h else Rival.swap(h, i + 1); if (rv.who() != ship) rv.become(ship) }
         } catch (e: Exception) { }
         return seat

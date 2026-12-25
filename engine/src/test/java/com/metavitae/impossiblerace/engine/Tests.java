@@ -360,6 +360,18 @@ public final class Tests {
         Race g = new Race(t); g.addRivals(2, 3, 1); g.things.clear(); Rival v = g.rivals.get(0); hold(v, at + 0.1f, 1); Race.Thing z = new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, v.s, v.off, 0, 0); z.age = 1; g.things.add(z); g.step(DT, in.clear());
         check("fight: a rival I hit comes after me", v.grudge == -1 && has(g, "GRUDGE", v.name), "grudge " + v.grudge);
 
+        // a friend's bonuses are counted like the player's: a rocket that crossed a lane, on another ship and on the host; one that flew straight earns nothing
+        int[] paid = new int[4];
+        for (int d = 0; d < 4; d++) { Race h = new Race(t); h.addRivals(2, 3, 1); h.things.clear(); h.crossings.clear(); h.pickups.clear(); Rival f = h.rivals.get(0), o = h.rivals.get(1); f.human = true; f.humanStep = 1; hold(f, at + 0.05f, 3); hold(o, at + 0.15f, 1);
+            h.s = at + (d % 2 == 0 ? 0.3f : 0.15f); if (d % 2 == 1) hold(o, at + 0.3f, 1); h.lane = 1; h.off = Track.laneOffset(1); h.v = 0;
+            Race.Thing y = new Race.Thing(Item.ROCKET, Race.Owner.RIVAL, at + 0.15f, Track.laneOffset(d < 2 ? 2 : 1), 0, 0); y.age = 1; y.by = f; y.off = Track.laneOffset(1); h.things.add(y); h.step(DT, in.clear()); paid[d] = f.bends + 10 * h.bends + 100 * o.bends; }
+        check("score: a friend's rocket round a bend counts for the friend, a straight one for nobody", paid[0] == 1 && paid[1] == 1 && paid[2] == 0 && paid[3] == 0, java.util.Arrays.toString(paid));
+        int fl = 0, pl = 0;
+        for (int seed = 1; seed <= 40 && (fl == 0 || pl == 0); seed++) { Track w = Track.generate(seed, 2f, 0.11f); Track.Segment lp = null; for (Track.Segment q : w.segments) if (w.isLeap(q)) lp = q; if (lp == null) continue;
+            Race h = new Race(w); h.addRivals(1, 3, 1); h.things.clear(); h.crossings.clear(); h.pickups.clear(); Rival f = h.rivals.get(0); f.human = true; f.humanStep = 3; hold(f, w.wrap(lp.s0 - 0.05f), 1); f.v = Physics.STEP_V[2]; f.step = 3; h.s = w.wrap(lp.s0 - 0.05f); h.lane = 2; h.off = Track.laneOffset(2); h.v = Physics.STEP_V[2]; h.speedStep = 3;
+            for (int i = 0; i < 240; i++) h.step(DT, in.clear()); fl += f.leaps; pl += h.leaps; }
+        check("score: a friend's clean leap counts as the player's does", fl >= 1 && pl >= 1 && fl == pl, "friend " + fl + ", player " + pl);
+
         // the aiming line is the shot's real flight, and the marked ship is the one that gets hit
         float worst = 0; int marks = 0, right = 0, points = 0, bent = 0;
         for (int seed = 1; seed <= 10; seed++) for (Item k : new Item[]{Item.ROCKET, Item.METEOR}) { Track w = Track.generate(seed, 2f, 0.11f);

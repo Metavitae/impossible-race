@@ -53,6 +53,8 @@ public final class Rival {
     Track.Segment plannedRamp; int plannedStep; float boldUntil; float fireWait = 3f;
     /** Being aimed at: 0 no, up to 1 = the shot can come any moment; and by which rival. */
     public float lockT; public int lockBy = -1;
+    /** Clean leaps and rockets round a bend this race, as the player's (Race.leaps, Race.bends): a friend's phone pays its own bonuses from these. */
+    public int leaps, bends;
     /** The ship it aims at / is after (-1 = the player, a rival's index, NOBODY), and for how long. */
     static final int NOBODY = -9; int aimAt = NOBODY, grudge = NOBODY; float aimT, grudgeT;
     java.util.Random rnd;

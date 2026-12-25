@@ -431,7 +431,7 @@ public final class Race {
             if (raceLaps > 0 && r.lapsDone >= raceLaps && !r.finished()) { r.finishTime = crossed(r.s, r.v); ev("RIVAL_FINISH", r.name); }
         }
         Track.Segment now = track.segmentAt(r.s);
-        if (r.cleanRamp && !now.air()) { r.cleanRamp = false; r.boostT = Physics.BOOST_T; }
+        if (r.cleanRamp && !now.air()) { r.cleanRamp = false; r.boostT = Physics.BOOST_T; if (track.isLeap(seg)) r.leaps++; }
         if (!seg.air() && now.kind == Track.Kind.JUMP) { float[] w = rampWindow(now.need); r.cleanRamp = r.v >= w[0] && r.v <= w[1] && (r.human || r.rnd.nextFloat() < sk); }
         if (!seg.air() && now.kind == Track.Kind.ORBIT && now.need > 0 && !track.segmentAt(before).air()) {
             float[] w = moonWindow(now.need);
@@ -510,11 +510,14 @@ public final class Race {
                 else if (t.kind == Item.METEOR) { breakUp(t); r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, byP); damageRival(r, 0, 0.08f, byP); }
                 else { r.v *= 0.8f; r.slowT = 1.4f; damageRival(r, t.kind == Item.GLUE ? 0 : 1, 0.12f, byP); }
                 if (byP) ev("HIT_RIVAL", r.name);
-                if (byP && t.isRocket() && Math.abs(t.off - t.off0) > Track.LANE_W * 0.75f) { bends++; ev("BEND", r.name); }
+                if (aroundBend(t)) { if (byP) { bends++; ev("BEND", r.name); } else if (t.by != null) t.by.bends++; }
                 break;
             }
         }
     }
+
+    /** A rocket that crossed a lane on its way (it was shot into a bend). */
+    private static boolean aroundBend(Thing t) { return t.isRocket() && Math.abs(t.off - t.off0) > Track.LANE_W * 0.75f; }
 
     /** Clean leaps landed this race (founder, Nov 12: bonus credits). */
     public int leaps;
@@ -1282,7 +1285,7 @@ public final class Race {
                 ev("HIT", "ICE"); damage(1, 0.12f); break;
             case GLUE: glueT = Physics.GLUE_T; ev("HIT", "GLUE"); damage(0, 0.10f); break;
             case METEOR: breakUp(t); knock(t.off > off ? -1 : 1, "METEOR"); damage(3, 0.15f); damage(0, 0.08f); break;
-            case ROCKET: explode(t, null, true); spin("rocket"); damage(0, 0.25f); damage(2, 0.08f); break;
+            case ROCKET: if (aroundBend(t) && t.by != null) t.by.bends++; explode(t, null, true); spin("rocket"); damage(0, 0.25f); damage(2, 0.08f); break;
             default: break;
         }
     }

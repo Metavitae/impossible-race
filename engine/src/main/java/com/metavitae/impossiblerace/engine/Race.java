@@ -41,7 +41,7 @@ public final class Race {
 
     /** A meteorite crossing: at this spot a meteorite flies across the track every few seconds, always at the same moments. */
     public static final class Crossing {
-        public final float s, phase; public final int dir; int lastHitPass = -1;
+        public final float s, phase; public final int dir; int brokenPass = -1;   // the pass that ended in pieces on a ship
         Crossing(float s, float phase, int dir) { this.s = s; this.phase = phase; this.dir = dir; }
     }
 
@@ -501,6 +501,7 @@ public final class Race {
             if (r.slowT <= 0) for (Crossing c : crossings) {
                 float[] m = meteor(c);
                 if (m != null && r.guardT <= 0 && Math.abs(dist(r.s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(r.off - m[0]) < Physics.HIT_DOFF) {
+                    breakOn(c, m[0]);
                     if (r.shieldT > 0) { r.shieldT = 0; r.guardT = 0.8f; damageRival(r, 3, 0.10f, false); break; }   // as the player's shield: it takes the meteor, a little shield damage
                     int nl = r.lane + c.dir; if (nl >= 0 && nl < Track.LANES) r.lane = nl;
                     r.v *= 0.6f; r.slowT = 0.8f; damageRival(r, 3, 0.15f, false); damageRival(r, 0, 0.08f, false); break;
@@ -723,7 +724,7 @@ public final class Race {
      */
     public float[] meteor(Crossing c) {
         float t = (time + c.phase) % Physics.METEOR_PERIOD;
-        if (t > Physics.METEOR_CROSS_T) return null;
+        if (t > Physics.METEOR_CROSS_T || pass(c, time) == c.brokenPass) return null;
         float u = t / Physics.METEOR_CROSS_T;
         return new float[]{c.dir * (-Physics.METEOR_START + 2 * Physics.METEOR_START * u), u};
     }
@@ -731,17 +732,20 @@ public final class Race {
     /** A crossing meteorite that has just flown out of sight: {off, how long ago}, while its pieces fly; else null (only drawn). */
     public float[] meteorEnd(Crossing c) {
         float a = (time + c.phase) % Physics.METEOR_PERIOD - Physics.METEOR_CROSS_T;
-        return a <= 0 ? null : new float[]{c.dir * Physics.METEOR_START, a};
+        return a <= 0 || pass(c, time) == c.brokenPass ? null : new float[]{c.dir * Physics.METEOR_START, a};
     }
+    private static int pass(Crossing c, float at) { return (int) Math.floor((at + c.phase) / Physics.METEOR_PERIOD); }
+    /** A crossing meteorite breaks apart on the first ship it hits (founder, Dec 25). */
+    private void breakOn(Crossing c, float mOff) { c.brokenPass = pass(c, time); breaks.add(new float[]{c.s, mOff, 0f}); }
+    /** A watching phone gets only the pieces: it finds the meteorite they came from, so that one stops flying there too. */
+    public void matchBreaks() { for (float[] b : breaks) for (Crossing c : crossings) if (Math.abs(c.s - b[0]) < 1e-4f) c.brokenPass = pass(c, time - b[2]); }
     private void meteorHits() {
         if (airborne()) return;
         for (Crossing c : crossings) {
             float[] m = meteor(c);
             if (m == null) continue;
-            int pass = (int) Math.floor((time + c.phase) / Physics.METEOR_PERIOD);
-            if (pass == c.lastHitPass) continue;
             if (Math.abs(dist(s, c.s)) < Physics.HIT_DS * 1.2f && Math.abs(off - m[0]) < Physics.HIT_DOFF) {
-                c.lastHitPass = pass;
+                breakOn(c, m[0]);
                 if (shieldT > 0) { shieldT = 0; ev("SHIELD", "meteor"); damage(3, 0.10f); continue; }
                 knock(c.dir, "METEOR"); damage(3, 0.15f); damage(0, 0.08f);
             }

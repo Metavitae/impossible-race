@@ -324,6 +324,12 @@ public final class Tests {
         Race bh = new Race(t); bh.addRivals(1, 3, 1); bh.things.clear(); bh.s = 0; Rival hr = bh.rivals.get(0); hold(hr, 1f, 1);
         Race.Thing bz = new Race.Thing(Item.METEOR, Race.Owner.PLAYER, 1f, Track.laneOffset(1), 0.5f, 0); bz.age = 1; bh.things.add(bz); bh.step(DT, none);
         check("a rock that hits a ship breaks apart on it", hr.slowT > 0 && has(bh, "BREAK", "METEOR") && bh.breaks.size() == 1, "");
+        // a crossing meteorite: gone after the first ship it hits, back on its next pass; a watching phone sees the same
+        Race cm = new Race(t); Race.Crossing cx = cm.crossings.get(0); int hits = 0, flying = 0, returns = 0; boolean gone = false, same = true; Race wa = new Race(t);
+        for (int i = 0; i < 60 * 9; i++) { cm.s = cx.s; cm.v = 0; cm.spinT = 0; cm.events.clear(); cm.step(DT, none); if (has(cm, "HIT", "METEOR")) { hits++; gone = true; flying = 0; same &= cm.breaks.size() == 1; }
+            wa.time = cm.time; wa.breaks.clear(); wa.breaks.addAll(cm.breaks); wa.matchBreaks(); same &= (wa.meteor(wa.crossings.get(0)) == null) == (cm.meteor(cx) == null);
+            boolean now = cm.meteor(cx) != null; if (gone && now) { returns++; gone = false; } if (has(cm, "HIT", "METEOR") && now) flying++; if (flying > 0) same = false; }
+        check("a crossing meteorite breaks apart on the ship it hits, and comes again on its next pass", hits >= 2 && returns >= 1 && same, hits + " hits, " + returns + " returns, same on a watching phone " + same);
         boolean boom = true; for (int seed = 1; seed <= 12; seed++) { Track g = Track.generate(seed, 2f, 0.11f); Race m = new Race(g);
             for (int j = 0; j < 8; j++) { Race.Thing z = new Race.Thing(Item.ROCKET, Race.Owner.PLAYER, g.length() * j / 8f, Track.laneOffset(j % Track.LANES), 1.4f, 0); if (g.segmentAt(z.s).air()) continue; m.things.clear(); m.things.add(z); m.events.clear();
                 for (int i = 0; i < 300 && m.things.contains(z); i++) { m.s = g.wrap(z.s + g.length() / 2); m.v = 0; m.spinT = 1; m.step(DT, none); } boom &= !m.things.contains(z) && has(m, "BLAST", "rocket"); } }

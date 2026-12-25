@@ -170,7 +170,7 @@ object Link {
             val h = if (b.remaining() >= 1) b.get().toInt().coerceIn(0, 5) else 0
             r.me = if (mine >= 0) Rival.swap(h, mine + 1) else h
             if (b.remaining() >= nt) for (x in list) x.dir = b.get() / 100f
-            r.breaks.clear(); if (b.remaining() >= 1) { val nk = b.get().toInt(); for (k in 0 until nk) r.breaks.add(floatArrayOf(b.float, b.float, b.float)) }
+            r.breaks.clear(); if (b.remaining() >= 1) { val nk = b.get().toInt(); for (k in 0 until nk) r.breaks.add(floatArrayOf(b.float, b.float, b.float)); r.matchBreaks() }
             for (i in 0 until n) { val rv = r.rivals.getOrNull(i) ?: continue; val ship = if (i == mine) h else Rival.swap(h, i + 1); if (rv.who() != ship) rv.become(ship) }
         } catch (e: Exception) { }
         return seat

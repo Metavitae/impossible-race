@@ -273,6 +273,8 @@ class Road {
         }
     }
     fun done() { m = arrayOf(glow.mesh(), side.mesh(), top.mesh(), kerbA.mesh(), kerbB.mesh(), inkS.mesh(), mark.mesh()) }
+    /** Only the shape of the road (wall, top, kerbs), for the picture's depth: a hill hides what lies behind it. */
+    fun solidShape(line: (Mesh?) -> Unit) { for (i in 1..4) line(m[i]) }
     /** full 1 = your floor (solid), 0 = the others (see-through). fade = how far the board has risen. */
     fun draw(line: (Mesh?, FloatArray, Float, Float, Boolean) -> Unit, c: FloatArray, full: Float, fade: Float, eclipse: Float) {
         val dk = 1f - 0.75f * eclipse; fun mix(a: Float, b: Float) = (a + (b - a) * full) * fade

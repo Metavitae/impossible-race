@@ -344,7 +344,25 @@ class Scene(val track: Track) {
     // ---------- drawing ----------
     private var lM = -1; private var lC = -1; private var lSharp = -1; private var lP = -1; private var lVa = -1
     private var sM = -1; private var sMv = -1; private var sC = -1; private var sEm = -1; private var sA = -1; private var sP = -1; private var sN = -1
+    /** On a track with hills, from close by: the road you are on hides what lies behind it (its own far side too). Not for the gunsight rings. */
+    private var hillDepth = false; private var overAll = false
     private fun lines(m: Mesh?, model: FloatArray, vp: FloatArray, c: FloatArray, a: Float, sharp: Float, additive: Boolean = true) {
+        if (m == null || m.count == 0) return
+        if (!hillDepth || overAll) { drawLines(m, model, vp, c, a, sharp, additive); return }
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false)
+        drawLines(m, model, vp, c, a, sharp, additive)
+        GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
+    /** The shape of the road you are on goes into the picture's depth first, a touch further away so that its own paint lies on top. */
+    private fun roadDepth(m: FloatArray, vp: FloatArray) {
+        GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glColorMask(false, false, false, false)
+        GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(2f, 8f)
+        val on = 0.5f * (1f + DIM)
+        for (f in 0 until track.floors()) if (floorGlow[f] > on) roads[f]?.solidShape { drawLines(it, m, vp, SHELL, 1f, 0.02f, false) }
+        for (lk in links) if (maxOf(floorGlow[lk.from], floorGlow[lk.to]) > on) lk.road.solidShape { drawLines(it, m, vp, SHELL, 1f, 0.02f, false) }
+        GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glColorMask(true, true, true, true); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
+    private fun drawLines(m: Mesh?, model: FloatArray, vp: FloatArray, c: FloatArray, a: Float, sharp: Float, additive: Boolean) {
         if (m == null || m.count == 0) return
         GLES20.glUseProgram(lineProg)
         if (lM < 0) { lM = toon.where(lineProg, "m"); lC = toon.where(lineProg, "c"); lSharp = toon.where(lineProg, "sharp")
@@ -678,6 +696,11 @@ class Scene(val track: Track) {
         if (rise < 1f) { Matrix.scaleM(m, 0, 1f, rise.coerceAtLeast(0.01f), 1f) }
         val fa = rise.coerceIn(0f, 1f)
         if (!frozenTrails) updateGlow(race, t)
+        hillDepth = race != null && fa >= 0.98f && (chase || hidePlayer) && track.hills.isNotEmpty()
+        if (hillDepth) roadDepth(m, vp)
+        try { drawAll(m, vp, race, t, fa, hidePlayer, beacon, chase) } finally { hillDepth = false }
+    }
+    private fun drawAll(m: FloatArray, vp: FloatArray, race: Race?, t: Float, fa: Float, hidePlayer: Boolean, beacon: Boolean, chase: Boolean) {
         // 1. the glowing, see-through floors and rails
         for (f in 0 until track.floors()) {
             val c = Palette.floors[f]; val g = floorGlow[f]
@@ -766,7 +789,7 @@ class Scene(val track: Track) {
         val big = maxOf(r, min * far); val w = (0.005f * far).coerceIn(0.0025f, 0.012f); val st = fs.reset(); st.begin()
         for (p in circle) { val sx = (v[0] * p[0] + v[1] * p[1]) / size; val sy = (v[4] * p[0] + v[5] * p[1]) / size; val sz = (v[8] * p[0] + v[9] * p[1]) / size
             st.pt(x + sx * big, y + sy * big, z + sz * big, sx, sy, sz, w, 1f) }
-        val sm = st.into(fm); GLES20.glDisable(GLES20.GL_DEPTH_TEST); lines(sm, m, vp, c, a, 0.02f, false); lines(sm, m, vp, c, a * 0.6f, 1.2f); GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+        val sm = st.into(fm); GLES20.glDisable(GLES20.GL_DEPTH_TEST); overAll = true; lines(sm, m, vp, c, a, 0.02f, false); lines(sm, m, vp, c, a * 0.6f, 1.2f); overAll = false; GLES20.glEnable(GLES20.GL_DEPTH_TEST)
     }
     private val tq = FloatArray(5)
     /** A flat line on the floor between two track spots (s, off), width w. */

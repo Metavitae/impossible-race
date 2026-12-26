@@ -171,16 +171,18 @@ class HomeActivity : Activity() {
         fun pair(a: View, b: View) = LinearLayout(this).apply { addView(a, LinearLayout.LayoutParams(0, -1, 1f)); addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = (12 * dp).toInt() }) }
         val alone = door(tr("ALONE"), "", Palette.player, true) { startActivity(Intent(this, GpActivity::class.java)) }; gpLine = alone.second
         val both = door(tr("WITH FRIENDS"), tr("Your next race, together"), floatArrayOf(1f, 0.72f, 0.30f), false) { openFriends(true) }
-        add(head("Grand Prix"), 12); add(pair(alone.first, both.first), 6, 62)
+        add(head("Grand Prix"), 10); add(pair(alone.first, both.first), 5, 56)
         val single = door(tr("RACE FRIENDS"), tr("Any track"), floatArrayOf(0.20f, 0.75f, 0.90f), false) { openFriends(false) }
         val alike = door(tr("PRACTICE"), tr("Any track, no points"), floatArrayOf(0.60f, 0.48f, 1f), false) { setHosting(false); swap(1) }
-        add(head(tr("Single races")), 12); add(pair(single.first, alike.first), 6, 62)
+        add(head(tr("Single races")), 10); add(pair(single.first, alike.first), 5, 56)
+        // founder, Dec 25: watching was a small link nobody found; now a door of its own, as wide as the two above
+        add(door(tr("WATCH A RACE"), tr("A friend's on this wifi, or your saved ones"), floatArrayOf(0.24f, 0.78f, 0.75f), false) { swap(3) }.first, 10, 54)
         val last = LinearLayout(this)
         fun link(t: String, go: () -> Unit) = small(t) { go() }.apply { setPadding((18 * dp).toInt(), 0, (18 * dp).toInt(), 0) }.also { last.addView(it, LinearLayout.LayoutParams(-2, -1).apply { if (last.childCount > 0) marginStart = (10 * dp).toInt() }) }
-        newGp = link(tr("New Grand Prix")) { askNewGp() }; link(tr("Watch")) { swap(3) }; link(tr("Settings")) { openSettings() }
+        newGp = link(tr("New Grand Prix")) { askNewGp() }; link(tr("Settings")) { openSettings() }
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) { holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) }); last.addView(testBtn, LinearLayout.LayoutParams((110 * dp).toInt(), -1).apply { marginStart = (10 * dp).toInt() }) }
-        add(last, 12, 44)
+        add(last, 10, 44)
         row.addView(col, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (26 * dp).toInt() })
         return row
     }

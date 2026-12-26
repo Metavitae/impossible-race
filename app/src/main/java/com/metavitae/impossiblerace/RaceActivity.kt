@@ -889,7 +889,7 @@ class RaceActivity : Activity() {
                 countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
-                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, COUNT_MS) }
+                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, if (n == 0) (Party.JET * 1000).toLong() else COUNT_MS) }   // GO the moment the green is out
                 else { sounds.play("go"); started = true; countingDown = false; view.running = true; measure.start(); measure.startCam(view.cam); onStarted() }
             }
         }

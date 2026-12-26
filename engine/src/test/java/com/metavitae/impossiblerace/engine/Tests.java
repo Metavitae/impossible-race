@@ -28,6 +28,37 @@ public final class Tests {
     }
 
     /** A hill gives a ship one flight at most (Dec 26: on Lava ships hopped up to five times on one slope). Lava, Miel, Viento, where it was worst. */
+    /** Rules 5 (founder, Dec 26): the portal stands somewhere along the lap; start and finish are plain straight road. */
+    static void portalChecks() {
+        int open = 0, away = 0, smooth = 0, clear = 0, straight = 0, same = 0, segs = 0, hills = 0, laps = 0, raced = 0; float lo = 1, hi = 0; java.util.TreeSet<Integer> where = new java.util.TreeSet<>(); String bad = "";
+        java.util.List<Long> seeds = new java.util.ArrayList<>(); for (int k = 0; k < 30; k++) seeds.add(Cosmos.planet(k).seed); for (long k = 1; k <= 24; k++) seeds.add(k);
+        for (long seed : seeds) {
+            Track o = Track.generate(seed, 2f, 0.11f, 4), t = Track.generate(seed, 2f, 0.11f); if (t.closed) { if (t.portalIn() < 0 && !t.portalAway()) continue; bad += " loop" + seed; continue; }
+            open++; if (!t.portalAway()) { bad += " stays" + seed; continue; } away++;
+            float L = t.length(), u = t.portalIn() / L, w = t.portalOut() - t.portalIn(); lo = Math.min(lo, u); hi = Math.max(hi, u); where.add((int) (u * 10));
+            boolean ok = true; float[] p = t.pose(0, 0); for (float s = 0.005f; s < L + 0.2f; s += 0.005f) { float[] q = t.pose(s, 0); float d = (float) Math.sqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2]));
+                float gone = s % L - t.portalIn(); if (d > 0.02f && !(gone > -0.001f && gone < w + 0.006f)) ok = false; p = q; }
+            if (ok) smooth++; else bad += " jump" + seed;
+            float cut = L - t.portalIn(); float[] a = t.pose(t.portalOut() + 1f, 0), b = o.pose(1f, 0), c = t.pose(t.portalIn() - 1f, 0), d = o.pose(o.length() - 1f, 0);
+            if (Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.01 && Math.hypot(c[0] - d[0], c[2] - d[2]) < 0.01 && Math.abs(L - o.length()) < 0.01f) same++; else bad += " shape" + seed;
+            boolean st = true; for (float s = -0.14f; s < 0.27f; s += 0.01f) st &= Math.abs(t.kappa(t.wrap(s))) < 1e-3f && !t.segmentAt(t.wrap(s)).air() && t.hillAt(s) == null; if (st) straight++; else bad += " bent" + seed;
+            boolean sg = true; for (int i = 0; i < t.segments.size(); i++) { Track.Segment g = t.segments.get(i); sg &= t.segmentAt(g.at(0.5f)) == g && g.s1 > g.s0 && (i == 0 ? g.s0 == 0 : g.s0 - t.segments.get(i - 1).s1 < w + 0.001f); } if (sg) segs++; else bad += " parts" + seed;
+            boolean hl = t.hills.size() == o.hills.size(); for (Track.Hill h : t.hills) hl &= Math.abs(t.pose(h.top, 0)[1] - h.y) < 0.004f; if (hl) hills++; else bad += " hills" + seed;
+            Race r = new Race(t); boolean cl = true;
+            for (Race.Pickup k : r.pickups) cl &= !(Math.abs(k.s - t.portalIn()) < 0.09f) && k.s < L - 0.2f && !(k.s > t.portalOut() && k.s - t.portalOut() < 0.4f);
+            if (cl) clear++; else bad += " box" + seed;
+            if (away % 3 != 1) continue; raced++;   // whole races are slow: on every third track
+            Race q = new Race(t); q.addRivals(5, 1, 3); Race.Input still = new Race.Input(); for (int i = 0; i < 60 * 240 && !q.allDone(); i++) q.step(1 / 60f, still); int fin = 0; for (Rival v : q.rivals) if (v.finished() || v.out) fin++; if (fin == 5) laps++; else bad += " stuck" + seed;
+        }
+        check("the portal stands along the lap on every track that has one", away == open && open > 15, away + " of " + open + bad);
+        check("it stands at different places, never near the line", lo > 0.15f && hi < 0.85f && where.size() >= 4, Race.fmt(lo) + " to " + Race.fmt(hi) + " of the lap, tenths " + where);
+        check("no gap in the road anywhere but at the portal, not at the finish line either", smooth == away, smooth + "/" + away + bad);
+        check("the course keeps its shape and its length", same == away, same + "/" + away + bad);
+        check("straight flat road under the grid and after the line", straight == away, straight + "/" + away + bad);
+        check("the parts and the hills moved along with it", segs == away && hills == away, segs + " " + hills + "/" + away + bad);
+        check("clean road at both ends of the portal and under the grid", clear == away, clear + "/" + away + bad);
+        check("five rivals fly a whole lap through the portal", laps == raced && raced > 6, laps + "/" + raced + bad);
+    }
     static void hopChecks() {
         int flights = 0, again = 0;
         for (int k : new int[]{11, 12, 1, 2, 3}) { Cosmos.Planet p = Cosmos.planet(k); Track t = Track.generate(p.seed, 2f, 0.11f); Race r = new Race(t); r.addRivals(5, 3, 7); Race.Input in = new Race.Input();
@@ -58,6 +89,7 @@ public final class Tests {
     static void in(Race r, boolean left) { Race.Input in = new Race.Input(); in.left = left; r.step(DT, in); }
 
     public static void main(String[] a) {
+        if (a.length > 0 && a[0].equals("portal")) { portalChecks(); for (String l : out) System.out.println(l); return; }   // just these, quickly
         Track t = Track.first();
 
         // ---- the track ----
@@ -295,7 +327,7 @@ public final class Tests {
         String part = a.length > 0 ? a[0] : "";   // "a" to "e" = one part (they can run at the same time), nothing = everything
         if (part.isEmpty() || part.equals("a")) newChecks(t, none);
         for (String q : new String[]{"b", "d", "e"}) if (part.isEmpty() || part.equals(q)) rivalChecks(q);
-        if (part.isEmpty() || part.equals("f")) twinChecks();
+        if (part.isEmpty() || part.equals("f")) { twinChecks(); portalChecks(); }
         if (part.isEmpty() || part.equals("c")) { hopChecks(); tutorialChecks(); shotChecks(); fightChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
 
         for (String line : out) System.out.println(line);

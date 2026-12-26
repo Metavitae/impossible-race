@@ -568,7 +568,7 @@ class RaceActivity : Activity() {
     private val toTheLine = Runnable { if (!isFinishing && preview && started) {
         say(tr("Straight to the finish!"), 1600)
         view.queueEvent { val r = race; val end = track.length() - 4.5f; r.lapsDone = r.raceLaps - 1; r.s = end
-            for ((i, rv) in r.rivals.withIndex()) { rv.lapsDone = r.raceLaps - 1; rv.s = end + 0.35f - 0.22f * i } }
+            for ((i, rv) in r.rivals.withIndex()) { rv.lapsDone = r.raceLaps - 1; rv.s = end - 0.40f - 0.20f * i } }
         view.gate.flags = true; view.gate.colour = floatArrayOf(1f, 0.8f, 0.3f); view.gate.wild = 0.5f; view.driveIn.cheer(0.8f, 9f); view.driveIn.say(tr("LAST LAP!"), "", floatArrayOf(1f, 0.8f, 0.3f)); sounds.play("horns", 0.45f) } }
     /** Friends on several phones, not a Grand Prix race: the celebration is for the best friend (founder, Dec 23). */
     private val forFun: Boolean get() = gpPlanet == null && !gpShared && race.rivals.any { it.friend } && !(remote && !joined && listener?.latest?.let { Link.meta(it) }?.gp == true)
@@ -677,7 +677,8 @@ class RaceActivity : Activity() {
     private var skipParty: Runnable? = null; private var skipFrom = 0L
     private fun closing() {
         val go = Runnable { if (skipParty != null) { skipParty = null; podiumNow() } }; skipParty = go; skipFrom = System.currentTimeMillis() + 1500
-        ui.postDelayed(go, if (finalRace) 10000 else 5500)
+        // the winner gets a lap with the party alongside; a tap still goes on
+        val won = !watching && !race.out && race.place() == 1; ui.postDelayed(go, if (won) (if (finalRace) 20000L else 14000L) else if (finalRace) 10000L else 5500L)
     }
     private fun podiumNow() {
         if (!isFinishing) showPodium()   // the podium first; the results wait under it
@@ -1102,7 +1103,7 @@ class RaceActivity : Activity() {
     }
     private fun stopRecording() { recorder?.close(); recorder = null; ui.removeCallbacks(recordTick) }
     private fun onStarted() {
-        if (preview) { view.autopilot = true; ui.removeCallbacks(toTheLine); ui.postDelayed(toTheLine, 8000) }
+        if (preview) { intent.getStringExtra("cam")?.let { c -> setCam(RaceView.Cam.valueOf(c)) }; view.autopilot = true; ui.removeCallbacks(toTheLine); ui.postDelayed(toTheLine, 8000) }
         startRecording()
         startMusic()
         nightlifeStart()

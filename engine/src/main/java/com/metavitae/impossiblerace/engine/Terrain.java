@@ -125,6 +125,8 @@ public final class Terrain {
                 if (j.s0 - m < b) b = Math.min(b, j.s0 - m);
             }
             if (b > t.length() - 0.12f) b = t.length() - 0.12f;
+            // clean road on both sides of a portal along the lap, and under the grid
+            if (t.portalAway()) { float in = t.portalIn(); if (a < in) b = Math.min(b, in - 0.12f); else a = Math.max(a, t.portalOut() + CLEAN_START); b = Math.min(b, t.length() - 0.30f); }
             if (b - a < 0.12f) continue;
             boolean straight = Math.abs(t.kappa((a + b) / 2)) < 1e-3f;
             out.add(new float[]{a, b, straight ? 1 : 0});

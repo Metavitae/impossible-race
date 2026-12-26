@@ -198,7 +198,7 @@ class Scene(val track: Track) {
     private val mvp = FloatArray(16)
 
     fun init() {
-        lM = -1; sM = -1; links.clear(); jumpWedges.clear(); portals.clear()
+        lM = -1; sM = -1; links.clear(); rings.clear(); jumpWedges.clear(); portals.clear()
         lineProg = Gl.program(
             "uniform mat4 m; uniform mat4 wm; attribute vec3 p; attribute vec2 va; varying vec2 w; varying vec3 wp; void main(){ w=va; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 c; uniform float sharp; uniform vec4 gc; varying vec2 w; varying vec3 wp; void main(){ float f=1.0; if(gc.w>0.0){ f=smoothstep(gc.w, gc.w*0.45, length(wp-gc.xyz)); if(f<=0.0) discard; } float a=pow(max(0.0,1.0-abs(w.x)),sharp)*w.y*c.a*f; gl_FragColor=vec4(c.rgb*a,a); }")
@@ -746,10 +746,14 @@ class Scene(val track: Track) {
     private val DANGER = floatArrayOf(1f, 0.25f, 0.15f); private val ROCKET_FLAME = floatArrayOf(1f, 0.7f, 0.3f); private val BLAST_HOT = floatArrayOf(1f, 0.95f, 0.75f)
     private val circle = Array(20) { i -> val a = 2 * PI.toFloat() * i / 19; floatArrayOf(cos(a), sin(a)) }
     /** A glowing ring lying on the floor around a spot (pickup pads, danger rings). */
+    /** Flat rings, made once per thickness and then only moved and stretched: building each of them every frame was a fifth of the drawing (POCO, Dec 25). */
+    private val rings = HashMap<Int, Mesh>(); private val ringM = FloatArray(16)
     private fun floorRing(m: FloatArray, vp: FloatArray, q: FloatArray, r: Float, w: Float, c: FloatArray, a: Float) {
-        val st = fs.reset(); st.begin()
-        for (p in circle) st.pt(q[0] + p[0] * r, q[1] + 0.0015f, q[2] + p[1] * r, p[0], 0f, p[1], w, 1f)
-        lines(st.into(fm), m, vp, c, a, 1.4f)
+        if (r <= 0f) return
+        val k = (w / r * 50f + 0.5f).toInt().coerceIn(1, 100)
+        val ring = rings.getOrPut(k) { val st = Strip(); st.begin(); for (p in circle) st.pt(p[0], 0f, p[1], p[0], 0f, p[1], k / 50f, 1f); st.mesh()!! }
+        Matrix.translateM(ringM, 0, m, 0, q[0], q[1] + 0.0015f, q[2]); Matrix.scaleM(ringM, 0, r, r, r)
+        lines(ring, ringM, vp, c, a, 1.4f)
     }
     private val faceM = FloatArray(16)
     /** A ring that stands up and faces whoever looks, like a gunsight: at least `r` round the spot, never smaller on the screen than `min`

@@ -35,7 +35,11 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Build APK
-        run: gradle assembleDebug --no-daemon
+        run: |
+          gradle assembleDebug --no-daemon
+          mkdir -p out && cp app/build/outputs/apk/*/debug/*.apk out/
+          # the same beta, inspectable: only for copying saves on the test phones
+          gradle assembleBetaDebug -Pinspect --no-daemon
 
       - name: Race rules tests, the result
         timeout-minutes: 20
@@ -49,9 +53,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
-          cp app/build/outputs/apk/lab/debug/app-lab-debug.apk ImpossibleRace-$V-b${{ github.run_number }}.apk
-          cp app/build/outputs/apk/beta/debug/app-beta-debug.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk
-          cp app/build/outputs/apk/circle/debug/app-circle-debug.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk
-          gh release create "b${{ github.run_number }}" ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk \
+          cp out/app-lab-debug.apk ImpossibleRace-$V-b${{ github.run_number }}.apk
+          cp out/app-beta-debug.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk
+          cp out/app-circle-debug.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk
+          cp app/build/outputs/apk/beta/debug/app-beta-debug.apk inspect-$V-b${{ github.run_number }}.apk
+          gh release create "b${{ github.run_number }}" inspect-$V-b${{ github.run_number }}.apk ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk \
             --prerelease --title "Impossible Race (working name) $V build ${{ github.run_number }}" \
             --notes "Test build (test-only signing key). Commit ${{ github.sha }}."

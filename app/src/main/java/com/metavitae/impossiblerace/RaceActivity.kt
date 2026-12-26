@@ -75,6 +75,11 @@ class RaceActivity : Activity() {
     private val tagViews = ArrayList<TextView>(); private lateinit var snapBtn: TextView
     private lateinit var standings: LinearLayout; private val standingRows = ArrayList<TextView>()
     /** Every pilot's place: "1 ● KESSA", "2 ● YOU +0.8"... (you highlighted, the out ones last). */
+    private val rowKey = HashMap<Int, String>()
+    // The labels are looked at ten times a second but only touched when they change: rewriting them all each time made them late (POCO, Dec 25).
+    private val painted = java.util.WeakHashMap<View, Int>()
+    private inline fun repaint(v: View, key: Int, make: () -> android.graphics.drawable.Drawable) { if (painted[v] != key) { painted[v] = key; v.background = make() } }
+    private fun TextView.put(t: CharSequence) { if (text.toString() != t.toString()) text = t }
     private fun showStandings(r: Race) {
         if (r.rivals.isEmpty()) { standings.visibility = View.GONE; return }
         standings.visibility = View.VISIBLE
@@ -98,7 +103,8 @@ class RaceActivity : Activity() {
             val sb = android.text.SpannableStringBuilder("${i + 1} ")
             val dot = sb.length; sb.append("●"); sb.setSpan(android.text.style.ForegroundColorSpan(c), dot, dot + 1, 0)
             sb.append(code); sb.append(extra)
-            row.text = sb
+            val key = "$sb/$c/$out/$me/${rv === behind && closing}"; if (rowKey[i] == key) continue
+            rowKey[i] = key; row.text = sb
             row.setTextColor(when { out -> Color.argb(0x66, 255, 255, 255); !me && rv === behind && closing -> Color.rgb(255, 120, 110); else -> Color.WHITE })
             row.background = if (me) glass(8f, 0x66) else null
         }
@@ -111,7 +117,7 @@ class RaceActivity : Activity() {
             for ((i, tv) in tagViews.withIndex()) {
                 val g = tg.getOrNull(i)
                 if (g == null) { tv.visibility = View.GONE; continue }
-                tv.text = String.format(Locale.US, "+%.1f s", g[2])
+                tv.put(String.format(Locale.US, "+%.1f s", g[2]))
                 val c = if (g[3] < 0) mineC else race.rivals.getOrNull(g[3].toInt())?.color ?: Palette.ghost
                 tv.setTextColor(Palette.argb(c))
                 tv.visibility = View.VISIBLE
@@ -1178,16 +1184,16 @@ class RaceActivity : Activity() {
         val first = { n: String -> n.substringBefore(' ').uppercase() }
         when {
             behind != null && gb < 0.6f -> {
-                rivalLine.text = tr("▼ {0} CLOSING · ", first(behind.name)) + String.format(Locale.US, "%.1f s", gb)
+                rivalLine.put(tr("▼ {0} CLOSING · ", first(behind.name)) + String.format(Locale.US, "%.1f s", gb))
                 rivalLine.setTextColor(Color.rgb(255, 120, 110))
                 if (!closingShown) { closingShown = true; rivalLine.scaleX = 1.25f; rivalLine.scaleY = 1.25f; rivalLine.animate().scaleX(1f).scaleY(1f).setDuration(260).start() }
             }
             ahead != null && ga < 4f -> {
                 closingShown = false
-                rivalLine.text = (if (ga < 0.5f) tr("▲ {0} · PASS!", first(ahead.name)) else "▲ ${first(ahead.name)} +") + (if (ga < 0.5f) "" else String.format(Locale.US, "%.1f s", ga))
+                rivalLine.put((if (ga < 0.5f) tr("▲ {0} · PASS!", first(ahead.name)) else "▲ ${first(ahead.name)} +") + (if (ga < 0.5f) "" else String.format(Locale.US, "%.1f s", ga)))
                 rivalLine.setTextColor(if (ga < 0.5f) Color.rgb(120, 255, 170) else Color.rgb(230, 235, 255))
             }
-            else -> { closingShown = false; rivalLine.text = "" }
+            else -> { closingShown = false; rivalLine.put("") }
         }
         rivalLine.visibility = View.GONE   // folded into the strip (gap on the one ahead, red ▼ on the one closing)
     }
@@ -1197,8 +1203,8 @@ class RaceActivity : Activity() {
         val k = if (watching || remote && !joined || r.out || r.raceDone() || r.lockT < 0.04f) 0f else r.lockT
         if (k <= 0f) { if (lockShown) { lockShown = false; lockHot = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
         val now = android.os.SystemClock.uptimeMillis(); if (k > 0.75f) lockHot = true; val hot = lockHot   // once the shot is coming it stays red until it is over
-        lockChip.text = if (hot) tr("CHANGE LANE!") else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) + tr(" AIMS AT YOU")
-        lockChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) }
+        lockChip.put(if (hot) tr("CHANGE LANE!") else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) + tr(" AIMS AT YOU"))
+        repaint(lockChip, (if (hot) 1 else 2)) { GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) } }
         if (!lockShown) { lockShown = true; lockChip.animate().cancel(); lockChip.scaleX = 1.3f; lockChip.scaleY = 1.3f; lockChip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start(); buzz.touch(60, 0.8f) }
         if (now - lockBeep > (420 - 270 * k).toLong()) { lockBeep = now; sounds.play("beep", 0.35f + 0.25f * k, 1f + 0.5f * k) }
     }
@@ -1210,32 +1216,32 @@ class RaceActivity : Activity() {
         // Nightlife: I just took the lead in my own race: my screen to the TVs at once
         if (door != null && !remote && r.rivals.isNotEmpty() && !r.raceDone()) { val p = r.place(); if (p == 1 && nlPlace > 1) door?.moment(); nlPlace = p }
         if (r.rivals.isEmpty() || r.out || r.raceDone()) { if (::rivalLine.isInitialized) rivalLine.visibility = View.GONE }
-        lapTime.text = Race.clock(r.lapTime())
+        lapTime.put(Race.clock(r.lapTime()))
         if (r.damageOn() && !r.out) {
             dmgRow.visibility = View.VISIBLE
             for (i in 0 until 4) { val d = r.dmg[i]; val c = Color.rgb((80 + 175 * d).toInt(), (220 - 170 * d).toInt(), 90)
-                dmgBars[i]?.background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(c, c, Color.argb(0x33, 255, 255, 255))).apply { cornerRadius = 2 * dp; setGradientCenter(0.5f, 1f - d) } }
+                dmgBars[i]?.let { b -> repaint(b, (d * 100).toInt()) { GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(c, c, Color.argb(0x33, 255, 255, 255))).apply { cornerRadius = 2 * dp; setGradientCenter(0.5f, 1f - d) } } } }
         } else if (::dmgRow.isInitialized) dmgRow.visibility = View.GONE
         if (r.out && r.rivals.isNotEmpty()) {
             val sp = view.spectated(r)
-            bestTime.text = if (watching) tr("WATCHING") else tr("OUT · SPECTATING")
-            gap.text = sp?.let { s -> "${s.name.substringBefore(' ')} P${r.order().indexOf(s) + 1}" } ?: tr("RACE OVER")
+            bestTime.put(if (watching) tr("WATCHING") else tr("OUT · SPECTATING"))
+            gap.put(sp?.let { s -> "${s.name.substringBefore(' ')} P${r.order().indexOf(s) + 1}" } ?: tr("RACE OVER"))
             gap.setTextColor(Color.rgb(200, 210, 255))
             showStandings(r)
             if (r.allDone() && !finishShown) ui.post { showFinish() }
         } else if (r.rivals.isNotEmpty()) {
             val lap = (r.lapsDone + 1).coerceAtMost(r.raceLaps)
-            bestTime.text = if (r.raceDone()) tr("FINISHED") else tr("LAP {0}/{1}", lap, r.raceLaps)
+            bestTime.put(if (r.raceDone()) tr("FINISHED") else tr("LAP {0}/{1}", lap, r.raceLaps))
             val p = r.place()
-            gap.text = ""; gap.visibility = View.GONE   // the strip shows the places
+            gap.put(""); gap.visibility = View.GONE   // the strip shows the places
             gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
             showRivalLine(r)
             showStandings(r)
-        } else bestTime.text = r.best?.let { tr("LAP {0} · BEST {1}", r.lapsDone + 1, Race.clock(it.time)) } ?: tr("LAP 1")
+        } else bestTime.put(r.best?.let { tr("LAP {0} · BEST {1}", r.lapsDone + 1, Race.clock(it.time)) } ?: tr("LAP 1"))
         val g = r.gapToGhost()
         if (r.rivals.isEmpty() || r.out) gap.visibility = View.VISIBLE
-        if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {
-            gap.text = (if (g <= 0) tr("AHEAD ") else tr("BEHIND +")) + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE)
+        if (g.isNaN()) { if (r.rivals.isEmpty()) gap.put("") } else {
+            gap.put((if (g <= 0) tr("AHEAD ") else tr("BEHIND +")) + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE))
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
         val lvl = r.speedLevel()
@@ -1246,9 +1252,9 @@ class RaceActivity : Activity() {
         val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK * 1.75f) else null   // the sign comes sooner since the ships fly faster
         if (ramp != null) {
             val need = ramp[1].toInt(); val on = lvl == need || need >= 3 && lvl > need; val moon = ramp[2] > 0.5f
-            rampChip.text = if (moon) (if (need >= 3) tr("MOON · FULL SPEED") else tr("MOON · STEP {0}", need)) + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
-                else tr("RAMP · STEP {0}", need) + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
-            rampChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) }
+            rampChip.put(if (moon) (if (need >= 3) tr("MOON · FULL SPEED") else tr("MOON · STEP {0}", need)) + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
+                else tr("RAMP · STEP {0}", need) + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼")
+            repaint(rampChip, (if (on) 1 else if (moon) 2 else 3)) { GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) } }
             if (moon) moonWarning(need, ramp[0])
             val sign = moon || tutorial != null
             if (sign != signShown) { signShown = sign; if (sign) gustIn(rampChip) else gustOut(rampChip) }
@@ -1259,12 +1265,12 @@ class RaceActivity : Activity() {
         for (i in 0 until 4) {
             val on = i < lvl
             val c = if (i == 3) Palette.item(Item.WARP) else Palette.player
-            stepBars[i].background = GradientDrawable().apply { cornerRadius = 3 * dp; setColor(if (on) Palette.argb(c, 1f) else Color.argb(if (i == 3) 0x22 else 0x44, 255, 255, 255)) }
+            repaint(stepBars[i], (if (on) 1 else 0)) { GradientDrawable().apply { cornerRadius = 3 * dp; setColor(if (on) Palette.argb(c, 1f) else Color.argb(if (i == 3) 0x22 else 0x44, 255, 255, 255)) } }
         }
-        stepLabel.text = if (lvl == 4) tr("WARP") else tr("STEP {0}", lvl)
+        stepLabel.put(if (lvl == 4) tr("WARP") else tr("STEP {0}", lvl))
         val h = r.held
-        fireLabel.text = h?.let { tr(it.label) } ?: tr("empty")
-        fireBtn.background = GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) }
+        fireLabel.put(h?.let { tr(it.label) } ?: tr("empty"))
+        repaint(fireBtn, (h?.ordinal ?: -1)) { GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) } }
     }
 
     // ---------- race events: sound, colour, and vibration on the screen (never in the room) ----------

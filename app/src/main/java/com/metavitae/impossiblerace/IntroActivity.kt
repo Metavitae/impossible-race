@@ -151,7 +151,7 @@ private class IntroRenderer(private val c: Context, private val full: Boolean, p
         loadKithe()
         painter.init()
         for ((i, f) in sunFiles.withIndex()) sunTex[i] = tex(c.assets.open("suns/sun_$f.jpg").use { BitmapFactory.decodeStream(it) })
-        texKithe = tex(textBitmap("KITHE PRESENTS", 54f, Color.argb(255, 236, 240, 235), 0.42f))
+        texKithe = tex(textBitmap(tr("KITHE PRESENTS"), 54f, Color.argb(255, 236, 240, 235), 0.42f))
         texName = tex(textBitmap("SIX SUNS GP", 120f, Color.argb(255, 246, 241, 232), 0.16f))
         texYear = tex(textBitmap("501 AGP", 56f, Color.argb(255, 214, 190, 128), 0.42f))
         if (full) for (p in pilots) {

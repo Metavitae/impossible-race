@@ -31,7 +31,7 @@ object PilotNames {
     fun mine(): String = of(Crew.ship, Crew.second)
     fun me(c: Context): String = Settings.name(c).ifBlank { mine() }
     /** Who plays a place of the season in the credits: the friends who flew it this Grand Prix, else the character as itself. */
-    fun actor(c: Context, place: Int): String = Gp.castOf(c, place).filter { whose(it) < 0 }.take(3).joinToString(" · ").ifBlank { "Themselves" }
+    fun actor(c: Context, place: Int): String = Gp.castOf(c, place).filter { whose(it) < 0 }.take(3).joinToString(" · ").ifBlank { tr("Themselves") }
     /** The pilot flown last, for practice and to start the choice from (single races). */
     fun last(c: Context): Pair<Int, Boolean> = if (p(c).contains("lastShip")) p(c).getInt("lastShip", 0).coerceIn(0, 5) to p(c).getBoolean("lastSecond", false) else Crew.ship to Crew.second
     fun setLast(c: Context, ship: Int, second: Boolean) = p(c).edit().putInt("lastShip", ship).putBoolean("lastSecond", second).apply()
@@ -58,7 +58,7 @@ object Ships {
 
 /** The names are in place before any screen opens. */
 class SixSunsApp : Application() {
-    override fun onCreate() { super.onCreate(); Crew.load(this); Season.init(this); if (android.os.Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(Edges) }
+    override fun onCreate() { super.onCreate(); L.start(this); Crew.load(this); Season.init(this); if (android.os.Build.VERSION.SDK_INT >= 35) registerActivityLifecycleCallbacks(Edges) }
 }
 
 /**
@@ -93,7 +93,7 @@ fun nicknameBox(a: Activity, size: Float = 17f): EditText { val dp = a.resources
         // no keyboard guesses: it swapped a typed name for the phone account's (Nov 15)
         inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS or InputType.TYPE_TEXT_FLAG_CAP_WORDS or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD; importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         setText(Settings.name(a)); filters = arrayOf(InputFilter.LengthFilter(PilotNames.MAX)); isSingleLine = true; textSize = size; setTextColor(Color.WHITE); typeface = android.graphics.Typeface.create(android.graphics.Typeface.SANS_SERIF, android.graphics.Typeface.BOLD)
-        background = Look.glass(a, 16f, Color.argb(0x99, 10, 12, 30), Color.argb(0x88, 255, 255, 255)); setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0); minHeight = (48 * dp).toInt(); contentDescription = "Your nickname"; imeOptions = EditorInfo.IME_ACTION_DONE
+        background = Look.glass(a, 16f, Color.argb(0x99, 10, 12, 30), Color.argb(0x88, 255, 255, 255)); setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0); minHeight = (48 * dp).toInt(); contentDescription = tr("Your nickname"); imeOptions = EditorInfo.IME_ACTION_DONE
         addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(e: Editable?) { Settings.setName(a, e?.toString() ?: "") }
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} })

@@ -67,42 +67,46 @@ class SettingsActivity : Activity() {
         val root = FrameLayout(this).apply { background = Look.space() }
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(24), px(68), px(24), px(28)) }
 
-        head("YOU", "Your nickname in every race. Leave it empty and you race under your pilot's name.")
-        row("Nickname", nicknameBox(this), px(250))
-        row("My phones: one season on all of them", open { Age.need(this) { startActivity(android.content.Intent(this, PhonesActivity::class.java)) } }, -2)
+        head(tr("YOU"), tr("Your nickname in every race. Leave it empty and you race under your pilot's name."))
+        row(tr("Nickname"), nicknameBox(this), px(250))
+        row(tr("My phones: one season on all of them"), open { Age.need(this) { startActivity(android.content.Intent(this, PhonesActivity::class.java)) } }, -2)
 
-        head("VOLUME", "Let go of a slider to hear it. The phone's own volume buttons still change everything together.")
-        slider("Music", "musicVol", Settings.musicVol(this)) { v -> hear(v) { MediaPlayer.create(this, R.raw.fanfare_track) } }
-        slider("Narrator", "narrator", Settings.narrator(this)) { v -> hear(v) { asset("narration/sun0.ogg") } }
-        toggle("Commentators Lyra and Dex", "voicesOn", Settings.voicesOn(this))
-        slider("Commentators", "voices", Settings.voices(this)) { v -> hear(v) { asset("voices/l_nice_move.ogg") } }
-        slider("Sound effects", "fx", Settings.fx(this)) { v -> withSounds { it.fxVol = v; it.play("pickup") } }
-        slider("Engines and whoosh", "engines", Settings.engines(this)) { v -> withSounds { it.loopVol = v; it.loop("try", "engine", 0.6f, 0f, 1f); ui.postDelayed({ it.stopLoop("try") }, 1000) } }
+        // the game's language: one tap changes it, this page and HOME are drawn again
+        row("Language · Idioma", Look.text(this, 13f, bold = true).apply { text = if (L.spanish) "ESPAÑOL" else "ENGLISH"; gravity = Gravity.CENTER; minHeight = px(48); background = Look.glass(this@SettingsActivity, 24f); setPadding(px(24), 0, px(24), 0)
+            setOnClickListener { L.choose(this@SettingsActivity, if (L.spanish) "en" else "es"); recreate() } }, -2)
 
-        head("VIBRATION", if (Buzz(this, false).works) "Only in races on the screen. In the room the phone stays still, because shaking confuses the camera." else "This phone can't vibrate.")
-        slider("Hits and crashes", "buzzHits", Settings.buzzHits(this)) { Buzz(this, false).hit(240, 0.9f) }
-        slider("Pickups, shots and steering", "buzzTouches", Settings.buzzTouches(this)) { Buzz(this, false).touch(45, 0.8f) }
+        head(tr("VOLUME"), tr("Let go of a slider to hear it. The phone's own volume buttons still change everything together."))
+        slider(tr("Music"), "musicVol", Settings.musicVol(this)) { v -> hear(v) { MediaPlayer.create(this, R.raw.fanfare_track) } }
+        slider(tr("Narrator"), "narrator", Settings.narrator(this)) { v -> hear(v) { asset("narration/sun0.ogg") } }
+        toggle(tr("Commentators Lyra and Dex"), "voicesOn", Settings.voicesOn(this))
+        slider(tr("Commentators"), "voices", Settings.voices(this)) { v -> hear(v) { asset("voices/l_nice_move.ogg") } }
+        slider(tr("Sound effects"), "fx", Settings.fx(this)) { v -> withSounds { it.fxVol = v; it.play("pickup") } }
+        slider(tr("Engines and whoosh"), "engines", Settings.engines(this)) { v -> withSounds { it.loopVol = v; it.loop("try", "engine", 0.6f, 0f, 1f); ui.postDelayed({ it.stopLoop("try") }, 1000) } }
 
-        head("SCREEN", "Turn off whatever feels like too much.")
-        toggle("Subtitles (the narrator's words)", "subtitles", Settings.subtitles(this))
-        toggle("Big subtitles", "bigSubtitles", Settings.bigSubtitles(this))
-        toggle("Flashes on hits", "flashes", Settings.flashes(this))
-        toggle("Screen shake", "shake", Settings.shake(this))
-        toggle("Speed lines", "speedLines", Settings.speedLines(this))
+        head(tr("VIBRATION"), if (Buzz(this, false).works) tr("Only in races on the screen. In the room the phone stays still, because shaking confuses the camera.") else tr("This phone can't vibrate."))
+        slider(tr("Hits and crashes"), "buzzHits", Settings.buzzHits(this)) { Buzz(this, false).hit(240, 0.9f) }
+        slider(tr("Pickups, shots and steering"), "buzzTouches", Settings.buzzTouches(this)) { Buzz(this, false).touch(45, 0.8f) }
 
-        head("PLAYING TOGETHER", null)
-        if (Age.watch(this)) toggle("Share my races on this wifi", "share", Settings.share(this))
-        row("Grown-ups: what this phone shares", open { startActivity(android.content.Intent(this, AgeActivity::class.java).putExtra("mode", "grownups")) }, -2)
+        head(tr("SCREEN"), tr("Turn off whatever feels like too much."))
+        toggle(tr("Subtitles (the narrator's words)"), "subtitles", Settings.subtitles(this))
+        toggle(tr("Big subtitles"), "bigSubtitles", Settings.bigSubtitles(this))
+        toggle(tr("Flashes on hits"), "flashes", Settings.flashes(this))
+        toggle(tr("Screen shake"), "shake", Settings.shake(this))
+        toggle(tr("Speed lines"), "speedLines", Settings.speedLines(this))
+
+        head(tr("PLAYING TOGETHER"), null)
+        if (Age.watch(this)) toggle(tr("Share my races on this wifi"), "share", Settings.share(this))
+        row(tr("Grown-ups: what this phone shares"), open { startActivity(android.content.Intent(this, AgeActivity::class.java).putExtra("mode", "grownups")) }, -2)
 
         root.addView(ScrollView(this).apply { addView(col) }, FrameLayout.LayoutParams(-1, -1))
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(24), px(8)); setBackgroundColor(Color.argb(0xE6, 6, 5, 20)) }
-        bar.addView(Look.text(this, 13f, bold = true).apply { text = "‹ BACK"; gravity = Gravity.CENTER; background = Look.glass(this@SettingsActivity, 16f); setPadding(px(16), px(12), px(16), px(12)); setOnClickListener { finish() } })
-        bar.addView(Look.text(this, 20f, bold = true).apply { text = "SETTINGS"; letterSpacing = 0.1f; setPadding(px(16), 0, 0, 0) })
+        bar.addView(Look.text(this, 13f, bold = true).apply { text = tr("‹ BACK"); gravity = Gravity.CENTER; background = Look.glass(this@SettingsActivity, 16f); setPadding(px(16), px(12), px(16), px(12)); setOnClickListener { finish() } })
+        bar.addView(Look.text(this, 20f, bold = true).apply { text = tr("SETTINGS"); letterSpacing = 0.1f; setPadding(px(16), 0, 0, 0) })
         root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
     }
 
-    private fun open(go: () -> Unit) = Look.text(this, 13f, bold = true).apply { text = "OPEN"; gravity = Gravity.CENTER; minHeight = px(48); background = Look.glass(this@SettingsActivity, 24f); setPadding(px(24), 0, px(24), 0); setOnClickListener { go() } }
+    private fun open(go: () -> Unit) = Look.text(this, 13f, bold = true).apply { text = tr("OPEN"); gravity = Gravity.CENTER; minHeight = px(48); background = Look.glass(this@SettingsActivity, 24f); setPadding(px(24), 0, px(24), 0); setOnClickListener { go() } }
     private fun head(t: String, line: String?) {
         col.addView(Look.text(this, 15f, Color.rgb(255, 205, 110), true).apply { text = t; letterSpacing = 0.14f }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (col.childCount == 0) 6 else 30) })
         if (line != null) col.addView(Look.text(this, 13f, Color.argb(0xBB, 255, 255, 255)).apply { text = line }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(6) })
@@ -124,7 +128,7 @@ class SettingsActivity : Activity() {
     }
     private fun slider(label: String, key: String, now: Float, example: (Float) -> Unit) {
         val pct = Look.text(this, 14f, bold = true).apply { gravity = Gravity.END; minWidth = px(56) }
-        fun say(v: Int) { pct.text = if (v == 0) "OFF" else "$v%" }
+        fun say(v: Int) { pct.text = if (v == 0) tr("OFF") else "$v%" }
         val bar = SeekBar(this).apply {
             max = 100; progress = Math.round(now * 100); contentDescription = label
             progressTintList = ColorStateList.valueOf(Palette.argb(Palette.player)); thumbTintList = ColorStateList.valueOf(Color.WHITE)

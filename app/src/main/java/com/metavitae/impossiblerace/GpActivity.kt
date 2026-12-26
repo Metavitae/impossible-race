@@ -43,7 +43,7 @@ class GpActivity : Activity() {
         val root = FrameLayout(this).apply { background = Look.space() }
         tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
         stage = FrameLayout(this); root.addView(stage, FrameLayout.LayoutParams(-1, -1))
-        val home = Look.text(this, 12f, bold = true).apply { text = "‹ HOME"; letterSpacing = 0.12f; setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+        val home = Look.text(this, 12f, bold = true).apply { text = tr("‹ HOME"); letterSpacing = 0.12f; setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
             background = Look.glass(this@GpActivity, 14f); setOnClickListener { finish() } }
         root.addView(home, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (16 * dp).toInt(); topMargin = (12 * dp).toInt() })
         setContentView(root)
@@ -144,7 +144,7 @@ class GpActivity : Activity() {
         if (w == -2 && h == -2 && v.layoutParams is LinearLayout.LayoutParams) { addView(v); return }
         addView(v, LinearLayout.LayoutParams(if (w > 0) (w * dp).toInt() else w, if (h > 0) (h * dp).toInt() else h))
     }
-    private fun raceLine(n: Int): String { val pl = Cosmos.planet(n); return "RACE ${n + 1} OF ${Gp.RACES}  ·  SUN ${pl.sun.index + 1}  ·  PLANET ${pl.index + 1} OF 5" }
+    private fun raceLine(n: Int): String { val pl = Cosmos.planet(n); return tr("RACE {0} OF {1}  ·  SUN {2}  ·  PLANET {3} OF 5", n + 1, Gp.RACES, pl.sun.index + 1, pl.index + 1) }
 
     private var pendingRace = -1
     private fun start(n: Int) {
@@ -165,21 +165,21 @@ class GpActivity : Activity() {
         val res = Gp.result(this) ?: return panel()
         val pl = Cosmos.planet(Gp.race(this))
         val p = panel()
-        p.add(label("RESULTS · ${pl.name.uppercase()}"))
+        p.add(label(tr("RESULTS · {0}", pl.name.uppercase())))
         p.add(gap(6))
         val my = res.firstOrNull { it.first == 0 }?.second ?: 0
-        p.add(title(when (my) { 1 -> "You won!"; 2 -> "2nd place"; 3 -> "3rd place"; 0 -> "Race over"; else -> "${my}th place" }, col(Palette.player)))
+        p.add(title(when (my) { 1 -> tr("You won!"); 2 -> tr("2nd place"); 3 -> tr("3rd place"); 0 -> tr("Race over"); else -> tr("{0}th place", my) }, col(Palette.player)))
         p.add(gap(8))
         val est = Gp.resultEstimated(this)
         for ((who, place, time) in res) {
             val pts = if (time >= 0) Gp.PTS.getOrElse(place - 1) { 0 } else 0
             // a friend who flew this pilot's ship shows by their own name (★); a ship still racing at the end gets an estimated time (~)
             val nm = Gp.resultName(this, who)?.let { "★ $it" }
-            p.add(row("$place", who, if (time < 0) "OUT" else if (time > 0) String.format(Locale.US, if (who in est) "~%.1f s" else "%.2f s", time) else "", "+$pts", who == 0, nm))
+            p.add(row("$place", who, if (time < 0) tr("OUT") else if (time > 0) String.format(Locale.US, if (who in est) "~%.1f s" else "%.2f s", time) else "", "+$pts", who == 0, nm))
         }
-        if (est.isNotEmpty()) p.add(body("~ still racing at the end: the time is an estimate").apply { textSize = 11f })
+        if (est.isNotEmpty()) p.add(body(tr("~ still racing at the end: the time is an estimate")).apply { textSize = 11f })
         p.add(gap(14))
-        p.add(button("PRIZES  ›", Palette.player) { show(prizesPanel()) })
+        p.add(button(tr("PRIZES  ›"), Palette.player) { show(prizesPanel()) })
         paintTint(col(pl.color)); tintColor = col(pl.color)
         return p
     }
@@ -200,18 +200,18 @@ class GpActivity : Activity() {
     // ---------- 5. prize money (and the Grand Prix standings) ----------
     private fun prizesPanel(): View {
         val p = panel()
-        p.add(label("PRIZE MONEY"))
+        p.add(label(tr("PRIZE MONEY")))
         val prize = Gp.lastPrize(this); val my = Gp.myPlace(this)
         p.add(title("+$prize", Color.rgb(255, 210, 90)))
-        p.add(body(if (prize > 0) "credits for P$my" else "no prize this time").apply { textSize = 12f })
-        Gp.lastLeapBonus(this).takeIf { it > 0 }?.let { b -> p.add(body("+$b leap bonus · ${b / Gp.LEAP_BONUS} clean ${if (b / Gp.LEAP_BONUS == 1) "leap" else "leaps"}").apply { textSize = 12f; setTextColor(Color.rgb(150, 230, 255)) }) }
-        Gp.lastBendBonus(this).takeIf { it > 0 }?.let { b -> val n = b / Gp.BEND_BONUS; p.add(body("+$b sharpshooter bonus · $n ${if (n == 1) "hit" else "hits"} around a bend").apply { textSize = 12f; setTextColor(Color.rgb(255, 170, 130)) }) }
-        p.add(body("You have ${Gp.money(this)} credits").apply { setTextColor(Color.rgb(255, 230, 140)) })
+        p.add(body(if (prize > 0) tr("credits for P{0}", my) else tr("no prize this time")).apply { textSize = 12f })
+        Gp.lastLeapBonus(this).takeIf { it > 0 }?.let { b -> p.add(body(tr("+{0} leap bonus · {1} clean {2}", b, b / Gp.LEAP_BONUS, if (b / Gp.LEAP_BONUS == 1) tr("leap") else tr("leaps"))).apply { textSize = 12f; setTextColor(Color.rgb(150, 230, 255)) }) }
+        Gp.lastBendBonus(this).takeIf { it > 0 }?.let { b -> val n = b / Gp.BEND_BONUS; p.add(body(tr("+{0} sharpshooter bonus · {1} {2} around a bend", b, n, if (n == 1) tr("hit") else tr("hits"))).apply { textSize = 12f; setTextColor(Color.rgb(255, 170, 130)) }) }
+        p.add(body(tr("You have {0} credits", Gp.money(this))).apply { setTextColor(Color.rgb(255, 230, 140)) })
         p.add(gap(10))
-        p.add(label("GRAND PRIX STANDINGS · tap a pilot to meet them"))
-        for ((i, e) in Gp.standings(this).withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))
+        p.add(label(tr("GRAND PRIX STANDINGS · tap a pilot to meet them")))
+        for ((i, e) in Gp.standings(this).withIndex()) p.add(row("${i + 1}", e.first, "", tr("{0} pts", e.second), e.first == 0))
         p.add(gap(14))
-        p.add(button("MARKETPLACE  ›", floatArrayOf(1f, 0.82f, 0.35f)) { show(marketPanel()) })
+        p.add(button(tr("MARKETPLACE  ›"), floatArrayOf(1f, 0.82f, 0.35f)) { show(marketPanel()) })
         return p
     }
 
@@ -220,31 +220,31 @@ class GpActivity : Activity() {
         val next = (Gp.race(this) + 1).coerceAtMost(Gp.RACES - 1)
         val sn = Cosmos.planet(next).sun
         val p = panel()
-        p.add(label("MARKETPLACE"))
-        p.add(body("Parts made under ${sn.name}, the Sun of your next race: there they work 1.5 times as well.").apply { textSize = 12f; setTextColor(col(sn.color)) })
+        p.add(label(tr("MARKETPLACE")))
+        p.add(body(tr("Parts made under {0}, the Sun of your next race: there they work 1.5 times as well.", sn.name)).apply { textSize = 12f; setTextColor(col(sn.color)) })
         // the best of the computer's pilots shops here too: what it flies with next (founder, Dec 25)
         Gp.standings(this).firstOrNull { it.first != 0 }?.let { (i, _) -> val own = Gp.rivalParts(this, i)
-            val what = (0 until 3).filter { own[it] > 0 }.joinToString(", ") { "${Race.PART_NAMES[it]} ${own[it]}" }
-            p.add(body(if (what.isEmpty()) "Your rivals shop here too. ${Gp.pilotName(i)} is still saving up." else "${Gp.pilotName(i)} shops here too: $what").apply { textSize = 12f; setTextColor(col(Gp.pilotColor(i))) }) }
+            val what = (0 until 3).filter { own[it] > 0 }.joinToString(", ") { "${tr(Race.PART_NAMES[it])} ${own[it]}" }
+            p.add(body(if (what.isEmpty()) tr("Your rivals shop here too. {0} is still saving up.", Gp.pilotName(i)) else tr("{0} shops here too: {1}", Gp.pilotName(i), what)).apply { textSize = 12f; setTextColor(col(Gp.pilotColor(i))) }) }
         val money = Look.text(this, 15f, Color.rgb(255, 230, 140), true).apply { gravity = Gravity.CENTER }
         p.add(money)
         p.add(gap(6))
-        val effect = arrayOf("top speed", "lane change", "shot and rocket speed", "shield time", "radar sphere")
+        val effect = arrayOf(tr("top speed"), tr("lane change"), tr("shot and rocket speed"), tr("shield time"), tr("radar sphere"))
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun refresh() {
-            money.text = "${Gp.money(this)} credits"
+            money.text = tr("{0} credits", Gp.money(this))
             rows.removeAllViews()
             val lv = Gp.parts(this); val ps = Gp.partSun(this)
             for (i in 0 until 4) {   // part 5, the radar, left the shop with the radar spheres (founder, Nov 15)
                 val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, (3 * dp).toInt(), 0, (3 * dp).toInt()) }
                 // what the next level looks like (at the top: what you have)
-                r.addView(android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; contentDescription = "${Race.PART_NAMES[i]} level ${(lv[i] + 1).coerceAtMost(Gp.MAX_LEVEL)}"
+                r.addView(android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.FIT_CENTER; contentDescription = tr("{0} level {1}", tr(Race.PART_NAMES[i]), (lv[i] + 1).coerceAtMost(Gp.MAX_LEVEL))
                     try { setImageBitmap(assets.open("parts/$i${(lv[i] + 1).coerceAtMost(Gp.MAX_LEVEL)}.webp").use { android.graphics.BitmapFactory.decodeStream(it) }) } catch (e: Exception) { } }, LinearLayout.LayoutParams((56 * dp).toInt(), (42 * dp).toInt()).apply { rightMargin = (8 * dp).toInt() })
-                r.addView(Look.text(this, 14f, bold = true).apply { text = Race.PART_NAMES[i] }, LinearLayout.LayoutParams((86 * dp).toInt(), -2))
+                r.addView(Look.text(this, 14f, bold = true).apply { text = tr(Race.PART_NAMES[i]) }, LinearLayout.LayoutParams((86 * dp).toInt(), -2))
                 r.addView(Look.text(this, 14f, Color.rgb(255, 210, 90), true).apply { text = "●".repeat(lv[i]) + "○".repeat(Gp.MAX_LEVEL - lv[i]) }, LinearLayout.LayoutParams((56 * dp).toInt(), -2))
-                val made = if (ps[i] >= 0) " · ${Cosmos.SUNS[ps[i]].name}-made" else ""
+                val made = if (ps[i] >= 0) tr(" · {0}-made", Cosmos.SUNS[ps[i]].name) else ""
                 r.addView(Look.text(this, 11f, Color.argb(0xBB, 255, 255, 255)).apply { text = "+${String.format(Locale.US, "%.1f", Race.PART_STEP[i] * 100).removeSuffix(".0")}% ${effect[i]}$made"; maxLines = 1 }, LinearLayout.LayoutParams((210 * dp).toInt(), -2))
-                val buy = if (lv[i] >= Gp.MAX_LEVEL) Look.text(this, 12f, Color.argb(0x88, 255, 255, 255), true).apply { text = "TOP" ; gravity = Gravity.CENTER }
+                val buy = if (lv[i] >= Gp.MAX_LEVEL) Look.text(this, 12f, Color.argb(0x88, 255, 255, 255), true).apply { text = tr("TOP") ; gravity = Gravity.CENTER }
                     else button("${Gp.PRICE[lv[i]]}") {
                         if (Gp.buy(this, i, sn.index)) refresh() else money.animate().translationX(8 * dp).setDuration(60).withEndAction { money.animate().translationX(0f).setDuration(120).start() }.start()
                     }.apply { textSize = 12f; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); alpha = if (Gp.money(this@GpActivity) >= Gp.PRICE[lv[i]]) 1f else 0.45f }
@@ -255,7 +255,7 @@ class GpActivity : Activity() {
         refresh()
         p.add(rows)
         p.add(gap(12))
-        p.add(button(if (Gp.race(this) + 1 >= Gp.RACES) "THE FINALE  ›" else "NEXT RACE  ›", Palette.player) {
+        p.add(button(if (Gp.race(this) + 1 >= Gp.RACES) tr("THE FINALE  ›") else tr("NEXT RACE  ›"), Palette.player) {
             Gp.advance(this); shownResult = false; raced = false
             val n = Gp.race(this)
             if (n >= Gp.RACES) { shownRace = n; show(finalePanel()) } else { shownRace = -2; nextStep(n) }
@@ -266,17 +266,17 @@ class GpActivity : Activity() {
     // ---------- the end: the Star Captain (the big final race comes later) ----------
     private fun finalePanel(): View {
         val p = panel()
-        p.add(label("THE SIX SUNS GRAND PRIX IS OVER"))
+        p.add(label(tr("THE SIX SUNS GRAND PRIX IS OVER")))
         val st = Gp.standings(this); val champ = st.first().first
         // a real person is the Star Captain, with any of the six pilots: the celebration, the credits and the two roads, once.
         // The computer won: the short scene (founder, Dec 22)
         if (Gp.byPerson(this, champ)) { if (!Gp.endingSeen(this)) { Gp.setStar(this, champ); startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", "end").putExtra("who", champ)) } }
         else if (!Gp.rivalSeen(this)) { Gp.setRivalSeen(this); startActivity(Intent(this, RivalCaptainActivity::class.java).putExtra("who", champ)) }
-        p.add(title(if (champ == 0) "You are the Star Captain!" else "${if (Gp.byPerson(this, champ)) Gp.starName(this, champ) else Gp.pilotName(champ)} is the Star Captain", col(Gp.pilotColor(champ))))
+        p.add(title(if (champ == 0) tr("You are the Star Captain!") else tr("{0} is the Star Captain", if (Gp.byPerson(this, champ)) Gp.starName(this, champ) else Gp.pilotName(champ)), col(Gp.pilotColor(champ))))
         p.add(gap(8))
-        for ((i, e) in st.withIndex()) p.add(row("${i + 1}", e.first, "", "${e.second} pts", e.first == 0))
+        for ((i, e) in st.withIndex()) p.add(row("${i + 1}", e.first, "", tr("{0} pts", e.second), e.first == 0))
         p.add(gap(14))
-        p.add(button("NEW GRAND PRIX", Palette.player) { Season.keep(); Gp.reset(this); shownRace = -2; raced = false; askedPilot = false; nextStep(0) })
+        p.add(button(tr("NEW GRAND PRIX"), Palette.player) { Season.keep(); Gp.reset(this); shownRace = -2; raced = false; askedPilot = false; nextStep(0) })
         return p
     }
 }

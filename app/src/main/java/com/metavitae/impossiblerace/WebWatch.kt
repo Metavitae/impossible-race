@@ -44,13 +44,18 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
         else String.format(Locale.US, "%d.%d.%d.%d", a and 0xff, (a shr 8) and 0xff, (a shr 16) and 0xff, (a shr 24) and 0xff)
     } catch (e: Exception) { null }
 
+    /** The TV page in the game's language. */
+    private fun page(h: String) = if (!L.spanish) h else h.replace(" LIVE · <", " EN VIVO · <").replace(">LAP 1<", ">VUELTA 1<").replace("'LAP '", "'VUELTA '")
+        .replace("Drag to look around · pinch or scroll to zoom · double-tap to follow the leader", "Arrastra para mirar · pellizca o usa la rueda para acercarte · toca dos veces para seguir al primer lugar")
+        .replace("Waiting for the race…", "Esperando la carrera…")
+
     private fun handle(s: Socket) {
         try {
             s.soTimeout = 4000
             val r = BufferedReader(InputStreamReader(s.getInputStream()))
             val path = (r.readLine() ?: "").split(' ').getOrElse(1) { "/" }.substringBefore('?')
             val (type, body) = when (path) {
-                "/", "/index.html" -> "text/html; charset=utf-8" to asset("web/watch.html").replace("{{TITLE}}", title)
+                "/", "/index.html" -> "text/html; charset=utf-8" to asset("web/watch.html").let { page(it) }.replace("{{TITLE}}", title)
                 "/three.js" -> "application/javascript" to null
                 "/track" -> "application/json" to trackJson
                 "/state" -> "application/json" to state()

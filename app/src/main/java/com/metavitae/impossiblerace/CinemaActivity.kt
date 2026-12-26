@@ -54,10 +54,10 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         root.addView(View(this).apply { background = GradientDrawable().apply { gradientType = GradientDrawable.RADIAL_GRADIENT
             gradientRadius = resources.displayMetrics.widthPixels * 0.62f; colors = intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(0xC0, 0, 0, 0)) } }, FrameLayout.LayoutParams(-1, -1))
         val title = Look.text(this, 13f, Color.argb(0xDD, 255, 255, 255), true).apply { letterSpacing = 0.2f
-            text = when (mode) { "origin" -> "THE SIX SUNS GRAND PRIX"; "end" -> "UMBRA · FINAL · THE ECLIPSE PASSES"; else -> "SUN ${sun + 1} OF 6 · ${Cosmos.SUNS[sun].name.uppercase()}" }
+            text = when (mode) { "origin" -> tr("THE SIX SUNS GRAND PRIX"); "end" -> tr("UMBRA · FINAL · THE ECLIPSE PASSES"); else -> tr("SUN {0} OF 6 · {1}", sun + 1, Cosmos.SUNS[sun].name.uppercase()) }
             setShadowLayer(10f, 0f, 0f, Color.BLACK) }
         root.addView(title, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = (20 * dp).toInt(); topMargin = (16 * dp).toInt() })
-        val skip = Look.text(this, 13f, Color.WHITE, true).apply { text = "SKIP  ›"; background = Look.glass(this@CinemaActivity, 16f); setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt()); setOnClickListener { end() } }
+        val skip = Look.text(this, 13f, Color.WHITE, true).apply { text = tr("SKIP  ›"); background = Look.glass(this@CinemaActivity, 16f); setPadding((14 * dp).toInt(), (7 * dp).toInt(), (14 * dp).toInt(), (7 * dp).toInt()); setOnClickListener { end() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (20 * dp).toInt(); topMargin = (14 * dp).toInt() })
         sub = Look.text(this, Settings.subSize(this, 17f), Color.WHITE, true).apply { gravity = Gravity.CENTER; maxWidth = (620 * dp).toInt(); setShadowLayer(12f, 0f, 0f, Color.BLACK)
             background = Look.glass(this@CinemaActivity, 14f, Color.argb(0x88, 0, 0, 0), Color.TRANSPARENT); setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt()); alpha = 0f }
@@ -144,7 +144,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         val c = cues.indexOfFirst { t >= it.first && t < it.second + 0.4f }
         if (score != null && !intent.getBooleanExtra("quiet", false)) { duck += ((if (c >= 0) 0.45f else 0.95f) - duck) * 0.06f; val out = ((length + 2.1f - t) / 0.8f).coerceIn(0f, 1f); val m = duck * out * Settings.musicVol(this); score?.setVolume(m, m) }
         if (c != shownCue) { shownCue = c
-            if (c >= 0 && Settings.subtitles(this)) { sub.text = cues[c].third; sub.animate().alpha(1f).setDuration(220).start() } else sub.animate().alpha(0f).setDuration(260).start() }
+            if (c >= 0 && Settings.subtitles(this)) { sub.text = tr(cues[c].third); sub.animate().alpha(1f).setDuration(220).start() } else sub.animate().alpha(0f).setDuration(260).start() }
         if (player == null && t > length + 1f) end()
         Choreographer.getInstance().postFrameCallback(this)
     }

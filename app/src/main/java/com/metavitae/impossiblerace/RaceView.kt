@@ -440,7 +440,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                 if (hr == null && instantAllowed) hr = frame.hitTestInstantPlacement(cx, cy, 0.7f).firstOrNull()
                 aimResult = hr
                 aim = hr?.hitPose?.let { floatArrayOf(it.tx(), it.ty(), it.tz()) }
-                if (setCornerRequest) { setCornerRequest = false; hr?.let { placeCorner(it) } ?: run { lastMessage = "The + is not on a surface yet. Aim at the table and move slowly." } }
+                if (setCornerRequest) { setCornerRequest = false; hr?.let { placeCorner(it) } ?: run { lastMessage = tr("The + is not on a surface yet. Aim at the table and move slowly.") } }
             }
             while (true) {
                 val tp = taps.poll() ?: break
@@ -449,7 +449,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
                     val tr = hr.trackable
                     tr is Plane && tr.isPoseInPolygon(hr.hitPose) && tr.type == Plane.Type.HORIZONTAL_UPWARD_FACING
                 }
-                if (hit == null) { lastMessage = "That spot isn't on the table yet. Move the phone slowly and tap again."; continue }
+                if (hit == null) { lastMessage = tr("That spot isn't on the table yet. Move the phone slowly and tap again."); continue }
                 placeCorner(hit)
             }
         } catch (e: Throwable) { return false }

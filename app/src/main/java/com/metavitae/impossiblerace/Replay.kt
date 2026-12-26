@@ -41,7 +41,7 @@ object Replay {
     data class Saved(val file: File, val meta: Link.Meta, val seconds: Int, val title: String)
 
     fun list(c: Context): List<Saved> {
-        val fmt = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.US)
+        val fmt = java.text.SimpleDateFormat("d MMM HH:mm", L.locale())
         return dir(c).listFiles { x -> x.name.endsWith(".ssr") }?.sortedByDescending { it.lastModified() }?.mapNotNull { f ->
             try {
                 DataInputStream(BufferedInputStream(FileInputStream(f))).use { i ->
@@ -49,7 +49,7 @@ object Replay {
                     val m = Link.meta(first) ?: return@mapNotNull null
                     var last = 0
                     try { while (true) { last = i.readInt(); i.skipBytes(i.readUnsignedShort()) } } catch (e: EOFException) { }
-                    val where = if (m.planet >= 0) Cosmos.planet(m.planet).title() else Cosmos.SUNS[m.sun.coerceIn(0, 5)].name + " · free track"
+                    val where = if (m.planet >= 0) Cosmos.planet(m.planet).title() else Cosmos.SUNS[m.sun.coerceIn(0, 5)].name + tr(" · free track")
                     val s = last / 1000
                     Saved(f, m, s, "$where · ${fmt.format(java.util.Date(f.lastModified()))} · ${s / 60}:${String.format(java.util.Locale.US, "%02d", s % 60)}")
                 }

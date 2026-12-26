@@ -18,12 +18,12 @@ import com.metavitae.impossiblerace.engine.Cosmos
 object Pilots {
     /** One line for the two of them. */
     private val LINES = arrayOf(
-        "Two dreamers from the golden Sun, and the fastest little ship on Auren.",
-        "They have never taken a corner they hadn't measured twice.",
-        "They read the wind before it blows, then outrun it.",
-        "They never pick a side, and never lose their balance.",
-        "Raised in the dark, they race as if the light were a rumor.",
-        "They wait, and wait, and then brake later than anyone alive.")
+        tr("Two dreamers from the golden Sun, and the fastest little ship on Auren."),
+        tr("They have never taken a corner they hadn't measured twice."),
+        tr("They read the wind before it blows, then outrun it."),
+        tr("They never pick a side, and never lose their balance."),
+        tr("Raised in the dark, they race as if the light were a rumor."),
+        tr("They wait, and wait, and then brake later than anyone alive."))
 
 
     /** A round face, `size` dp across, with a ring in the pilot's colour. */
@@ -48,10 +48,10 @@ object Pilots {
         for ((k, f) in (if (who == 0) listOf(Crew.picture(0)) else listOf(Faces.one(ship), Faces.two(ship))).withIndex()) two.addView(round(a, f, 112, Gp.pilotColor(who)), LinearLayout.LayoutParams((112 * dp).toInt(), (112 * dp).toInt()).apply { if (k > 0) marginStart = (10 * dp).toInt() })
         col.addView(two)
         col.addView(Look.text(a, 20f, Palette.argb(Gp.pilotColor(who)), true).apply { text = if (who == 0) PilotNames.me(a) else PilotNames.both(ship); gravity = Gravity.CENTER; setPadding(0, (10 * dp).toInt(), 0, 0) })
-        col.addView(Look.text(a, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "HOME SUN · " + Cosmos.SUNS[Gp.homeSun(who)].name.uppercase(); letterSpacing = 0.2f; gravity = Gravity.CENTER })
-        if (who == 0) col.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = "${PilotNames.mine()}, until this Grand Prix ends"; gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, 0) })
+        col.addView(Look.text(a, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("HOME SUN · ") + Cosmos.SUNS[Gp.homeSun(who)].name.uppercase(); letterSpacing = 0.2f; gravity = Gravity.CENTER })
+        if (who == 0) col.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = tr("{0}, until this Grand Prix ends", PilotNames.mine()); gravity = Gravity.CENTER; setPadding(0, (6 * dp).toInt(), 0, 0) })
         val line = LINES.getOrElse(ship) { "" }
-        if (line.isNotEmpty()) col.addView(Look.text(a, 15f).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (10 * dp).toInt(), 0, 0); maxWidth = (360 * dp).toInt() })
+        if (line.isNotEmpty()) col.addView(Look.text(a, 15f).apply { text = tr(line); gravity = Gravity.CENTER; setPadding(0, (10 * dp).toInt(), 0, 0); maxWidth = (360 * dp).toInt() })
         android.app.AlertDialog.Builder(a).setView(col).setPositiveButton("OK", null).show()
     }
 }

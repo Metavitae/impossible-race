@@ -36,7 +36,7 @@ object Gp {
     fun parts(c: Context): IntArray = ints(c, "parts", 5, 0)
     fun partSun(c: Context): IntArray = ints(c, "partSun", 5, -1)
 
-    fun pilotName(i: Int): String = if (i == 0) "YOU" else PilotNames.of(Crew.shipAt(i), false)
+    fun pilotName(i: Int): String = if (i == 0) tr("YOU") else PilotNames.of(Crew.shipAt(i), false)
     fun pilotColor(i: Int): FloatArray = Rival.colorOf(Crew.shipAt(i))
     fun homeSun(i: Int): Int = Rival.sunOf(Crew.shipAt(i))
     /** A new Grand Prix with nobody chosen for it yet. */

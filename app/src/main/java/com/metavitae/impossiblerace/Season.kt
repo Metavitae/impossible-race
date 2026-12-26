@@ -39,7 +39,7 @@ object Season : Nearby.Game {
         return JSONObject().put("v", 1).put("clock", n.clock).put("hash", n.hash).put("gp", out(gp())).put("scenes", out(scenes())).put("name", Settings.name(app)).put("phone", Nearby.label(app)).put("at", o.getLong("at", 0)).put("by", o.getString("by", "")).toString() }
     class Card(val text: String) { val o = JSONObject(text); val gp = map(o.getJSONObject("gp")); val phone: String = o.optString("phone").take(24); val at = o.optLong("at"); val by: String = o.optString("by").take(24)
         val race = (gp["race"] as? Int) ?: 0; val points = (gp["points"] as? String)?.substringBefore(',')?.toIntOrNull() ?: 0; val money = (gp["money"] as? Int) ?: 0
-        val line get() = (if (race >= Gp.RACES) "Grand Prix finished" else "Race ${race + 1} of ${Gp.RACES}") + " · $points pts · $money credits" }
+        val line get() = (if (race >= Gp.RACES) tr("Grand Prix finished") else tr("Race {0} of {1}", race + 1, Gp.RACES)) + tr(" · {0} pts · {1} credits", points, money) }
     /** A save another version or a broken phone wrote must never reach the season. */
     private fun sane(k: Card): Boolean = k.o.optInt("v") == 1 && k.race in 0..Gp.RACES && k.money >= 0 && Twin.hash(content(k.gp)) == k.o.optString("hash") && k.o.optString("clock").isNotBlank() &&
         listOf("race", "money", "lastPrize", "lastLeapBonus", "cineRace", "cineStage").all { k.gp[it] == null || k.gp[it] is Int } && (k.gp["pilotShip"] ?: 0).let { it is Int && it in 0..5 } && (k.gp["pilotSecond"] ?: false) is Boolean && listOf("points", "parts", "partSun", "result", "friendPts").all { k.gp[it] == null || k.gp[it] is String }

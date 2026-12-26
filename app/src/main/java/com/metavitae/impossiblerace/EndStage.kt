@@ -75,7 +75,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         dress()
         sub = Look.text(this, Settings.subSize(this, 15f), Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (680 * dp).toInt(); alpha = 0f; setShadowLayer(8f, 0f, 0f, Color.BLACK) }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (10 * dp).toInt() })
-        val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SKIP  ›"; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
+        val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("SKIP  ›"); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
         setContentView(root)
         music = load(score, Settings.musicVol(this)); voice = load("narration/$narration.ogg", Settings.narrator(this))
@@ -101,7 +101,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f && it.first < voiceTo }
         // the narrator stays above the orchestra: the score steps back while he speaks
         duck += ((if (c != null && t < duckUntil) duckTo else 1f) - duck) * 0.06f; if (!quiet) { val m = duck * Settings.musicVol(this); music?.setVolume(m, m) }
-        if (c != null && Settings.subtitles(this)) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
+        if (c != null && Settings.subtitles(this)) { val now = tr(c.third); if (sub.text != now) sub.text = now; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         frame.dark = black(t).coerceIn(0f, 1f); frame.invalidate(); tick(t)
         if (t >= length) { leave(); return }
         Choreographer.getInstance().postFrameCallback(this)

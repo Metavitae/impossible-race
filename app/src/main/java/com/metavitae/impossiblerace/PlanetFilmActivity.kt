@@ -63,14 +63,14 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         root.addView(gl, FrameLayout.LayoutParams(-1, -1))
         flat = FlatLayer(this); root.addView(flat, FrameLayout.LayoutParams(-1, -1))
         title = Look.text(this, 32f, Color.WHITE, true).apply { gravity = Gravity.CENTER; letterSpacing = 0.3f; alpha = 0f; setShadowLayer(24f, 0f, 0f, Palette.argb(planet.color, 1f))
-            val s = planet.name.uppercase() + "\n" + planet.sun.name.uppercase() + " · PLANET ${planet.index + 1} OF 5"
+            val s = planet.name.uppercase() + "\n" + planet.sun.name.uppercase() + tr(" · PLANET {0} OF 5", planet.index + 1)
             text = android.text.SpannableString(s).apply { setSpan(android.text.style.RelativeSizeSpan(0.42f), planet.name.length, s.length, 0) } }
         root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         // the name stands beside the planet, under its Sun
         title.translationX = resources.displayMetrics.widthPixels * (if (planet.index % 2 == 0) -0.18f else 0.18f); title.translationY = 34 * dp
         sub = Look.text(this, Settings.subSize(this, 15f), Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (680 * dp).toInt(); alpha = 0f; setShadowLayer(8f, 0f, 0f, Color.BLACK) }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (10 * dp).toInt() })
-        val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SKIP  ›"; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
+        val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("SKIP  ›"); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
         root.setOnClickListener { leave() }
         setContentView(root)
@@ -86,7 +86,7 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         val t = (SystemClock.uptimeMillis() - t0) / 1000f; now = t
         if (!voiceStarted && t >= PRE) { voiceStarted = true; voice?.start() }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
-        if (c != null && subsOn) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
+        if (c != null && subsOn) { val now = tr(c.third); if (sub.text != now) sub.text = now; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         title.alpha = ((t - cut4 - 0.3f) / 0.7f).coerceIn(0f, 1f) * (1f - ((t - (end - 0.8f)) / 0.7f).coerceIn(0f, 1f))
         flat.t = t; flat.invalidate()
         if (t >= end) { leave(); return }

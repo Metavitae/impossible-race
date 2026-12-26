@@ -55,10 +55,10 @@ object TrackChoice {
     fun round(m: Float): Float = if (m < 3f) (m * 10).roundToInt() / 10f else if (m < 10f) (m * 2).roundToInt() / 2f else m.roundToInt().toFloat()
     fun label(m: Float): String = if (m < 10f) String.format(Locale.US, "%.1f m", m) else String.format(Locale.US, "%.0f m", m)
     fun where(m: Float): String = when {
-        m < 1.6f -> "Table size"
-        m < 4f -> "Room floor"
-        m <= 8f -> "Big room or patio"
-        else -> "Bigger than most rooms: outdoors"
+        m < 1.6f -> tr("Table size")
+        m < 4f -> tr("Room floor")
+        m <= 8f -> tr("Big room or patio")
+        else -> tr("Bigger than most rooms: outdoors")
     }
 
     /** How long the board is for its width (1.4 to 2.5): some tracks are long and thin, some nearly square. */
@@ -93,9 +93,9 @@ object TrackChoice {
         val w = t.width * perUnit
         val ramps = t.segments.count { it.kind == Track.Kind.JUMP }
         val lapM = t.length() * perUnit
-        return String.format(Locale.US, "%s × %s, %d floors, %s, lap %s", label(t.sizeX * perUnit), label(w), t.floors(), if (ramps == 0) "no ramps" else if (ramps == 1) "1 ramp" else "$ramps ramps",
+        return String.format(Locale.US, tr("%s × %s, %d floors, %s, lap %s"), label(t.sizeX * perUnit), label(w), t.floors(), if (ramps == 0) tr("no ramps") else if (ramps == 1) tr("1 ramp") else tr("{0} ramps", ramps),
             if (lapM < 10) String.format(Locale.US, "%.1f m", lapM) else String.format(Locale.US, "%.0f m", lapM)) +
-            (if (t.segments.any { it.kind == Track.Kind.ORBIT }) ", a Moon pass" else "") + (if (t.closed) ", a loop (no portal)" else "") + (if (t.fieldS0 >= 0) ", asteroid field" else "")
+            (if (t.segments.any { it.kind == Track.Kind.ORBIT }) tr(", a Moon pass") else "") + (if (t.closed) tr(", a loop (no portal)") else "") + (if (t.fieldS0 >= 0) tr(", asteroid field") else "")
     }
 }
 

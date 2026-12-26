@@ -141,7 +141,7 @@ private class PodiumRenderer(private val c: Context, private val names: Array<St
         }
         fleet.init(ships.filterIndexed { i, _ -> names[i].isNotEmpty() })
         whereTex = tex(text(where.uppercase(), 44f, Color.rgb(214, 190, 128), 0.32f))
-        finalTex = tex(text("THE FINAL", 90f, Color.rgb(255, 214, 120), 0.28f))
+        finalTex = tex(text(tr("THE FINAL"), 90f, Color.rgb(255, 214, 120), 0.28f))
         t0 = System.nanoTime()
     }
     private var sw = 0; private var sh = 0

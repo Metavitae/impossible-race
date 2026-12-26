@@ -25,7 +25,7 @@ class RivalCaptainActivity : EndFilm() {
     override fun dress() {
         val w = resources.displayMetrics.widthPixels
         big = words(34f, Color.rgb(255, 150, 30), 0.10f); small = words(17f, Color.rgb(255, 190, 70), 0.24f); next = words(24f, Color.BLACK, 0.08f)
-        big.text = Gp.pilotName(who).uppercase(); small.text = "STAR CAPTAIN · 501 AGP"; small.setTextColor(Color.rgb(255, 214, 110)); next.text = "Next year, the title is yours to take."
+        big.text = Gp.pilotName(who).uppercase(); small.text = tr("STAR CAPTAIN · 501 AGP"); small.setTextColor(Color.rgb(255, 214, 110)); next.text = tr("Next year, the title is yours to take.")
         for (v in listOf(big, small)) root.addView(v, FrameLayout.LayoutParams((w * 0.5f).toInt(), -2, Gravity.CENTER_VERTICAL or Gravity.START))
         root.addView(next, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
     }

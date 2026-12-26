@@ -51,7 +51,7 @@ object Look {
     }
 
     /** A confirm card inside the app (not a system dialog), with Cancel. */
-    fun confirm(a: Activity, title: String, body: String, yes: String, no: String = "Cancel", onNo: () -> Unit = {}, onYes: () -> Unit) {
+    fun confirm(a: Activity, title: String, body: String, yes: String, no: String = tr("Cancel"), onNo: () -> Unit = {}, onYes: () -> Unit) {
         val d = a.resources.displayMetrics.density
         val content = a.findViewById<FrameLayout>(android.R.id.content)
         val shade = FrameLayout(a).apply { setBackgroundColor(Color.argb(0x99, 0, 0, 0)); isClickable = true }
@@ -92,8 +92,9 @@ class HomeActivity : Activity() {
     private val crumbs = ArrayList<TextView>()
     private val easeOut = android.view.animation.PathInterpolator(0.23f, 1f, 0.32f, 1f)
 
+    private var madeIn = false
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b)
+        super.onCreate(b); L.start(this); madeIn = L.spanish
         val root = FrameLayout(this).apply { background = Look.space() }
         tint = View(this); root.addView(tint, FrameLayout.LayoutParams(-1, -1))
         val stage = FrameLayout(this)
@@ -107,7 +108,7 @@ class HomeActivity : Activity() {
             val pills = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
             fun pill(t: TextView) = t.apply { textSize = 12f; background = Look.glass(this@HomeActivity, 16f); setPadding((14 * dp).toInt(), (8 * dp).toInt(), (14 * dp).toInt(), (8 * dp).toInt()) }
             testerLine = pill(small("") { tellUs() })
-            updateBtn = pill(big("NEW VERSION · UPDATE", Palette.player) { Updater.start(this) { say -> Toast.makeText(this, say, Toast.LENGTH_LONG).show() } }).apply { visibility = View.GONE }
+            updateBtn = pill(big(tr("NEW VERSION · UPDATE"), Palette.player) { Updater.start(this) { say -> Toast.makeText(this, say, Toast.LENGTH_LONG).show() } }).apply { visibility = View.GONE }
             pills.addView(testerLine, LinearLayout.LayoutParams(-2, -2))
             pills.addView(updateBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (8 * dp).toInt() })
             root.addView(pills, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (16 * dp).toInt(); topMargin = (12 * dp).toInt() })
@@ -168,15 +169,15 @@ class HomeActivity : Activity() {
                 background = Look.glass(this@HomeActivity, 18f, if (main) Color.rgb(206, 56, 122) else Palette.argb(c, 0.24f), Palette.argb(c)); addView(Look.text(this@HomeActivity, 18f, bold = true).apply { text = t }); addView(l, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (3 * dp).toInt() }); setOnClickListener { go() } }
             return v to l }
         fun pair(a: View, b: View) = LinearLayout(this).apply { addView(a, LinearLayout.LayoutParams(0, -1, 1f)); addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = (12 * dp).toInt() }) }
-        val alone = door("ALONE", "", Palette.player, true) { startActivity(Intent(this, GpActivity::class.java)) }; gpLine = alone.second
-        val both = door("WITH FRIENDS", "Your next race, together", floatArrayOf(1f, 0.72f, 0.30f), false) { openFriends(true) }
+        val alone = door(tr("ALONE"), "", Palette.player, true) { startActivity(Intent(this, GpActivity::class.java)) }; gpLine = alone.second
+        val both = door(tr("WITH FRIENDS"), tr("Your next race, together"), floatArrayOf(1f, 0.72f, 0.30f), false) { openFriends(true) }
         add(head("Grand Prix"), 12); add(pair(alone.first, both.first), 6, 62)
-        val single = door("RACE FRIENDS", "Any track", floatArrayOf(0.20f, 0.75f, 0.90f), false) { openFriends(false) }
-        val alike = door("PRACTICE", "Any track, no points", floatArrayOf(0.60f, 0.48f, 1f), false) { setHosting(false); swap(1) }
-        add(head("Single races"), 12); add(pair(single.first, alike.first), 6, 62)
+        val single = door(tr("RACE FRIENDS"), tr("Any track"), floatArrayOf(0.20f, 0.75f, 0.90f), false) { openFriends(false) }
+        val alike = door(tr("PRACTICE"), tr("Any track, no points"), floatArrayOf(0.60f, 0.48f, 1f), false) { setHosting(false); swap(1) }
+        add(head(tr("Single races")), 12); add(pair(single.first, alike.first), 6, 62)
         val last = LinearLayout(this)
         fun link(t: String, go: () -> Unit) = small(t) { go() }.apply { setPadding((18 * dp).toInt(), 0, (18 * dp).toInt(), 0) }.also { last.addView(it, LinearLayout.LayoutParams(-2, -1).apply { if (last.childCount > 0) marginStart = (10 * dp).toInt() }) }
-        newGp = link("New Grand Prix") { askNewGp() }; link("Watch") { swap(3) }; link("Settings") { openSettings() }
+        newGp = link(tr("New Grand Prix")) { askNewGp() }; link(tr("Watch")) { swap(3) }; link(tr("Settings")) { openSettings() }
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) { holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) }); last.addView(testBtn, LinearLayout.LayoutParams((110 * dp).toInt(), -1).apply { marginStart = (10 * dp).toInt() }) }
         add(last, 12, 44)
@@ -188,12 +189,12 @@ class HomeActivity : Activity() {
     private fun showMe() {
         val p = if (Gp.needsPilot(this)) PilotNames.last(this) else Crew.ship to Crew.second; val own = PilotNames.of(p.first, p.second); val nick = Settings.name(this)
         faceBox.removeAllViews(); faceBox.addView(Pilots.round(this, Faces.pic(p.first, p.second), 140, com.metavitae.impossiblerace.engine.Rival.colorOf(p.first)), FrameLayout.LayoutParams(-1, -1)); faceBox.contentDescription = own; faceBox.isClickable = !Gp.needsPilot(this)
-        meName.text = nick.ifBlank { own }; meLine.text = if (nick.isBlank()) Ships.name(p.first) else "flying as $own"
+        meName.text = nick.ifBlank { own }; meLine.text = if (nick.isBlank()) Ships.name(p.first) else tr("flying as {0}", own)
     }
     /** A new Grand Prix ends the one going on, so it is asked first; the old one stays as a copy in MY PHONES. */
     private fun askNewGp() {
         fun go() { Season.keep(); Gp.reset(this); startActivity(Intent(this, GpActivity::class.java)) }
-        Look.confirm(this, "Start a new Grand Prix?", (if (Gp.race(this) >= Gp.RACES) "Your last one is finished." else "The one you're in stops at race ${Gp.race(this) + 1} of ${Gp.RACES}, with ${Gp.points(this)[0]} points.") + " A copy is kept in Settings, My phones. Then you choose your pilot again.", "NEW GRAND PRIX", "KEEP THIS ONE") { go() }
+        Look.confirm(this, tr("Start a new Grand Prix?"), (if (Gp.race(this) >= Gp.RACES) tr("Your last one is finished.") else tr("The one you're in stops at race {0} of {1}, with {2} points.", Gp.race(this) + 1, Gp.RACES, Gp.points(this)[0])) + tr(" A copy is kept in Settings, My phones. Then you choose your pilot again."), tr("NEW GRAND PRIX"), tr("KEEP THIS ONE")) { go() }
     }
 
     /** WATCH: a live race on this wifi (or the five rivals on their own), saved races, and the self-flying races for filming. */
@@ -201,24 +202,24 @@ class HomeActivity : Activity() {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun head(t: String) = Look.text(this, 14f, bold = true).apply { text = t }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(small("‹ HOME") { swap(0) }.apply { textSize = 13f }, LinearLayout.LayoutParams((104 * dp).toInt(), (44 * dp).toInt())); top.addView(Look.text(this, 23f, bold = true).apply { text = "Watch" }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (18 * dp).toInt() }); page.addView(top)
+        top.addView(small(tr("‹ HOME")) { swap(0) }.apply { textSize = 13f }, LinearLayout.LayoutParams((104 * dp).toInt(), (44 * dp).toInt())); top.addView(Look.text(this, 23f, bold = true).apply { text = tr("Watch") }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (18 * dp).toInt() }); page.addView(top)
         val cols = LinearLayout(this); val races = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val films = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        races.addView(head("Races"))
+        races.addView(head(tr("Races")))
         fun card(t: String, line: String, c: FloatArray, go: (TextView) -> Unit): View { val name = Look.text(this, 17f, bold = true).apply { text = t }
             return LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding((16 * dp).toInt(), 0, (10 * dp).toInt(), 0); background = Look.glass(this@HomeActivity, 18f, Palette.argb(c, 0.24f), Palette.argb(c)); addView(name); addView(Look.text(this@HomeActivity, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = line }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (3 * dp).toInt() }); setOnClickListener { go(name) } } }
         fun put(v: View, h: Int, top: Int) = races.addView(v, LinearLayout.LayoutParams((244 * dp).toInt(), (h * dp).toInt()).apply { topMargin = (top * dp).toInt() })
-        put(card("LIVE RACE", "A friend racing on this wifi", Palette.player) { findRaceToWatch(it) }, 62, 6)
-        put(card("SAVED RACES", "Yours, to watch and film", floatArrayOf(0.20f, 0.75f, 0.90f)) { savedRaces() }, 62, 10)
+        put(card(tr("LIVE RACE"), tr("A friend racing on this wifi"), Palette.player) { findRaceToWatch(it) }, 62, 6)
+        put(card(tr("SAVED RACES"), tr("Yours, to watch and film"), floatArrayOf(0.20f, 0.75f, 0.90f)) { savedRaces() }, 62, 10)
         // founder, Nov 12: the POCO flies race after race on its own (through the 30 worlds) while the 8T watches and films
-        if (BuildConfig.LAB || BuildConfig.TESTER) put(small("SELF-FLYING RACES · for filming") { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, 44, 10)
-        films.addView(head("Films")); val gold = floatArrayOf(1f, 0.72f, 0.30f)
+        if (BuildConfig.LAB || BuildConfig.TESTER) put(small(tr("SELF-FLYING RACES · for filming")) { startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("selfFly", true)) }, 44, 10)
+        films.addView(head(tr("Films"))); val gold = floatArrayOf(1f, 0.72f, 0.30f)
         for (r in 0..1) { val line = LinearLayout(this)
             for (k in 0..2) { val i = r * 3 + k; val sn = com.metavitae.impossiblerace.engine.Cosmos.SUNS[i]
-                val v = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; background = Look.glass(this@HomeActivity, 16f, Palette.argb(sn.color, 0.3f), Palette.argb(sn.color)); clipToOutline = true; foreground = Look.glass(this@HomeActivity, 16f, Color.TRANSPARENT, Palette.argb(sn.color)); contentDescription = "${sn.name}: the films of this Sun and its planets"; setOnClickListener { startActivity(ScenesActivity.sun(this@HomeActivity, i)) } }
+                val v = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; background = Look.glass(this@HomeActivity, 16f, Palette.argb(sn.color, 0.3f), Palette.argb(sn.color)); clipToOutline = true; foreground = Look.glass(this@HomeActivity, 16f, Color.TRANSPARENT, Palette.argb(sn.color)); contentDescription = tr("{0}: the films of this Sun and its planets", sn.name); setOnClickListener { startActivity(ScenesActivity.sun(this@HomeActivity, i)) } }
                 sunTiles.add(v); line.addView(v, LinearLayout.LayoutParams((140 * dp).toInt(), (68 * dp).toInt()).apply { if (k > 0) marginStart = (10 * dp).toInt() }) }
             films.addView(line, LinearLayout.LayoutParams(-2, -2).apply { topMargin = ((if (r == 0) 6 else 10) * dp).toInt() }) }
         val end = LinearLayout(this)
-        for ((t, act) in listOf<Pair<String, () -> Unit>>("THE STORY" to { startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", "origin")) }, "PODIUMS AND ENDINGS" to { startActivity(Intent(this, ScenesActivity::class.java)) }))
+        for ((t, act) in listOf<Pair<String, () -> Unit>>(tr("THE STORY") to { startActivity(Intent(this, CinemaActivity::class.java).putExtra("mode", "origin")) }, tr("PODIUMS AND ENDINGS") to { startActivity(Intent(this, ScenesActivity::class.java)) }))
             end.addView(small(t) { act() }.apply { background = Look.glass(this@HomeActivity, 18f, Palette.argb(gold, 0.22f), Palette.argb(gold)) }, LinearLayout.LayoutParams((215 * dp).toInt(), (46 * dp).toInt()).apply { if (end.childCount > 0) marginStart = (10 * dp).toInt() })
         films.addView(end, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (10 * dp).toInt() })
         cols.addView(races); cols.addView(films, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (28 * dp).toInt() }); page.addView(cols, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (12 * dp).toInt() })
@@ -236,8 +237,8 @@ class HomeActivity : Activity() {
     /** RACE FRIENDS: two phones on the same wifi. One taps HOST, the other taps JOIN; nothing else to find. */
     private fun buildFriend(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }   // room so JOIN's edge isn't cut
-        col.addView(Look.text(this, 22f, bold = true).apply { text = "RACE FRIENDS"; letterSpacing = 0.1f; gravity = Gravity.CENTER; friendTitle = this }, LinearLayout.LayoutParams(-2, -2))
-        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Same wifi, or one phone on the other's hotspot (no internet needed). One taps HOST, the other taps JOIN."; gravity = Gravity.CENTER }, LinearLayout.LayoutParams((420 * dp).toInt(), -2))
+        col.addView(Look.text(this, 22f, bold = true).apply { text = tr("RACE FRIENDS"); letterSpacing = 0.1f; gravity = Gravity.CENTER; friendTitle = this }, LinearLayout.LayoutParams(-2, -2))
+        col.addView(Look.text(this, 12f, Color.argb(0xBB, 255, 255, 255)).apply { text = tr("Same wifi, or one phone on the other's hotspot (no internet needed). One taps HOST, the other taps JOIN."); gravity = Gravity.CENTER }, LinearLayout.LayoutParams((420 * dp).toInt(), -2))
         col.addView(View(this), LinearLayout.LayoutParams(1, (18 * dp).toInt()))
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         fun door(title: String, line: String, c: FloatArray, onTap: (TextView) -> Unit): View {
@@ -248,44 +249,44 @@ class HomeActivity : Activity() {
             box.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = line; gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams((200 * dp).toInt(), -2))
             return box
         }
-        row.addView(door("HOST", "Start the race.\nYour friends join in.", Palette.player) { Age.need(this) { if (friendsGp) startActivity(Intent(this, GpActivity::class.java).putExtra("friends", true)) else { setHosting(true); swap(1) } } })
+        row.addView(door(tr("HOST"), tr("Start the race.\nYour friends join in."), Palette.player) { Age.need(this) { if (friendsGp) startActivity(Intent(this, GpActivity::class.java).putExtra("friends", true)) else { setHosting(true); swap(1) } } })
         row.addView(View(this), LinearLayout.LayoutParams((24 * dp).toInt(), 1))
-        row.addView(door("JOIN", "Find your friend's race\nand fly in it.", Palette.floors[1]) { b -> Age.need(this) { joinFriend(b) } })
+        row.addView(door(tr("JOIN"), tr("Find your friend's race\nand fly in it."), Palette.floors[1]) { b -> Age.need(this) { joinFriend(b) } })
         col.addView(row)
         friendLine = Look.text(this, 13f, Color.argb(0xCC, 255, 255, 255)).apply { gravity = Gravity.CENTER; minLines = 2 }
         col.addView(friendLine, LinearLayout.LayoutParams((420 * dp).toInt(), -2).apply { topMargin = (18 * dp).toInt() })
         friendNote = Look.text(this, 12f, Color.rgb(255, 200, 120)).apply { gravity = Gravity.CENTER; visibility = View.GONE }
         col.addView(friendNote, LinearLayout.LayoutParams((420 * dp).toInt(), -2).apply { topMargin = (12 * dp).toInt() })
         col.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
-        col.addView(small("‹ HOME") { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
+        col.addView(small(tr("‹ HOME")) { swap(0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         return col
     }
     private lateinit var friendNote: TextView; private lateinit var friendTitle: TextView; private lateinit var friendLine: TextView
     /** The same page for both: my next Grand Prix race with friends, or one race on any track. */
     private var friendsGp = false
-    private fun openFriends(gp: Boolean) { friendsGp = gp; friendNote.visibility = View.GONE; friendTitle.text = if (gp) "GRAND PRIX WITH FRIENDS" else "RACE FRIENDS"
-        friendLine.text = if (gp) "You host your next Grand Prix race. It counts for everyone in their own Grand Prix, each with their own pilot." else "One race on any track, no points. Everyone chooses a pilot for each race."
+    private fun openFriends(gp: Boolean) { friendsGp = gp; friendNote.visibility = View.GONE; friendTitle.text = if (gp) tr("GRAND PRIX WITH FRIENDS") else tr("RACE FRIENDS")
+        friendLine.text = if (gp) tr("You host your next Grand Prix race. It counts for everyone in their own Grand Prix, each with their own pilot.") else tr("One race on any track, no points. Everyone chooses a pilot for each race.")
         swap(4) }
     /** The track page serves two: practice, or the track of a race I host. */
     private var hosting = false; private lateinit var trackTitle: TextView; private lateinit var trackLine: TextView; private lateinit var trackGo: TextView; private val soloOnly = ArrayList<View>()
-    private fun setHosting(on: Boolean) { hosting = on; trackTitle.text = if (on) "THE TRACK" else "PRACTICE"; trackLine.text = if (on) "For your race with friends" else "No Grand Prix, no points"; trackGo.text = if (on) "CHOOSE PILOT ›" else "START"; trackGo.textSize = if (on) 17f else 20f; for (v in soloOnly) v.visibility = if (on) View.GONE else View.VISIBLE }
+    private fun setHosting(on: Boolean) { hosting = on; trackTitle.text = if (on) tr("THE TRACK") else tr("PRACTICE"); trackLine.text = if (on) tr("For your race with friends") else tr("No Grand Prix, no points"); trackGo.text = if (on) tr("CHOOSE PILOT ›") else tr("START"); trackGo.textSize = if (on) 17f else 20f; for (v in soloOnly) v.visibility = if (on) View.GONE else View.VISIBLE }
     /** JOIN: listen up to 6 s for a race hosted on this wifi and go straight in (no question in between). */
     private fun joinFriend(btn: TextView, who: Nearby.Seen? = null) {
         val l = Link.Listener(this)
         friendNote.visibility = View.GONE
-        if (!l.ok) { l.stop(); friendNote.text = "This phone isn't on a wifi. Join the same wifi as your friend, then tap JOIN."; friendNote.visibility = View.VISIBLE; return }
-        btn.text = "Looking…"; btn.isEnabled = false; joining = true
+        if (!l.ok) { l.stop(); friendNote.text = tr("This phone isn't on a wifi. Join the same wifi as your friend, then tap JOIN."); friendNote.visibility = View.VISIBLE; return }
+        btn.text = tr("Looking…"); btn.isEnabled = false; joining = true
         val t0 = System.currentTimeMillis()
         val look = object : Runnable { override fun run() {
             val m = l.latest?.let { Link.meta(it) }
             if (m != null && m.together && (who == null || l.from == who.addr)) {
-                joining = false; l.stop(); btn.text = "JOIN"; btn.isEnabled = true
+                joining = false; l.stop(); btn.text = tr("JOIN"); btn.isEnabled = true
                 enter(l.latest!!, Intent(this@HomeActivity, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", true).putExtra("gpShared", m.gp), m.gp)
             } else if (System.currentTimeMillis() - t0 > 6000) {
-                joining = false; if (who != null) { showOffer(null); openFriends(false) }; l.stop(); btn.text = "JOIN"; btn.isEnabled = true
-                friendNote.text = if (m != null) "${m.host} is racing alone right now (watch it from WATCH). Ask them to tap HOST, then tap JOIN again."
-                    else "No race found. Your friend taps HOST first (same wifi or hotspot), then you tap JOIN again."
+                joining = false; if (who != null) { showOffer(null); openFriends(false) }; l.stop(); btn.text = tr("JOIN"); btn.isEnabled = true
+                friendNote.text = if (m != null) tr("{0} is racing alone right now (watch it from WATCH). Ask them to tap HOST, then tap JOIN again.", m.host)
+                    else tr("No race found. Your friend taps HOST first (same wifi or hotspot), then you tap JOIN again.")
                 friendNote.visibility = View.VISIBLE
             } else ui.postDelayed(this, 300)
         } }
@@ -303,26 +304,26 @@ class HomeActivity : Activity() {
         val cols = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val ctl = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
         val w = (230 * dp).toInt()
-        ctl.addView(Look.text(this, 22f, bold = true).apply { text = "PRACTICE"; letterSpacing = 0.1f; gravity = Gravity.CENTER; trackTitle = this }, LinearLayout.LayoutParams(w, -2))
-        ctl.addView(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = "No Grand Prix, no points"; gravity = Gravity.CENTER; trackLine = this }, LinearLayout.LayoutParams(w, -2))
+        ctl.addView(Look.text(this, 22f, bold = true).apply { text = tr("PRACTICE"); letterSpacing = 0.1f; gravity = Gravity.CENTER; trackTitle = this }, LinearLayout.LayoutParams(w, -2))
+        ctl.addView(Look.text(this, 11f, Color.argb(0x99, 255, 255, 255)).apply { text = tr("No Grand Prix, no points"); gravity = Gravity.CENTER; trackLine = this }, LinearLayout.LayoutParams(w, -2))
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
         // founder, Nov 15: one START; "against" and "where" are two small choices, not three separate games
-        ctl.addView(choice(w, "AGAINST", "5 RIVALS", "GHOST", Prefs.rivals(this)) { Prefs.setRivals(this, it) }.also { soloOnly.add(it) })
+        ctl.addView(choice(w, tr("AGAINST"), tr("5 RIVALS"), tr("GHOST"), Prefs.rivals(this)) { Prefs.setRivals(this, it) }.also { soloOnly.add(it) })
         if (RaceView.arAvailable(this)) {
             ctl.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-            ctl.addView(choice(w, "WHERE", "IN THE ROOM", "ON SCREEN", practiceRoom()) { getSharedPreferences("home", 0).edit().putBoolean("room", it).apply() }.also { soloOnly.add(it) })
+            ctl.addView(choice(w, tr("WHERE"), tr("IN THE ROOM"), tr("ON SCREEN"), practiceRoom()) { getSharedPreferences("home", 0).edit().putBoolean("room", it).apply() }.also { soloOnly.add(it) })
         }
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (16 * dp).toInt()))
-        ctl.addView(big("START", Palette.player) { if (hosting) startActivity(ChooseActivity.host(this)) else startRace(!(RaceView.arAvailable(this) && practiceRoom())) }.apply { textSize = 20f; trackGo = this }, LinearLayout.LayoutParams(w, (56 * dp).toInt()))
-        ctl.addView(small("GUIDED LAP") { startTutorial() }.also { soloOnly.add(it) }, LinearLayout.LayoutParams(w, (44 * dp).toInt()).apply { topMargin = (10 * dp).toInt() })
+        ctl.addView(big(tr("START"), Palette.player) { if (hosting) startActivity(ChooseActivity.host(this)) else startRace(!(RaceView.arAvailable(this) && practiceRoom())) }.apply { textSize = 20f; trackGo = this }, LinearLayout.LayoutParams(w, (56 * dp).toInt()))
+        ctl.addView(small(tr("GUIDED LAP")) { startTutorial() }.also { soloOnly.add(it) }, LinearLayout.LayoutParams(w, (44 * dp).toInt()).apply { topMargin = (10 * dp).toInt() })
         ctl.addView(View(this), LinearLayout.LayoutParams(1, (12 * dp).toInt()))
-        ctl.addView(small("‹ BACK") { swap(if (hosting) 4 else 0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
+        ctl.addView(small(tr("‹ BACK")) { swap(if (hosting) 4 else 0) }.apply { textSize = 12f }, LinearLayout.LayoutParams((120 * dp).toInt(), (38 * dp).toInt()))
         cols.addView(ctl)
         cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
 
         // the track card (picture, size slider, new track)
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((16 * dp).toInt(), (12 * dp).toInt(), (16 * dp).toInt(), (14 * dp).toInt()) }
-        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "TRACK"; letterSpacing = 0.15f })
+        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("TRACK"); letterSpacing = 0.15f })
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
         preview = TrackPreview(this)
         card.addView(preview, LinearLayout.LayoutParams((260 * dp).toInt(), (112 * dp).toInt()))
@@ -331,7 +332,7 @@ class HomeActivity : Activity() {
         card.addView(trackInfo)
         card.addView(View(this), LinearLayout.LayoutParams(1, (14 * dp).toInt()))
         val sizeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
-        sizeRow.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SIZE  "; letterSpacing = 0.15f })
+        sizeRow.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("SIZE  "); letterSpacing = 0.15f })
         sizeValue = Look.text(this, 18f, bold = true); sizeRow.addView(sizeValue)
         sizeWhere = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { setPadding((10 * dp).toInt(), 0, 0, (1 * dp).toInt()) }
         card.addView(sizeRow)
@@ -348,7 +349,7 @@ class HomeActivity : Activity() {
         }
         card.addView(bar, LinearLayout.LayoutParams((260 * dp).toInt(), (40 * dp).toInt()))
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
-        val newTrack = small("NEW TRACK") { TrackChoice.newSeed(this); TrackChoice.setPlanet(this, -1); showCosmos(); makeTrack() }
+        val newTrack = small(tr("NEW TRACK")) { TrackChoice.newSeed(this); TrackChoice.setPlanet(this, -1); showCosmos(); makeTrack() }
         card.addView(newTrack, LinearLayout.LayoutParams((260 * dp).toInt(), (44 * dp).toInt()))
         cols.addView(card)
         cols.addView(View(this), LinearLayout.LayoutParams((20 * dp).toInt(), 1))
@@ -426,17 +427,17 @@ class HomeActivity : Activity() {
     /** Saved races: pick one, then watch it in the room (camera, your own track) or on the screen. */
     private fun savedRaces() {
         val list = Replay.list(this)
-        if (list.isEmpty()) { Look.confirm(this, "No saved races yet", "Every race flown on this phone is kept here (the last 20). Fly one, then come back.", "OK") { }; return }
-        android.app.AlertDialog.Builder(this).setTitle("Saved races").setItems(list.map { it.title }.toTypedArray()) { _, i -> watchSaved(list[i]) }.show()
+        if (list.isEmpty()) { Look.confirm(this, tr("No saved races yet"), tr("Every race flown on this phone is kept here (the last 20). Fly one, then come back."), "OK") { }; return }
+        android.app.AlertDialog.Builder(this).setTitle(tr("Saved races")).setItems(list.map { it.title }.toTypedArray()) { _, i -> watchSaved(list[i]) }.show()
     }
     private fun watchSaved(s: Replay.Saved) {
         val m = s.meta
         fun go(room: Boolean) = startActivity(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true)
             .putExtra("replay", s.file.absolutePath).putExtra("rules", m.rules).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
-            .putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", "Saved race"))
+            .putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", tr("Saved race")))
         if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle(s.title)
-            .setMessage("Watch it in the room (the race on the floor or table, walk round it) or on the screen? It plays again at the end.")
-            .setPositiveButton("IN THE ROOM") { _, _ -> go(true) }.setNegativeButton("ON THE SCREEN") { _, _ -> go(false) }.show()
+            .setMessage(tr("Watch it in the room (the race on the floor or table, walk round it) or on the screen? It plays again at the end."))
+            .setPositiveButton(tr("IN THE ROOM")) { _, _ -> go(true) }.setNegativeButton(tr("ON THE SCREEN")) { _, _ -> go(false) }.show()
         else go(false)
     }
 
@@ -444,23 +445,23 @@ class HomeActivity : Activity() {
     private fun findRaceToWatch(btn: TextView) {
         val l = Link.Listener(this)
         if (!l.ok) { l.stop(); startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true)); return }
-        btn.text = "Looking…"
+        btn.text = tr("Looking…")
         ui.postDelayed({
-            val bytes = l.latest; l.stop(); btn.text = "LIVE RACE"
+            val bytes = l.latest; l.stop(); btn.text = tr("LIVE RACE")
             val m = bytes?.let { Link.meta(it) }
             if (m == null) startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true))
             else {
                 // room = watch through the camera, the race on the real floor or table (founder, Nov 12); never when joining
                 fun go(join: Boolean, room: Boolean = false) = (if (join) { i: Intent -> enter(bytes, i.putExtra("gpShared", m.gp), m.gp) } else { i: Intent -> startActivity(i) })(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", join))
-                if (m.together) android.app.AlertDialog.Builder(this).setTitle("Race together")
-                    .setMessage("${m.host} has a race waiting on this wifi. Join it and fly one of the ships?")
-                    .setPositiveButton("JOIN THE RACE") { _, _ -> Age.need(this@HomeActivity) { go(true) } }.setNegativeButton("WATCH ON SCREEN") { _, _ -> go(false) }
-                    .apply { if (RaceView.arAvailable(this@HomeActivity)) setNeutralButton("WATCH IN THE ROOM") { _, _ -> go(false, true) } }.show()
-                else if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle("A race is on nearby")
-                    .setMessage("${m.host} is racing right now on this wifi. Watch it live in the room (the race on the floor or table, walk round it) or on the screen?")
-                    .setPositiveButton("IN THE ROOM") { _, _ -> go(false, true) }.setNegativeButton("ON THE SCREEN") { _, _ -> go(false) }.show()
-                else Look.confirm(this, "A race is on nearby", "${m.host} is racing right now on this wifi. Watch it live?", "WATCH LIVE") { go(false) }
+                if (m.together) android.app.AlertDialog.Builder(this).setTitle(tr("Race together"))
+                    .setMessage(tr("{0} has a race waiting on this wifi. Join it and fly one of the ships?", m.host))
+                    .setPositiveButton(tr("JOIN THE RACE")) { _, _ -> Age.need(this@HomeActivity) { go(true) } }.setNegativeButton(tr("WATCH ON SCREEN")) { _, _ -> go(false) }
+                    .apply { if (RaceView.arAvailable(this@HomeActivity)) setNeutralButton(tr("WATCH IN THE ROOM")) { _, _ -> go(false, true) } }.show()
+                else if (RaceView.arAvailable(this)) android.app.AlertDialog.Builder(this).setTitle(tr("A race is on nearby"))
+                    .setMessage(tr("{0} is racing right now on this wifi. Watch it live in the room (the race on the floor or table, walk round it) or on the screen?", m.host))
+                    .setPositiveButton(tr("IN THE ROOM")) { _, _ -> go(false, true) }.setNegativeButton(tr("ON THE SCREEN")) { _, _ -> go(false) }.show()
+                else Look.confirm(this, tr("A race is on nearby"), tr("{0} is racing right now on this wifi. Watch it live?", m.host), tr("WATCH LIVE")) { go(false) }
             }
         }, 1500)
     }
@@ -468,13 +469,13 @@ class HomeActivity : Activity() {
     /** The venue's own settings: its name, its specials (one per line), commentators on or off. */
     private fun venueScreen() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0) }
-        val name = android.widget.EditText(this).apply { hint = "Venue name (e.g. The Harbor Tap)"; setText(Venue.name(this@HomeActivity)); isSingleLine = true }
-        val specials = android.widget.EditText(this).apply { hint = "Specials, one per line (e.g. happy hour until 7, two-for-one wings)"; setText(Venue.specials(this@HomeActivity).joinToString("\n")); minLines = 3 }
-        val voices = android.widget.CheckBox(this).apply { text = "Commentators Lyra and Dex"; isChecked = Settings.voicesOn(this@HomeActivity) }
+        val name = android.widget.EditText(this).apply { hint = tr("Venue name (e.g. The Harbor Tap)"); setText(Venue.name(this@HomeActivity)); isSingleLine = true }
+        val specials = android.widget.EditText(this).apply { hint = tr("Specials, one per line (e.g. happy hour until 7, two-for-one wings)"); setText(Venue.specials(this@HomeActivity).joinToString("\n")); minLines = 3 }
+        val voices = android.widget.CheckBox(this).apply { text = tr("Commentators Lyra and Dex"); isChecked = Settings.voicesOn(this@HomeActivity) }
         box.addView(name); box.addView(specials); box.addView(voices)
-        android.app.AlertDialog.Builder(this).setTitle("VENUE").setView(box)
-            .setPositiveButton("SAVE") { _, _ -> Venue.save(this, name.text.toString(), specials.text.toString(), voices.isChecked); Settings.set(this, "voicesOn", voices.isChecked) }
-            .setNegativeButton("Cancel", null).show()
+        android.app.AlertDialog.Builder(this).setTitle(tr("VENUE")).setView(box)
+            .setPositiveButton(tr("SAVE")) { _, _ -> Venue.save(this, name.text.toString(), specials.text.toString(), voices.isChecked); Settings.set(this, "voicesOn", voices.isChecked) }
+            .setNegativeButton(tr("Cancel"), null).show()
     }
 
     /** Show a size; when `save`, keep it and make the track for it. */
@@ -486,13 +487,13 @@ class HomeActivity : Activity() {
     /** Make the track away from the screen thread (it can take a second on a slow phone). */
     private fun makeTrack() {
         val seed = TrackChoice.raceSeed(this); val m = TrackChoice.sizeM(this); val job = ++making
-        trackInfo.text = "Making the track..."; preview.animate().alpha(0.35f).setDuration(120).start()
+        trackInfo.text = tr("Making the track..."); preview.animate().alpha(0.35f).setDuration(120).start()
         Thread {
             val t = TrackChoice.track(seed, m)
             ui.post {
                 if (job != making || isFinishing) return@post
                 preview.track = t; preview.animate().alpha(1f).setDuration(220).start()
-                trackInfo.text = (TrackChoice.planet(this)?.let { "Planet ${it.name}, track ${t.seed}: " } ?: "Free track ${t.seed}: ") + TrackChoice.describe(t, m)
+                trackInfo.text = (TrackChoice.planet(this)?.let { tr("Planet {0}, track {1}: ", it.name, t.seed) } ?: tr("Free track {0}: ", t.seed)) + TrackChoice.describe(t, m)
             }
         }.start()
     }
@@ -505,7 +506,7 @@ class HomeActivity : Activity() {
     private fun buildCosmosCard(): View {
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f); setPadding((14 * dp).toInt(), (12 * dp).toInt(), (14 * dp).toInt(), (14 * dp).toInt()) }
         val w = (228 * dp).toInt()   // FREE + 5 planet chips = 222 dp
-        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SUN"; letterSpacing = 0.15f })
+        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("SUN"); letterSpacing = 0.15f })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fun arrowBtn(label: String, d: Int) = Look.text(this, 18f, bold = true).apply { text = label; gravity = Gravity.CENTER; background = Look.glass(this@HomeActivity, 20f)
             setOnClickListener { TrackChoice.setSun(this@HomeActivity, TrackChoice.sunNo(this@HomeActivity) + d); bump(sunPic); showCosmos(); makeTrack() } }
@@ -519,14 +520,14 @@ class HomeActivity : Activity() {
         sunLine = Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255)).apply { gravity = Gravity.CENTER }
         card.addView(sunLine, LinearLayout.LayoutParams(w, -2))
         card.addView(View(this), LinearLayout.LayoutParams(1, (10 * dp).toInt()))
-        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "PLANET"; letterSpacing = 0.15f })
+        card.addView(Look.text(this, 11f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("PLANET"); letterSpacing = 0.15f })
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
         planetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         card.addView(planetRow, LinearLayout.LayoutParams(w, -2))
         card.addView(View(this), LinearLayout.LayoutParams(1, (6 * dp).toInt()))
         planetName = Look.text(this, 14f, bold = true); card.addView(planetName, LinearLayout.LayoutParams(w, -2))
         planetHow = Look.text(this, 11f, Color.argb(0xCC, 255, 255, 255)); card.addView(planetHow, LinearLayout.LayoutParams(w, -2))
-        card.addView(Look.text(this, 9f, Color.argb(0x77, 255, 255, 255)).apply { text = "Sun images: NOAA GOES-19 SUVI (public domain). Not endorsed by NOAA."; setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams(w, -2))
+        card.addView(Look.text(this, 9f, Color.argb(0x77, 255, 255, 255)).apply { text = tr("Sun images: NOAA GOES-19 SUVI (public domain). Not endorsed by NOAA."); setPadding(0, (8 * dp).toInt(), 0, 0) }, LinearLayout.LayoutParams(w, -2))
         showCosmos()
         return card
     }
@@ -543,13 +544,13 @@ class HomeActivity : Activity() {
         sunPic.kind = sn.index
         if (::tint.isInitialized && current == 1) { paintTint(panelColor(1)); lightCrumb(1) }
         sunName.text = sn.name; sunName.setShadowLayer(16f, 0f, 0f, Palette.argb(sn.color, 0.9f))
-        sunLine.text = "Sun ${sn.index + 1} of 6 · ${arrayOf("", "kind", "fierce", "harsh")[sn.harshness]} · ${sn.force().lowercase()}"
+        sunLine.text = tr("Sun {0} of 6 · {1} · {2}", sn.index + 1, arrayOf("", tr("kind"), tr("fierce"), tr("harsh"))[sn.harshness], tr(sn.force()).lowercase())
         planetRow.removeAllViews()
         for (i in -1 until 5) {
             val on = i == pi
             val chip = Look.text(this, 12f, bold = true).apply {
                 gravity = Gravity.CENTER
-                if (i < 0) { text = "FREE"; background = Look.glass(this@HomeActivity, 14f, if (on) Palette.argb(sn.color, 0.45f) else Color.argb(0x44, 10, 12, 30), if (on) Color.WHITE else Color.argb(0x50, 255, 255, 255)) }
+                if (i < 0) { text = tr("FREE"); background = Look.glass(this@HomeActivity, 14f, if (on) Palette.argb(sn.color, 0.45f) else Color.argb(0x44, 10, 12, 30), if (on) Color.WHITE else Color.argb(0x50, 255, 255, 255)) }
                 else { val pl = sn.planets[i]; text = "${i + 1}"
                     background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL
                         setColor(Palette.argb(pl.color, if (on) 1f else 0.55f)); setStroke((if (on) 2.5f * dp else 1f * dp).toInt(), if (on) Color.WHITE else Color.argb(0x60, 255, 255, 255)) }
@@ -561,8 +562,8 @@ class HomeActivity : Activity() {
             planetRow.addView(chip, size)
         }
         val pl = TrackChoice.planet(this)
-        if (pl == null) { planetName.text = "Free track under ${sn.name}"; planetHow.text = "A new track from NEW TRACK. ${sn.forceHow()}" }
-        else { planetName.text = "${pl.index + 1} ${pl.name} · ${pl.twist.label}"; planetHow.text = sn.forceHow() + " " + pl.twist.how }
+        if (pl == null) { planetName.text = tr("Free track under {0}", sn.name); planetHow.text = tr("A new track from NEW TRACK. {0}", tr(sn.forceHow())) }
+        else { planetName.text = "${pl.index + 1} ${pl.name} · ${tr(pl.twist.label)}"; planetHow.text = tr(sn.forceHow()) + " " + tr(pl.twist.how) }
     }
 
     override fun onPause() { super.onPause(); sunPic.onPause(); ui.removeCallbacks(lookAround); Season.changed = null; Season.question = null; Season.answered = null; Nearby.leave(this) }
@@ -571,13 +572,13 @@ class HomeActivity : Activity() {
     /** Slides in at the top when someone known is hosting: one tap and you fly in their race. Never joins without the tap. */
     private fun buildOffer() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; background = Look.glass(this@HomeActivity, 30f, Color.argb(0xEE, 14, 14, 34), Palette.argb(Palette.floors[1])); setPadding((20 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt(), (6 * dp).toInt()); visibility = View.GONE
         offerText = Look.text(this@HomeActivity, 15f, bold = true); addView(offerText)
-        addView(small("NOT NOW") { refusedId = offerFrom?.id ?: 0; refused = System.currentTimeMillis(); showOffer(null) }, LinearLayout.LayoutParams((96 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (16 * dp).toInt() })
+        addView(small(tr("NOT NOW")) { refusedId = offerFrom?.id ?: 0; refused = System.currentTimeMillis(); showOffer(null) }, LinearLayout.LayoutParams((96 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (16 * dp).toInt() })
         var b: TextView? = null
-        b = big("JOIN", Palette.floors[1]) { val s = offerFrom; if (s != null) joinFriend(b!!, s) }; addView(b, LinearLayout.LayoutParams((112 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (12 * dp).toInt() }) }
+        b = big(tr("JOIN"), Palette.floors[1]) { val s = offerFrom; if (s != null) joinFriend(b!!, s) }; addView(b, LinearLayout.LayoutParams((112 * dp).toInt(), (48 * dp).toInt()).apply { marginStart = (12 * dp).toInt() }) }
     private fun showOffer(s: Nearby.Seen?) {
         val was = offerFrom != null; offerFrom = s; offer.animate().cancel()
         if (s == null) { if (was) offer.animate().alpha(0f).translationY(-24 * dp).setDuration(160).withEndAction { offer.visibility = View.GONE }.start(); return }
-        offerText.text = if (Nearby.isMine(this, s.id)) "Your other phone is hosting a race" else "${s.name} is waiting for you"
+        offerText.text = if (Nearby.isMine(this, s.id)) tr("Your other phone is hosting a race") else tr("{0} is waiting for you", s.name)
         if (!was) { offer.visibility = View.VISIBLE; offer.alpha = 0f; offer.translationY = -24 * dp }
         offer.animate().alpha(1f).translationY(0f).setDuration(260).setInterpolator(easeOut).withEndAction(null).start()
     }
@@ -590,17 +591,17 @@ class HomeActivity : Activity() {
     /** Where your Grand Prix stands, under the RACE button. */
     private fun showGpLine() {
         val n = Gp.race(this); showMe(); newGp.visibility = if (Gp.needsPilot(this)) View.GONE else View.VISIBLE
-        gpLine.text = if (Gp.needsPilot(this)) "Start one, 30 races" else if (n >= Gp.RACES) "Finished · the Star Captain" else "Race ${n + 1} of ${Gp.RACES} · ${Gp.points(this)[0]} points"
+        gpLine.text = if (Gp.needsPilot(this)) tr("Start one, 30 races") else if (n >= Gp.RACES) tr("Finished · the Star Captain") else tr("Race {0} of {1} · {2} points", n + 1, Gp.RACES, Gp.points(this)[0])
     }
     private lateinit var testerLine: TextView
     private lateinit var updateBtn: TextView
     private fun showTester() {
         if (!BuildConfig.TESTER || !::testerLine.isInitialized) return
         val d = Tester.days(this).size
-        testerLine.text = "Test days ${minOf(d, Tester.DEAL_DAYS)}/${Tester.DEAL_DAYS} · " + when {
-            d >= Tester.DEAL_DAYS && Tester.thoughtsSent(this) -> "the game is yours ✓"
-            Tester.thoughtsSent(this) -> "TELL US more"
-            else -> "TELL US" }
+        testerLine.text = tr("Test days {0}/{1} · ", minOf(d, Tester.DEAL_DAYS), Tester.DEAL_DAYS) + when {
+            d >= Tester.DEAL_DAYS && Tester.thoughtsSent(this) -> tr("the game is yours ✓")
+            Tester.thoughtsSent(this) -> tr("TELL US more")
+            else -> tr("TELL US") }
         updateBtn.visibility = if (Tester.newer(this)) View.VISIBLE else View.GONE
     }
 
@@ -610,10 +611,10 @@ class HomeActivity : Activity() {
         val content = findViewById<FrameLayout>(android.R.id.content)
         val shade = FrameLayout(this).apply { setBackgroundColor(Color.argb(0xAA, 0, 0, 0)); isClickable = true }
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = Look.glass(this@HomeActivity, 20f, Color.argb(0xEE, 14, 14, 34)); setPadding((22 * d).toInt(), (18 * d).toInt(), (22 * d).toInt(), (18 * d).toInt()) }
-        card.addView(Look.text(this, 18f, bold = true).apply { text = "Tell us what you think" })
+        card.addView(Look.text(this, 18f, bold = true).apply { text = tr("Tell us what you think") })
         card.addView(View(this), LinearLayout.LayoutParams(1, (8 * d).toInt()))
         val box = android.widget.EditText(this).apply {
-            hint = "What did you love? What was confusing? What broke?"; setHintTextColor(Color.argb(0x66, 255, 255, 255)); setTextColor(Color.WHITE); textSize = 14f
+            hint = tr("What did you love? What was confusing? What broke?"); setHintTextColor(Color.argb(0x66, 255, 255, 255)); setTextColor(Color.WHITE); textSize = 14f
             minLines = 3; maxLines = 5; gravity = Gravity.TOP or Gravity.START; background = Look.glass(this@HomeActivity, 12f); setPadding((10 * d).toInt(), (8 * d).toInt(), (10 * d).toInt(), (8 * d).toInt())
             filters = arrayOf(android.text.InputFilter.LengthFilter(3900))
         }
@@ -621,15 +622,15 @@ class HomeActivity : Activity() {
         val said = Look.text(this, 12f, Color.rgb(255, 190, 120))
         card.addView(said, LinearLayout.LayoutParams(-2, -2).apply { topMargin = (6 * d).toInt() })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
-        val close = small("Close") { content.removeView(shade) }
-        val send = big("SEND", Palette.player) {}
+        val close = small(tr("Close")) { content.removeView(shade) }
+        val send = big(tr("SEND"), Palette.player) {}
         send.setOnClickListener {
-            if (box.text.isBlank()) { said.text = "Write something first."; return@setOnClickListener }
-            send.isEnabled = false; said.text = "Sending…"
+            if (box.text.isBlank()) { said.text = tr("Write something first."); return@setOnClickListener }
+            send.isEnabled = false; said.text = tr("Sending…")
             Tester.send(this, "feedback", box.text.toString()) { ok ->
                 send.isEnabled = true
-                if (ok) { content.removeView(shade); showTester(); Toast.makeText(this, "Sent. Thank you!", Toast.LENGTH_SHORT).show() }
-                else said.text = "Not sent: no internet? Try again later."
+                if (ok) { content.removeView(shade); showTester(); Toast.makeText(this, tr("Sent. Thank you!"), Toast.LENGTH_SHORT).show() }
+                else said.text = tr("Not sent: no internet? Try again later.")
             }
         }
         row.addView(close, LinearLayout.LayoutParams((110 * d).toInt(), (44 * d).toInt())); row.addView(View(this), LinearLayout.LayoutParams((12 * d).toInt(), 1))
@@ -640,10 +641,11 @@ class HomeActivity : Activity() {
     }
 
     override fun onResume() { super.onResume()
+        if (madeIn != L.spanish) { recreate(); return }   // the language was changed in SETTINGS
         if (!Tester.allowed(this)) { startActivity(Intent(this, GateActivity::class.java)); return }
         if (!Age.known(this)) { startActivity(Intent(this, AgeActivity::class.java)); @Suppress("DEPRECATION") overridePendingTransition(0, 0); sunPic.onResume(); return }
         if (BuildConfig.TESTER) { showTester(); Tester.checkLatest(this) { showTester() }; Tester.maybeDaily(this) }
-        Season.changed = { from -> SeasonAsk.close(this); showGpLine(); Toast.makeText(this, "Your season came over from $from", Toast.LENGTH_LONG).show() }; Season.question = { SeasonAsk.show(this) }; Season.answered = { SeasonAsk.close(this) }
+        Season.changed = { from -> SeasonAsk.close(this); showGpLine(); Toast.makeText(this, tr("Your season came over from {0}", from), Toast.LENGTH_LONG).show() }; Season.question = { SeasonAsk.show(this) }; Season.answered = { SeasonAsk.close(this) }
         Nearby.use(this, this, sync = true); ui.removeCallbacks(lookAround); ui.post(lookAround); if (Season.waiting != null) Season.question?.invoke()
         sunPic.onResume(); if (::gpLine.isInitialized) showGpLine(); val n = TestPlan.next(this); testBtn.text = if (n == null) "TEST · DONE" else "TEST · ${n.id}" }
 
@@ -688,7 +690,7 @@ class HomeActivity : Activity() {
 
     companion object {
         /** The first race on this phone: the guided lap is offered, not forced (founder, Dec 24). */
-        fun learnFirst(a: Activity, learn: () -> Unit, race: () -> Unit) = Look.confirm(a, "Your first race?", "One short lap shows you every piece of the track. You can always find it in Practice.", "LEARN FIRST", "RACE NOW", { Prefs.setTutorialDone(a); race() }) { Prefs.setTutorialDone(a); learn() }
+        fun learnFirst(a: Activity, learn: () -> Unit, race: () -> Unit) = Look.confirm(a, tr("Your first race?"), tr("One short lap shows you every piece of the track. You can always find it in Practice."), tr("LEARN FIRST"), tr("RACE NOW"), { Prefs.setTutorialDone(a); race() }) { Prefs.setTutorialDone(a); learn() }
         fun askStartOver(a: Activity, after: () -> Unit = {}) {
             val first = TestPlan.steps.first()
             Look.confirm(a, "Start over from ${first.id}?", "Every step is marked not run again. Earlier results stay on the phone in their own dated folder.", "Start over") {

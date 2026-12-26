@@ -27,7 +27,7 @@ class RoadsActivity : EndFilm() {
     val cuts by lazy { FloatArray(LINES.size) { i -> if (LINES[i] < 0) 0f else (cues.getOrNull(LINES[i])?.first ?: (4f + i * 5f)) - 0.35f } }
     private lateinit var title: TextView
     override fun stage(): GLSurfaceView.Renderer = Roads(this)
-    override fun dress() { title = words(29f, Color.rgb(90, 160, 255), 0.2f).apply { text = "ADMIRALTY OF THE STARS" }; root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)) }
+    override fun dress() { title = words(29f, Color.rgb(90, 160, 255), 0.2f).apply { text = tr("ADMIRALTY OF THE STARS") }; root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER)) }
     override fun tick(t: Float) { val a = (cues.lastOrNull()?.second ?: 61f) + 0.5f; title.alpha = ((t - a) / 2.2f).coerceIn(0f, 1f) * ((length - t) / 1.4f).coerceIn(0f, 1f); title.scaleX = 1f + 0.012f * (t - a).coerceAtLeast(0f); title.scaleY = title.scaleX; title.translationY = 0.16f * root.height }
     override fun black(t: Float): Float { var d = maxOf(1f - t / 2.5f, (t - (length - 1.6f)) / 1.4f); for (c in cuts) if (c > 0f) d = maxOf(d, 1f - kotlin.math.abs(t - c) / 0.30f); return d }
     override fun next() { }

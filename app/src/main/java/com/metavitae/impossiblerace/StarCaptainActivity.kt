@@ -50,17 +50,17 @@ class StarCaptainActivity : EndFilm() {
     private fun land(v: TextView, s: String, t: Float, from: Float, to: Float, x: Float, y: Float) {
         if (v.text != s) v.text = s
         val u = ((t - from) / 0.28f).coerceIn(0f, 1f); val k = 1f + 0.45f * (1f - u) * (1f - u) * (1f - u)
-        v.setTextColor(if (s == "STAR CAPTAIN") Color.rgb(255, 214, 110) else Color.WHITE); v.scaleX = k; v.scaleY = k; v.alpha = (u * 2f).coerceAtMost(1f) * ((to - t) / 0.15f).coerceIn(0f, 1f); v.translationX = x * root.width; v.translationY = y * root.height
+        v.setTextColor(if (s == tr("STAR CAPTAIN")) Color.rgb(255, 214, 110) else Color.WHITE); v.scaleX = k; v.scaleY = k; v.alpha = (u * 2f).coerceAtMost(1f) * ((to - t) / 0.15f).coerceIn(0f, 1f); v.translationX = x * root.width; v.translationY = y * root.height
     }
     override fun tick(t: Float) { when {
         t < SUNS -> { big.alpha = 0f; small.alpha = 0f }
-        t < FLY -> { val i = ((t - SUNS) / STEP).toInt(); if (who != 0 && t >= BAND) land(big, star, t, BAND, FLY, 0f, 0.12f) else big.alpha = 0f; if (t < BAND) land(small, Cosmos.SUNS[i.coerceIn(0, 5)].name.uppercase(), t, sun(i), sun(i + 1), 0f, 0.27f) else land(small, "SIX SUNS. ONE CAPTAIN.", t, BAND, FLY, 0f, 0.27f) }
+        t < FLY -> { val i = ((t - SUNS) / STEP).toInt(); if (who != 0 && t >= BAND) land(big, star, t, BAND, FLY, 0f, 0.12f) else big.alpha = 0f; if (t < BAND) land(small, Cosmos.SUNS[i.coerceIn(0, 5)].name.uppercase(), t, sun(i), sun(i + 1), 0f, 0.27f) else land(small, tr("SIX SUNS. ONE CAPTAIN."), t, BAND, FLY, 0f, 0.27f) }
         t < SALUTE -> { big.alpha = 0f; small.alpha = 0f }
         t < YOU -> { val i = ((t - SALUTE) / EACH).toInt().coerceIn(0, 4); val a = SALUTE + i * EACH; val x = if (i % 2 == 0) 0.17f else -0.17f
-            land(big, others[i], t, a, a + EACH, x, 0.12f); land(small, "SALUTES YOU", t, a + BEAT, a + EACH, x, 0.24f) }
+            land(big, others[i], t, a, a + EACH, x, 0.12f); land(small, tr("SALUTES YOU"), t, a + BEAT, a + EACH, x, 0.24f) }
         t < CROWN -> { big.alpha = 0f; land(small, star, t, YOU + 2 * BEAT, CROWN, 0f, 0.345f) }
         t < HIT -> { big.alpha = 0f; small.alpha = 0f }
-        else -> { land(big, "STAR CAPTAIN", t, HIT, length - 0.6f, 0f, 0.02f); land(small, star + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.155f) }
+        else -> { land(big, tr("STAR CAPTAIN"), t, HIT, length - 0.6f, 0f, 0.02f); land(small, star + " · 501 AGP", t, HIT + 2 * BEAT, length - 0.6f, 0f, 0.155f) }
     } }
     override fun black(t: Float) = maxOf(1f - t / 1.2f, (t - (length - 1.1f)) / 1f)
     override fun next() { startActivity(android.content.Intent(this, EndingActivity::class.java).putExtra("who", who)) }

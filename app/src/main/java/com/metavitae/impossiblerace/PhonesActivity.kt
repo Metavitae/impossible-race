@@ -29,16 +29,16 @@ class PhonesActivity : Activity() {
         col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(24), px(68), px(24), px(28)) }
         root.addView(ScrollView(this).apply { addView(col) }, FrameLayout.LayoutParams(-1, -1))
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(24), px(8)); setBackgroundColor(Color.argb(0xE6, 6, 5, 20)) }
-        bar.addView(button("‹ BACK") { finish() })
-        bar.addView(Look.text(this, 20f, bold = true).apply { text = "MY PHONES"; letterSpacing = 0.1f; setPadding(px(16), 0, 0, 0) })
+        bar.addView(button(tr("‹ BACK")) { finish() })
+        bar.addView(Look.text(this, 20f, bold = true).apply { text = tr("MY PHONES"); letterSpacing = 0.1f; setPadding(px(16), 0, 0, 0) })
         root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
     }
     override fun onResume() {
         super.onResume()
         Nearby.ask = { code, a -> showCode(code, a) }
-        Nearby.linked = { m -> trying = false; closeCode(); note = if (m != null) "Linked with ${m.name}. From now on both phones share one season." else "Not linked. Check that both phones are on this page and on the same wifi, then try again."; shown = "" }
-        Season.answered = { SeasonAsk.close(this) }; Season.changed = { from -> SeasonAsk.close(this); note = "This season just came over from $from."; shown = "" }; Season.question = { SeasonAsk.show(this) }
+        Nearby.linked = { m -> trying = false; closeCode(); note = if (m != null) tr("Linked with {0}. From now on both phones share one season.", m.name) else tr("Not linked. Check that both phones are on this page and on the same wifi, then try again."); shown = "" }
+        Season.answered = { SeasonAsk.close(this) }; Season.changed = { from -> SeasonAsk.close(this); note = tr("This season just came over from {0}.", from); shown = "" }; Season.question = { SeasonAsk.show(this) }
         Nearby.use(this, this, linking = true, sync = true); ui.post(tick)
         if (Season.waiting != null) SeasonAsk.show(this)
     }
@@ -52,25 +52,25 @@ class PhonesActivity : Activity() {
         val now = mine.joinToString { "${it.id}${Nearby.seen[it.id]?.fresh}" } + "|" + near.joinToString { "${it.id}${it.name}" } + "|" + folk.joinToString { "${it.id}${it.races}${Nearby.seen[it.id]?.fresh}" } + "|" + copies.joinToString { it.first.name } + "|" + note + trying + card.line + Season.waiting?.line
         if (now == shown) return; shown = now; col.removeAllViews()
 
-        head("YOUR SEASON", null)
-        line(card.line + (if (card.by.isNotEmpty() && mine.isNotEmpty()) " · last raced on ${card.by}" else ""), 15f, Color.WHITE)
+        head(tr("YOUR SEASON"), null)
+        line(card.line + (if (card.by.isNotEmpty() && mine.isNotEmpty()) tr(" · last raced on {0}", card.by) else ""), 15f, Color.WHITE)
         if (note.isNotEmpty()) line(note, 14f, Color.rgb(255, 205, 110))
-        if (Season.waiting != null) row("Your phones have two different seasons.", null, "CHOOSE ONE", true) { SeasonAsk.show(this) }
+        if (Season.waiting != null) row(tr("Your phones have two different seasons."), null, tr("CHOOSE ONE"), true) { SeasonAsk.show(this) }
 
-        head("LINKED PHONES", if (mine.isEmpty()) "Do you play on more than one phone? Link them once: start a season on one, carry on with it on the other." else "They trade the season by themselves when both have the game's menu open on the same wifi or hotspot.")
-        for (m in mine) row(m.name, if (Nearby.seen[m.id]?.fresh == true) "Here now" else "Not nearby", "UNLINK") { Look.confirm(this, "Unlink ${m.name}?", "Each phone keeps the season it has now, and they stop sharing. Do the same on the other phone.", "UNLINK") { Nearby.unlink(this, m.id); note = "" } }
+        head(tr("LINKED PHONES"), if (mine.isEmpty()) tr("Do you play on more than one phone? Link them once: start a season on one, carry on with it on the other.") else tr("They trade the season by themselves when both have the game's menu open on the same wifi or hotspot."))
+        for (m in mine) row(m.name, if (Nearby.seen[m.id]?.fresh == true) tr("Here now") else tr("Not nearby"), tr("UNLINK")) { Look.confirm(this, tr("Unlink {0}?", m.name), tr("Each phone keeps the season it has now, and they stop sharing. Do the same on the other phone."), tr("UNLINK")) { Nearby.unlink(this, m.id); note = "" } }
 
-        head(if (mine.isEmpty()) "LINK A PHONE" else "LINK ANOTHER PHONE", "Open this same page on your other phone (Settings, My phones), on the same wifi or hotspot. It appears here.")
-        for (s in near) row(s.name, "On this page now", if (trying) "WAIT…" else "LINK", true) { if (!trying) { trying = true; note = ""; Nearby.link(s); ui.postDelayed({ if (codeCard == null) trying = false }, 9000) } }
-        if (near.isEmpty()) line("Looking for your other phone…", 14f, Color.argb(0x99, 255, 255, 255))
+        head(if (mine.isEmpty()) tr("LINK A PHONE") else tr("LINK ANOTHER PHONE"), tr("Open this same page on your other phone (Settings, My phones), on the same wifi or hotspot. It appears here."))
+        for (s in near) row(s.name, tr("On this page now"), if (trying) tr("WAIT…") else tr("LINK"), true) { if (!trying) { trying = true; note = ""; Nearby.link(s); ui.postDelayed({ if (codeCard == null) trying = false }, 9000) } }
+        if (near.isEmpty()) line(tr("Looking for your other phone…"), 14f, Color.argb(0x99, 255, 255, 255))
 
-        head("PEOPLE YOU RACED", if (folk.isEmpty()) "Friends you race with show up here. Next time one of them hosts nearby, the game offers to join with one tap." else "When one of them hosts nearby, the game offers to join with one tap.")
-        val day = SimpleDateFormat("d MMM", Locale.US)
-        for (f in folk) row(f.name, (if (Nearby.seen[f.id]?.fresh == true) "Here now · " else "") + "${f.races} ${if (f.races == 1) "race" else "races"} · last on ${day.format(Date(f.last))}", "FORGET") { Look.confirm(this, "Forget ${f.name}?", "The game stops offering their races. You can still join them from RACE A FRIEND.", "FORGET") { Nearby.forget(this, f.id) } }
+        head(tr("PEOPLE YOU RACED"), if (folk.isEmpty()) tr("Friends you race with show up here. Next time one of them hosts nearby, the game offers to join with one tap.") else tr("When one of them hosts nearby, the game offers to join with one tap."))
+        val day = SimpleDateFormat("d MMM", L.locale())
+        for (f in folk) row(f.name, (if (Nearby.seen[f.id]?.fresh == true) tr("Here now · ") else "") + tr("{0} {1} · last on {2}", f.races, if (f.races == 1) tr("race") else tr("races"), day.format(Date(f.last))), tr("FORGET")) { Look.confirm(this, tr("Forget {0}?", f.name), tr("The game stops offering their races. You can still join them from RACE A FRIEND."), tr("FORGET")) { Nearby.forget(this, f.id) } }
 
-        if (copies.isNotEmpty()) { head("SEASONS KEPT AS A COPY", "The ones you didn't pick. The game keeps the last ten.")
-            val whenF = SimpleDateFormat("d MMM, HH:mm", Locale.US)
-            for ((f, k) in copies) row(k.line, "From ${k.phone} · ${whenF.format(Date(k.at))}", "BRING BACK") { Look.confirm(this, "Bring this season back?", "${k.line}\n\nThe season you have now is kept as a copy.", "BRING BACK") { Season.bringBack(f); note = "That season is back." } } }
+        if (copies.isNotEmpty()) { head(tr("SEASONS KEPT AS A COPY"), tr("The ones you didn't pick. The game keeps the last ten."))
+            val whenF = SimpleDateFormat("d MMM, HH:mm", L.locale())
+            for ((f, k) in copies) row(k.line, tr("From {0} · {1}", k.phone, whenF.format(Date(k.at))), tr("BRING BACK")) { Look.confirm(this, tr("Bring this season back?"), tr("{0}\n\nThe season you have now is kept as a copy.", k.line), tr("BRING BACK")) { Season.bringBack(f); note = tr("That season is back.") } } }
     }
     private fun head(t: String, l: String?) {
         col.addView(Look.text(this, 15f, Color.rgb(255, 205, 110), true).apply { text = t; letterSpacing = 0.14f }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(if (col.childCount == 0) 6 else 30) })
@@ -93,12 +93,12 @@ class PhonesActivity : Activity() {
         closeCode(); answer = a
         val shade = FrameLayout(this).apply { setBackgroundColor(Color.argb(0xB0, 0, 0, 0)); isClickable = true }
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(this@PhonesActivity, 20f, Color.argb(0xF2, 14, 14, 34)); setPadding(px(28), px(20), px(28), px(20)) }
-        card.addView(Look.text(this, 17f, bold = true).apply { text = "Is this number on both phones?" }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(Look.text(this, 17f, bold = true).apply { text = tr("Is this number on both phones?") }, LinearLayout.LayoutParams(-2, -2))
         card.addView(Look.text(this, 46f, Color.rgb(255, 205, 110), true).apply { text = code.take(3) + " " + code.drop(3); letterSpacing = 0.1f; setPadding(0, px(14), 0, px(14)); contentDescription = code.toList().joinToString(" ") }, LinearLayout.LayoutParams(-2, -2))
-        val done = Look.text(this, 13f, Color.argb(0xBB, 255, 255, 255)).apply { text = "Tap YES on both. Tap NO if it isn't your phone."; gravity = Gravity.CENTER }; card.addView(done, LinearLayout.LayoutParams(-2, -2))
+        val done = Look.text(this, 13f, Color.argb(0xBB, 255, 255, 255)).apply { text = tr("Tap YES on both. Tap NO if it isn't your phone."); gravity = Gravity.CENTER }; card.addView(done, LinearLayout.LayoutParams(-2, -2))
         val row = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, px(18), 0, 0) }
-        row.addView(button("NO") { answer = null; a(false); trying = false; closeCode() })
-        row.addView(button("YES, THE SAME", true) { answer = null; a(true); row.visibility = View.INVISIBLE; done.text = "Now tap YES on the other phone." }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(16) })
+        row.addView(button(tr("NO")) { answer = null; a(false); trying = false; closeCode() })
+        row.addView(button(tr("YES, THE SAME"), true) { answer = null; a(true); row.visibility = View.INVISIBLE; done.text = tr("Now tap YES on the other phone.") }, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(16) })
         card.addView(row, LinearLayout.LayoutParams(-2, -2)); shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); root.addView(shade, FrameLayout.LayoutParams(-1, -1)); codeCard = shade
         card.alpha = 0f; card.translationY = 12 * dp; card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
@@ -116,16 +116,16 @@ object SeasonAsk {
         fun px(v: Int) = (v * d).toInt()
         val shade = FrameLayout(a).apply { tag = TAG; setBackgroundColor(Color.argb(0xB0, 0, 0, 0)); isClickable = true }
         val card = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = Look.glass(a, 20f, Color.argb(0xF2, 14, 14, 34)); setPadding(px(24), px(18), px(24), px(16)) }
-        card.addView(Look.text(a, 19f, bold = true).apply { text = "Which season do you want to keep?" }, LinearLayout.LayoutParams(-2, -2))
-        card.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = "Both phones carry on with it. The other one is kept as a copy in MY PHONES."; gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(16)) }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(Look.text(a, 19f, bold = true).apply { text = tr("Which season do you want to keep?") }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(Look.text(a, 13f, Color.argb(0xCC, 255, 255, 255)).apply { text = tr("Both phones carry on with it. The other one is kept as a copy in MY PHONES."); gravity = Gravity.CENTER; setPadding(0, px(8), 0, px(16)) }, LinearLayout.LayoutParams(-2, -2))
         val row = LinearLayout(a)
         fun pick(title: String, s: Season.Card, mine: Boolean) = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; background = Look.glass(a, 16f, Color.argb(0x66, 10, 12, 30), Palette.argb(if (mine) Palette.player else Palette.floors[1])); setPadding(px(14), px(16), px(14), px(16))
             addView(Look.text(a, 12f, Palette.argb(if (mine) Palette.player else Palette.floors[1]), true).apply { text = title.uppercase(); letterSpacing = 0.1f; gravity = Gravity.CENTER })
-            addView(Look.text(a, 20f, bold = true).apply { text = if (s.race >= Gp.RACES) "Finished" else "Race ${s.race + 1} of ${Gp.RACES}"; setPadding(0, px(8), 0, px(4)) })
-            addView(Look.text(a, 14f).apply { text = "${s.points} points · ${s.money} credits" })
-            contentDescription = "Keep the season of $title. ${s.line}"; setOnClickListener { content.removeView(shade); Season.choose(mine) } }
-        row.addView(pick("This phone", me, true), LinearLayout.LayoutParams(px(220), -2)); row.addView(pick(k.phone, k, false), LinearLayout.LayoutParams(px(220), -2).apply { marginStart = px(16) }); card.addView(row, LinearLayout.LayoutParams(-2, -2))   // every line as wide as it needs: one narrow line used to squeeze the rest
-        card.addView(Look.text(a, 14f, Color.argb(0xCC, 255, 255, 255), true).apply { text = "Not now"; gravity = Gravity.CENTER; minHeight = px(48); minWidth = px(120); setOnClickListener { Season.notNow(); content.removeView(shade) } }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(8) })
+            addView(Look.text(a, 20f, bold = true).apply { text = if (s.race >= Gp.RACES) tr("Finished") else tr("Race {0} of {1}", s.race + 1, Gp.RACES); setPadding(0, px(8), 0, px(4)) })
+            addView(Look.text(a, 14f).apply { text = tr("{0} points · {1} credits", s.points, s.money) })
+            contentDescription = tr("Keep the season of {0}. {1}", title, s.line); setOnClickListener { content.removeView(shade); Season.choose(mine) } }
+        row.addView(pick(tr("This phone"), me, true), LinearLayout.LayoutParams(px(220), -2)); row.addView(pick(k.phone, k, false), LinearLayout.LayoutParams(px(220), -2).apply { marginStart = px(16) }); card.addView(row, LinearLayout.LayoutParams(-2, -2))   // every line as wide as it needs: one narrow line used to squeeze the rest
+        card.addView(Look.text(a, 14f, Color.argb(0xCC, 255, 255, 255), true).apply { text = tr("Not now"); gravity = Gravity.CENTER; minHeight = px(48); minWidth = px(120); setOnClickListener { Season.notNow(); content.removeView(shade) } }, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(8) })
         shade.addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER)); content.addView(shade, FrameLayout.LayoutParams(-1, -1))
         card.alpha = 0f; card.translationY = 12 * d; card.animate().alpha(1f).translationY(0f).setDuration(200).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }

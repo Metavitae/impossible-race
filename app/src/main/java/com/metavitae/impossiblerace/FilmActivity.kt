@@ -42,7 +42,7 @@ import kotlin.math.sin
 class FilmActivity : Activity(), Choreographer.FrameCallback {
     companion object {
         const val PRE = 3.0f
-        val SUBTITLES = arrayOf("THE GOLDEN SUN", "THE COPPER SUN", "THE GIANT OF FIRE", "THE BLADE OF LIGHT", "THE BLUE CROWN", "THE DARK SUN")
+        val SUBTITLES = arrayOf(tr("THE GOLDEN SUN"), tr("THE COPPER SUN"), tr("THE GIANT OF FIRE"), tr("THE BLADE OF LIGHT"), tr("THE BLUE CROWN"), tr("THE DARK SUN"))
         val FILES = arrayOf("auren", "cobre", "brasa", "cian", "albor", "umbra")
         /** Where each planet sits on its 900 x 514 system sheet: planet x, y, its danger vignette x, y (same as CinemaActivity). */
         val AT = arrayOf(
@@ -90,7 +90,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         root.addView(title, FrameLayout.LayoutParams(-1, -2, Gravity.CENTER))
         sub = Look.text(this, Settings.subSize(this, 15f), Color.argb(0xEE, 255, 255, 255)).apply { gravity = Gravity.CENTER; maxWidth = (680 * dp).toInt(); alpha = 0f }
         root.addView(sub, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (10 * dp).toInt() })
-        val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = "SKIP  ›"; setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { end() } }
+        val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("SKIP  ›"); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { end() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
         setContentView(root)
         try {
@@ -114,10 +114,10 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         if (!voiceStarted && t >= PRE) { voiceStarted = true; voice?.start() }
         val c = cues.firstOrNull { t >= it.first && t < it.second + 0.35f }
         if (!intent.getBooleanExtra("quiet", false)) { duck += ((if (cues.any { t >= it.first - 0.3f && t < it.second + 0.7f }) 0.42f else 0.9f) - duck) * 0.05f; val m = Settings.musicVol(this) * duck; try { music?.setVolume(m, m) } catch (e: Exception) { } }
-        if (c != null && subsOn) { if (sub.text != c.third) sub.text = c.third; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
+        if (c != null && subsOn) { val now = tr(c.third); if (sub.text != now) sub.text = now; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         val ts = plan.system + 3.7f
         title.alpha = if (t > ts) ((t - ts) / 1.6f).coerceIn(0f, 1f) * (1f - ((t - (plan.end - 1.4f)) / 1.2f).coerceIn(0f, 1f)) else 0f
-        if (t > ts && title.text.isEmpty()) title.text = Cosmos.SUNS[sunIx].name.uppercase() + "\n" + SUBTITLES[sunIx] + " · ${sunIx + 1} OF 6"
+        if (t > ts && title.text.isEmpty()) title.text = Cosmos.SUNS[sunIx].name.uppercase() + "\n" + tr(SUBTITLES[sunIx]) + tr(" · {0} OF 6", sunIx + 1)
         flat.t = t; flat.invalidate()
         if (t >= plan.end) { end(); return }
         Choreographer.getInstance().postFrameCallback(this)
@@ -240,7 +240,7 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
                     val focus = ((t - starts[i] - 0.25f) / 1.0f).coerceIn(0f, 1f)
                     sheet(cv, sh, sx, sy, z, ease(focus), 0.9f)                                              // the focus pulls in
                     dust(cv, w, h, i, u)                                                                        // nearest: out-of-focus dust
-                    label(cv, Cosmos.SUNS[sunIx].name.uppercase() + " · ${i + 1} OF 5 · " + Cosmos.SUNS[sunIx].planets[i].name.uppercase(), w, h)
+                    label(cv, Cosmos.SUNS[sunIx].name.uppercase() + tr(" · {0} OF 5 · ", i + 1) + Cosmos.SUNS[sunIx].planets[i].name.uppercase(), w, h)
                 }
             }
             // the haze and the letterbox (2.39:1), on every shot

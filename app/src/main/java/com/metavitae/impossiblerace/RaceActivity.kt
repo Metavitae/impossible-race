@@ -86,7 +86,7 @@ class RaceActivity : Activity() {
             row.visibility = View.VISIBLE
             val me = rv == null
             val out = if (me) r.out else rv!!.out
-            val code = if (me) (if (remote && !joined && !intent.hasExtra("replay")) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else "YOU")   // a joined friend is YOU (was the host's name)
+            val code = if (me) (if (remote && !joined && !intent.hasExtra("replay")) "★" + (intent.getStringExtra("host") ?: "PIL").take(3).uppercase() else tr("YOU"))   // a joined friend is YOU (was the host's name)
             else if (rv!!.human || rv.name.startsWith("★")) "★" + rv.name.removePrefix("★").take(3).uppercase() else rv.name.take(3).uppercase()
             val c = Palette.argb(if (me) mineC else rv!!.color)
             val extra = when {
@@ -132,9 +132,9 @@ class RaceActivity : Activity() {
             val uri = contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
             if (uri != null) contentResolver.openOutputStream(uri)?.use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
             bmp.recycle()
-            ui.post { sounds.play("beep", 0.5f, 1.4f); say("Snap saved in your photos", 1400) }
+            ui.post { sounds.play("beep", 0.5f, 1.4f); say(tr("Snap saved in your photos"), 1400) }
             if (::diary.isInitialized) diary.line("SNAP $name")
-        } catch (e: Exception) { ui.post { say("The snap could not be saved", 1600) } }
+        } catch (e: Exception) { ui.post { say(tr("The snap could not be saved"), 1600) } }
     }
     private lateinit var pipFrame: FrameLayout; private lateinit var pipLabel: TextView
     private var pipH = 0
@@ -219,13 +219,13 @@ class RaceActivity : Activity() {
         val shade = FrameLayout(this).apply { setBackgroundColor(Color.argb(0xD9, 4, 4, 14)); isClickable = true; isFocusable = true }
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(20f, 0xF2); setPadding((24 * dp).toInt(), (18 * dp).toInt(), (24 * dp).toInt(), (18 * dp).toInt()) }
         val words = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        words.addView(text(21f, Color.rgb(255, 205, 110), bold = true).apply { text = "Look around before you play" })
-        for (l in listOf("Kids: play with a grown-up watching.",
-            "Clear the floor. Stay away from stairs, roads, water and anything you could trip over or bump into.",
-            "Look up from the phone often. Stand still when you can, and stop if you feel dizzy.")) { words.addView(space(10)); words.addView(text(16f).apply { text = l }) }
+        words.addView(text(21f, Color.rgb(255, 205, 110), bold = true).apply { text = tr("Look around before you play") })
+        for (l in listOf(tr("Kids: play with a grown-up watching."),
+            tr("Clear the floor. Stay away from stairs, roads, water and anything you could trip over or bump into."),
+            tr("Look up from the phone often. Stand still when you can, and stop if you feel dizzy."))) { words.addView(space(10)); words.addView(text(16f).apply { text = l }) }
         card.addView(android.widget.ScrollView(this).apply { addView(words) }, LinearLayout.LayoutParams(-1, 0, 1f))   // long text scrolls; the button always shows
         card.addView(space(14))
-        card.addView(text(16f, bold = true).apply { text = "MY SPACE IS SAFE"; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.9f)); cornerRadius = 24 * dp }; setPadding(0, (14 * dp).toInt(), 0, (14 * dp).toInt())
+        card.addView(text(16f, bold = true).apply { text = tr("MY SPACE IS SAFE"); gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.9f)); cornerRadius = 24 * dp }; setPadding(0, (14 * dp).toInt(), 0, (14 * dp).toInt())
             setOnClickListener { diary.line("SAFETY read"); (shade.parent as? ViewGroup)?.removeView(shade) } }, LinearLayout.LayoutParams(-1, -2))
         shade.addView(card, lp(520, 280, Gravity.CENTER))
         findViewById<FrameLayout>(android.R.id.content).addView(shade, FrameLayout.LayoutParams(-1, -1))
@@ -291,7 +291,7 @@ class RaceActivity : Activity() {
         val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         lapTime = text(20f, bold = true, mono = true).apply { text = "0.00" }
         val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((12 * dp).toInt(), 0, 0, 0) }
-        bestTime = text(11f, Color.argb(0xCC, 255, 255, 255)).apply { text = "LAP 1"; maxWidth = (150 * dp).toInt(); maxLines = 1 }
+        bestTime = text(11f, Color.argb(0xCC, 255, 255, 255)).apply { text = tr("LAP 1"); maxWidth = (150 * dp).toInt(); maxLines = 1 }
         gap = text(12f, Color.WHITE, true).apply { maxWidth = (150 * dp).toInt(); maxLines = 1 }
         // the ship just ahead (gap in seconds), or a warning when one is closing in from behind
         rivalLine = text(12f, Color.WHITE, true).apply { maxWidth = (170 * dp).toInt(); maxLines = 1; visibility = View.GONE }
@@ -314,7 +314,7 @@ class RaceActivity : Activity() {
         // the radar spheres' gap labels ("+12.4 s"), and the spectators' SNAP button
         for (i in 0 until 6) { val tv = text(11f, Color.WHITE, true).apply { visibility = View.GONE; background = glass(10f); setPadding((7 * dp).toInt(), (2 * dp).toInt(), (7 * dp).toInt(), (2 * dp).toInt()) }
             root.addView(tv, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START)); tagViews.add(tv) }
-        snapBtn = text(13f, Color.WHITE, true).apply { text = "SNAP"; gravity = Gravity.CENTER; background = glass(22f); visibility = View.GONE
+        snapBtn = text(13f, Color.WHITE, true).apply { text = tr("SNAP"); gravity = Gravity.CENTER; background = glass(22f); visibility = View.GONE
             setOnClickListener { view.snapWanted = true; scaleX = 0.85f; scaleY = 0.85f; animate().scaleX(1f).scaleY(1f).setDuration(160).start() } }
         root.addView(snapBtn, lp(84, 44, Gravity.TOP or Gravity.CENTER_HORIZONTAL, t = 76))   // the small window has the bottom centre
         view.onSnap = { bmp -> saveSnap(bmp) }
@@ -322,27 +322,27 @@ class RaceActivity : Activity() {
 
         // top right: help, new race, home
         val menu = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        viewBtn = roundButton("CHASE", 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
+        viewBtn = roundButton(tr("CHASE"), 44, 12f) { switchView() }.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
         // founder, Nov 15: "clean up and simplify". The top bar keeps REC, PAUSE, ⋯ and ⌂; the rest folds into ⋯ (a short list under it)
         val extras = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END; visibility = View.GONE }
         fun closeExtras() { extras.visibility = View.GONE }
         fun extra(b: TextView) { extras.addView(b, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }) }
         fun pad(b: TextView) = b.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
         // REC: the game's own screen recorder (the 8T's own one failed him); into the gallery, Movies › Six Suns GP
-        recBtn = pad(roundButton("● REC", 44, 12f) { toggleRec() })
+        recBtn = pad(roundButton(tr("● REC"), 44, 12f) { toggleRec() })
         menu.addView(recBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         // PAUSE: solo races only (a race shared with friends can't stop for one phone)
-        pauseBtn = pad(roundButton("PAUSE", 44, 12f) { togglePause() }).apply { visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
+        pauseBtn = pad(roundButton(tr("PAUSE"), 44, 12f) { togglePause() }).apply { visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
         menu.addView(pauseBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         menu.addView(roundButton("⋯", 44, 18f) { extras.visibility = if (extras.visibility == View.VISIBLE) View.GONE else View.VISIBLE }, LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
         menu.addView(roundButton("⌂", 44, 18f) { finish() }, LinearLayout.LayoutParams((44 * dp).toInt(), (44 * dp).toInt()))
         // in ⋯: BOARD (set the track again), LINK (watch-by-link QR), PHOTO STOP (park a ship by you), LOOK (turn the phone to look), HOW TO PLAY, NEW RACE
-        if (ar) { boardBtn = pad(roundButton("SET TRACK AGAIN", 44, 12f) { closeExtras(); setBoardAgain() }); extra(boardBtn!!) }
-        linkBtn = pad(roundButton("WATCH LINK", 44, 12f) { closeExtras(); showLink() }).apply { visibility = View.GONE }; extra(linkBtn)
-        photoBtn = pad(roundButton("PHOTO STOP", 44, 12f) { closeExtras(); photoStop() }).apply { visibility = View.GONE }; extra(photoBtn)
-        lookBtn = pad(roundButton("LOOK", 44, 12f) { closeExtras(); toggleLook() }).apply { visibility = View.GONE }; extra(lookBtn)
-        extra(pad(roundButton("HOW TO PLAY", 44, 12f) { closeExtras(); showHowTo() }))
-        extra(pad(roundButton("NEW RACE", 44, 12f) { closeExtras(); newRace() }))
+        if (ar) { boardBtn = pad(roundButton(tr("SET TRACK AGAIN"), 44, 12f) { closeExtras(); setBoardAgain() }); extra(boardBtn!!) }
+        linkBtn = pad(roundButton(tr("WATCH LINK"), 44, 12f) { closeExtras(); showLink() }).apply { visibility = View.GONE }; extra(linkBtn)
+        photoBtn = pad(roundButton(tr("PHOTO STOP"), 44, 12f) { closeExtras(); photoStop() }).apply { visibility = View.GONE }; extra(photoBtn)
+        lookBtn = pad(roundButton(tr("LOOK"), 44, 12f) { closeExtras(); toggleLook() }).apply { visibility = View.GONE }; extra(lookBtn)
+        extra(pad(roundButton(tr("HOW TO PLAY"), 44, 12f) { closeExtras(); showHowTo() }))
+        extra(pad(roundButton(tr("NEW RACE"), 44, 12f) { closeExtras(); newRace() }))
         root.addView(extras, lp(-2, -2, Gravity.TOP or Gravity.END, t = 64, r = 16)); hud.add(extras)
         root.addView(menu, lp(-2, -2, Gravity.TOP or Gravity.END, t = 16, r = 16)); hud.add(menu)
         // (no separate view button: the small window is the switch; viewBtn stays as a hidden holder for older code)
@@ -383,8 +383,8 @@ class RaceActivity : Activity() {
 
         // bottom left: FIRE, showing what you hold
         val fire = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
-        fireBtn = roundButton("FIRE", 64, 13f) { hostTapped(); view.tapUse = true }
-        fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = "empty" }
+        fireBtn = roundButton(tr("FIRE"), 64, 13f) { hostTapped(); view.tapUse = true }
+        fireLabel = text(11f, Color.argb(0xDD, 255, 255, 255), true).apply { gravity = Gravity.CENTER; text = tr("empty") }
         fire.addView(fireBtn, LinearLayout.LayoutParams((64 * dp).toInt(), (64 * dp).toInt())); fire.addView(space(6)); fire.addView(fireLabel)
         root.addView(fire, lp(-2, -2, Gravity.BOTTOM or Gravity.START, l = 30, bt = 124)); hud.add(fire)   // above the left steering
 
@@ -396,7 +396,7 @@ class RaceActivity : Activity() {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = glass(18f, 0x99); setPadding((18 * dp).toInt(), (12 * dp).toInt(), (18 * dp).toInt(), (14 * dp).toInt()) }
         setInfo = text(14f, Color.WHITE, true).apply { gravity = Gravity.CENTER; maxWidth = (460 * dp).toInt() }
         setBtn = text(17f, Color.WHITE, true).apply {
-            text = "SET TRACK HERE"; gravity = Gravity.CENTER
+            text = tr("SET TRACK HERE"); gravity = Gravity.CENTER
             background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.9f)); cornerRadius = 26 * dp }
             setPadding((28 * dp).toInt(), (14 * dp).toInt(), (28 * dp).toInt(), (14 * dp).toInt())
             setOnClickListener { view.setCornerRequest = true; sounds.play("beep", 0.6f, 1.2f) }
@@ -410,7 +410,7 @@ class RaceActivity : Activity() {
             background = GradientDrawable().apply { setColor(Color.TRANSPARENT); cornerRadius = 10 * dp; setStroke((2 * dp).toInt(), Color.argb(0xAA, 255, 255, 255)) }
             setOnClickListener { switchView() }   // the small window shows the next view; tap it to go there
         }
-        pipLabel = text(10f, Color.WHITE, true).apply { text = "CHASE"; setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt()); background = glass(8f, 0x88) }
+        pipLabel = text(10f, Color.WHITE, true).apply { text = tr("CHASE"); setPadding((8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt()); background = glass(8f, 0x88) }
         pipFrame.addView(pipLabel, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START))
         root.addView(pipFrame, FrameLayout.LayoutParams(0, 0, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         raceOnly.add(pipFrame)
@@ -443,7 +443,7 @@ class RaceActivity : Activity() {
             MotionEvent.ACTION_MOVE -> if (arPinch > 30f && d > 30f) {
                 val m = view.sizeM * d / arPinch; arPinch = d
                 view.queueEvent { view.resizeAr(m) }
-                if (ev.eventTime - arPinchSaid > 250) { arPinchSaid = ev.eventTime; say(TrackChoice.label(TrackChoice.round(m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M))) + " track", 900) }
+                if (ev.eventTime - arPinchSaid > 250) { arPinchSaid = ev.eventTime; say(TrackChoice.label(TrackChoice.round(m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M))) + tr(" track"), 900) }
             }
             MotionEvent.ACTION_POINTER_UP -> { arPinch = 0f; if (!remote) TrackChoice.setSizeM(this, TrackChoice.round(view.sizeM)) }
         }
@@ -473,7 +473,7 @@ class RaceActivity : Activity() {
     }
 
     /** The game's "left"/"right" turned into the side you see on the screen right now. */
-    private fun onScreen(side: String): String = if (view.gameLeftOnScreenLeft) side else when (side) { "left" -> "right"; "right" -> "left"; else -> side }
+    private fun onScreen(side: String): String = (if (view.gameLeftOnScreenLeft) side else when (side) { "left" -> "right"; "right" -> "left"; else -> side }).let { tr(it) }
 
     /** The race is over for the player: the order as it stands (rivals still on track are placed by where they are). */
     /** The Moon pass warning: a deep sound when its sign first shows; the very first one ever is explained in slow motion. */
@@ -485,8 +485,8 @@ class RaceActivity : Activity() {
             if (testStep == null && tutorial == null && !Prefs.seenMoon(this)) {
                 Prefs.setSeenMoon(this)
                 view.slowMo = 0.3f; moonSlowUntil = System.currentTimeMillis() + 4200
-                say("A MOON! Its gravity swings your ship round it. Be at FULL SPEED (step 3) before the launch, or it pulls you in.", 4200)
-            } else say("Moon ahead: full speed!", 1600)
+                say(tr("A MOON! Its gravity swings your ship round it. Be at FULL SPEED (step 3) before the launch, or it pulls you in."), 4200)
+            } else say(tr("Moon ahead: full speed!"), 1600)
         }
     }
 
@@ -549,7 +549,7 @@ class RaceActivity : Activity() {
     private val finalRace: Boolean get() = intent.getIntExtra("gp", -1) == Gp.RACES - 1
     /** Friends on several phones, not a Grand Prix race: the celebration is for the best friend (founder, Dec 23). */
     private val forFun: Boolean get() = gpPlanet == null && !gpShared && race.rivals.any { it.friend } && !(remote && !joined && listener?.latest?.let { Link.meta(it) }?.gp == true)
-    private fun winnerName(who: Int): String = if (who < 0) (if (watching) intent.getStringExtra("host") ?: "HOST" else "YOU") else race.rivals.getOrNull(who)?.name?.removePrefix("★") ?: ""
+    private fun winnerName(who: Int): String = if (who < 0) (if (watching) intent.getStringExtra("host") ?: tr("HOST") else tr("YOU")) else race.rivals.getOrNull(who)?.name?.removePrefix("★") ?: ""
     /** The moment the race has a winner (any ship, any phone): fireworks (RaceView), a brass fanfare, the name big. */
     private fun onWinner(who: Int) {
         if (isFinishing || testStep != null) return
@@ -557,7 +557,7 @@ class RaceActivity : Activity() {
         fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.musicVol(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
         val nm = winnerName(who)
         val beaten = forFun && race.rivals.any { !it.friend && it.finished() }   // a computer was faster: say it as it is
-        say(if (who < 0 && !watching) (if (beaten) "YOU BEAT YOUR FRIENDS!" else "YOU WIN!") else if (beaten) "${nm.uppercase()} IS THE FIRST FRIEND HOME!" else "${nm.uppercase()} WINS!", 3200)
+        say(if (who < 0 && !watching) (if (beaten) tr("YOU BEAT YOUR FRIENDS!") else tr("YOU WIN!")) else if (beaten) tr("{0} IS THE FIRST FRIEND HOME!", nm.uppercase()) else tr("{0} WINS!", nm.uppercase()), 3200)
         flash(if (who < 0) mineC else race.rivals[who].color, 0.6f)
         // a watching phone never finishes a race of its own: its podium comes a moment after the winner crosses
         if (remote && !joined) ui.postDelayed({ if (!isFinishing) showPodium() }, 3500)
@@ -578,7 +578,7 @@ class RaceActivity : Activity() {
         val ord = race.celebrated(forFun).take(3)
         val names = Array(3) { "" }; val faces = Array(3) { "" }; val ships = IntArray(3) { -1 }; val cols = FloatArray(9)
         for ((i, rv) in ord.withIndex()) {
-            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: "HOST") else myName
+            names[i] = rv?.name?.removePrefix("★") ?: if (watching) (intent.getStringExtra("host") ?: tr("HOST")) else myName
             faces[i] = pictureOf(rv)
             ships[i] = rv?.ship ?: (race.me - 1)   // the ship I fly (it always showed the pink one)
             val c = rv?.color ?: mineC; cols[i * 3] = c[0]; cols[i * 3 + 1] = c[1]; cols[i * 3 + 2] = c[2]
@@ -641,7 +641,7 @@ class RaceActivity : Activity() {
         if (isFinishing) return
         val left = if (together && !remote) race.rivals.filter { it.human && !it.out && !it.finished() }.map { it.name.removePrefix("★") } else emptyList()
         if (left.isEmpty() || System.currentTimeMillis() - t0 > 90_000) { then(); return }
-        say("Waiting for ${left.joinToString(", ")} to finish", 1500)
+        say(tr("Waiting for {0} to finish", left.joinToString(", ")), 1500)
         ui.postDelayed({ afterFriends(t0, then) }, 1000)
     }
     private fun closing() {
@@ -649,14 +649,14 @@ class RaceActivity : Activity() {
         ui.postDelayed({
             val p = race.place()   // read together with the list, so they always agree
             val rows = race.order().filter { it != null || !watching }.map { rv ->
-                ResultCard.Row(pictureOf(rv), rv?.name?.removePrefix("★") ?: "YOU", rv?.color ?: mineC, when {
-                    if (rv == null) race.out else rv.out -> "OUT"; rv == null -> Race.clock(race.finishTime) + " s"; rv.finished() -> Race.clock(rv.finishTime) + " s"; else -> "still racing" }, rv == null) }
-            val title = if (watching) "Race over" else if (race.out) "Eliminated" else when (p) { 1 -> "You won!"; 2 -> "2nd place!"; 3 -> "3rd place"; else -> "Place $p of ${race.rivals.size + 1}" }
-            if (joined && gpShared && hostIsMine) ResultCard.show(this, title, rows, "Your other phone keeps this race in your shared season.", "DONE", { finish() })
-            else if (joined && gpShared) ResultCard.show(this, title, rows, "This race counts in your own Grand Prix.", "CONTINUE", { startActivity(Intent(this, GpActivity::class.java)); finish() })
-            else if ((gpPlanet != null && !watching) || joined) ResultCard.show(this, title, rows, "", if (joined) "DONE" else "CONTINUE", { finish() })
-            else if (together) ResultCard.show(this, title, rows, "", "NEXT RACE", { startActivity(ChooseActivity.host(this)); finish() }, "HOME", { finish() })
-            else ResultCard.show(this, title, rows, "", "RACE AGAIN", { newRace() }, "HOME", { finish() })
+                ResultCard.Row(pictureOf(rv), rv?.name?.removePrefix("★") ?: tr("YOU"), rv?.color ?: mineC, when {
+                    if (rv == null) race.out else rv.out -> tr("OUT"); rv == null -> Race.clock(race.finishTime) + " s"; rv.finished() -> Race.clock(rv.finishTime) + " s"; else -> tr("still racing") }, rv == null) }
+            val title = if (watching) tr("Race over") else if (race.out) tr("Eliminated") else when (p) { 1 -> tr("You won!"); 2 -> tr("2nd place!"); 3 -> tr("3rd place"); else -> tr("Place {0} of {1}", p, race.rivals.size + 1) }
+            if (joined && gpShared && hostIsMine) ResultCard.show(this, title, rows, tr("Your other phone keeps this race in your shared season."), tr("DONE"), { finish() })
+            else if (joined && gpShared) ResultCard.show(this, title, rows, tr("This race counts in your own Grand Prix."), tr("CONTINUE"), { startActivity(Intent(this, GpActivity::class.java)); finish() })
+            else if ((gpPlanet != null && !watching) || joined) ResultCard.show(this, title, rows, "", if (joined) tr("DONE") else tr("CONTINUE"), { finish() })
+            else if (together) ResultCard.show(this, title, rows, "", tr("NEXT RACE"), { startActivity(ChooseActivity.host(this)); finish() }, tr("HOME"), { finish() })
+            else ResultCard.show(this, title, rows, "", tr("RACE AGAIN"), { newRace() }, tr("HOME"), { finish() })
             if (selfFly) ui.postDelayed({ if (!isFinishing) { TrackChoice.nextWorld(this); recreate() } }, 12000)   // the next race on its own, on the next of the 30 worlds
         }, 1900)
     }
@@ -665,7 +665,7 @@ class RaceActivity : Activity() {
     private var lastHostTap = 0L; private var hostAuto = false
     private fun hostTapped() {
         lastHostTap = System.currentTimeMillis()
-        if (hostAuto) { hostAuto = false; view.autopilot = selfFly; say("Your ship is yours again", 1200) }
+        if (hostAuto) { hostAuto = false; view.autopilot = selfFly; say(tr("Your ship is yours again"), 1200) }
     }
     /** After 12 s with no tap, while friends race, the host's ship flies itself (so the race always ends); any tap takes it back. */
     private val hostIdleTick = object : Runnable {
@@ -673,7 +673,7 @@ class RaceActivity : Activity() {
             if (isFinishing) return
             if (together && started && !hostAuto && !race.out && race.finishTime < 0 && (seats?.names()?.isNotEmpty() == true)) {
                 if (lastHostTap == 0L) lastHostTap = System.currentTimeMillis()
-                if (System.currentTimeMillis() - lastHostTap > 12000) { hostAuto = true; view.autopilot = true; say("Nobody is flying your ship: it flies itself. Tap to take it back.", 2600) }
+                if (System.currentTimeMillis() - lastHostTap > 12000) { hostAuto = true; view.autopilot = true; say(tr("Nobody is flying your ship: it flies itself. Tap to take it back."), 2600) }
             }
             ui.postDelayed(this, 1000)
         }
@@ -682,7 +682,7 @@ class RaceActivity : Activity() {
     private fun steer(side: Int) {
         if (!started) return
         hostTapped()
-        if (race.out && race.rivals.isNotEmpty()) { val n = view.nextSpectate(race); if (n.isNotEmpty()) say("Watching $n", 900); measure.spectateSwitches++; return }
+        if (race.out && race.rivals.isNotEmpty()) { val n = view.nextSpectate(race); if (n.isNotEmpty()) say(tr("Watching {0}", n), 900); measure.spectateSwitches++; return }
         view.steerScreen = side; lastSteerSide = side
         arrow(side, Color.WHITE)
         // the sound comes with the answer (lane change, rail bump, slipping), not with the tap
@@ -710,10 +710,10 @@ class RaceActivity : Activity() {
     /** Set the board again: the race stops, the setting layer comes back. */
     private fun setBoardAgain() {
         music?.stop(); music = null
-        view.running = false; started = false; view.cam = RaceView.Cam.TABLE; viewBtn.text = "CHASE"; pipLabel.text = "CHASE"
+        view.running = false; started = false; view.cam = RaceView.Cam.TABLE; viewBtn.text = tr("CHASE"); pipLabel.text = tr("CHASE")
         view.resetBoard()
         view.queueEvent { race = if (tutorial != null) Race(track, freshTerrain()) else makeRace(); view.race = race; finishShown = false; if (tutorial != null) { val nt = Tutorial(race); tutorial = nt; view.tutorial = nt; ui.post { lessonShown = null; finishedShown = false } } }
-        diary.line("BOARD AGAIN"); say("Set the board again", 1500)
+        diary.line("BOARD AGAIN"); say(tr("Set the board again"), 1500)
     }
 
     /** The view goes TABLE → CHASE → 1ST PERSON → TABLE (tap the small window, which shows the next one). */
@@ -721,10 +721,10 @@ class RaceActivity : Activity() {
         setCam(when (view.cam) { RaceView.Cam.TABLE -> RaceView.Cam.CHASE; RaceView.Cam.CHASE -> RaceView.Cam.POV; RaceView.Cam.POV -> RaceView.Cam.TABLE })
     }
 
-    private fun camName(c: RaceView.Cam) = when (c) { RaceView.Cam.TABLE -> if (ar) "TABLE VIEW" else "TRACK VIEW"; RaceView.Cam.CHASE -> "CHASE"; RaceView.Cam.POV -> "1ST PERSON" }
+    private fun camName(c: RaceView.Cam) = when (c) { RaceView.Cam.TABLE -> if (ar) tr("TABLE VIEW") else tr("TRACK VIEW"); RaceView.Cam.CHASE -> tr("CHASE"); RaceView.Cam.POV -> tr("1ST PERSON") }
 
     private fun setCam(c: RaceView.Cam) {
-        if (ar && view.phase != RaceView.Phase.PLACED) { say("Set the track first", 1500); return }
+        if (ar && view.phase != RaceView.Phase.PLACED) { say(tr("Set the track first"), 1500); return }
         view.cam = c
         val next = when (c) { RaceView.Cam.TABLE -> RaceView.Cam.CHASE; RaceView.Cam.CHASE -> RaceView.Cam.POV; RaceView.Cam.POV -> RaceView.Cam.TABLE }
         viewBtn.text = camName(next)
@@ -796,7 +796,7 @@ class RaceActivity : Activity() {
         val go = object : Runnable {
             override fun run() {
                 if (isFinishing) return
-                countdown.text = if (n > 0) "$n" else "GO"
+                countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
                 if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, 1000) }
@@ -812,10 +812,10 @@ class RaceActivity : Activity() {
         startSharing()
         if (waitCard != null) return
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; background = glass(20f, 0xAA); setPadding((24 * dp).toInt(), (18 * dp).toInt(), (24 * dp).toInt(), (18 * dp).toInt()) }
-        card.addView(text(20f, bold = true).apply { text = "RACE TOGETHER"; letterSpacing = 0.12f })
+        card.addView(text(20f, bold = true).apply { text = tr("RACE TOGETHER"); letterSpacing = 0.12f })
         val t = text(15f).apply { gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, (12 * dp).toInt()) }
         card.addView(t)
-        card.addView(roundButton("START", 84, 16f) { race.rivals.forEach { if (!it.human) it.friend = false }; seats?.here()?.forEach { if (Nearby.seen.containsKey(it.id)) Nearby.met(this, it.id, it.name) }; Nearby.leave(this); hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
+        card.addView(roundButton(tr("START"), 84, 16f) { race.rivals.forEach { if (!it.human) it.friend = false }; seats?.here()?.forEach { if (Nearby.seen.containsKey(it.id)) Nearby.met(this, it.id, it.name) }; Nearby.leave(this); hostGo = true; waitCard?.visibility = View.GONE; startCountdown() })
         (window.decorView.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as FrameLayout).addView(card, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
         waitCard = card; waitText = t
         ui.post(waitTick)
@@ -824,8 +824,8 @@ class RaceActivity : Activity() {
         override fun run() {
             if (isFinishing || hostGo) return
             val names = seats?.names() ?: emptyList()
-            waitText?.text = "On the other phones: open Six Suns GP, tap RACE FRIENDS, then JOIN.\n(Same wifi or this phone's hotspot. Up to 5 friends.)\n" + (if (gpPlanet != null) "A Grand Prix race: it counts in everyone's own season.\n" else "") + "\n" +
-                (if (names.isEmpty()) "Nobody has joined yet." else "Joined: " + names.joinToString(", ")) + "\nEmpty seats are flown by the computer."
+            waitText?.text = tr("On the other phones: open Six Suns GP, tap RACE FRIENDS, then JOIN.\n(Same wifi or this phone's hotspot. Up to 5 friends.)\n") + (if (gpPlanet != null) tr("A Grand Prix race: it counts in everyone's own season.\n") else "") + "\n" +
+                (if (names.isEmpty()) tr("Nobody has joined yet.") else tr("Joined: ") + names.joinToString(", ")) + tr("\nEmpty seats are flown by the computer.")
             ui.postDelayed(this, 500)
         }
     }
@@ -852,12 +852,12 @@ class RaceActivity : Activity() {
     private var web: WebWatch? = null; private lateinit var linkBtn: TextView
     /** The watch link: a QR code and the address, for phones and TVs on the same wifi. */
     private fun showLink() {
-        val url = web?.url() ?: run { say("Not on a wifi: the watch link needs one", 1800); return }
+        val url = web?.url() ?: run { say(tr("Not on a wifi: the watch link needs one"), 1800); return }
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL; setPadding((20 * dp).toInt(), (12 * dp).toInt(), (20 * dp).toInt(), (8 * dp).toInt()) }
         WebWatch.qr(url, (200 * dp).toInt())?.let { bmp -> box.addView(android.widget.ImageView(this).apply { setImageBitmap(bmp) }, LinearLayout.LayoutParams((200 * dp).toInt(), (200 * dp).toInt())) }
         box.addView(TextView(this).apply { text = url; textSize = 18f; setTypeface(typeface, android.graphics.Typeface.BOLD); gravity = Gravity.CENTER; setPadding(0, (8 * dp).toInt(), 0, 0) })
-        box.addView(TextView(this).apply { text = "Scan or open this on any phone, tablet or TV on this wifi to watch the race live."; gravity = Gravity.CENTER; setPadding(0, (4 * dp).toInt(), 0, 0) })
-        android.app.AlertDialog.Builder(this).setTitle("WATCH THIS RACE").setView(box).setPositiveButton("OK", null).show()
+        box.addView(TextView(this).apply { text = tr("Scan or open this on any phone, tablet or TV on this wifi to watch the race live."); gravity = Gravity.CENTER; setPadding(0, (4 * dp).toInt(), 0, 0) })
+        android.app.AlertDialog.Builder(this).setTitle(tr("WATCH THIS RACE")).setView(box).setPositiveButton("OK", null).show()
     }
     // ---------- LOOK: turn the phone, turn the view (watching on the screen) ----------
     private lateinit var lookBtn: TextView
@@ -867,10 +867,10 @@ class RaceActivity : Activity() {
     private lateinit var recBtn: TextView
     private val recTick = object : Runnable { override fun run() {
         if (!::recBtn.isInitialized) return
-        if (RecService.running) { val s = ((System.currentTimeMillis() - RecService.startedAt) / 1000).toInt(); recBtn.text = "■ STOP  %d:%02d".format(s / 60, s % 60); recBtn.setTextColor(Color.rgb(255, 90, 90))
+        if (RecService.running) { val s = ((System.currentTimeMillis() - RecService.startedAt) / 1000).toInt(); recBtn.text = tr("■ STOP  %d:%02d").format(s / 60, s % 60); recBtn.setTextColor(Color.rgb(255, 90, 90))
             if (!hudHidden && System.currentTimeMillis() - lastTouch > 3000) showHud(false)
             ui.postDelayed(this, 500) }
-        else { recBtn.text = "● REC"; recBtn.setTextColor(Color.WHITE); if (hudHidden) showHud(true) }
+        else { recBtn.text = tr("● REC"); recBtn.setTextColor(Color.WHITE); if (hudHidden) showHud(true) }
     } }
     /** While recording, the buttons fade away after 3 s without a touch so the video shows only the race; any touch brings them back (founder, Nov 15). */
     private var lastTouch = 0L; private var hudHidden = false
@@ -899,28 +899,28 @@ class RaceActivity : Activity() {
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(req, res, data)
         if (req != RecService.REQ) return
-        if (res != Activity.RESULT_OK || data == null) { say("Recording not started", 1500); return }
-        RecService.onDone = { ok -> recBeep(2); ui.post(recTick); say(if (ok) "Video saved · Gallery › Movies › Six Suns GP" else "The recording could not be saved", 3500) }
+        if (res != Activity.RESULT_OK || data == null) { say(tr("Recording not started"), 1500); return }
+        RecService.onDone = { ok -> recBeep(2); ui.post(recTick); say(if (ok) tr("Video saved · Gallery › Movies › Six Suns GP") else tr("The recording could not be saved"), 3500) }
         RecService.begin(this, res, data); lastTouch = System.currentTimeMillis()
-        ui.postDelayed({ if (RecService.running) { recBeep(1); say("Recording · tap STOP when done", 1500) }; ui.post(recTick) }, 600)
+        ui.postDelayed({ if (RecService.running) { recBeep(1); say(tr("Recording · tap STOP when done"), 1500) }; ui.post(recTick) }, 600)
     }
     private fun togglePause() {
         if (!started) return
         view.paused = !view.paused
-        pauseBtn.text = if (view.paused) "RESUME" else "PAUSE"
-        if (view.paused) { sounds.keepOnly(emptySet()); commentary?.hush(); music?.pause(); say("PAUSED · two fingers resize the track · tap RESUME to race on", 4000) }
-        else { music?.play(); say("GO!", 900) }
+        pauseBtn.text = if (view.paused) tr("RESUME") else tr("PAUSE")
+        if (view.paused) { sounds.keepOnly(emptySet()); commentary?.hush(); music?.pause(); say(tr("PAUSED · two fingers resize the track · tap RESUME to race on"), 4000) }
+        else { music?.play(); say(tr("GO!"), 900) }
         if (::diary.isInitialized) diary.line(if (view.paused) "PAUSE" else "RESUME")
     }
     private var parkIdx = -1
     private fun photoStop() {
         val ord = race.order()
         parkIdx++
-        if (parkIdx >= ord.size) { parkIdx = -1; view.parkWho = -2; photoBtn.text = "PHOTO STOP"; say("Photo stop over", 1200); return }
+        if (parkIdx >= ord.size) { parkIdx = -1; view.parkWho = -2; photoBtn.text = tr("PHOTO STOP"); say(tr("Photo stop over"), 1200); return }
         val rv = ord[parkIdx]
         view.parkWho = if (rv == null) -1 else race.rivals.indexOf(rv)
-        photoBtn.text = "PHOTO STOP ${parkIdx + 1}/${ord.size}"
-        say((rv?.name?.removePrefix("★") ?: (intent.getStringExtra("host") ?: "The leader")) + " parks next to you. Tap again for the next ship.", 2600)
+        photoBtn.text = tr("PHOTO STOP {0}/{1}", parkIdx + 1, ord.size)
+        say((rv?.name?.removePrefix("★") ?: (intent.getStringExtra("host") ?: tr("The leader"))) + tr(" parks next to you. Tap again for the next ship."), 2600)
     }
     private var looking = false; private var look0: FloatArray? = null; private var view0 = floatArrayOf(0f, 0f)
     private val lookSensor = object : android.hardware.SensorEventListener {
@@ -940,15 +940,15 @@ class RaceActivity : Activity() {
     private fun toggleLook() {
         val sm = getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager
         val sen = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GAME_ROTATION_VECTOR) ?: sm.getDefaultSensor(android.hardware.Sensor.TYPE_ROTATION_VECTOR)
-        if (sen == null) { say("This phone has no motion sensor for LOOK", 1800); return }
+        if (sen == null) { say(tr("This phone has no motion sensor for LOOK"), 1800); return }
         looking = !looking
         if (looking) {
             view.cam = RaceView.Cam.TABLE; pipLabel.text = camName(RaceView.Cam.CHASE)
             look0 = null; view0 = floatArrayOf(view.yaw, view.pitch)
             sm.registerListener(lookSensor, sen, android.hardware.SensorManager.SENSOR_DELAY_GAME)
-            say("Turn and tilt the phone to look around. Pinch to come closer.", 2200)
+            say(tr("Turn and tilt the phone to look around. Pinch to come closer."), 2200)
         } else sm.unregisterListener(lookSensor)
-        lookBtn.alpha = if (looking) 1f else 0.7f; lookBtn.text = if (looking) "LOOK ●" else "LOOK"
+        lookBtn.alpha = if (looking) 1f else 0.7f; lookBtn.text = if (looking) tr("LOOK ●") else tr("LOOK")
     }
     private fun stopLook() { if (looking) { looking = false; (getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).unregisterListener(lookSensor) } }
 
@@ -957,13 +957,13 @@ class RaceActivity : Activity() {
         if (!joined && ar) photoBtn.visibility = View.VISIBLE
         val l: Link.Feed = intent.getStringExtra("replay")?.let { Replay.Player(java.io.File(it)) } ?: Link.Listener(this); listener = l
         view.spectating = !joined
-        val hostName = intent.getStringExtra("host") ?: "HOST"
+        val hostName = intent.getStringExtra("host") ?: tr("HOST")
         // the lag fix (Nov 23): ships fly on between the host's packets and corrections fade in; my own taps show at once
         val sm = com.metavitae.impossiblerace.engine.Smooth(); var seen: ByteArray? = null
         view.remoteApply = { dt ->
             val b = l.latest
             if (b != null && b !== seen) { seen = b; sm.beforePacket(race); val bends = race.bends; val st = Link.apply(b, race, if (joined) myId else 0, hostName); if (st >= 0) mySeat = st; sm.afterPacket(race)
-                if (joined && race.bends > bends) ui.post { sounds.play("chime", 0.8f); say("AROUND THE BEND!" + if (gpShared) " +${Gp.BEND_BONUS}" else "", 1700) } }
+                if (joined && race.bends > bends) ui.post { sounds.play("chime", 0.8f); say(tr("AROUND THE BEND!") + if (gpShared) " +${Gp.BEND_BONUS}" else "", 1700) } }
             sm.advance(race, dt)
         }
         if (joined) {
@@ -976,7 +976,7 @@ class RaceActivity : Activity() {
         started = true; view.running = true
         nightlifeStart()
         for (v in raceOnly) if (v !== timesPanel && v !== pipFrame) v.visibility = View.GONE
-        say(if (intent.hasExtra("replay")) "SAVED RACE · it plays again at the end" else "LIVE · ${intent.getStringExtra("host") ?: "a race nearby"}", 3000)
+        say(if (intent.hasExtra("replay")) tr("SAVED RACE · it plays again at the end") else tr("LIVE · {0}", intent.getStringExtra("host") ?: tr("a race nearby")), 3000)
         ui.post(watchTick)
     }
     /** A friend's phone: say hello to the host 15 times a second (with the taps so far); show when the race starts. */
@@ -993,8 +993,8 @@ class RaceActivity : Activity() {
             guest?.send()
             if (!metHost) { val h = Nearby.idAt(l.from); if (h > 0) { metHost = true; hostIsMine = Nearby.isMine(this@RaceActivity, h); Nearby.met(this@RaceActivity, h, intent.getStringExtra("host") ?: ""); Nearby.leave(this@RaceActivity) } }
             val st = l.latest?.let { Link.started(it) } ?: false
-            if (!st && !hostStarted && banner.alpha < 0.1f) say("You're in! Waiting for ${intent.getStringExtra("host") ?: "the host"} to start…", 1500)
-            if (st && !hostStarted) { hostStarted = true; sounds.play("go"); say("GO!", 1200) }
+            if (!st && !hostStarted && banner.alpha < 0.1f) say(tr("You're in! Waiting for {0} to start…", intent.getStringExtra("host") ?: tr("the host")), 1500)
+            if (st && !hostStarted) { hostStarted = true; sounds.play("go"); say(tr("GO!"), 1200) }
             if (race.finishTime >= 0 && !finishShown) showFinish()
             ui.postDelayed(this, 33)
         }
@@ -1004,7 +1004,7 @@ class RaceActivity : Activity() {
             if (isFinishing) return
             val l = listener ?: return
             if (!joined) for (v in listOf(steerL, steerR, fireBtn, upBtn, downBtn)) v.visibility = View.GONE
-            if (System.currentTimeMillis() - l.latestAt > 3000) say("Signal lost: the race may be over", 1500)
+            if (System.currentTimeMillis() - l.latestAt > 3000) say(tr("Signal lost: the race may be over"), 1500)
             // the racing phone moved on to a new race (self-flying practice): follow it onto the new track
             val m = l.latest?.let { Link.meta(it) }
             if (!joined && m != null && m.seed != intent.getLongExtra("seed", m.seed)) {
@@ -1117,24 +1117,24 @@ class RaceActivity : Activity() {
             if (setting) {
                 view.lastMessage?.let { say(it, 3000); view.lastMessage = null }
                 val ph = view.phase
-                setBtn.text = "SET TRACK HERE"
+                setBtn.text = tr("SET TRACK HERE")
                 setBtn.alpha = if (ph == RaceView.Phase.SEARCHING || view.aim == null) 0.45f else 1f
                 cross.setTextColor(if (view.aimOnSurface) Color.rgb(120, 255, 160) else Color.WHITE)
                 setInfo.text = when {
-                    view.cameraDark -> "The camera sees black. Lift the phone and point it at the table."
-                    view.trackingLost -> "Move the phone slowly so the camera can see the table."
-                    ph == RaceView.Phase.SEARCHING -> "Looking for the table... move the phone slowly over it."
-                    else -> (if (view.aimOnSurface) "Surface found. " else if (view.instantAllowed) "Surface not sure yet: you can still place it. " else "") +
-                        "Aim the + where the middle of the track goes, tap SET TRACK HERE.\n" +
-                        TrackChoice.label(view.sizeM) + " track: two fingers make it bigger or smaller" + (if (view.sizeM >= 2.5f) ". It goes all around you." else ".")
+                    view.cameraDark -> tr("The camera sees black. Lift the phone and point it at the table.")
+                    view.trackingLost -> tr("Move the phone slowly so the camera can see the table.")
+                    ph == RaceView.Phase.SEARCHING -> tr("Looking for the table... move the phone slowly over it.")
+                    else -> (if (view.aimOnSurface) tr("Surface found. ") else if (view.instantAllowed) tr("Surface not sure yet: you can still place it. ") else "") +
+                        tr("Aim the + where the middle of the track goes, tap SET TRACK HERE.\n") +
+                        TrackChoice.label(view.sizeM) + tr(" track: two fingers make it bigger or smaller") + (if (view.sizeM >= 2.5f) tr(". It goes all around you.") else ".")
                 }
                 measure.setup(ph)
             } else if (ar && view.phase == RaceView.Phase.PLACED && !started && !countingDown) {
                 measure.placed(view.boardSizeM)
-                say("Track set: " + TrackChoice.describe(track, sizeM), 2500)
+                say(tr("Track set: ") + TrackChoice.describe(track, sizeM), 2500)
                 startCountdown()
             }
-            if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say("Hold on: finding the table again", 1500) }
+            if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say(tr("Hold on: finding the table again"), 1500) }
             measure.sample(view.fps, view.trianglesLastFrame)
             tutorial?.let { updateLesson(it) }
             if (tutorial == null) pulseTestFocus()
@@ -1178,13 +1178,13 @@ class RaceActivity : Activity() {
         val first = { n: String -> n.substringBefore(' ').uppercase() }
         when {
             behind != null && gb < 0.6f -> {
-                rivalLine.text = "▼ ${first(behind.name)} CLOSING · " + String.format(Locale.US, "%.1f s", gb)
+                rivalLine.text = tr("▼ {0} CLOSING · ", first(behind.name)) + String.format(Locale.US, "%.1f s", gb)
                 rivalLine.setTextColor(Color.rgb(255, 120, 110))
                 if (!closingShown) { closingShown = true; rivalLine.scaleX = 1.25f; rivalLine.scaleY = 1.25f; rivalLine.animate().scaleX(1f).scaleY(1f).setDuration(260).start() }
             }
             ahead != null && ga < 4f -> {
                 closingShown = false
-                rivalLine.text = (if (ga < 0.5f) "▲ ${first(ahead.name)} · PASS!" else "▲ ${first(ahead.name)} +") + (if (ga < 0.5f) "" else String.format(Locale.US, "%.1f s", ga))
+                rivalLine.text = (if (ga < 0.5f) tr("▲ {0} · PASS!", first(ahead.name)) else "▲ ${first(ahead.name)} +") + (if (ga < 0.5f) "" else String.format(Locale.US, "%.1f s", ga))
                 rivalLine.setTextColor(if (ga < 0.5f) Color.rgb(120, 255, 170) else Color.rgb(230, 235, 255))
             }
             else -> { closingShown = false; rivalLine.text = "" }
@@ -1197,7 +1197,7 @@ class RaceActivity : Activity() {
         val k = if (watching || remote && !joined || r.out || r.raceDone() || r.lockT < 0.04f) 0f else r.lockT
         if (k <= 0f) { if (lockShown) { lockShown = false; lockHot = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
         val now = android.os.SystemClock.uptimeMillis(); if (k > 0.75f) lockHot = true; val hot = lockHot   // once the shot is coming it stays red until it is over
-        lockChip.text = if (hot) "CHANGE LANE!" else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: "A RIVAL") + " AIMS AT YOU"
+        lockChip.text = if (hot) tr("CHANGE LANE!") else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) + tr(" AIMS AT YOU")
         lockChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) }
         if (!lockShown) { lockShown = true; lockChip.animate().cancel(); lockChip.scaleX = 1.3f; lockChip.scaleY = 1.3f; lockChip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start(); buzz.touch(60, 0.8f) }
         if (now - lockBeep > (420 - 270 * k).toLong()) { lockBeep = now; sounds.play("beep", 0.35f + 0.25f * k, 1f + 0.5f * k) }
@@ -1218,24 +1218,24 @@ class RaceActivity : Activity() {
         } else if (::dmgRow.isInitialized) dmgRow.visibility = View.GONE
         if (r.out && r.rivals.isNotEmpty()) {
             val sp = view.spectated(r)
-            bestTime.text = if (watching) "WATCHING" else "OUT · SPECTATING"
-            gap.text = sp?.let { s -> "${s.name.substringBefore(' ')} P${r.order().indexOf(s) + 1}" } ?: "RACE OVER"
+            bestTime.text = if (watching) tr("WATCHING") else tr("OUT · SPECTATING")
+            gap.text = sp?.let { s -> "${s.name.substringBefore(' ')} P${r.order().indexOf(s) + 1}" } ?: tr("RACE OVER")
             gap.setTextColor(Color.rgb(200, 210, 255))
             showStandings(r)
             if (r.allDone() && !finishShown) ui.post { showFinish() }
         } else if (r.rivals.isNotEmpty()) {
             val lap = (r.lapsDone + 1).coerceAtMost(r.raceLaps)
-            bestTime.text = if (r.raceDone()) "FINISHED" else "LAP $lap/${r.raceLaps}"
+            bestTime.text = if (r.raceDone()) tr("FINISHED") else tr("LAP {0}/{1}", lap, r.raceLaps)
             val p = r.place()
             gap.text = ""; gap.visibility = View.GONE   // the strip shows the places
             gap.setTextColor(if (p == 1) Color.rgb(120, 255, 170) else if (p <= 3) Color.rgb(255, 230, 140) else Color.rgb(255, 150, 130))
             showRivalLine(r)
             showStandings(r)
-        } else bestTime.text = r.best?.let { "LAP ${r.lapsDone + 1} · BEST ${Race.clock(it.time)}" } ?: "LAP 1"
+        } else bestTime.text = r.best?.let { tr("LAP {0} · BEST {1}", r.lapsDone + 1, Race.clock(it.time)) } ?: tr("LAP 1")
         val g = r.gapToGhost()
         if (r.rivals.isEmpty() || r.out) gap.visibility = View.VISIBLE
         if (g.isNaN()) { if (r.rivals.isEmpty()) gap.text = "" } else {
-            gap.text = (if (g <= 0) "AHEAD " else "BEHIND +") + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE)
+            gap.text = (if (g <= 0) tr("AHEAD ") else tr("BEHIND +")) + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE)
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
         val lvl = r.speedLevel()
@@ -1246,8 +1246,8 @@ class RaceActivity : Activity() {
         val ramp = moonAhead ?: if (r.falling == 0) r.rampAhead(Physics.RAMP_ASK * 1.75f) else null   // the sign comes sooner since the ships fly faster
         if (ramp != null) {
             val need = ramp[1].toInt(); val on = lvl == need || need >= 3 && lvl > need; val moon = ramp[2] > 0.5f
-            rampChip.text = if (moon) (if (need >= 3) "MOON · FULL SPEED" else "MOON · STEP $need") + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
-                else "RAMP · STEP $need" + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
+            rampChip.text = if (moon) (if (need >= 3) tr("MOON · FULL SPEED") else tr("MOON · STEP {0}", need)) + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
+                else tr("RAMP · STEP {0}", need) + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
             rampChip.background = GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) }
             if (moon) moonWarning(need, ramp[0])
             val sign = moon || tutorial != null
@@ -1261,9 +1261,9 @@ class RaceActivity : Activity() {
             val c = if (i == 3) Palette.item(Item.WARP) else Palette.player
             stepBars[i].background = GradientDrawable().apply { cornerRadius = 3 * dp; setColor(if (on) Palette.argb(c, 1f) else Color.argb(if (i == 3) 0x22 else 0x44, 255, 255, 255)) }
         }
-        stepLabel.text = if (lvl == 4) "WARP" else "STEP $lvl"
+        stepLabel.text = if (lvl == 4) tr("WARP") else tr("STEP {0}", lvl)
         val h = r.held
-        fireLabel.text = h?.label ?: "empty"
+        fireLabel.text = h?.let { tr(it.label) } ?: tr("empty")
         fireBtn.background = GradientDrawable().apply { cornerRadius = 32 * dp; setColor(if (h != null) Palette.argb(Palette.item(h), 0.55f) else Color.argb(0x55, 6, 8, 20)); setStroke((2 * dp).toInt(), if (h != null) Palette.argb(Palette.item(h)) else Color.argb(0x40, 255, 255, 255)) }
     }
 
@@ -1281,24 +1281,24 @@ class RaceActivity : Activity() {
                 "STEP" -> when {
                     e.detail.startsWith("up") -> { sounds.play("pickup", 0.6f, 0.8f + 0.15f * race.speedStep); flash(Palette.player, 0.6f) }
                     e.detail.startsWith("down") -> { sounds.play("lose", 0.5f, 1.4f); flash(floatArrayOf(0.4f, 0.6f, 1f), 0.6f) }
-                    else -> { sounds.play("fizzle", 0.6f); hint(if (e.detail.startsWith("top")) "Step 3 is the top. Only a Warp goes faster." else "Step 1 is the slowest", 1600) }
+                    else -> { sounds.play("fizzle", 0.6f); hint(if (e.detail.startsWith("top")) tr("Step 3 is the top. Only a Warp goes faster.") else tr("Step 1 is the slowest"), 1600) }
                 }
-                "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); hint("Got: " + k.label + (if (k.ammo) " — tap FIRE" else " — tap FIRE to use"), 1800) }
+                "PICKUP" -> { val k = Item.valueOf(e.detail); sounds.play("pickup"); flash(Palette.item(k)); hint(tr("Got: ") + tr(k.label) + (if (k.ammo) tr(" — tap FIRE") else tr(" — tap FIRE to use")), 1800) }
                 "FIRE" -> { val k = Item.valueOf(e.detail); sounds.play(if (k == Item.ROCKET) "rocket" else "shot"); flash(Palette.item(k), 0.7f) }
-                "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); hint("Nothing to fire", 1200) }
-                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) hint("WARP!", 1200); if (k == Item.SLOW_GHOST && race.slowTimeT > 0) hint("Slow time: the rivals crawl!", 1600) }
-                "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); hint("Back to step ${race.speedStep}", 1200) }
-                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); hint(when (e.detail) { "SLICK" -> "Slick! No steering for a moment"; "ICE" -> "Ice! You slid a lane"; "GLUE" -> "Glue! Slowed down"; else -> "Meteorite! Knocked a lane" }, 1600) }
-                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); hint(if (e.detail == "corner") "Too fast for that corner! Brake before turns" else "Rocket hit!", 1800) }
-                "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); hint("Too fast! Tap ▼", 900) }
-                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); hint(when (e.detail) { "WIND" -> "Shield held against the wind"; "TWINS" -> "Shield held against the pull"; else -> "Shield took the hit" }, 1400) }
+                "EMPTY" -> { sounds.play("fizzle"); flash(floatArrayOf(0.5f, 0.5f, 0.5f), 0.5f); hint(tr("Nothing to fire"), 1200) }
+                "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) hint(tr("WARP!"), 1200); if (k == Item.SLOW_GHOST && race.slowTimeT > 0) hint(tr("Slow time: the rivals crawl!"), 1600) }
+                "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); hint(tr("Back to step {0}", race.speedStep), 1200) }
+                "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); hint(when (e.detail) { "SLICK" -> tr("Slick! No steering for a moment"); "ICE" -> tr("Ice! You slid a lane"); "GLUE" -> tr("Glue! Slowed down"); else -> tr("Meteorite! Knocked a lane") }, 1600) }
+                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); hint(if (e.detail == "corner") tr("Too fast for that corner! Brake before turns") else tr("Rocket hit!"), 1800) }
+                "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); hint(tr("Too fast! Tap ▼"), 900) }
+                "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); hint(when (e.detail) { "WIND" -> tr("Shield held against the wind"); "TWINS" -> tr("Shield held against the pull"); else -> tr("Shield took the hit") }, 1400) }
                 "GRIP_SAVED" -> { sounds.play("shield", 0.6f, 1.3f); flash(Palette.item(Item.GRIP)) }
-                "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); hint("Ghost hit! It lost 1.2 s", 1600) }
+                "HIT_GHOST" -> { sounds.play("win", 0.7f, 1.4f); flash(Palette.ghost); hint(tr("Ghost hit! It lost 1.2 s"), 1600) }
                 "GHOST_FIRE" -> sounds.play("shot", 0.4f, 0.7f)
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
                 "BLAST" -> loud(race.blasts.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("boom", 0.55f * it, 1.15f) }
-                "BEND" -> { sounds.play("chime", 0.8f); say("AROUND THE BEND!" + if (gpPlanet != null) " +${Gp.BEND_BONUS}" else "", 1700) }
-                "GRUDGE" -> say("${e.detail.substringBefore(' ').uppercase()} WANTS REVENGE!", 1500)
+                "BEND" -> { sounds.play("chime", 0.8f); say(tr("AROUND THE BEND!") + if (gpPlanet != null) " +${Gp.BEND_BONUS}" else "", 1700) }
+                "GRUDGE" -> say(tr("{0} WANTS REVENGE!", e.detail.substringBefore(' ').uppercase()), 1500)
                 "CLEAR" -> loud(race.pops.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.5f * it, 1.5f) }   // a peril shot off the road
                 "BREAK" -> loud(race.breaks.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.6f * it, 0.7f) }   // a thrown rock breaks apart
                 "BUMP" -> sounds.play("hit", 0.4f, 1.5f)   // my thrown rock bounces off a rail
@@ -1307,68 +1307,68 @@ class RaceActivity : Activity() {
                 "CRASH" -> { sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.5f, 0.3f), 0.6f) }
                 "LANE" -> { sounds.play("swish", 0.55f, if (e.detail == "left") 0.9f else 1.1f); sounds.play("beep", 0.15f, if (e.detail == "left") 0.85f else 1.05f) }
                 "BOOST" -> { sounds.play("sling", 0.7f, 1.2f); flash(Palette.player, 0.4f) }
-                "RAIL" -> { sounds.play("hit", 0.45f, 0.7f); arrow(lastSteerSide, Color.rgb(255, 90, 90)); hint("Outer lane: steer the other way", 900) }
-                "SLIPPING" -> { sounds.play("skid", 0.5f, 1.3f); arrow(lastSteerSide, Color.rgb(200, 120, 255)); hint("Slick! No steering for a moment", 900) }
+                "RAIL" -> { sounds.play("hit", 0.45f, 0.7f); arrow(lastSteerSide, Color.rgb(255, 90, 90)); hint(tr("Outer lane: steer the other way"), 900) }
+                "SLIPPING" -> { sounds.play("skid", 0.5f, 1.3f); arrow(lastSteerSide, Color.rgb(200, 120, 255)); hint(tr("Slick! No steering for a moment"), 900) }
                 "LOST" -> sounds.play("fizzle", 0.35f, 1.4f)
                 "FALL" -> if (e.detail.startsWith("moon")) { sounds.play("lose"); sounds.play("boom", 0.6f, 0.6f); flash(floatArrayOf(1f, 0.35f, 0.2f)); val need = track.segmentAt(race.s).need
-                    say(if (e.detail == "moon_in") "Too slow for the Moon! It needs full speed" else "Too fast: you flew off into space! It needs STEP $need", 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
-                    hint(if (e.detail == "short") "Too slow for the ramp! It needs step $need" else "Too fast for the ramp! It needs step $need", 2200) }
+                    say(if (e.detail == "moon_in") tr("Too slow for the Moon! It needs full speed") else tr("Too fast: you flew off into space! It needs STEP {0}", need), 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
+                    hint(if (e.detail == "short") tr("Too slow for the ramp! It needs step {0}", need) else tr("Too fast for the ramp! It needs step {0}", need), 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
-                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); hint("Orbit made! Moon pass done", 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
+                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); hint(tr("Orbit made! Moon pass done"), 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
-                    if (left == 1) { sounds.play("lap"); hint("Final lap! You're P${race.place()}", 2200) }
-                    else if (left > 1) hint("Lap ${race.lapsDone + 1} of ${race.raceLaps} · P${race.place()}", 1800)
+                    if (left == 1) { sounds.play("lap"); hint(tr("Final lap! You're P{0}", race.place()), 2200) }
+                    else if (left > 1) hint(tr("Lap {0} of {1} · P{2}", race.lapsDone + 1, race.raceLaps, race.place()), 1800)
                 } else {
                     sounds.play("portal")
                     when {
-                        e.detail.startsWith("first") -> { sounds.play("lap"); hint("Lap ${Race.clock(race.lastLapTime)} s. Now race your ghost!", 3000) }
-                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); hint("You beat the ghost! ${Race.clock(race.lastLapTime)} s", 3000) }
-                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); hint("The ghost won. ${Race.clock(race.lastLapTime)} s", 3000) }
+                        e.detail.startsWith("first") -> { sounds.play("lap"); hint(tr("Lap {0} s. Now race your ghost!", Race.clock(race.lastLapTime)), 3000) }
+                        e.detail.startsWith("beat") -> { sounds.play("win"); flash(floatArrayOf(0.4f, 1f, 0.6f)); hint(tr("You beat the ghost! {0} s", Race.clock(race.lastLapTime)), 3000) }
+                        else -> { sounds.play("lose"); flash(floatArrayOf(1f, 0.4f, 0.4f), 0.6f); hint(tr("The ghost won. {0} s", Race.clock(race.lastLapTime)), 3000) }
                     }
                     diary.save()
                 }
-                "BEST" -> if (race.rivals.isEmpty()) hint("New best lap: ${e.detail} s — that's the new ghost", 3000)
+                "BEST" -> if (race.rivals.isEmpty()) hint(tr("New best lap: {0} s — that's the new ghost", e.detail), 3000)
                 // the rivals
-                "PASS" -> { sounds.play("swish", 0.6f, 1.2f); sounds.play("beep", 0.2f, 1.3f); hint(if (e.detail == "1") "P1! You lead!" else "Up to P${e.detail}!", 1100) }
-                "PASSED" -> { sounds.play("swish", 0.5f, 0.8f); hint("Overtaken: P${e.detail}", 1000) }
-                "BLOCKED" -> { sounds.play("hit", 0.35f, 0.8f); hint("${e.detail} is in your lane: go round", 1100) }
-                "HIT_RIVAL" -> { sounds.play("boom", 0.7f); flash(floatArrayOf(1f, 0.8f, 0.3f), 0.5f); hint("Hit ${e.detail}!", 1100) }
+                "PASS" -> { sounds.play("swish", 0.6f, 1.2f); sounds.play("beep", 0.2f, 1.3f); hint(if (e.detail == "1") tr("P1! You lead!") else tr("Up to P{0}!", e.detail), 1100) }
+                "PASSED" -> { sounds.play("swish", 0.5f, 0.8f); hint(tr("Overtaken: P{0}", e.detail), 1000) }
+                "BLOCKED" -> { sounds.play("hit", 0.35f, 0.8f); hint(tr("{0} is in your lane: go round", e.detail), 1100) }
+                "HIT_RIVAL" -> { sounds.play("boom", 0.7f); flash(floatArrayOf(1f, 0.8f, 0.3f), 0.5f); hint(tr("Hit {0}!", e.detail), 1100) }
                 "RIVAL_FIRE" -> loud(race.things.lastOrNull()?.s).let { if (it > 0.05f) sounds.play(if (e.detail == "ROCKET") "rocket" else "shot", 0.35f * it, 0.85f) }
-                "RIVAL_FALL" -> hint("${e.detail} came off!", 1100)
+                "RIVAL_FALL" -> hint(tr("{0} came off!", e.detail), 1100)
                 "FINISH" -> showFinish()
                 "DAMAGE" -> { val part = Race.PARTS.indexOf(e.detail.substringBefore(' ')); val pc = e.detail.substringAfter(' ').toIntOrNull() ?: 0
                     sounds.play("hit", 0.35f, 0.7f)
-                    if (part >= 0 && pc >= 50 && !dmgSaid[part]) { dmgSaid[part] = true; hint(when (part) { 0 -> "Engine damaged: lower top speed"; 1 -> "Steering damaged: slower lane changes"; 2 -> "Weapons damaged: shorter shots"; else -> "Shield damaged: it lasts less" } + " · the start line repairs", 1800) } }
-                "REPAIR" -> { sounds.play("power", 0.5f, 1.2f); hint("Repair strip: every part mended a little", 1300); for (i in 0 until 4) dmgSaid[i] = false }
+                    if (part >= 0 && pc >= 50 && !dmgSaid[part]) { dmgSaid[part] = true; hint(when (part) { 0 -> tr("Engine damaged: lower top speed"); 1 -> tr("Steering damaged: slower lane changes"); 2 -> tr("Weapons damaged: shorter shots"); else -> tr("Shield damaged: it lasts less") } + tr(" · the start line repairs"), 1800) } }
+                "REPAIR" -> { sounds.play("power", 0.5f, 1.2f); hint(tr("Repair strip: every part mended a little"), 1300); for (i in 0 until 4) dmgSaid[i] = false }
                 "OUT" -> { sounds.play("lose"); sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.3f, 0.2f))
                     if (view.cam == RaceView.Cam.TABLE) switchView()
-                    if (!watching) say("ELIMINATED: too much damage. You're spectating now: tap the screen to switch ships", 3500) }
-                "RIVAL_OUT" -> { sounds.play("boom", 0.8f); val who = e.detail.substringBefore('|'); hint(if (e.detail.endsWith("|you")) "You knocked $who out!" else "$who is out!", 1600) }
+                    if (!watching) say(tr("ELIMINATED: too much damage. You're spectating now: tap the screen to switch ships"), 3500) }
+                "RIVAL_OUT" -> { sounds.play("boom", 0.8f); val who = e.detail.substringBefore('|'); hint(if (e.detail.endsWith("|you")) tr("You knocked {0} out!", who) else tr("{0} is out!", who), 1600) }
                 // the planet's twists
-                "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); hint(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
-                "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); hint("Gust! Pushed ${if (e.detail == "rail") "into the rail" else onScreen(e.detail)}", 1100) }
-                "HEAT" -> { sounds.play("heat", 0.9f); flash(floatArrayOf(1f, 0.55f, 0.15f), 0.8f); hint("Heat burst! Watch the glowing lane", 1400) }
-                "SLING" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.7f); hint("Ring boost!", 900) }
-                "RING_ROAD" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.5f); hint("The ring carries you!", 1100) }
-                "RING_SLOW" -> { sounds.play("fizzle", 0.4f, 1.2f); hint("Rings need step 2 or 3", 1200) }
-                "GLUE_ZONE" -> { sounds.play("gloop", 0.7f); hint("Glue pool: change lane", 1000) }
-                "ICE_ZONE" -> { sounds.play("chime", 0.6f); hint("Ice: brake early", 900) }
-                "ECLIPSE_SOON" -> { sounds.play("eclipse", 0.7f, 1.2f); hint("Eclipse coming: follow the rails", 2400) }
+                "PULLED" -> { sounds.play("swish", 0.6f, 0.7f); flash(scColor(), 0.4f); hint(if (e.detail == "rail") tr("Pulled into the rail!") else tr("Pulled {0}: steer back", onScreen(e.detail)), 1000) }
+                "GUST" -> { sounds.play("gust", 0.8f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); hint(tr("Gust! Pushed {0}", if (e.detail == "rail") tr("into the rail") else onScreen(e.detail)), 1100) }
+                "HEAT" -> { sounds.play("heat", 0.9f); flash(floatArrayOf(1f, 0.55f, 0.15f), 0.8f); hint(tr("Heat burst! Watch the glowing lane"), 1400) }
+                "SLING" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.7f); hint(tr("Ring boost!"), 900) }
+                "RING_ROAD" -> { sounds.play("sling", 0.9f); flash(scColor(), 0.5f); hint(tr("The ring carries you!"), 1100) }
+                "RING_SLOW" -> { sounds.play("fizzle", 0.4f, 1.2f); hint(tr("Rings need step 2 or 3"), 1200) }
+                "GLUE_ZONE" -> { sounds.play("gloop", 0.7f); hint(tr("Glue pool: change lane"), 1000) }
+                "ICE_ZONE" -> { sounds.play("chime", 0.6f); hint(tr("Ice: brake early"), 900) }
+                "ECLIPSE_SOON" -> { sounds.play("eclipse", 0.7f, 1.2f); hint(tr("Eclipse coming: follow the rails"), 2400) }
                 "ECLIPSE" -> sounds.play("eclipse", 0.8f, 0.8f)
-                "ECLIPSE_END" -> { sounds.play("power", 0.5f); hint("Light again", 1000) }
+                "ECLIPSE_END" -> { sounds.play("power", 0.5f); hint(tr("Light again"), 1000) }
                 // the Sun over the whole race (Climate)
                 "WIND_SOON" -> { sounds.play("gust", 0.35f, 1.3f); }
-                "WIND" -> { sounds.play("gust", 0.9f, 0.9f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); hint(if (e.detail == "rail") "Blown into the rail!" else "Wind! Blown ${onScreen(e.detail)}", 1100) }
+                "WIND" -> { sounds.play("gust", 0.9f, 0.9f); flash(floatArrayOf(0.85f, 0.93f, 1f), 0.5f); hint(if (e.detail == "rail") tr("Blown into the rail!") else tr("Wind! Blown {0}", onScreen(e.detail)), 1100) }
                 "TAILWIND" -> { sounds.play("gust", 0.4f, 1.4f) }
                 "HEADWIND" -> { sounds.play("gust", 0.4f, 0.7f) }
                 "TWINS_SOON" -> { sounds.play("swish", 0.35f, 1.3f); }
-                "TWINS" -> { sounds.play("swish", 0.8f, 0.6f); flash(scColor(), 0.5f); hint(if (e.detail == "rail") "Pulled into the rail!" else "Pulled ${onScreen(e.detail)}: steer back", 1000) }
-                "HOT" -> { sounds.play("heat", 0.5f, 1.4f); flash(floatArrayOf(1f, 0.45f, 0.1f), 0.5f); hint("Engine hot! Tap ▼ to cool it", 1800) }
-                "OVERHEAT" -> { sounds.play("heat", 1f); sounds.play("lose", 0.7f); flash(floatArrayOf(1f, 0.25f, 0.05f)); hint("OVERHEATED! Slow for a moment", 1800) }
-                "COOLED" -> { sounds.play("chime", 0.6f); hint("Engine cool: push!", 1100) }
-                "ENGINE_BACK" -> { sounds.play("power", 0.6f); hint("Engine back", 900) }
+                "TWINS" -> { sounds.play("swish", 0.8f, 0.6f); flash(scColor(), 0.5f); hint(if (e.detail == "rail") tr("Pulled into the rail!") else tr("Pulled {0}: steer back", onScreen(e.detail)), 1000) }
+                "HOT" -> { sounds.play("heat", 0.5f, 1.4f); flash(floatArrayOf(1f, 0.45f, 0.1f), 0.5f); hint(tr("Engine hot! Tap ▼ to cool it"), 1800) }
+                "OVERHEAT" -> { sounds.play("heat", 1f); sounds.play("lose", 0.7f); flash(floatArrayOf(1f, 0.25f, 0.05f)); hint(tr("OVERHEATED! Slow for a moment"), 1800) }
+                "COOLED" -> { sounds.play("chime", 0.6f); hint(tr("Engine cool: push!"), 1100) }
+                "ENGINE_BACK" -> { sounds.play("power", 0.6f); hint(tr("Engine back"), 900) }
             }
         }
     }
@@ -1391,13 +1391,13 @@ class RaceActivity : Activity() {
         if (l?.id != lessonShown) {
             lessonShown = l?.id
             if (l != null) {
-                lessonNo?.text = "GUIDED LAP · LESSON ${tu.lessons.indexOf(l) + 1} OF ${tu.lessons.size}"
-                lessonText?.text = l.text
+                lessonNo?.text = tr("GUIDED LAP · LESSON {0} OF {1}", tu.lessons.indexOf(l) + 1, tu.lessons.size)
+                lessonText?.text = tr(l.text)
                 card.translationY = 10 * dp; card.animate().alpha(1f).translationY(0f).setDuration(220).setInterpolator(DecelerateInterpolator()).start()
                 sounds.play("power", 0.5f, 1.2f)
             } else card.animate().alpha(0f).setDuration(200).start()
         }
-        if (tu.flashSerial != flashSeen) { flashSeen = tu.flashSerial; tu.flash?.let { f -> say(f, 1400); if (f.startsWith("\u2713")) { sounds.play("win", 0.5f, 1.3f); flash(floatArrayOf(0.4f, 1f, 0.6f), 0.6f) } } }
+        if (tu.flashSerial != flashSeen) { flashSeen = tu.flashSerial; tu.flash?.let { f -> say(tr(f), 1400); if (f.startsWith("\u2713")) { sounds.play("win", 0.5f, 1.3f); flash(floatArrayOf(0.4f, 1f, 0.6f), 0.6f) } } }
         // the control the lesson is about breathes
         val k = 1f + 0.14f * kotlin.math.sin(System.currentTimeMillis() / 160.0).toFloat()
         val p = l?.point ?: Tutorial.Point.NONE
@@ -1411,7 +1411,7 @@ class RaceActivity : Activity() {
                 if (isFinishing) return@postDelayed
                 view.running = false; card.animate().alpha(0f).setDuration(200).start()
                 if (testStep != null) return@postDelayed
-                Look.confirm(this, "Guided lap done!", "You know every piece now: steering, speed steps, rockets, tight turns, slick, ramps, Warp, Shield, spirals and the portal. Fly it again any time: Home, PRACTICE, GUIDED LAP.", "RACE NOW") {
+                Look.confirm(this, tr("Guided lap done!"), tr("You know every piece now: steering, speed steps, rockets, tight turns, slick, ramps, Warp, Shield, spirals and the portal. Fly it again any time: Home, PRACTICE, GUIDED LAP."), tr("RACE NOW")) {
                     startActivity(Intent(this, RaceActivity::class.java)); finish()
                 }
             }, 1800)
@@ -1422,16 +1422,16 @@ class RaceActivity : Activity() {
     private fun showHowTo() {
         if (howTo != null) return
         val card = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = glass(20f, 0xDD); setPadding((24 * dp).toInt(), (20 * dp).toInt(), (24 * dp).toInt(), (20 * dp).toInt()) }
-        card.addView(text(20f, bold = true).apply { text = "How to race" }, LinearLayout.LayoutParams(-2, -2))
+        card.addView(text(20f, bold = true).apply { text = tr("How to race") }, LinearLayout.LayoutParams(-2, -2))
         card.addView(space(12))
         val lines = listOf(
-            "1  " + (if (ar) "Pick the size on the home screen. Aim the + where the middle of the track goes and tap SET TRACK HERE. Big tracks go all around you." else "No camera on this phone: you stand next to the track. Two fingers turn the view and pinch closer."),
-            "2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out.",
-            "3  Ramps: just fly, you always land. Moons: be at full speed (step 3) before the launch.",
-            "4  The small window (top left) shows the next view: tap it to go there. Track view, then CHASE just behind your ship, then 1ST PERSON from its nose.")
+            "1  " + (if (ar) tr("Pick the size on the home screen. Aim the + where the middle of the track goes and tap SET TRACK HERE. Big tracks go all around you.") else tr("No camera on this phone: you stand next to the track. Two fingers turn the view and pinch closer.")),
+            tr("2  Tap the LEFT or RIGHT half of the screen to change lane. Slow down (▼) before tight corners or you spin out."),
+            tr("3  Ramps: just fly, you always land. Moons: be at full speed (step 3) before the launch."),
+            tr("4  The small window (top left) shows the next view: tap it to go there. Track view, then CHASE just behind your ship, then 1ST PERSON from its nose."))
         for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2)); card.addView(space(8)) }
         card.addView(space(6))
-        val ok = text(15f, bold = true).apply { text = "Got it"; gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.85f)); cornerRadius = 22 * dp }; setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt()) }
+        val ok = text(15f, bold = true).apply { text = tr("Got it"); gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.85f)); cornerRadius = 22 * dp }; setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt()) }
         ok.setOnClickListener { Prefs.setSeenHowTo(this); (card.parent as? ViewGroup)?.removeView(card); howTo = null }
         card.addView(ok, LinearLayout.LayoutParams(-1, -2))
         (window.decorView as ViewGroup).findViewById<FrameLayout>(android.R.id.content).addView(card, lp(-2, -2, Gravity.CENTER))
@@ -1523,7 +1523,7 @@ class RaceActivity : Activity() {
         fullScreen()
         if (!::view.isInitialized) return
         if (started && !view.paused) music?.play()
-        try { view.resumeAr() } catch (e: Throwable) { say("The camera could not start: " + e.javaClass.simpleName, 5000) }
+        try { view.resumeAr() } catch (e: Throwable) { say(tr("The camera could not start: ") + e.javaClass.simpleName, 5000) }
     }
 
     override fun onPause() {

@@ -96,10 +96,15 @@ class DriveIn(private val track: Track) {
     }
     /** The screen: after the line, over the road, facing the ships that come; wherever it stands clear. Gives its middle. */
     private fun placeScreen(): FloatArray? {
-        val q = track.pose(track.wrap(0.04f), 0f); val fx = cos(q[3]); val fz = sin(q[3]); var at: FloatArray? = null
-        for (up in floatArrayOf(0.20f, 0.26f, 0.32f, 0.40f)) { for (d in floatArrayOf(0.70f, 0.85f, 0.55f, 1.0f)) { val x = q[0] + fx * d; val y = q[1] + up; val z = q[2] + fz * d
-                if (road.none { val dx = it[0] - x; val dz = it[2] - z; dx * dx + dz * dz < 0.16f && abs(it[1] - y) < 0.13f }) { at = floatArrayOf(x, y, z); break } }; if (at != null) break }
-        val c = at ?: return null; val hw = 0.34f; val hh = hw * 0.4f; val sx = -fz * hw; val sz = fx * hw
+        val q = track.pose(track.wrap(0.04f), 0f); val rx = cos(q[3]); val rz = sin(q[3]); var at: FloatArray? = null
+        // over the road if it can; else beside it, else higher up
+        search@ for (up in floatArrayOf(0.22f, 0.32f, 0.44f, 0.60f)) for (aside in floatArrayOf(0f, 0.55f, -0.55f, 0.80f, -0.80f)) for (d in floatArrayOf(0.70f, 0.85f, 0.55f, 1.05f)) {
+            val x = q[0] + rx * d - rz * aside; val y = q[1] + up; val z = q[2] + rz * d + rx * aside
+            if (road.none { val dx = it[0] - x; val dz = it[2] - z; dx * dx + dz * dz < 0.15f && abs(it[1] - y) < 0.155f }) { at = floatArrayOf(x, y, z); break@search } }
+        val c = at ?: return null
+        // it faces the line
+        var fx = c[0] - q[0]; var fz = c[2] - q[2]; val l = sqrt(fx * fx + fz * fz); fx /= l; fz /= l
+        val hw = 0.34f; val hh = hw * 0.4f; val sx = -fz * hw; val sz = fx * hw
         // seen by the ships that come: their left is the left of the words; the top leans over a little
         val v = floatArrayOf(c[0] - sx - fx * 0.03f, c[1] + hh, c[2] - sz - fz * 0.03f, 0f, 0f, c[0] - sx, c[1] - hh, c[2] - sz, 0f, 1f, c[0] + sx - fx * 0.03f, c[1] + hh, c[2] + sz - fz * 0.03f, 1f, 0f, c[0] + sx, c[1] - hh, c[2] + sz, 1f, 1f)
         screen = pack(v.toList()); return c
@@ -152,14 +157,14 @@ class DriveIn(private val track: Track) {
 
     private companion object {
         val PAINT = arrayOf(floatArrayOf(0.85f, 0.25f, 0.30f), floatArrayOf(0.20f, 0.65f, 0.85f), floatArrayOf(0.95f, 0.70f, 0.20f), floatArrayOf(0.55f, 0.35f, 0.85f), floatArrayOf(0.30f, 0.75f, 0.45f), floatArrayOf(0.85f, 0.85f, 0.90f), floatArrayOf(0.90f, 0.45f, 0.65f), floatArrayOf(0.95f, 0.45f, 0.15f))
-        val GLASS = floatArrayOf(0.35f, 0.55f, 0.70f); val HEAD = floatArrayOf(1f, 0.95f, 0.75f); val TAIL = floatArrayOf(1f, 0.15f, 0.12f)
+        val GLASS = floatArrayOf(0.35f, 0.55f, 0.70f); val HEAD = floatArrayOf(1f, 0.78f, 0.40f); val TAIL = floatArrayOf(1f, 0.15f, 0.12f)
         // bobbing on the spot, more when it gets exciting. c.w = each ship's own beat
         const val BOB = "float bob(float h){ return sin(k.x*(1.3+h)+h*40.0)*(0.0015+0.0030*k.y)+abs(sin(k.x*7.0+h*30.0))*0.010*max(0.0,k.y-0.4); }"
         const val SHIP_V = "uniform mat4 m; uniform vec2 k; attribute vec3 p; attribute vec3 n; attribute vec4 c; varying vec3 v; $BOB void main(){ gl_Position=m*vec4(p.x,p.y+bob(c.w),p.z,1.0); float l=abs(dot(n,vec3(0.30,0.85,0.43))); v=c.rgb*(0.22+0.62*l); }"
         const val SHIP_F = "precision mediump float; varying vec3 v; void main(){ gl_FragColor=vec4(v,1.0); }"
         // headlights (c.w over 1) flash in their own time when it gets exciting
-        const val LIGHT_V = "uniform mat4 m; uniform vec4 k; attribute vec4 p; attribute vec4 c; varying vec3 v; $BOB void main(){ float head=step(1.0,c.w); float h=c.w-head; gl_Position=m*vec4(p.x,p.y+bob(h),p.z,1.0); float on=step(0.45,fract(k.x*(2.2+2.0*h)+h*17.0)); float a=mix(0.55,mix(0.40,0.15+1.05*on,smoothstep(0.25,0.7,k.y)),head); gl_PointSize=clamp(p.w*(1.0+0.9*head*on*smoothstep(0.25,0.7,k.y))*k.z/max(gl_Position.w,0.0001),1.5,k.w); v=c.rgb*a; }"
-        const val LIGHT_F = "precision mediump float; varying vec3 v; void main(){ vec2 q=gl_PointCoord*2.0-1.0; float d=dot(q,q); if(d>1.0) discard; float g=1.0-d; gl_FragColor=vec4(v*g*g*g+vec3(0.5)*v.r*pow(g,12.0),1.0); }"
+        const val LIGHT_V = "uniform mat4 m; uniform vec4 k; attribute vec4 p; attribute vec4 c; varying vec3 v; $BOB void main(){ float head=step(1.0,c.w); float h=c.w-head; gl_Position=m*vec4(p.x,p.y+bob(h),p.z,1.0); float on=step(0.45,fract(k.x*(2.2+2.0*h)+h*17.0)); float a=mix(0.55,mix(0.40,0.12+0.78*on,smoothstep(0.25,0.7,k.y)),head); gl_PointSize=clamp(p.w*(1.0+0.35*head*on*smoothstep(0.25,0.7,k.y))*k.z/max(gl_Position.w,0.0001),1.5,k.w); v=c.rgb*a; }"
+        const val LIGHT_F = "precision mediump float; varying vec3 v; void main(){ vec2 q=gl_PointCoord*2.0-1.0; float d=dot(q,q); if(d>1.0) discard; float g=1.0-d; gl_FragColor=vec4(v*g*g*g+vec3(0.22)*v.r*pow(g,12.0),1.0); }"
         const val SCREEN_V = "uniform mat4 m; attribute vec3 p; attribute vec2 q; varying vec2 v; void main(){ v=q; gl_Position=m*vec4(p,1.0); }"
         const val SCREEN_F = "precision mediump float; uniform sampler2D s; uniform float t; varying vec2 v; void main(){ vec2 q=v; if(!gl_FrontFacing) q.x=1.0-q.x; vec4 c=texture2D(s,q); float l=0.92+0.08*sin(q.y*180.0-t*6.0); gl_FragColor=vec4(c.rgb*l*1.1,c.a); }"
     }

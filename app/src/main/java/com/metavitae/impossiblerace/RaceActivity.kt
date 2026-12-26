@@ -447,7 +447,8 @@ class RaceActivity : Activity() {
     /** AR: two fingers anywhere grow or shrink the track on the floor or table, before and after it is set (founder, Nov 12). */
     private var arPinch = 0f; private var arPinchSaid = 0L
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { lastTouch = System.currentTimeMillis(); if (hudHidden) showHud(true); if (skipParty != null && lastTouch > skipFrom) skipParty?.run() }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { lastTouch = System.currentTimeMillis(); if (hudHidden) showHud(true) }
+        if (skipParty != null) partyTap(ev)
         if (!ar || ev.pointerCount < 2) return super.dispatchTouchEvent(ev)
         val dx = ev.getX(1) - ev.getX(0); val dy = ev.getY(1) - ev.getY(0); val d = kotlin.math.sqrt(dx * dx + dy * dy)
         when (ev.actionMasked) {
@@ -653,6 +654,8 @@ class RaceActivity : Activity() {
         finishShown = true; music?.fadeOut()
         // my own crossing in slow motion (alone only: friends' phones keep the real time)
         if (testStep == null && !together && !remote && tutorial == null) { view.slowMo = 0.3f; moonSlowUntil = System.currentTimeMillis() + 1500 }
+        // the lap of honour flies itself (nobody at the wheel spun out in the first tight turn)
+        if (testStep == null && tutorial == null && !remote && !view.autopilot) { lapPilot = true; view.autopilot = true }
         nightlifeFinish()
         recordResult("finished")
         ui.postDelayed({ stopRecording() }, 5000)   // the saved race keeps 5 s after the line
@@ -673,12 +676,26 @@ class RaceActivity : Activity() {
         say(tr("Waiting for {0} to finish", left.joinToString(", ")), 1500)
         ui.postDelayed({ afterFriends(t0, then) }, 1000)
     }
-    /** The fireworks first (founder, Dec 26: the podium used to cover them after a second), longer after the last race; a tap goes on. */
-    private var skipParty: Runnable? = null; private var skipFrom = 0L
+    /** The party goes on until the player taps (founder, Dec 26: "don't let the celebrations die until the player clicks on the screen"); then the podium, or the pit garage. */
+    private var skipParty: Runnable? = null; private var skipFrom = 0L; private var lapPilot = false
+    private val tapHint = Runnable { if (skipParty != null) say(tr("Tap the screen when you're ready"), 3_600_000) }
     private fun closing() {
-        val go = Runnable { if (skipParty != null) { skipParty = null; podiumNow() } }; skipParty = go; skipFrom = System.currentTimeMillis() + 1500
-        // the winner gets a lap with the party alongside; a tap still goes on
-        val won = !watching && !race.out && race.place() == 1; ui.postDelayed(go, if (won) (if (finalRace) 20000L else 14000L) else if (finalRace) 10000L else 5500L)
+        val go = Runnable { if (skipParty != null) { skipParty = null; ui.removeCallbacks(tapHint); ui.post(hideBanner); view.queueEvent { view.party.keep = false }; podiumNow() } }
+        skipParty = go; skipFrom = System.currentTimeMillis() + 2000
+        // nobody there to tap (a race that flies itself), or nothing to celebrate (my ship broke): it goes on by itself
+        if (selfFly || race.out) { ui.postDelayed(go, if (finalRace) 10000 else 5500); return }
+        view.queueEvent { view.party.keep = true }; view.driveIn.cheer(1f, 1e6f); ui.postDelayed(tapHint, 5000)
+    }
+    /** A tap on the screen ends the party. Not the small window (it changes the view), not the buttons on top, not two fingers (they resize). */
+    private var tapX = 0f; private var tapY = 0f; private var tapOne = false
+    private fun partyTap(ev: MotionEvent) {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { tapX = ev.x; tapY = ev.y; tapOne = skipParty != null && System.currentTimeMillis() > skipFrom }
+            MotionEvent.ACTION_POINTER_DOWN -> tapOne = false
+            MotionEvent.ACTION_UP -> if (tapOne && kotlin.math.abs(ev.x - tapX) < 24 * dp && kotlin.math.abs(ev.y - tapY) < 24 * dp) {
+                tapOne = false; val r = android.graphics.Rect(); val pip = ::pipFrame.isInitialized && pipFrame.isShown && pipFrame.getGlobalVisibleRect(r) && r.contains(ev.x.toInt(), ev.y.toInt())
+                if (!pip && ev.y > 56 * dp) skipParty?.run() }
+        }
     }
     private fun podiumNow() {
         if (!isFinishing) showPodium()   // the podium first; the results wait under it
@@ -702,7 +719,7 @@ class RaceActivity : Activity() {
     private var lastHostTap = 0L; private var hostAuto = false
     private fun hostTapped() {
         lastHostTap = System.currentTimeMillis()
-        if (hostAuto) { hostAuto = false; view.autopilot = selfFly; say(tr("Your ship is yours again"), 1200) }
+        if (hostAuto && race.finishTime < 0) { hostAuto = false; view.autopilot = selfFly; say(tr("Your ship is yours again"), 1200) }
     }
     /** After 12 s with no tap, while friends race, the host's ship flies itself (so the race always ends); any tap takes it back. */
     private val hostIdleTick = object : Runnable {
@@ -829,6 +846,7 @@ class RaceActivity : Activity() {
         if (together && !hostGo) { showWaitCard(); return }
         makeCommentary()
         countingDown = true
+        if (lapPilot) { lapPilot = false; view.autopilot = selfFly }
         // the festivities start fresh for every race
         view.party.power = if (finalRace) 2f else 1f; view.driveIn.power = view.party.power; view.gate.flags = false; view.gate.wild = 0f; view.gate.colour = floatArrayOf(0.45f, 0.75f, 1f)
         mistralIn()
@@ -1050,7 +1068,7 @@ class RaceActivity : Activity() {
             if (isFinishing) return
             val l = listener ?: return
             if (!joined) for (v in listOf(steerL, steerR, fireBtn, upBtn, downBtn)) v.visibility = View.GONE
-            if (System.currentTimeMillis() - l.latestAt > 3000) say(tr("Signal lost: the race may be over"), 1500)
+            if (System.currentTimeMillis() - l.latestAt > 3000) { if (skipParty != null) skipParty?.run() else say(tr("Signal lost: the race may be over"), 1500) }   // the host went on to the podium: so do I
             // the racing phone moved on to a new race (self-flying practice): follow it onto the new track
             val m = l.latest?.let { Link.meta(it) }
             if (!joined && m != null && m.seed != intent.getLongExtra("seed", m.seed)) {
@@ -1367,7 +1385,7 @@ class RaceActivity : Activity() {
                     hint(if (e.detail == "short") tr("Too slow for the ramp! It needs step {0}", need) else tr("Too fast for the ramp! It needs step {0}", need), 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
                 "LAND" -> { sounds.play("hit", if (e.detail == "hill") 0.15f else 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); hint(tr("Orbit made! Moon pass done"), 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
-                "LAP" -> if (race.rivals.isNotEmpty()) {
+                "LAP" -> if (race.finishTime >= 0f && race.lapsDone > race.raceLaps && race.raceLaps > 0) { } else if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
                     if (left >= 1 && race.finishTime < 0 && race.rivals.none { it.finished() })   // once somebody won, the winner's name stays

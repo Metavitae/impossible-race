@@ -42,9 +42,10 @@ class Party(private val track: Track) {
     fun smoke(count: Int) { jet = count; jetT = if (count == 0) 0.20f else 1.10f; jetDue = 0f; heard?.invoke("jet", 1f) }
     private fun jets(dt: Float) {
         if (jetT <= 0f) return
-        jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 72f) * (if (power > 1f) 1.5f else 1f)
-        // three clouds one after the other along the road: the ships fly through red, then yellow, then green (founder, Dec 26: "I could see the ships going through the smoke")
-        val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = 0.20f + long * when (jet) { 3 -> 0; 2 -> 1; else -> 2 }
+        jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 115f) * (if (power > 1f) 1.5f else 1f)
+        // three clouds along the road, each count nearer to the ships (founder, Dec 26): red 6 "metres" past the line, yellow at 4.5, green at 3, each 2 long,
+        // so they overlap by half a metre and the ships fly out through green, yellow and red. A "metre" is half a cloud.
+        val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = long / 2f * when (jet) { 3 -> 6f; 2 -> 4.5f; else -> 3f }
         while (jetDue >= 1f) { jetDue -= 1f
             // nozzles at every height of both rails, blowing inwards. There is no up in space: a cloud stays where it was blown, until the ships are through
             val side = if (rnd.nextBoolean()) 1f else -1f; val s = track.wrap(from + f(0f, long) + f(-0.03f, 0.03f)); val q = track.pose(s, side * Track.HALF_W * 0.98f)

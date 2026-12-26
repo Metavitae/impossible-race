@@ -679,8 +679,18 @@ class RaceActivity : Activity() {
     }
     /** The party goes on until the player taps (founder, Dec 26: "don't let the celebrations die until the player clicks on the screen"); then the podium, or the pit garage. */
     private var skipParty: Runnable? = null; private var skipFrom = 0L; private var lapPilot = false
+    /** The last race of my Grand Prix, in my own race or in a friend's that counts for my season. */
+    private val lastOfGp: Boolean get() = finalRace || joined && gpShared && !hostIsMine && Gp.race(this) == Gp.RACES - 1
+    /** Who the commentators crown: null = not the last race, "" = me, else the ship. The Grand Prix goes by points (just recorded), not by this race; the preview has no points. */
+    private fun captain(): String? {
+        if (!lastOfGp) return null
+        if (preview) return race.order().firstOrNull()?.let { Ships.name(it.ship + 1) } ?: ""
+        val who = Gp.standings(this).first().first
+        return if (who == 0) "" else Ships.name(Crew.shipAt(who))
+    }
     private fun closing() {
         val go = Runnable { if (skipParty != null) { skipParty = null; commentary?.partyOver(); clearScreen(false); view.queueEvent { view.party.keep = false }; podiumNow() } }
+        commentary?.goodbye(captain())
         skipParty = go; skipFrom = System.currentTimeMillis() + 2000
         // nobody there to tap (a race that flies itself), or nothing to celebrate (my ship broke): it goes on by itself
         if (selfFly || race.out) { ui.postDelayed(go, if (finalRace) 10000 else 5500); return }
@@ -1146,7 +1156,7 @@ class RaceActivity : Activity() {
         if (testStep == null && tutorial == null) {
             makeCommentary()
             val sn = view.sky.sun?.name ?: "the Suns"; val pl = view.sky.planet?.name ?: "this track"
-            ui.postDelayed({ commentary?.start(race, sn, pl) }, 600)
+            ui.postDelayed({ commentary?.start(race, sn, pl, lastOfGp) }, 600)
         }
         val s = testStep ?: return
         if (s.id == "T17") for (i in 1 until 6) ui.postDelayed({ if (!isFinishing) { val sn = Cosmos.SUNS[i]; measure.sunShown(sn.name); swapSun(sn) } }, i * 6000L)

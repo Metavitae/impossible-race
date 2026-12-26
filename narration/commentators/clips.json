@@ -2345,27 +2345,6 @@
 "name": ""
 },
 {
-"id": "l_brasa_is_burning_watch_that_engine_heat",
-"who": "L",
-"mood": "hype",
-"text": "Brasa is burning! Watch that engine heat!",
-"name": ""
-},
-{
-"id": "d_brasa_go_flat_out_here_and_you_ll_cook_your_own_engine",
-"who": "D",
-"mood": "dry",
-"text": "Brasa. Go flat out here and you'll cook your own engine.",
-"name": ""
-},
-{
-"id": "d_the_winner_under_brasa_is_the_one_who_knows_when_to_breathe",
-"who": "D",
-"mood": "warm",
-"text": "The winner under Brasa is the one who knows when to breathe.",
-"name": ""
-},
-{
 "id": "l_cian_the_frozen_sun_everything_slides_here",
 "who": "L",
 "mood": "hype",
@@ -3490,6 +3469,384 @@
 "who": "D",
 "mood": "dry",
 "text": "Interesting choice.",
+"name": ""
+},
+{
+"id": "l_that_s_all_from_us_what_a_show",
+"who": "L",
+"mood": "hype",
+"text": "That's all from us! What a show!",
+"name": ""
+},
+{
+"id": "l_thank_you_for_being_here_everyone",
+"who": "L",
+"mood": "warm",
+"text": "Thank you for being here, everyone!",
+"name": ""
+},
+{
+"id": "l_and_that_s_the_race_give_them_all_a_big_hand",
+"who": "L",
+"mood": "hype",
+"text": "And that's the race! Give them all a big hand!",
+"name": ""
+},
+{
+"id": "l_from_dex_and_me_thank_you_for_watching",
+"who": "L",
+"mood": "warm",
+"text": "From Dex and me, thank you for watching!",
+"name": ""
+},
+{
+"id": "d_that_s_it_from_the_commentary_box_fly_home_safely",
+"who": "D",
+"mood": "warm",
+"text": "That's it from the commentary box. Fly home safely.",
+"name": ""
+},
+{
+"id": "d_my_voice_is_gone_and_so_is_my_biscuit_goodbye_everyone",
+"who": "D",
+"mood": "dry",
+"text": "My voice is gone, and so is my biscuit. Goodbye, everyone.",
+"name": ""
+},
+{
+"id": "d_thank_you_for_coming_mind_the_asteroids_on_the_way_out",
+"who": "D",
+"mood": "warm",
+"text": "Thank you for coming. Mind the asteroids on the way out.",
+"name": ""
+},
+{
+"id": "d_from_lyra_and_me_goodbye_and_clear_skies",
+"who": "D",
+"mood": "warm",
+"text": "From Lyra and me, goodbye and clear skies.",
+"name": ""
+},
+{
+"id": "l_don_t_go_far_the_next_race_is_coming_up",
+"who": "L",
+"mood": "hype",
+"text": "Don't go far! The next race is coming up!",
+"name": ""
+},
+{
+"id": "l_same_six_ships_same_big_hearts_see_you_at_the_next_race",
+"who": "L",
+"mood": "hype",
+"text": "Same six ships, same big hearts! See you at the next race!",
+"name": ""
+},
+{
+"id": "l_come_back_for_the_next_one_you_won_t_want_to_miss_it",
+"who": "L",
+"mood": "warm",
+"text": "Come back for the next one! You won't want to miss it!",
+"name": ""
+},
+{
+"id": "l_bring_your_friends_to_the_next_race_there_s_always_room_to_park",
+"who": "L",
+"mood": "hype",
+"text": "Bring your friends to the next race! There's always room to park!",
+"name": ""
+},
+{
+"id": "d_the_next_race_won_t_watch_itself_see_you_there",
+"who": "D",
+"mood": "warm",
+"text": "The next race won't watch itself. See you there.",
+"name": ""
+},
+{
+"id": "d_keep_your_parking_spot_there_s_another_race_coming",
+"who": "D",
+"mood": "dry",
+"text": "Keep your parking spot. There's another race coming.",
+"name": ""
+},
+{
+"id": "d_see_you_at_the_next_one_i_ll_save_you_a_seat",
+"who": "D",
+"mood": "warm",
+"text": "See you at the next one. I'll save you a seat.",
+"name": ""
+},
+{
+"id": "d_next_race_same_voices_i_m_afraid_you_re_stuck_with_us",
+"who": "D",
+"mood": "dry",
+"text": "Next race, same voices. I'm afraid you're stuck with us.",
+"name": ""
+},
+{
+"id": "l_we_have_a_new_star_captain",
+"who": "L",
+"mood": "shout",
+"text": "We have a new Star Captain!",
+"name": ""
+},
+{
+"id": "l_daybreak_wins_the_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "Daybreak wins the Grand Prix!",
+"name": ""
+},
+{
+"id": "l_icicle_wins_the_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "Icicle wins the Grand Prix!",
+"name": ""
+},
+{
+"id": "l_anvil_wins_the_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "Anvil wins the Grand Prix!",
+"name": ""
+},
+{
+"id": "l_twinspark_wins_the_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "Twinspark wins the Grand Prix!",
+"name": ""
+},
+{
+"id": "l_nightjar_wins_the_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "Nightjar wins the Grand Prix!",
+"name": ""
+},
+{
+"id": "l_salamandra_wins_the_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "Salamandra wins the Grand Prix!",
+"name": ""
+},
+{
+"id": "l_the_new_star_captain_of_the_six_suns",
+"who": "L",
+"mood": "shout",
+"text": "The new Star Captain of the Six Suns!",
+"name": ""
+},
+{
+"id": "d_thirty_races_six_suns_and_one_star_captain",
+"who": "D",
+"mood": "hype",
+"text": "Thirty races, six Suns, and one Star Captain.",
+"name": ""
+},
+{
+"id": "d_it_s_daybreak",
+"who": "D",
+"mood": "hype",
+"text": "It's Daybreak!",
+"name": ""
+},
+{
+"id": "d_it_s_icicle",
+"who": "D",
+"mood": "hype",
+"text": "It's Icicle!",
+"name": ""
+},
+{
+"id": "d_it_s_anvil",
+"who": "D",
+"mood": "hype",
+"text": "It's Anvil!",
+"name": ""
+},
+{
+"id": "d_it_s_twinspark",
+"who": "D",
+"mood": "hype",
+"text": "It's Twinspark!",
+"name": ""
+},
+{
+"id": "d_it_s_nightjar",
+"who": "D",
+"mood": "hype",
+"text": "It's Nightjar!",
+"name": ""
+},
+{
+"id": "d_it_s_salamandra",
+"who": "D",
+"mood": "hype",
+"text": "It's Salamandra!",
+"name": ""
+},
+{
+"id": "d_daybreak_takes_the_grand_prix",
+"who": "D",
+"mood": "shout",
+"text": "Daybreak takes the Grand Prix!",
+"name": ""
+},
+{
+"id": "d_icicle_takes_the_grand_prix",
+"who": "D",
+"mood": "shout",
+"text": "Icicle takes the Grand Prix!",
+"name": ""
+},
+{
+"id": "d_anvil_takes_the_grand_prix",
+"who": "D",
+"mood": "shout",
+"text": "Anvil takes the Grand Prix!",
+"name": ""
+},
+{
+"id": "d_twinspark_takes_the_grand_prix",
+"who": "D",
+"mood": "shout",
+"text": "Twinspark takes the Grand Prix!",
+"name": ""
+},
+{
+"id": "d_nightjar_takes_the_grand_prix",
+"who": "D",
+"mood": "shout",
+"text": "Nightjar takes the Grand Prix!",
+"name": ""
+},
+{
+"id": "d_salamandra_takes_the_grand_prix",
+"who": "D",
+"mood": "shout",
+"text": "Salamandra takes the Grand Prix!",
+"name": ""
+},
+{
+"id": "d_all_hail_the_new_star_captain",
+"who": "D",
+"mood": "shout",
+"text": "All hail the new Star Captain!",
+"name": ""
+},
+{
+"id": "l_you_did_it_you_are_the_new_star_captain",
+"who": "L",
+"mood": "shout",
+"text": "You did it! You are the new Star Captain!",
+"name": ""
+},
+{
+"id": "l_the_grand_prix_is_yours_welcome_star_captain",
+"who": "L",
+"mood": "shout",
+"text": "The Grand Prix is yours! Welcome, Star Captain!",
+"name": ""
+},
+{
+"id": "d_thirty_races_six_suns_and_the_star_captain_is_you",
+"who": "D",
+"mood": "hype",
+"text": "Thirty races, six Suns, and the Star Captain is you!",
+"name": ""
+},
+{
+"id": "d_i_ve_waited_all_season_to_say_this_congratulations_star_captain",
+"who": "D",
+"mood": "warm",
+"text": "I've waited all season to say this. Congratulations, Star Captain!",
+"name": ""
+},
+{
+"id": "l_light_up_the_sky_every_horn_every_light_all_of_it",
+"who": "L",
+"mood": "shout",
+"text": "Light up the sky! Every horn, every light, all of it!",
+"name": ""
+},
+{
+"id": "l_listen_to_that_the_whole_galaxy_is_honking",
+"who": "L",
+"mood": "shout",
+"text": "Listen to that! The whole galaxy is honking!",
+"name": ""
+},
+{
+"id": "d_i_ve_called_a_lot_of_races_i_ve_never_seen_a_party_like_this_one",
+"who": "D",
+"mood": "hype",
+"text": "I've called a lot of races. I've never seen a party like this one!",
+"name": ""
+},
+{
+"id": "d_i_m_not_crying_it_s_the_smoke",
+"who": "D",
+"mood": "warm",
+"text": "I'm not crying. It's the smoke.",
+"name": ""
+},
+{
+"id": "l_this_is_our_last_goodbye_of_the_season_thank_you_all_of_you",
+"who": "L",
+"mood": "warm",
+"text": "This is our last goodbye of the season. Thank you, all of you!",
+"name": ""
+},
+{
+"id": "l_from_the_bottom_of_my_heart_thank_you_for_thirty_wonderful_races",
+"who": "L",
+"mood": "hype",
+"text": "From the bottom of my heart, thank you for thirty wonderful races!",
+"name": ""
+},
+{
+"id": "d_thirty_races_and_i_d_call_every_one_of_them_again_goodbye_my_friends",
+"who": "D",
+"mood": "warm",
+"text": "Thirty races, and I'd call every one of them again. Goodbye, my friends.",
+"name": ""
+},
+{
+"id": "d_for_the_last_time_this_season_from_lyra_and_me_goodbye",
+"who": "D",
+"mood": "warm",
+"text": "For the last time this season, from Lyra and me, goodbye.",
+"name": ""
+},
+{
+"id": "l_see_you_at_the_next_grand_prix",
+"who": "L",
+"mood": "shout",
+"text": "See you at the next Grand Prix!",
+"name": ""
+},
+{
+"id": "l_the_next_grand_prix_is_waiting_come_and_be_the_next_star_captain",
+"who": "L",
+"mood": "hype",
+"text": "The next Grand Prix is waiting! Come and be the next Star Captain!",
+"name": ""
+},
+{
+"id": "d_rest_those_engines_we_ll_see_you_at_the_next_grand_prix",
+"who": "D",
+"mood": "warm",
+"text": "Rest those engines. We'll see you at the next Grand Prix.",
+"name": ""
+},
+{
+"id": "d_a_new_grand_prix_a_new_star_captain_be_there",
+"who": "D",
+"mood": "hype",
+"text": "A new Grand Prix, a new Star Captain. Be there!",
 "name": ""
 }
 ]

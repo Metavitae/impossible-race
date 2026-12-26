@@ -136,8 +136,11 @@ class Commentary(private val ctx: Context) {
     private fun mine(r: Race): String = Ships.name(r.me)
 
     /** The lights go out. */
-    fun start(r: Race, sun: String, planet: String) {
-        party = 0; ui.removeCallbacks(chat); saidNow.clear(); sunNow = r.climate; hurtBy = ""; helpedBy = ""
+    fun start(r: Race, sun: String, planet: String, final: Boolean = false) {
+        last.clear(); ui.removeCallbacks(farewell); saidNow.clear()
+        // two lines that make no sense in the last race: there is no next planet, and the Star Captain is only now being made
+        if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.") }
+        sunNow = r.climate; hurtBy = ""; helpedBy = ""
         if (r.rivals.isEmpty()) call("start_ghost", urgent = true, reply = 0f)
         else call(if (r.rivals.size == 5 && Random.nextFloat() < 0.75f && ready("start", null, null, planet).isNotEmpty()) "start" else "start_any", planet = planet, urgent = true, reply = 0f)
         // then the Sun they race under: a welcome and what to watch for
@@ -203,8 +206,8 @@ class Commentary(private val ctx: Context) {
             "FALL" -> call("fall", shout = me, mood = "worried", bad = true)
             "LEAP" -> call("leap", reply = 0.4f, shout = me, mood = "amazed")
             "RIVAL_FINISH" -> if (r.finishTime < 0 && r.rivals.count { it.finished() } == 1) call("rival_wins", ship = shipOf(r, e.detail.substringBefore('|')), urgent = true, bad = true)
-            "FINISH" -> { val p = e.detail.toIntOrNull() ?: 0; queue.clear(); party = p; ui.removeCallbacks(chat); ui.postDelayed(chat, 9000)
-                call(when (p) { 1 -> "win"; 2, 3 -> "podium"; else -> "finished" }, n = p, urgent = true, reply = 0.7f, shout = if (p == 1) me else null, mood = "amazed") }
+            "FINISH" -> { val p = e.detail.toIntOrNull() ?: 0; queue.clear()
+                call(when (p) { 1 -> "win"; 2, 3 -> "podium"; else -> "finished" }, n = p, urgent = true, reply = 0f, shout = if (p == 1) me else null, mood = "amazed") }
             "LAP" -> if (r.rivals.isNotEmpty() && r.finishTime < 0 && r.raceLaps - r.lapsDone == 1) call("last_lap", n = r.place(), urgent = true)
         }
     }
@@ -221,16 +224,30 @@ class Commentary(private val ctx: Context) {
         val now = System.currentTimeMillis(); val l = fresh(ready(group, null, need, null).filter { (keys[it.second] ?: "") + need !in saidNow }) ?: return
         enqueue(Line(l.first, l.second, l.third, urgent, false, now, ramp = true, expires = now + 1800, key = (keys[l.second] ?: "") + need))
     }
-    /** The place they talk about while the party goes on, 0 = no party. */
-    private var party = 0
-    private val chat = object : Runnable { override fun run() {
-        if (party == 0) return
-        if (!speaking && queue.isEmpty()) {
-            val l = ready(when (party) { 1 -> "win"; 2, 3 -> "podium"; else -> "finished" }, null, party, null) + ready("reply", null, null, null).filter { it.second in (if (party == 1) WON else if (party <= 3) WON - "That's a proper pilot." else LOST) }
-            fresh(l)?.let { enqueue(Line(it.first, it.second, it.third, false, true, System.currentTimeMillis(), key = keys[it.second] ?: "")) }
+    /**
+     * The end of the race (founder, Dec 26): after the result, one says goodbye, the other invites everybody to the next race, and they
+     * go quiet. After the last race of the Grand Prix they celebrate the new Star Captain first, then say their last goodbye and invite
+     * to the next Grand Prix. captain: null = any other race, "" = the player, else the ship that won the Grand Prix.
+     */
+    private val last = ArrayList<Pair<String, String?>>(); private var lastWho: Who? = null
+    fun goodbye(captain: String?) {
+        if (!on) return
+        last.clear(); lastWho = null; ui.removeCallbacks(farewell)
+        if (captain != null) { last.add((if (captain.isEmpty()) "captain_you" else "captain") to captain); last.add("captain_cheer" to null); last.add("bye_gp" to null); last.add("invite_gp" to null) }
+        else { last.add("bye" to null); last.add("invite" to null) }
+        ui.postDelayed(farewell, 1500)
+    }
+    private val farewell = object : Runnable { override fun run() {
+        if (last.isEmpty()) return
+        // a breath after the line before, longer before the goodbye itself
+        val gap = if (last[0].first.startsWith("bye")) 2500L else 900L
+        if (!speaking && queue.isEmpty() && System.currentTimeMillis() - lastEnd > gap) {
+            val (g, ship) = last.removeAt(0); val l = ready(g, ship, null, null)
+            // they take turns
+            fresh(l.filter { it.first != lastWho }.ifEmpty { l })?.let { lastWho = it.first; enqueue(Line(it.first, it.second, it.third, false, true, System.currentTimeMillis(), key = keys[it.second] ?: "")) }
         }
-        ui.postDelayed(this, 9000L + Random.nextInt(5000)) } }
-    fun partyOver() { party = 0; ui.removeCallbacks(chat); queue.clear() }
+        ui.postDelayed(this, 250) } }
+    fun partyOver() { last.clear(); ui.removeCallbacks(farewell); queue.clear() }
     fun warnRamp(need: Int, moon: Boolean, step: Int) {
         warnedOnStep = step == need
         val now = System.currentTimeMillis()
@@ -249,12 +266,9 @@ class Commentary(private val ctx: Context) {
     }
 
     /** PAUSE: say nothing more for now. */
-    fun hush() { ui.removeCallbacksAndMessages(null); queue.clear(); speaking = false; player?.let { player = null; it.release() } }
+    fun hush() { ui.removeCallbacksAndMessages(null); last.clear(); queue.clear(); speaking = false; player?.let { player = null; it.release() } }
     fun stop() = hush()
 
     private companion object {
-        /** Short answers that also fit a won race, and a lost one. */
-        val WON = setOf("Unbelievable!", "Love it!", "This is why I love this job!", "My heart can't take this!", "Oh, wow!", "Now that was worth the ticket.", "That's a proper pilot.", "That's racing!")
-        val LOST = setOf("That's racing!", "Never give up out there.", "My heart can't take this!", "Now that was worth the ticket.", "This is why I love this job!")
         val RECENT = ArrayDeque<String>(); val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.") }
 }

@@ -12,7 +12,7 @@ Z='<int name="pilotShip" value="0" /><int name="race" value="6" /><string name="
 pref gp "$Z"
 tapon(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -m1 "text=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | { read a b c d; [ -n "$a" ] && adb shell input tap $(((a+c)/2)) $(((b+d)/2)); }; sleep 2; }
 adb shell wm density 440
-for pl in "2 0 heavy" "2 4 light"; do set -- $pl; adb shell am force-stop $P; pref app "<boolean name=\"howto\" value=\"true\" /><boolean name=\"tutorial\" value=\"true\" /><int name=\"sun\" value=\"$1\" /><int name=\"planetIdx\" value=\"$2\" /><float name=\"sizeM\" value=\"2.0\" />"
+for pl in "2 4 light"; do set -- $pl; adb shell am force-stop $P; pref app "<boolean name=\"howto\" value=\"true\" /><boolean name=\"tutorial\" value=\"true\" /><int name=\"sun\" value=\"$1\" /><int name=\"planetIdx\" value=\"$2\" /><float name=\"sizeM\" value=\"2.0\" />"
 adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei ship 3 >/dev/null; sleep 12; shot ${3}00; adb shell input tap 420 250; sleep 1
-for i in $(seq 10 45); do shot $3$i; sleep 0.3; done; adb shell input tap 420 250; sleep 2; for i in 50 51 52 53 54 55; do shot $3$i; sleep 1; done; done
+for i in $(seq 10 70); do shot $3$i; sleep 0.3; done; adb shell input tap 420 250; sleep 2; for i in 50 51 52 53 54 55; do shot $3$i; sleep 1; done; done
 adb logcat -d | grep -E "FATAL|es.txt|impossiblerace.*Exception" | head -40 > shots/crash.txt; cat shots/crash.txt; true

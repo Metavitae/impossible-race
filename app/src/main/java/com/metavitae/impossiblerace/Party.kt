@@ -43,9 +43,9 @@ class Party(private val track: Track) {
     private fun jets(dt: Float) {
         if (jetT <= 0f) return
         jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 115f) * (if (power > 1f) 1.5f else 1f)
-        // three clouds along the road, each count nearer to the ships (founder, Dec 26): red 6 "metres" past the line, yellow at 4.5, green at 3, each 2 long,
+        // three clouds along the road, each count nearer to the ships (founder, Dec 26): the green begins right at the line, yellow 1.5 "metres" further on, red at 3, each 2 long,
         // so they overlap by half a metre and the ships fly out through green, yellow and red. A "metre" is half a cloud.
-        val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = long / 2f * when (jet) { 3 -> 6f; 2 -> 4.5f; else -> 3f }
+        val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = long / 2f * when (jet) { 3 -> 3f; 2 -> 1.5f; else -> 0f }
         while (jetDue >= 1f) { jetDue -= 1f
             // nozzles at every height of both rails, blowing inwards. There is no up in space: a cloud stays where it was blown, until the ships are through
             val side = if (rnd.nextBoolean()) 1f else -1f; val s = track.wrap(from + f(0f, long) + f(-0.03f, 0.03f)); val q = track.pose(s, side * Track.HALF_W * 0.98f)

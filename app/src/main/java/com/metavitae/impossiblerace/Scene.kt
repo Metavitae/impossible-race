@@ -187,7 +187,8 @@ class Scene(val track: Track) {
         var here = -1
         if (race != null) {
             // the floor nearest the ship's height (on a spiral, the one it is closest to)
-            val y = track.pose(race.s, race.off)[1] - race.drop; var best = 9f
+            val y = track.pose(race.s, race.off)[1] - race.low(); var best = 9f
+            if (track.hillAt(race.s) != null) here = track.floorAt(race.s) else   // on a hill: still its own floor
             for (f in 0 until track.floors()) { val d = kotlin.math.abs(track.floorY[f] - y); if (d < best) { best = d; here = f } }
         }
         val k = (dt * 7f).coerceAtMost(1f)
@@ -716,16 +717,16 @@ class Scene(val track: Track) {
         lastRace = race
         if (!frozenTrails) watchDamage(race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
-        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.drop, shipKey(rv.who()), rv.v, rv.dmg, rv.shieldT > 0, rv.look(), i)
+        for ((i, rv) in race.rivals.withIndex()) if (!rv.out) drawShip(m, vp, rv.s, rv.off, rv.color, false, rv.spinT > 0, t, rivalTrails[i % 5], null, rv.low(track), shipKey(rv.who()), rv.v, rv.dmg, rv.shieldT > 0, rv.look(), i)
         val mine = com.metavitae.impossiblerace.engine.Rival.colorOf(race.me)   // the colour of the ship this player chose
-        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, mine, false, race.spinT > 0, t, trail, race, race.drop, model = shipKey(race.me), dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
+        if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, mine, false, race.spinT > 0, t, trail, race, race.low(), model = shipKey(race.me), dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
         drawCrashes(m, vp, t, hidePlayer)
         drawBursts(m, vp, t)
         // a bobbing marker over your ship, so it is easy to find on a big track
         // your ship stands out (founder: each player must find their own ship at a glance): a pulsing ring of light on the
         // track under it, a soft glow round it, and a bigger marker bobbing over it; on your own phone only you get these
         if (beacon && !hidePlayer && !race.out) {
-            val q = track.pose(race.s, race.off); q[1] -= race.drop
+            val q = track.pose(race.s, race.off); q[1] -= race.low()
             val pulse = 0.7f + 0.3f * sin(t * 5f)
             floorRing(m, vp, q, 0.024f + 0.004f * pulse, 0.005f, mine, 0.95f * pulse)
             floorRing(m, vp, q, 0.036f + 0.010f * pulse, 0.003f, mine, 0.45f * (1.2f - pulse))
@@ -981,6 +982,7 @@ class Scene(val track: Track) {
         for (th in race.things.toTypedArray()) {
             val q = track.pose(th.s, th.off); val c = Palette.item(th.kind); val yaw = Math.toDegrees(-(q[3] + (if (th.stopped) 0f else th.dir)).toDouble()).toFloat()
             val slope = Math.toDegrees(kotlin.math.atan(q[4].toDouble())).toFloat()
+            if (th.isRocket()) q[1] += track.shotLift(th.s, th.travelled)   // over the top of a hill it flies straight on
             when {
                 th.isRocket() -> {
                     toon.toy(toys["rocket"], place(m, q[0], q[1] + 0.008f, q[2], yaw, slope), viewM, vp, globe)
@@ -1040,7 +1042,7 @@ val yawM = Math.toDegrees(kotlin.math.atan2(-(nz * cr.dir).toDouble(), (nx * cr.
         Matrix.multiplyMM(mvTmp, 0, viewM, 0, m, 0)
         if (!Matrix.invertM(inv, 0, mvTmp, 0)) return 1f
         val ex = inv[12]; val ey = inv[13]; val ez = inv[14]          // the camera, in board units
-        val p = track.pose(r.s, r.off); p[1] -= r.drop
+        val p = track.pose(r.s, r.off); p[1] -= r.low()
         val dx = p[0] - ex; val dy = p[1] - ey; val dz = p[2] - ez
         val gx = g[0] - ex; val gy = g[1] - ey; val gz = g[2] - ez
         val ll = dx * dx + dy * dy + dz * dz; if (ll < 1e-6f) return 1f

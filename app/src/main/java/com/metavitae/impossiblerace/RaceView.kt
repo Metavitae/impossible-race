@@ -56,9 +56,9 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var spectate = -1
     /** The ship the cameras follow: the player, or (when out) the chosen rival. {s, off, drop, spin} */
     private fun follow(r: Race): FloatArray {
-        if (!r.out || r.rivals.isEmpty()) return floatArrayOf(r.s, r.off, r.drop, r.spinT)
-        val rv = spectated(r) ?: return floatArrayOf(r.s, r.off, r.drop, r.spinT)
-        return floatArrayOf(rv.s, rv.off, rv.drop, rv.spinT)
+        if (!r.out || r.rivals.isEmpty()) return floatArrayOf(r.s, r.off, r.low(), r.spinT)
+        val rv = spectated(r) ?: return floatArrayOf(r.s, r.off, r.low(), r.spinT)
+        return floatArrayOf(rv.s, rv.off, rv.low(track), rv.spinT)
     }
     fun spectated(r: Race): com.metavitae.impossiblerace.engine.Rival? {
         if (spectate in r.rivals.indices && !r.rivals[spectate].out) return r.rivals[spectate]
@@ -533,7 +533,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             when (e.type) {
                 "HIT" -> { shake = maxOf(shake, 1f); scene.burst(q[0], q[1] + 0.01f, q[2], 26, 0.25f, floatArrayOf(1f, 0.6f, 0.2f)) }
                 "SPIN" -> { shake = maxOf(shake, 0.8f); scene.burst(q[0], q[1] + 0.005f, q[2], 22, 0.2f, floatArrayOf(1f, 0.4f, 0.15f)) }
-                "LAND" -> { shake = maxOf(shake, 0.55f); scene.burst(q[0], q[1] + 0.002f, q[2], 18, 0.12f, Palette.floors[track.drawFloorAt(r.s)]) }
+                "LAND" -> if (e.detail == "hill") { shake = maxOf(shake, 0.22f); scene.burst(q[0], q[1] + 0.002f, q[2], 8, 0.08f, Palette.floors[track.drawFloorAt(r.s)]) } else { shake = maxOf(shake, 0.55f); scene.burst(q[0], q[1] + 0.002f, q[2], 18, 0.12f, Palette.floors[track.drawFloorAt(r.s)]) }
                 "RAIL" -> { shake = maxOf(shake, 0.4f); val sd = if (e.detail == "left") 1f else -1f
                     scene.burst(q[0] - sin(q[3]) * Track.HALF_W * sd, q[1] + 0.006f, q[2] + cos(q[3]) * Track.HALF_W * sd, 16, 0.18f, floatArrayOf(1f, 0.85f, 0.4f)) }
                 "FALL" -> shake = maxOf(shake, 0.5f)
@@ -570,6 +570,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             if (!chaseInit) { chaseEye[0] = tx; chaseEye[1] = ty; chaseEye[2] = tz; chaseInit = true }
             val kc = (dt * 6f).coerceAtMost(1f); val ky = (dt * 2.5f).coerceAtMost(1f)
             chaseEye[0] += (tx - chaseEye[0]) * kc; chaseEye[1] += (ty - chaseEye[1]) * ky; chaseEye[2] += (tz - chaseEye[2]) * kc
+            // coming down a hill the road behind the ship is higher than the ship: the camera stays over it
+            if (track.hills.isNotEmpty()) for (b in 1..3) { val sb = track.wrap(fo[0] - back * b / 3f); if (track.hillAt(sb) != null) chaseEye[1] = maxOf(chaseEye[1], track.pose(sb, 0f)[1] + 0.035f) }
             val ux = -kotlin.math.sin(th) * lean * 0.12f; val uz = kotlin.math.cos(th) * lean * 0.12f
             val j = jolt(t, 0.003f)
             val la = rivalLook(r, q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f)
@@ -716,8 +718,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     /** Where the ships are (track units): the player (unless out) and every rival still racing. */
     private fun shipSpots(r: Race): List<FloatArray> {
         val out = ArrayList<FloatArray>()
-        if (!r.out) { val q = track.pose(r.s, r.off); out.add(floatArrayOf(q[0], q[1] + 0.01f - r.drop, q[2])) }
-        for (rv in r.rivals) if (!rv.out) { val q = track.pose(rv.s, rv.off); out.add(floatArrayOf(q[0], q[1] + 0.01f - rv.drop, q[2])) }
+        if (!r.out) { val q = track.pose(r.s, r.off); out.add(floatArrayOf(q[0], q[1] + 0.01f - r.low(), q[2])) }
+        for (rv in r.rivals) if (!rv.out) { val q = track.pose(rv.s, rv.off); out.add(floatArrayOf(q[0], q[1] + 0.01f - rv.low(track), q[2])) }
         return out
     }
     /** Ships close together share one globe (no double pictures): {x, y, z, radius} in track units. */
@@ -822,7 +824,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         lightFrame = frames
         val lead = r.order().firstOrNull()
         val q = if (lead == null) track.pose(r.s, r.off) else track.pose(lead.s, lead.off)
-        val y = q[1] - (lead?.drop ?: r.drop)
+        val y = q[1] - (lead?.low(track) ?: r.low())
         if (!lightInit) { lightC[0] = q[0]; lightC[1] = y; lightC[2] = q[2]; lightInit = true }
         val k = 0.06f
         lightC[0] += (q[0] - lightC[0]) * k; lightC[1] += (y - lightC[1]) * k; lightC[2] += (q[2] - lightC[2]) * k
@@ -841,8 +843,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             val dx = q[0] - lightC[0]; val dy = y - lightC[1]; val dz = q[2] - lightC[2]
             if (dx * dx + dy * dy + dz * dz > (lr * 0.92f) * (lr * 0.92f)) out.add(floatArrayOf(q[0], y, q[2], prog, who.toFloat()))
         }
-        if (!r.out) add(r.s, r.off, r.drop, r.progress(), -1)
-        for ((i, rv) in r.rivals.withIndex()) if (!rv.out) add(rv.s, rv.off, rv.drop, rv.progress(track), i)
+        if (!r.out) add(r.s, r.off, r.low(), r.progress(), -1)
+        for ((i, rv) in r.rivals.withIndex()) if (!rv.out) add(rv.s, rv.off, rv.low(track), rv.progress(track), i)
         return out
     }
     /** Clip the next pass to a sphere given in the model's units. */

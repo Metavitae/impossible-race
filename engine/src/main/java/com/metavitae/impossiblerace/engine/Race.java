@@ -103,7 +103,7 @@ public final class Race {
     public Boolean lastBeatGhost; // null on the first lap
     public final List<Thing> things = new ArrayList<>();
     /** A watching phone (the two-phone link) rebuilds the things on the track from what the racing phone sends. */
-    public Thing remoteThing(Item k, Owner o, float ts, float toff, boolean stopped, float dir) { Thing t = new Thing(k, o, ts, toff, 0, dir); t.stopped = stopped; return t; }
+    public Thing remoteThing(Item k, Owner o, float ts, float toff, boolean stopped, float dir) { Thing t = new Thing(k, o, ts, toff, 0, dir); t.stopped = stopped; t.travelled = 9; return t; }   // (9: where a rocket was fired is not sent; over a hill it is drawn flying)
     /** Rocket blasts for the drawing: {s, off, age}; they last BLAST_T seconds. */
     public final List<float[]> blasts = new ArrayList<>();
     public static final float BLAST_T = 1.2f;   // race seconds (0.6 s on the phone)
@@ -116,7 +116,7 @@ public final class Race {
     public static final float POP_T = 1.2f;
     private final List<Thing> toClear = new ArrayList<>();
     private static boolean isPeril(Thing p) { return p.stopped && dropsBehind(p.kind); }
-    private boolean meets(Thing t, Thing p) { return isPeril(p) && Math.abs(dist(t.s, p.s)) < Physics.HIT_DS && Math.abs(t.off - p.off) < Physics.HIT_DOFF; }
+    private boolean meets(Thing t, Thing p) { return isPeril(p) && !over(t) && Math.abs(dist(t.s, p.s)) < Physics.HIT_DS && Math.abs(t.off - p.off) < Physics.HIT_DOFF; }
     /** Take the perils that were shot off the road. (Not on the spot: others are walking the same list.) */
     private void clearShot() {
         for (Thing p : toClear) if (things.remove(p)) { pops.add(new float[]{p.s, p.off, 0f, p.kind.ordinal()}); ev("CLEAR", p.kind.name()); }
@@ -237,7 +237,7 @@ public final class Race {
             float gs = grid[i][0];
             if (gs < 0) { r.s = L + gs; r.lapsDone = -1; } else r.s = gs;
             r.lane = (int) grid[i][1]; r.off = Track.laneOffset(r.lane); r.homeSun = Rival.HOME_SUN[i];
-            rivals.add(r);
+            r.pull = gravity(); rivals.add(r);
         }
     }
     public boolean raceDone() { return finishTime >= 0 || out; }
@@ -358,7 +358,8 @@ public final class Race {
         }
         float L = track.length();
         Track.Segment seg = track.segmentAt(r.s);
-        boolean air = seg.air();
+        r.pull = gravity();
+        boolean air = r.airborne(track);
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
         if (finishTime < 0 && !out && !r.human) {
             float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f + 0.045f * season : diff < -0.5f * L ? -0.05f * (1f - 0.7f * season) : 0f;
@@ -392,6 +393,7 @@ public final class Race {
         if (r.boostT > 0) { r.boostT -= dt; if (!rampMode) target *= Physics.BOOST_X; }
         if (r.slowT > 0) target *= Physics.GLUE_X;
         if (terrain.inGlue(track, r.s, r.lane)) target *= Terrain.GLUE_ZONE_X;
+        target *= hillX(r.s);
         if (r.spinT > 0) target = 0;
         if (!air) {
             if (r.v < target) r.v = Math.min(target, r.v + Physics.ACC * dt);
@@ -511,7 +513,7 @@ public final class Race {
             }
             for (int i = things.size() - 1; i >= 0; i--) {
                 Thing t = things.get(i);
-                if (t.by == r && !t.stopped && (t.isRocket() || t.age < 0.6f)) continue;   // its own shot
+                if (t.by == r && !t.stopped && (t.isRocket() || t.age < 0.6f) || over(t)) continue;   // its own shot, or one passing overhead
                 if (Math.abs(dist(r.s, t.s)) >= Physics.HIT_DS || Math.abs(r.off - t.off) >= Physics.HIT_DOFF) continue;
                 if (t.owner == Owner.TRACK && r.slowT > 0) continue;
                 things.remove(i);
@@ -684,12 +686,21 @@ public final class Race {
         if (boostT > 0) t *= Physics.BOOST_X;
         if (glueT > 0) t *= Physics.GLUE_X;
         if (terrain.inGlue(track, s, lane)) t *= Terrain.GLUE_ZONE_X;
-        return t;
+        return t * hillX(s);
     }
 
     /** 1 to 3, or 4 while warp runs. */
     public int speedLevel() { return warpT > 0 ? 4 : speedStep; }
-    public boolean airborne() { return falling > 0 || track.segmentAt(s).air(); }
+    public boolean airborne() { return falling > 0 || track.segmentAt(s).air() || lifted(); }
+    /** For drawing: how far under the road's own height my ship is (falling), or over it (minus: flying off a hill). */
+    public float low() { return falling > 0 ? drop : drop - track.lift(s, v, gravity()); }
+    /** Flying off the top of a hill. */
+    private boolean lifted() { return track.lift(s, v, gravity()) > Physics.LIFTED; }
+    /** Hills: slower up, faster down, more so where the planet pulls hard. */
+    private float hillX(float at) { return Math.max(Physics.HILL_UP, Math.min(Physics.HILL_DOWN, 1f - Physics.HILL_X * track.hillSlope(at) * gravity())); }
+    /** A rocket that came over a hill flies over whoever hides right behind it. */
+    private boolean over(Thing t) { return t.isRocket() && track.shotLift(t.s, t.travelled) > Physics.SHOT_OVER; }
+    private boolean wasLifted;
 
     /** The next Moon pass ahead within `within` board units: {distance to it, the step it needs, 1}, or null. (Ramps ask for nothing.) */
     public float[] rampAhead(float within) {
@@ -773,6 +784,9 @@ public final class Race {
         if (falling > 0) { stepFalling(dt, in); return; }
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.air();
+        boolean hop = !air && lifted();   // over the top of a hill: as in any flight, the speed stays and steering waits
+        if (hop != wasLifted) { ev(hop ? "HOP" : "LAND", hop ? "" : "hill"); wasLifted = hop; }
+        air |= hop;
         boolean control = spinT <= 0 && !air;
         float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * ground(s, time) * (damageOn() ? 1f - 0.5f * Physics.DMG_EFFECT * dmg[1] : 1f);
         boolean ice = terrain.onIce(track, s);
@@ -1167,7 +1181,7 @@ public final class Race {
             for (Thing p : things) if (meets(t, p) && !aimPerils.contains(p)) { aimPerils.add(p); if (t.isRocket() && !end) { end = true; if (i % 2 != 0) l.add(new float[]{t.s, t.off}); } }
             if (end || t.travelled > 1.6f) break;
             for (int k = 0; k < rivals.size(); k++) { Rival r = rivals.get(k);
-                if (r.out || r.spinT > 0 || r.airborne(track) || Math.abs(r.off - t.off) >= Physics.HIT_DOFF || Math.abs(dist(track.wrap(r.s + r.v * dt * i), t.s)) >= Physics.HIT_DS) continue;
+                if (r.out || r.spinT > 0 || r.airborne(track) || over(t) || Math.abs(r.off - t.off) >= Physics.HIT_DOFF || Math.abs(dist(track.wrap(r.s + r.v * dt * i), t.s)) >= Physics.HIT_DS) continue;
                 aimHit = k; l.add(new float[]{t.s, t.off}); aimBlast(t); return l; }
         }
         aimBlast(t); return l;
@@ -1285,7 +1299,7 @@ public final class Race {
             // a player's own shot can't hit them in the first moment after firing
             if (t.owner == Owner.PLAYER && !t.stopped && t.age < 0.6f) continue;
             if (t.owner == Owner.PLAYER && t.isRocket()) continue;
-            if (airborne()) continue;
+            if (airborne() || over(t)) continue;
             if (Math.abs(dist(s, t.s)) < Physics.HIT_DS && Math.abs(off - t.off) < Physics.HIT_DOFF) {
                 things.remove(i);
                 if (shieldT > 0) { shieldT = 0; ev("SHIELD", t.kind.name()); if (t.isRocket()) explode(t, null, true); continue; }

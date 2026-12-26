@@ -39,10 +39,11 @@ class Party(private val track: Track) {
     // ---------- the start ----------
     private var jet = -1; private var jetT = 0f; private var jetDue = 0f
     /** 3 = red, 2 = yellow, 1 = green, 0 = GO: one more push of green. */
-    fun smoke(count: Int) { jet = count; jetT = if (count == 0) 0.20f else 1.10f; jetDue = 0f; heard?.invoke("jet", 1f) }
+    /** 3 red, 2 yellow, 1 green. The green is the last: when it is out the ships race (founder, Dec 26), so GO (0) blows nothing more. */
+    fun smoke(count: Int) { if (count == 0) return; jet = count; jetT = JET; jetDue = 0f; heard?.invoke("jet", 1f) }
     private fun jets(dt: Float) {
         if (jetT <= 0f) return
-        jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 115f) * (if (power > 1f) 1.5f else 1f)
+        jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 136f) * (if (power > 1f) 1.5f else 1f)
         // three clouds along the road, each count nearer to the ships (founder, Dec 26): the green begins right at the line, yellow 1.5 "metres" further on, red at 3, each 2 long,
         // so they overlap by half a metre and the ships fly out through green, yellow and red. A "metre" is half a cloud.
         val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = long / 2f * when (jet) { 3 -> 3f; 2 -> 1.5f; else -> 0f }
@@ -190,6 +191,8 @@ class Party(private val track: Track) {
 
     private companion object {
         const val N = 14; const val REACH = 0.085f; const val HANG = 40f
+        /** How long one colour blows, seconds. */
+        const val JET = 1.10f
         val RED = floatArrayOf(1f, 0.13f, 0.10f); val YELLOW = floatArrayOf(1f, 0.80f, 0.10f); val GREEN = floatArrayOf(0.12f, 0.95f, 0.30f)
         val GOLD = floatArrayOf(1f, 0.78f, 0.30f); val WHITE = floatArrayOf(1f, 0.97f, 0.90f)
         val BRIGHT = arrayOf(floatArrayOf(1f, 0.25f, 0.35f), floatArrayOf(0.30f, 0.65f, 1f), floatArrayOf(0.35f, 1f, 0.45f), floatArrayOf(0.80f, 0.40f, 1f), floatArrayOf(1f, 0.55f, 0.15f))

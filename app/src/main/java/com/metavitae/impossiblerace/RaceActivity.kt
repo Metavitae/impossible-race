@@ -1200,10 +1200,12 @@ class RaceActivity : Activity() {
 
     /** The rivals' lock (founder, Dec 25: rivals that fight back): who aims at me, red and beeping faster as the shot comes. */
     private fun showLock(r: Race) {
-        val k = if (watching || remote && !joined || r.out || r.raceDone() || r.lockT < 0.04f) 0f else r.lockT
+        // somebody is coming down on my ship: said over any aim, red at once (a tap made in the air counts when I land)
+        val over = if (watching || remote && !joined || r.out || r.raceDone()) -1 else r.overMe()
+        val k = if (watching || remote && !joined || r.out || r.raceDone() || over < 0 && r.lockT < 0.04f) 0f else if (over >= 0) 1f else r.lockT
         if (k <= 0f) { if (lockShown) { lockShown = false; lockHot = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
         val now = android.os.SystemClock.uptimeMillis(); if (k > 0.75f) lockHot = true; val hot = lockHot   // once the shot is coming it stays red until it is over
-        lockChip.put(if (hot) tr("CHANGE LANE!") else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) + tr(" AIMS AT YOU"))
+        lockChip.put(if (over >= 0) tr("{0} IS LANDING ON YOU!", r.rivals.getOrNull(over)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) else if (hot) tr("CHANGE LANE!") else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) + tr(" AIMS AT YOU"))
         repaint(lockChip, (if (hot) 1 else 2)) { GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) } }
         if (!lockShown) { lockShown = true; lockChip.animate().cancel(); lockChip.scaleX = 1.3f; lockChip.scaleY = 1.3f; lockChip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start(); buzz.touch(60, 0.8f) }
         if (now - lockBeep > (420 - 270 * k).toLong()) { lockBeep = now; sounds.play("beep", 0.35f + 0.25f * k, 1f + 0.5f * k) }
@@ -1295,7 +1297,7 @@ class RaceActivity : Activity() {
                 "USE" -> { val k = Item.valueOf(e.detail); if (k == Item.WARP) { sounds.play("boom", 0.9f); sounds.play("jump", 0.5f) } else sounds.play("power"); flash(Palette.item(k)); if (k == Item.WARP) hint(tr("WARP!"), 1200); if (k == Item.SLOW_GHOST && race.slowTimeT > 0) hint(tr("Slow time: the rivals crawl!"), 1600) }
                 "WARP_END" -> { sounds.play("lose", 0.5f, 1.2f); flash(Palette.item(Item.WARP), 0.5f); hint(tr("Back to step {0}", race.speedStep), 1200) }
                 "HIT" -> { sounds.play("hit"); flash(Palette.item(Item.valueOf(e.detail))); hint(when (e.detail) { "SLICK" -> tr("Slick! No steering for a moment"); "ICE" -> tr("Ice! You slid a lane"); "GLUE" -> tr("Glue! Slowed down"); else -> tr("Meteorite! Knocked a lane") }, 1600) }
-                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); hint(if (e.detail == "corner") tr("Too fast for that corner! Brake before turns") else tr("Rocket hit!"), 1800) }
+                "SPIN" -> { sounds.play("spin"); flash(floatArrayOf(1f, 0.2f, 0.1f)); hint(if (e.detail == "corner") tr("Too fast for that corner! Brake before turns") else if (e.detail == "stomp") tr("Somebody landed on you!") else tr("Rocket hit!"), 1800) }
                 "SKID" -> { sounds.play("skid", 0.7f); flash(floatArrayOf(1f, 0.5f, 0.1f), 0.5f); hint(tr("Too fast! Tap ▼"), 900) }
                 "SHIELD" -> { sounds.play("shield"); flash(Palette.item(Item.SHIELD)); hint(when (e.detail) { "WIND" -> tr("Shield held against the wind"); "TWINS" -> tr("Shield held against the pull"); else -> tr("Shield took the hit") }, 1400) }
                 "GRIP_SAVED" -> { sounds.play("shield", 0.6f, 1.3f); flash(Palette.item(Item.GRIP)) }
@@ -1304,6 +1306,8 @@ class RaceActivity : Activity() {
                 "FIZZLE" -> sounds.play("fizzle", 0.5f)
                 "BLAST" -> loud(race.blasts.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("boom", 0.55f * it, 1.15f) }
                 "BEND" -> { sounds.play("chime", 0.8f); say(tr("AROUND THE BEND!") + if (gpPlanet != null) " +${Gp.BEND_BONUS}" else "", 1700) }
+                "STOMP" -> { sounds.play("boom", 0.7f, 1.2f); sounds.play("sling", 0.7f, 1.3f); flash(floatArrayOf(0.4f, 1f, 0.5f), 0.6f); say(tr("LANDED ON {0}!", e.detail.removePrefix("★").substringBefore(' ').uppercase()), 1500) }
+                "STOMPED" -> { sounds.play("boom", 0.8f, 0.8f); say(tr("{0} LANDED ON YOU!", e.detail.removePrefix("★").substringBefore(' ').uppercase()), 1500) }
                 "GRUDGE" -> say(tr("{0} WANTS REVENGE!", e.detail.substringBefore(' ').uppercase()), 1500)
                 "CLEAR" -> loud(race.pops.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.5f * it, 1.5f) }   // a peril shot off the road
                 "BREAK" -> loud(race.breaks.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.6f * it, 0.7f) }   // a thrown rock breaks apart

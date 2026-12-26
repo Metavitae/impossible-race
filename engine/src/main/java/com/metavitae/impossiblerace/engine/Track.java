@@ -365,16 +365,15 @@ public final class Track {
     /** How steep the hill is at s: + going up, - going down, 0 off the hills. */
     public float hillSlope(float s) { Hill b = hillAt(s); return b == null ? 0 : (float) (Math.PI * b.h / (b.s1 - b.s0) * Math.sin(2 * Math.PI * (wrap(s) - b.s0) / (b.s1 - b.s0))); }
     /**
-     * How high over the road a ship at s flies after the top of a hill, going v: it leaves the top level and falls with the planet's
-     * pull while the road drops away under it. Only from where and how fast it is, so a friend's phone sees the same flight.
+     * How high over the road a ship at s flies after the top of a hill, going v: the hill throws it up a little (founder, Dec 26: "I never
+     * felt like I was jumping too much"), then it falls with the planet's pull. Only from where and how fast it is, so a friend's phone sees the same flight.
      */
-    public float lift(float s, float v, float gravity) {
-        if (hills.isEmpty() || v < 0.05f) return 0;
-        s = wrap(s); Hill last = null;
-        for (Hill b : hills) if (b.top <= s) last = b; else break;
-        if (last == null || s > last.s1 + 0.5f) return 0;
-        for (Hill b : hills) if (b != last && b.s0 <= s && b.s0 >= last.s1) return 0;   // the next hill has begun: down again
-        float t = (s - last.top) / v; return Math.max(0, last.y - 0.5f * Physics.HILL_G * gravity * t * t - sample(s, new float[6])[1]);
+    public float lift(float s, float v, float gravity) { Hill h = passed(s); return h == null ? 0 : lift(h, s, v, gravity); }
+    private float lift(Hill h, float s, float v, float gravity) {
+        s = wrap(s); float d = s - h.top; if (d < 0) { if (!closed) return 0; d += length(); }
+        if (d > 2.2f || v < 0.05f || segmentAt(s).air()) return 0;
+        float t = d / v, up = Physics.HILL_KICK * Math.max(0, Math.min(v, Physics.KICK_MAX) - Physics.KICK_FROM) * (float) Math.sqrt(gravity);
+        return Math.max(0, h.y + up * t - 0.5f * Physics.HILL_G * gravity * t * t - sample(s, new float[6])[1]);
     }
     /** The last hill whose top lies behind s, or null. */
     private Hill passed(float s) { s = wrap(s); Hill last = null; for (Hill b : hills) if (b.top <= s) last = b; else break; return last; }
@@ -383,10 +382,20 @@ public final class Track {
      * the moment, a ship that landed and sped up down the slope took off again and again: tiny hops, founder's race on Lava, Dec 26.)
      */
     public static final class Flight {
-        private Hill hill; private float top;
+        private Hill hill; private float top, was;
+        /** While it flies: where it will come down. Coming down = past the highest point. used = it has already landed on somebody. */
+        public float land; public boolean flying, down, used;
+        /** The ship it is gliding onto (as in Race: -1 = the player), or Rival.NOBODY. */
+        public int prey = Rival.NOBODY;
         /** Once a step, before anything asks: a new top sets the speed, going slower than that brings the ship down sooner. */
-        void note(Track t, float s, float v) { Hill h = t.passed(s); if (h != hill) { hill = h; top = v; } else top = Math.min(top, v); }
-        float lift(Track t, float s, float v, float gravity) { return t.lift(s, t.passed(s) == hill ? Math.min(top, v) : v, gravity); }
+        void note(Track t, float s, float v, float gravity) {
+            Hill h = t.passed(s);
+            if (h != hill && !(hill != null && t.lift(hill, s, Math.min(top, v), gravity) > Physics.LIFTED)) { hill = h; top = v; } else top = Math.min(top, v);
+            float y = hill == null ? 0 : t.lift(hill, s, top, gravity); boolean up = y > Physics.LIFTED;
+            if (up && !flying) { used = false; land = s; for (int i = 0; i < 200 && t.lift(hill, land, top, gravity) > (i < 4 ? 0 : Physics.LIFTED); i++) land += 0.01f; land = t.wrap(land); }
+            down = up && y < was; was = y; flying = up; if (!up) prey = Rival.NOBODY;
+        }
+        float lift(Track t, float s, float v, float gravity) { Hill h = t.passed(s); return h == hill || flying ? hill == null ? 0 : t.lift(hill, s, Math.min(top, v), gravity) : t.lift(s, v, gravity); }
     }
     /** How high over the road a rocket flies that came over the top of a hill: it goes straight on, then comes down to the foot. */
     public float shotLift(float s, float travelled) {

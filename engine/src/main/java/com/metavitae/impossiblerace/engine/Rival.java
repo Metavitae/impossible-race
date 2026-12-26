@@ -91,8 +91,10 @@ public final class Rival {
 
     public boolean finished() { return finishTime >= 0; }
     public boolean active() { return !out; }
-    public boolean airborne(Track t) { return falling > 0 || t.segmentAt(s).air() || flight.lift(t, s, v, pull) > Physics.LIFTED; }
-    final Track.Flight flight = new Track.Flight();
+    public boolean airborne(Track t) { return falling > 0 || bounceT > 0 || t.segmentAt(s).air() || flight.lift(t, s, v, pull) > Physics.LIFTED; }
+    public final Track.Flight flight = new Track.Flight();
+    /** Bouncing off a ship it came down on: seconds left. */
+    public float bounceT; Object dodged;
     /** For drawing, as Race.low(). */
     public float low(Track t) { return falling > 0 ? drop : drop - flight.lift(t, s, v, pull); }
     /** The planet's pull (set by the race): how far it flies off a hill. */

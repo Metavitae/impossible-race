@@ -190,9 +190,10 @@ class Commentary(private val ctx: Context) {
             "PASS" -> { val n = e.detail.toIntOrNull() ?: return
                 if (n == 1) call("lead", urgent = true, shout = me) else call("up", ship = shipOf(r, r.neighbour(1)?.name), n = n) }
             "PASSED" -> call("down", ship = shipOf(r, r.neighbour(1)?.name), n = e.detail.toIntOrNull(), bad = true)
+            "STOMP" -> call("leap", reply = 0.4f, shout = me, mood = "amazed")
             "HIT_RIVAL" -> call("hit_them", ship = shipOf(r, e.detail))
             "HIT" -> call(when (e.detail) { "SLICK" -> "hit_oil"; "ICE" -> "hit_ice"; "GLUE" -> "hit_glue"; else -> "hit_rock" }, shout = me, mood = "worried", bad = true)
-            "SPIN" -> call(if (e.detail == "corner") "too_fast" else "rocketed", urgent = true, shout = me, mood = "worried", bad = true)
+            "SPIN" -> if (e.detail != "stomp") call(if (e.detail == "corner") "too_fast" else "rocketed", urgent = true, shout = me, mood = "worried", bad = true)
             "RIVAL_OUT" -> call(if (e.detail.endsWith("|you")) "knocked_out" else "rival_down", ship = shipOf(r, e.detail.substringBefore('|')), urgent = true, bad = true)
             "OUT" -> call("you_out", urgent = true, reply = 0.6f, bad = true)
             "USE" -> if (e.detail == "WARP") call("warp", shout = me) else if (e.detail == "SLOW_GHOST" && r.slowTimeT > 0) call("slow_time")

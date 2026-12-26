@@ -366,7 +366,7 @@ class RaceActivity : Activity() {
             val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL }
             val bar = View(this); dmgBars[i] = bar
             col.addView(bar, LinearLayout.LayoutParams((9 * dp).toInt(), (16 * dp).toInt()))
-            col.addView(text(7f, Color.argb(0xBB, 255, 255, 255), true).apply { text = arrayOf("E", "S", "W", "Sh")[i]; gravity = Gravity.CENTER })
+            col.addView(text(7f, Color.argb(0xBB, 255, 255, 255), true).apply { text = tr(arrayOf("E", "S", "W", "Sh")[i]); gravity = Gravity.CENTER })
             dmgRow.addView(col, LinearLayout.LayoutParams(-2, -2).apply { leftMargin = (1 * dp).toInt(); rightMargin = (1 * dp).toInt() })
         }
         dmgRow.visibility = View.GONE

@@ -11,8 +11,8 @@ go(){ n=$1; w=$2; shift 2; adb shell am start -n $P/$C."$@" >/dev/null; sleep $w
 Z='<int name="pilotShip" value="0" /><int name="race" value="6" /><string name="points">52,60,41,33,20,12</string><int name="money" value="1800" /><string name="parts">1,0,2,0,0</string><string name="partSun">0,-1,1,-1,-1</string><int name="lastPrize" value="400" /><int name="lastLeapBonus" value="120" /><int name="lastBendBonus" value="60" /><string name="result">1,1,151.2;0,2,153.4;2,3,155.0;3,4,158.1;4,5,160.2;5,6,-1.0</string>'
 pref gp "$Z"
 tapon(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -m1 "text=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | { read a b c d; [ -n "$a" ] && adb shell input tap $(((a+c)/2)) $(((b+d)/2)); }; sleep 2; }
-for l in es en; do adb shell am force-stop $P; pref settings "<string name=\"language\">$l</string>"
-adb shell wm size 1080x2400; adb shell wm density 400; sleep 5; go ${l}1home 8 HomeActivity; tapon "$([ $l = es ] && echo 'VER UNA CARRERA' || echo 'WATCH A RACE')"; sleep 1; shot ${l}2watch
-adb shell am force-stop $P; adb shell wm density 480; sleep 5; go ${l}3home480 9 HomeActivity
-adb shell am force-stop $P; adb shell wm size 1080x1920; adb shell wm density 420; sleep 5; go ${l}4homeshort 9 HomeActivity; done
-adb logcat -d | grep -E "FATAL|AndroidRuntime|es.txt" | head -40 > shots/crash.txt; cat shots/crash.txt; true
+adb shell wm density 440
+for pl in "2 0 heavy" "2 4 light"; do set -- $pl; adb shell am force-stop $P; pref app "<boolean name=\"tutorial\" value=\"true\" /><int name=\"sun\" value=\"$1\" /><int name=\"planetIdx\" value=\"$2\" /><float name=\"sizeM\" value=\"2.0\" />"
+adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei ship 3 >/dev/null; sleep 12; shot ${3}00; adb shell input tap 420 250; sleep 1
+for i in $(seq 10 45); do shot $3$i; sleep 0.3; done; adb shell input tap 420 250; sleep 2; for i in 50 51 52 53 54 55; do shot $3$i; sleep 1; done; done
+adb logcat -d | grep -E "FATAL|es.txt|impossiblerace.*Exception" | head -40 > shots/crash.txt; cat shots/crash.txt; true

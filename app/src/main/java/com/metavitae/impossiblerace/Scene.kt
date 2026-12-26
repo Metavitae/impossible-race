@@ -751,6 +751,18 @@ class Scene(val track: Track) {
         for (p in circle) st.pt(q[0] + p[0] * r, q[1] + 0.0015f, q[2] + p[1] * r, p[0], 0f, p[1], w, 1f)
         lines(st.into(fm), m, vp, c, a, 1.4f)
     }
+    private val faceM = FloatArray(16)
+    /** A ring that stands up and faces whoever looks, like a gunsight: at least `r` round the spot, never smaller on the screen than `min`
+     *  (a part of its distance), drawn over everything. The flat rings all but vanished seen from behind the ship (0.83, on both phones). */
+    private fun faceRing(m: FloatArray, vp: FloatArray, q: FloatArray, r: Float, min: Float, c: FloatArray, a: Float) {
+        Matrix.multiplyMM(faceM, 0, viewM, 0, m, 0); val v = faceM
+        val size = sqrt(v[0] * v[0] + v[4] * v[4] + v[8] * v[8]).coerceAtLeast(1e-6f); val x = q[0]; val y = q[1] + 0.014f; val z = q[2]
+        val far = -(v[2] * x + v[6] * y + v[10] * z + v[14]) / size; if (far <= 0.01f) return   // behind the eye
+        val big = maxOf(r, min * far); val w = (0.005f * far).coerceIn(0.0025f, 0.012f); val st = fs.reset(); st.begin()
+        for (p in circle) { val sx = (v[0] * p[0] + v[1] * p[1]) / size; val sy = (v[4] * p[0] + v[5] * p[1]) / size; val sz = (v[8] * p[0] + v[9] * p[1]) / size
+            st.pt(x + sx * big, y + sy * big, z + sz * big, sx, sy, sz, w, 1f) }
+        val sm = st.into(fm); GLES20.glDisable(GLES20.GL_DEPTH_TEST); lines(sm, m, vp, c, a, 0.02f, false); lines(sm, m, vp, c, a * 0.6f, 1.2f); GLES20.glEnable(GLES20.GL_DEPTH_TEST)
+    }
     private val tq = FloatArray(5)
     /** A flat line on the floor between two track spots (s, off), width w. */
     private fun floorSeg(st: Strip, s0: Float, o0: Float, s1: Float, o1: Float, w: Float, a0: Float = 1f, a1: Float = 1f, lift: Float = 0.0015f) {
@@ -915,10 +927,10 @@ class Scene(val track: Track) {
             gone += n }
         val sm = st.into(fm); lines(sm, m, vp, c, if (hit != null) 0.95f else 0.75f, 0.02f, false); lines(sm, m, vp, c, 0.6f, 1.2f)   // a solid core, and its glow (glow alone was too faint, 0.81)
         // blue rings: the perils this shot would clear; a thin white ring: the ship ahead it has seen, not yet the moment (founder, Dec 25)
-        for (p in race.aimPerils) floorRing(m, vp, track.pose(p.s, p.off), 0.026f + 0.003f * sin(t * 9f), 0.004f, CLEARS, 0.95f)
-        if (hit == null) race.rivals.getOrNull(race.aimNear)?.let { floorRing(m, vp, track.pose(it.s, it.off), 0.036f, 0.0035f, SEEK, 0.8f) }
+        for (p in race.aimPerils) faceRing(m, vp, track.pose(p.s, p.off), 0.028f + 0.003f * sin(t * 9f), 0.032f, CLEARS, 0.95f)
+        if (hit == null) race.rivals.getOrNull(race.aimNear)?.let { faceRing(m, vp, track.pose(it.s, it.off), 0.044f, 0.045f, SEEK, 0.8f) }
         if (hit != null) { val q = track.pose(hit.s, hit.off); val k = 0.5f + 0.5f * sin(t * 14f)
-            floorRing(m, vp, q, 0.030f + 0.004f * k, 0.005f, LOCKED, 0.95f); floorRing(m, vp, q, 0.044f - 0.006f * k, 0.003f, LOCKED, 0.6f) }
+            faceRing(m, vp, q, 0.040f + 0.004f * k, 0.042f + 0.004f * k, LOCKED, 1f); faceRing(m, vp, q, 0.054f - 0.005f * k, 0.056f - 0.005f * k, LOCKED, 0.8f) }
         else if (race.aimPerils.isEmpty()) { val e = l.last(); floorRing(m, vp, track.pose(e[0], e[1]), 0.016f, 0.004f, c, 0.7f) }
     }
     /** A meteor breaking apart: a puff, and eight chunks that fly out, tumble, fall and shrink away. k = 0 the crack .. 1 gone. */

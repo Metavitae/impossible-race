@@ -14,7 +14,7 @@ jobs:
         with: { distribution: temurin, java-version: "17" }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.11.1" }
-      - run: sed -i 's/GLIDE_REACH = 0.16f, GLIDE_X = 1.4f/GLIDE_REACH = 0.7f, GLIDE_X = 3f/' engine/src/main/java/com/metavitae/impossiblerace/engine/Physics.java   # pictures only: many landings
+      - run: sed -i 's/r.addRivals(5, 3, System/r.addRivals(5, 1, System/' app/src/main/java/com/metavitae/impossiblerace/RaceActivity.kt   # pictures only: one lap
       - run: gradle assembleBetaDebug -Pinspect --no-daemon
       - uses: actions/upload-artifact@v4
         with: { name: app, path: app/build/outputs/apk/beta/debug/app-beta-debug.apk, retention-days: 1 }

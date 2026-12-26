@@ -1,4 +1,5 @@
 #!/bin/bash
+sudo apt-get install -y -q imagemagick >/dev/null 2>&1
 # Spanish screens on a virtual phone
 P=com.metavitae.impossiblerace.beta; C=com.metavitae.impossiblerace; mkdir -p shots
 adb install -r app/build/outputs/apk/beta/debug/app-beta-debug.apk
@@ -12,8 +13,11 @@ Z='<int name="pilotShip" value="0" /><int name="race" value="6" /><string name="
 pref gp "$Z"
 tapon(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -m1 "text=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | { read a b c d; [ -n "$a" ] && adb shell input tap $(((a+c)/2)) $(((b+d)/2)); }; sleep 2; }
 adb shell wm density 440
-adb shell am force-stop $P; pref app "<boolean name=\"howto\" value=\"true\" /><boolean name=\"tutorial\" value=\"true\" /><int name=\"sun\" value=\"2\" /><int name=\"planetIdx\" value=\"1\" /><float name=\"sizeM\" value=\"2.0\" />"
-adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei ship 3 >/dev/null; sleep 12; shot lava00; adb shell input tap 420 250; sleep 1
-for i in $(seq 100 230); do shot lava$i; done
-sudo apt-get install -y -q imagemagick >/dev/null 2>&1; (cd shots; for f in lava*.png; do convert $f -resize 700x ${f%.png}.jpg && rm $f; done)
-adb logcat -d | grep -E "FATAL|es.txt|impossiblerace.*Exception" | head -40 > shots/crash.txt; cat shots/crash.txt; true
+jshot(){ adb exec-out screencap -p | convert - -resize 900x shots/$1.jpg; }
+adb shell am force-stop $P; pref app "<boolean name=\"howto\" value=\"true\" /><boolean name=\"tutorial\" value=\"true\" /><int name=\"sun\" value=\"0\" /><int name=\"planetIdx\" value=\"0\" /><float name=\"sizeM\" value=\"2.0\" />"
+adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei ship 3 >/dev/null; sleep 4
+for i in $(seq 100 130); do jshot a$i; done; adb shell input tap 420 250
+for i in $(seq 131 330); do jshot a$i; done
+adb shell am force-stop $P
+adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei gp 29 >/dev/null; sleep 4; for i in $(seq 100 118); do jshot f$i; done; adb shell input tap 420 250; for i in $(seq 119 140); do jshot f$i; done
+adb logcat -d | grep -E "FATAL|AndroidRuntime|impossiblerace.*Exception|GL_INVALID" | head -40 > shots/crash.txt; cat shots/crash.txt; true

@@ -32,18 +32,23 @@ class Party(private val track: Track) {
             val i = (if (n < max) n++ else (seed * 977f).toInt().mod(max)) * N
             p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = vx; p[i + 4] = vy; p[i + 5] = vz; p[i + 6] = 0f; p[i + 7] = life; p[i + 8] = size; p[i + 9] = c[0]; p[i + 10] = c[1]; p[i + 11] = c[2]; p[i + 12] = seed; p[i + 13] = s }
         fun drop(k: Int) { n--; if (k < n) System.arraycopy(p, n * N, p, k * N, N) } }
-    private val smoke = Cloud(640); private val sparks = Cloud(2600); private val paper = Cloud(700); private var paperDue = 0f
+    private val smoke = Cloud(900); private val sparks = Cloud(2600); private val paper = Cloud(700); private var paperDue = 0f
     /** Rockets on their way up: x y z, vx vy vz, time left, r g b, how big it opens. */
     private val rockets = ArrayList<FloatArray>()
 
     // ---------- the start ----------
     private var jet = -1; private var jetT = 0f; private var jetDue = 0f
-    /** 3 = red, 2 = yellow, 1 = green, 0 = GO: one more push of green. */
-    /** 3 red, 2 yellow, 1 green. The green is the last: when it is out the ships race (founder, Dec 26), so GO (0) blows nothing more. */
-    fun smoke(count: Int) { if (count == 0) return; jet = count; jetT = JET; jetDue = 0f; heard?.invoke("jet", 1f) }
+    /** 3 red, 2 yellow, 1 nothing new (everybody waits), 0 = GO: the green, all at once and twice as much, and the ships go with it (founder, Dec 26). */
+    fun smoke(count: Int) {
+        if (count == 1) return
+        jet = count; heard?.invoke("jet", 1f)
+        if (count == 0) { jetT = 0f; jetDue = 300f * (if (power > 1f) 1.5f else 1f); puffs() } else { jetT = JET; jetDue = 0f }
+    }
     private fun jets(dt: Float) {
         if (jetT <= 0f) return
-        jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 136f) * (if (power > 1f) 1.5f else 1f)
+        jetT -= dt; jetDue += dt * 97f * (if (power > 1f) 1.5f else 1f); puffs()
+    }
+    private fun puffs() {
         // three clouds along the road, each count nearer to the ships (founder, Dec 26): the green begins right at the line, yellow 1.5 "metres" further on, red at 3, each 2 long,
         // so they overlap by half a metre and the ships fly out through green, yellow and red. A "metre" is half a cloud.
         val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = long / 2f * when (jet) { 3 -> 3f; 2 -> 1.5f; else -> 0f }
@@ -51,7 +56,7 @@ class Party(private val track: Track) {
             // nozzles at every height of both rails, blowing inwards. There is no up in space: a cloud stays where it was blown, until the ships are through
             val side = if (rnd.nextBoolean()) 1f else -1f; val s = track.wrap((from + f(0f, long) + f(-0.03f, 0.03f)).coerceAtLeast(0f))   /* never behind the line: it would count as a lap ahead and hang there */; val q = track.pose(s, side * Track.HALF_W * 0.98f)
             val nx = -sin(q[3]) * -side; val nz = cos(q[3]) * -side; val v = f(0.05f, 0.95f)
-            smoke.add(q[0], q[1] + f(0.004f, 0.105f), q[2], nx * v + f(-0.05f, 0.05f), f(-0.03f, 0.03f), nz * v + f(-0.05f, 0.05f), HANG, f(0.075f, 0.130f), c, rnd.nextFloat(), s) }
+            smoke.add(q[0], q[1] + f(0.004f, 0.105f), q[2], nx * v + f(-0.05f, 0.05f), f(-0.03f, 0.03f), nz * v + f(-0.05f, 0.05f), HANG, f(0.075f, 0.130f) * (if (jet == 0) 1.15f else 1f), c, rnd.nextFloat(), s) }
     }
     /** The ships push the clouds aside and drag them along; once the last one is through, what is left thins out. */
     private fun scatter(race: Race, dt: Float) {

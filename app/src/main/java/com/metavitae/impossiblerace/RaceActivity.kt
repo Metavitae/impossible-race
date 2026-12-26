@@ -882,14 +882,14 @@ class RaceActivity : Activity() {
                 if (isFinishing) return
                 // 3 waits for the first pictures: the track is still being made, and the red smoke would go unseen
                 if (n == 3 && view.frames < f0 + 3 && System.currentTimeMillis() - since < 20000) { ui.postDelayed(this, 60); return }
-                val c = n; if (testStep == null) view.queueEvent { view.party.smoke(c) }   // red, yellow, green, GO
-                view.driveIn.say(if (c > 0) "$c" else tr("GO"), "", when (c) { 3 -> floatArrayOf(1f, 0.25f, 0.2f); 2 -> floatArrayOf(1f, 0.8f, 0.15f); else -> floatArrayOf(0.25f, 1f, 0.4f) })
-                view.driveIn.cheer(if (c > 0) 0.55f else 1f, if (c > 0) 1.5f else 4f); view.gate.lamp = c; view.gate.wild = if (c == 0) 0.8f else 0.2f
+                val c = n; if (testStep == null) view.queueEvent { view.party.smoke(c) }   // 3 red, 2 yellow, GO green
+                view.driveIn.say(if (c > 0) "$c" else tr("GO"), "", when (c) { 3 -> floatArrayOf(1f, 0.25f, 0.2f); 2, 1 -> floatArrayOf(1f, 0.8f, 0.15f); else -> floatArrayOf(0.25f, 1f, 0.4f) })
+                view.driveIn.cheer(if (c > 0) 0.55f else 1f, if (c > 0) 1.5f else 4f); view.gate.lamp = if (c == 1) 2 else c; view.gate.wild = if (c == 0) 0.8f else 0.2f
                 if (c == 0) { sounds.play("horns", 0.6f); ui.postDelayed({ if (view.gate.lamp == 0) { view.gate.lamp = -1; if (!view.gate.flags) view.gate.wild = 0f } }, 4000) }
                 countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
-                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, if (n == 0) (Party.JET * 1000).toLong() else COUNT_MS) }   // GO the moment the green is out
+                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, COUNT_MS) }
                 else { sounds.play("go"); started = true; countingDown = false; view.running = true; measure.start(); measure.startCam(view.cam); onStarted() }
             }
         }

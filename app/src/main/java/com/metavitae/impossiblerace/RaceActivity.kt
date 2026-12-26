@@ -1354,7 +1354,8 @@ class RaceActivity : Activity() {
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
-                    view.driveIn.say(if (left == 1) tr("LAST LAP!") else tr("LAP {0}/{1}", race.lapsDone + 1, race.raceLaps), "P${race.place()}", if (left == 1) floatArrayOf(1f, 0.8f, 0.3f) else floatArrayOf(0.5f, 0.8f, 1f))
+                    if (left >= 1 && race.finishTime < 0 && race.rivals.none { it.finished() })   // once somebody won, the winner's name stays
+                        view.driveIn.say(if (left == 1) tr("LAST LAP!") else tr("LAP {0}/{1}", race.lapsDone + 1, race.raceLaps), "P${race.place()}", if (left == 1) floatArrayOf(1f, 0.8f, 0.3f) else floatArrayOf(0.5f, 0.8f, 1f))
                     if (left == 1) { view.gate.flags = true; view.gate.colour = floatArrayOf(1f, 0.8f, 0.3f); view.gate.wild = 0.5f; view.driveIn.cheer(0.8f, 9f); sounds.play("horns", 0.45f) }
                     if (left == 1) { sounds.play("lap"); hint(tr("Final lap! You're P{0}", race.place()), 2200) }
                     else if (left > 1) hint(tr("Lap {0} of {1} · P{2}", race.lapsDone + 1, race.raceLaps, race.place()), 1800)

@@ -29,7 +29,7 @@ import kotlin.math.sqrt
 
 /**
  * The race picture. Two modes:
- *  - AR: the camera picture from Google AR, the board set by two taps on the table (one anchor holds the whole track).
+ *  - AR: the camera picture from Google AR, the board set by two taps on the table (Hold keeps the whole track on its spot).
  *  - Space: no camera, the track floats in space and you turn the view with a finger (phones without Google AR).
  * The race rules are stepped here, on the drawing thread, once per frame.
  */
@@ -114,8 +114,10 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     /** The Sun and the planet in the sky (set before the surface is made). */
     val sky = Sky(track.sizeX, track.width)
     private val taps = ConcurrentLinkedQueue<FloatArray>()
-    private var anchor: Anchor? = null
+    private val hold = Hold()
     private var phi = 0f; private var scale = 1f
+    /** What happened to the track's hold on the floor, for the diary (read and emptied by the screen). */
+    val holdNotes = ConcurrentLinkedQueue<String>()
     private var placedAt = 0f
     private var tex = 0; private var bgProg = 0
     private val quad: FloatBuffer = buf(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
@@ -171,7 +173,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     /** Start the board setting again (AR) or reset the view (space). */
     fun resetBoard() {
-        if (ar) { phase = Phase.SEARCHING; aim = null; queueEvent { anchor?.detach(); anchor = null; phase = Phase.SEARCHING; searchT0 = elapsed; instantAllowed = false; previewSizeM = 0f } }
+        if (ar) { phase = Phase.SEARCHING; aim = null; queueEvent { hold.clear(); phase = Phase.SEARCHING; searchT0 = elapsed; instantAllowed = false; previewSizeM = 0f } }
         else { yaw = 35f; pitch = 52f; zoom = 1f }
     }
 
@@ -426,6 +428,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             System.arraycopy(view, 0, arView, 0, 16); System.arraycopy(proj, 0, arProj, 0, 16)
             Matrix.multiplyMM(vp, 0, proj, 0, view, 0)
 
+            if (phase == Phase.PLACED) hold.update(s)
             if (phase == Phase.SEARCHING) {
                 if (searchT0 == 0f) searchT0 = elapsed
                 val found = s.getAllTrackables(Plane::class.java).any { it.trackingState == TrackingState.TRACKING && it.type == Plane.Type.HORIZONTAL_UPWARD_FACING }
@@ -459,14 +462,86 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     /** AR, two fingers (founder, Nov 12): the track on the floor or table grows or shrinks, 0.5 to 20 m, also once it is set. GL thread. */
     fun resizeAr(m: Float) {
         sizeM = m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M)
-        if (phase == Phase.PLACED) { scale = sizeM / track.roomLength(); boardSizeM = sizeM }
+        if (phase == Phase.PLACED) {
+            val to = sizeM / track.roomLength(); val e = eyeW()
+            // it grows and shrinks round the spot you look at on the floor (or your own feet), so the track near you stays where it is
+            // (from the middle, on a 30 m track, everything near slid away: founder, Dec 26)
+            var px = e[0]; var pz = e[2]; val dy = hold.y - e[1]
+            if (e[4] < -0.15f && dy < 0f) { val k = dy / e[4]; val far = k * sqrt(e[3] * e[3] + e[5] * e[5]); if (far < 6f) { px += e[3] * k; pz += e[5] * k } }
+            // only a spot on the board: from outside it, the board's nearest edge
+            val hx = track.sizeX * scale / 2f; val hz = track.width * scale / 2f; val c = cos(Math.toRadians(hold.yaw.toDouble())).toFloat(); val n = sin(Math.toRadians(hold.yaw.toDouble())).toFloat()
+            val wx = px - hold.x; val wz = pz - hold.z; val bx = (wx * c - wz * n).coerceIn(-hx, hx); val bz = (wx * n + wz * c).coerceIn(-hz, hz)
+            px = hold.x + bx * c + bz * n; pz = hold.z - bx * n + bz * c
+            val g = to / scale; hold.moveTo(px + (hold.x - px) * g, hold.y, pz + (hold.z - pz) * g)
+            scale = to; boardSizeM = sizeM
+        }
     }
+    private val eyeInv = FloatArray(16); private val eyeOut = FloatArray(6)
+    /** The phone in the room: where it is, and which way its camera looks. */
+    private fun eyeW(): FloatArray { if (Matrix.invertM(eyeInv, 0, arView, 0)) for (i in 0..2) { eyeOut[i] = eyeInv[12 + i]; eyeOut[3 + i] = -eyeInv[8 + i] }; return eyeOut }
+
+    /**
+     * Holds the track on its spot in the room (founder, Dec 26: "the view on the room moves from the floor"). Google AR corrects its map all
+     * the time, and is only steady within some metres of a hold point. So: the track turns with its hold points as well as moving with them,
+     * a big track gets a new hold point every few metres you walk (going back uses the old one again), and a correction glides, never jumps.
+     */
+    private inner class Hold {
+        private inner class Pin(val a: Anchor) { var ox = 0f; var oz = 0f; var oy = 0f; var turn = 0f }
+        private val pins = ArrayList<Pin>(); private var now: Pin? = null; private var guess: com.google.ar.core.InstantPlacementPoint? = null
+        var x = 0f; var y = 0f; var z = 0f; var yaw = 0f                                   // the board's middle and turn, as shown
+        private var lx = 0f; private var ly = 0f; private var lz = 0f; private var lyaw = 0f  // what the hold point said last
+        private var rx = 0f; private var ry = 0f; private var rz = 0f; private var ryaw = 0f  // still to glide away
+        private var lastT = 0f; private var checked = 0f; private var slid = 0f; private var saidSlid = 0f
+        private val t = FloatArray(4)
+        fun clear() { for (p in pins) p.a.detach(); pins.clear(); now = null; guess = null }
+        private fun turnOf(a: Anchor): Float { val q = a.pose.xAxis; return Math.toDegrees(atan2(-q[2].toDouble(), q[0].toDouble())).toFloat() }
+        private fun norm(d: Float): Float { var k = d % 360f; if (k > 180f) k -= 360f; if (k < -180f) k += 360f; return k }
+        private fun tie(p: Pin) { val a = turnOf(p.a); val r = Math.toRadians(a.toDouble()); val c = cos(r).toFloat(); val n = sin(r).toFloat(); val dx = x - p.a.pose.tx(); val dz = z - p.a.pose.tz()
+            p.ox = dx * c - dz * n; p.oz = dx * n + dz * c; p.oy = y - p.a.pose.ty(); p.turn = yaw - a }
+        private fun read(p: Pin) { val a = turnOf(p.a); val r = Math.toRadians(a.toDouble()); val c = cos(r).toFloat(); val n = sin(r).toFloat()
+            t[0] = p.a.pose.tx() + p.ox * c + p.oz * n; t[1] = p.a.pose.ty() + p.oy; t[2] = p.a.pose.tz() - p.ox * n + p.oz * c; t[3] = a + p.turn }
+        private fun settle() { lx = x; ly = y; lz = z; lyaw = yaw; rx = 0f; ry = 0f; rz = 0f; ryaw = 0f }
+        fun set(hit: com.google.ar.core.HitResult, turn: Float) {
+            clear(); val a = hit.createAnchor(); x = a.pose.tx(); y = a.pose.ty(); z = a.pose.tz(); yaw = turn; val p = Pin(a); tie(p); pins.add(p); now = p; settle()
+            guess = hit.trackable as? com.google.ar.core.InstantPlacementPoint; lastT = elapsed; checked = elapsed; slid = 0f; saidSlid = 0f
+            holdNotes.add("SET " + (if (guess != null) "guessed surface" else "found surface") + String.format(java.util.Locale.US, ", %.1f m", sizeM))
+        }
+        /** The player moved it on purpose (a pinch): every hold point keeps the new place. */
+        fun moveTo(nx: Float, ny: Float, nz: Float) { x = nx; y = ny; z = nz; for (p in pins) if (p === now || p.a.trackingState == TrackingState.TRACKING) tie(p) else p.turn = Float.NaN
+            pins.removeAll { p -> p.turn.isNaN().also { if (it) p.a.detach() } }; settle() }
+        /** Once a frame, only while the phone knows where it is. */
+        fun update(s: Session) {
+            var p = now ?: return; val dt = (elapsed - lastT).coerceIn(0f, 0.1f); lastT = elapsed
+            if (elapsed - checked > 0.5f) { checked = elapsed; val e = eyeW()
+                fun away(q: Pin): Float { val dx = q.a.pose.tx() - e[0]; val dz = q.a.pose.tz() - e[2]; return sqrt(dx * dx + dz * dz) }
+                pins.removeAll { q -> (q.a.trackingState == TrackingState.STOPPED && pins.size > 1).also { if (it) q.a.detach() } }
+                val best = pins.filter { it.a.trackingState == TrackingState.TRACKING }.minByOrNull { away(it) }
+                val mine = if (p in pins && p.a.trackingState == TrackingState.TRACKING) away(p) else 99f
+                if (pins.size < 12 && (best == null || away(best) > STEADY_M)) {
+                    try { val q = Pin(s.createAnchor(com.google.ar.core.Pose.makeTranslation(e[0], y, e[2]))); tie(q); pins.add(q); now = q; p = q; settleOn(q); holdNotes.add("HOLD new point, ${pins.size} in all") } catch (x: Exception) { }
+                } else if (best != null && best !== p && away(best) < mine - 1f) { now = best; p = best; settleOn(best) }
+                // set on a guess: once the real floor is known under it, the track goes down (or up) to it
+                if (guess != null) { val pl = s.getAllTrackables(Plane::class.java).firstOrNull { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null && it.type == Plane.Type.HORIZONTAL_UPWARD_FACING && it.isPoseInPolygon(com.google.ar.core.Pose.makeTranslation(x, it.centerPose.ty(), z)) }
+                    if (pl != null) { guess = null; val d = pl.centerPose.ty() - y; if (kotlin.math.abs(d) < 1.5f) { for (q in pins) q.oy += d; holdNotes.add(String.format(java.util.Locale.US, "HOLD real floor found, moved %.0f cm", d * 100)) } } }
+            }
+            if (p.a.trackingState != TrackingState.TRACKING) return   // it stays where it was shown last
+            read(p); val dx = t[0] - lx; val dy = t[1] - ly; val dz = t[2] - lz; val da = norm(t[3] - lyaw); val far = sqrt(dx * dx + dy * dy + dz * dz)
+            if (far > 0.01f || kotlin.math.abs(da) > 0.1f) { rx -= dx; ry -= dy; rz -= dz; ryaw -= da }   // a jump: shown as a glide
+            slid += far; if (slid - saidSlid > 0.25f) { saidSlid = slid; holdNotes.add(String.format(java.util.Locale.US, "HOLD corrected %.0f cm so far", slid * 100)) }
+            lx = t[0]; ly = t[1]; lz = t[2]; lyaw = t[3]
+            val k = kotlin.math.exp(-dt * 2.5f); rx *= k; ry *= k; rz *= k; ryaw *= k
+            x = lx + rx; y = ly + ry; z = lz + rz; yaw = lyaw + ryaw
+        }
+        /** Another hold point takes over: the track stays where it is shown, and glides to where that point has it. */
+        private fun settleOn(q: Pin) { read(q); lx = t[0]; ly = t[1]; lz = t[2]; lyaw = t[3]; rx = x - lx; ry = y - ly; rz = z - lz; ryaw = norm(yaw - lyaw) }
+    }
+    /** Google AR: things stay put within about 8 m of their hold point; half of that, to be sure. */
+    private val STEADY_M = 4f
 
     /** One tap sets the track: its middle at the +, its long side pointing away from you, its size from the slider. */
     private fun placeCorner(hit: com.google.ar.core.HitResult) {
         if (phase != Phase.CORNER_A && phase != Phase.CORNER_B) return
-        anchor?.detach(); anchor = hit.createAnchor()
-        phi = phiFromCamera(); scale = sizeM / track.roomLength()
+        phi = phiFromCamera(); hold.set(hit, phi); scale = sizeM / track.roomLength()
         boardSizeM = sizeM
         placedAt = elapsed; phase = Phase.PLACED; lastMessage = null
     }
@@ -501,7 +576,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
 
     private fun boardModel() {
         Matrix.setIdentityM(model, 0)
-        if (ar) { val p = anchor?.pose ?: return; trackModel(p.tx(), p.ty(), p.tz(), phi, scale) }
+        if (ar) { if (phase != Phase.PLACED) return; phi = hold.yaw; trackModel(hold.x, hold.y, hold.z, phi, scale) }
         System.arraycopy(model, 0, baseModel, 0, 16)
         // the light (founder's final design): the track moves through the board like a map, the leader's stretch in the middle
         val r = race
@@ -808,8 +883,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             // 1.4 m in front of you, on the floor or table, side on (so the whole ship is in the photo)
             if (!Matrix.invertM(pkA, 0, view, 0)) return
             var fx = -pkA[8]; var fz = -pkA[10]; val fl = sqrt(fx * fx + fz * fz).coerceAtLeast(0.001f); fx /= fl; fz /= fl
-            val p = anchor?.pose ?: return
-            pkW[0] = pkA[12] + fx * 1.4f; pkW[1] = p.ty(); pkW[2] = pkA[14] + fz * 1.4f; pkW[3] = 1f
+            pkW[0] = pkA[12] + fx * 1.4f; pkW[1] = hold.y; pkW[2] = pkA[14] + fz * 1.4f; pkW[3] = 1f
             if (!Matrix.invertM(pkB, 0, baseModel, 0)) return
             Matrix.multiplyMV(parkAt, 0, pkB, 0, pkW, 0)
             // side on to you: the ship's nose (+x) at right angles to where you look (board turned by phi degrees)

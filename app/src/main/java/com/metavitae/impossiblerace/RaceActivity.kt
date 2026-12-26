@@ -451,7 +451,7 @@ class RaceActivity : Activity() {
                 view.queueEvent { view.resizeAr(m) }
                 if (ev.eventTime - arPinchSaid > 250) { arPinchSaid = ev.eventTime; say(TrackChoice.label(TrackChoice.round(m.coerceIn(TrackChoice.MIN_M, TrackChoice.MAX_M))) + tr(" track"), 900) }
             }
-            MotionEvent.ACTION_POINTER_UP -> { arPinch = 0f; if (!remote) TrackChoice.setSizeM(this, TrackChoice.round(view.sizeM)) }
+            MotionEvent.ACTION_POINTER_UP -> { arPinch = 0f; if (!remote) TrackChoice.setSizeM(this, TrackChoice.round(view.sizeM)); view.holdNotes.add("RESIZED to " + TrackChoice.label(view.sizeM)) }
         }
         return true   // two fingers resize; they never steer
     }
@@ -1140,6 +1140,7 @@ class RaceActivity : Activity() {
                 say(tr("Track set: ") + TrackChoice.describe(track, sizeM), 2500)
                 startCountdown()
             }
+            while (true) diary.line("ROOM " + (view.holdNotes.poll() ?: break))
             if (ar && view.trackingLost && started) { measure.lost(0.1f); if (banner.alpha < 0.1f) say(tr("Hold on: finding the table again"), 1500) }
             measure.sample(view.fps, view.trianglesLastFrame)
             tutorial?.let { updateLesson(it) }

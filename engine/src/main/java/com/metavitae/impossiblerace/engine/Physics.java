@@ -33,7 +33,7 @@ public final class Physics {
     /** Falling off a ramp: how fast the ship drops (board units/s^2) and how long until it is put back. */
     public static final float FALL_G = 1.4f, FALL_T = 1.5f;
 
-    /** Hills: how fast a ship falls back to the road after a top (track units/s^2, times the planet's pull). */
+    /** Hills: how fast a ship falls back to the road after a top (track units/s^2, times the planet's pull squared). */
     public static final float HILL_G = 0.17f;
     /** Hills: how much a climb slows a ship and a descent speeds it up (times the slope and the planet's pull), and the most of each. */
     public static final float HILL_X = 0.45f, HILL_UP = 0.70f, HILL_DOWN = 1.22f;

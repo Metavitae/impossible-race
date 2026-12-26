@@ -697,6 +697,7 @@ class HomeActivity : Activity() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         val i = Intent(this, RaceActivity::class.java).putExtra("space", res.firstOrNull() != PackageManager.PERMISSION_GRANTED)
+        if (code == 77) i.putExtra("party", true)   // it was asked by WATCH THE PARTY
         startActivity(i)
     }
 

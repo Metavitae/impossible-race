@@ -366,14 +366,16 @@ public final class Track {
     public float hillSlope(float s) { Hill b = hillAt(s); return b == null ? 0 : (float) (Math.PI * b.h / (b.s1 - b.s0) * Math.sin(2 * Math.PI * (wrap(s) - b.s0) / (b.s1 - b.s0))); }
     /**
      * How high over the road a ship at s flies after the top of a hill, going v: the hill throws it up a little (founder, Dec 26: "I never
-     * felt like I was jumping too much"), then it falls with the planet's pull. Only from where and how fast it is, so a friend's phone sees the same flight.
+     * felt like I was jumping too much"), then it falls with the planet's pull, twice over: on the lightest planets
+     * a ship floats twice as long as on the heaviest (founder, Dec 26). Only from where and how fast it is, so a friend's phone sees the same flight.
      */
     public float lift(float s, float v, float gravity) { Hill h = passed(s); return h == null ? 0 : lift(h, s, v, gravity); }
     private float lift(Hill h, float s, float v, float gravity) {
         s = wrap(s); float d = s - h.top; if (d < 0) { if (!closed) return 0; d += length(); }
         if (d > 2.2f || v < 0.05f || segmentAt(s).air()) return 0;
+        float fast = Math.max(0, Math.min(1, (v - Physics.KICK_FROM) / 0.06f)), pull = gravity * (1 + (gravity - 1) * fast);   // step 1 stays on the road everywhere
         float t = d / v, up = Physics.HILL_KICK * Math.max(0, Math.min(v, Physics.KICK_MAX) - Physics.KICK_FROM) * (float) Math.sqrt(gravity);
-        return Math.max(0, h.y + up * t - 0.5f * Physics.HILL_G * gravity * t * t - sample(s, new float[6])[1]);
+        return Math.max(0, h.y + up * t - 0.5f * Physics.HILL_G * pull * t * t - sample(s, new float[6])[1]);
     }
     /** The last hill whose top lies behind s, or null. */
     private Hill passed(float s) { s = wrap(s); Hill last = null; for (Hill b : hills) if (b.top <= s) last = b; else break; return last; }

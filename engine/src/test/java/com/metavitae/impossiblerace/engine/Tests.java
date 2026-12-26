@@ -37,18 +37,20 @@ public final class Tests {
                     if (air && !was[q]) { Track.Hill h = null; for (Track.Hill b : t.hills) if (b.top <= t.wrap(s)) h = b; flights++; if (h == last[q] && r.time - at[q] < 8) again++; last[q] = h; at[q] = r.time; }
                     was[q] = air; } } }
         // coming down on a ship: close behind somebody in their lane at the top, I land on them; they on me; a tap in the air saves me; a shield too
-        int on = 0, onMe = 0, saved = 0, held = 0, roof = 0, n = 0; float hi = 0; int flew = 0;
+        int on = 0, onMe = 0, saved = 0, held = 0, roof = 0, n = 0; float hi = 0; int flew = 0; float[] air = new float[3], hills = new float[3];
         for (int k = 0; k < 30; k++) { Cosmos.Planet p = Cosmos.planet(k); Track t = Track.generate(p.seed, 2f, 0.11f); if (t.hills.isEmpty()) continue; n++;
             Track.Hill h = t.hills.get(0); float g = p.gravity();
             for (int c = 0; c < 4; c++) { Race r = new Race(t); r.addRivals(1, 3, 1); r.things.clear(); r.crossings.clear(); r.pickups.clear(); Rival v = r.rivals.get(0); v.human = true; v.humanStep = 3; v.spinT = 0; r.speedStep = 3; r.time = 5;
                 float a = h.top - 0.02f, b = a - 0.075f; r.s = c == 0 ? b : a; v.s = c == 0 ? a : b; v.lapsDone = 0; r.v = v.v = Physics.STEP_V[2]; r.lane = v.lane = 1; r.off = v.off = Track.laneOffset(1); if (c == 3) r.shieldT = 9;
                 for (int i = 0; i < 150; i++) { in(r, c == 2 && i == 20); if (c == 0 && r.flight.flying) hi = Math.max(hi, -r.low()); }
                 if (c == 0 && has(r, "STOMP", null) && r.v > v.v) on++; if (c == 1 && has(r, "STOMPED", null) && has(r, "SPIN", "stomp")) onMe++; if (c == 2 && !has(r, "STOMPED", null)) saved++; if (c == 3 && has(r, "SHIELD", "SHIP") && !has(r, "SPIN", "stomp")) held++; }
-            for (Track.Hill q : t.hills) { boolean ok = true; for (float d = 0.02f; d < 1.5f && q.top + d < t.length(); d += 0.05f) { float y = t.lift(q.top + d, Physics.STEP_V[2], g); if (y <= 0) continue; float[] u = t.pose(q.top + d, 0); float top = u[1] + y; for (float o = 0; o < t.length(); o += 0.05f) { if (Math.abs(o - q.top - d) < 0.9f) continue; float[] w = t.pose(o, 0); if (w[1] > u[1] + 0.01f && w[1] < top + 0.02f && Math.hypot(u[0] - w[0], u[2] - w[2]) < Track.HALF_W) ok = false; } } flew++; if (ok) roof++; } }
+            for (Track.Hill q : t.hills) { boolean ok = true; for (float d = 0.01f, y; d < 2.2f && (y = t.lift(q.top + d, Physics.STEP_V[2], g)) >= 0; d += 0.01f) { if (y > Physics.LIFTED) air[g < 0.6f ? 0 : g > 1.15f ? 1 : 2] += 0.01f; else if (d > 0.1f) break; } hills[g < 0.6f ? 0 : g > 1.15f ? 1 : 2]++;
+                for (float vv : new float[]{Physics.STEP_V[2], Physics.WARP_V}) for (float d = 0.02f; d < 2.2f && q.top + d < t.length(); d += 0.05f) { float y = t.lift(q.top + d, vv, g); if (y <= 0) continue; float[] u = t.pose(q.top + d, 0); float top = u[1] + y; for (float o = 0; o < t.length(); o += 0.05f) { if (Math.abs(o - q.top - d) < 0.9f) continue; float[] w = t.pose(o, 0); if (w[1] > u[1] + 0.01f && w[1] < top + 0.02f && Math.hypot(u[0] - w[0], u[2] - w[2]) < Track.HALF_W) ok = false; } } flew++; if (ok) roof++; } }
         check("landing on a ship: close behind in the same lane at the top, I come down on it and it spins", on >= n * 0.8f, on + "/" + n + ", highest " + Race.fmt(hi));
         check("landing on a ship: a rival behind me does the same to me", onMe >= n * 0.8f, onMe + "/" + n);
         check("landing on a ship: a lane change tapped in the air saves me", saved == n, saved + "/" + n);
         check("landing on a ship: a shield takes it", held >= n * 0.8f, held + "/" + n);
+        { float light = air[0] / hills[0], heavy = air[1] / hills[1]; check("hills: on the lightest planets a jump lasts about twice as long as on the heaviest", light > heavy * 1.7f && light < heavy * 2.4f, Race.fmt(light / heavy) + " times"); }
         check("hills: no jump goes through the road above", roof == flew, roof + "/" + flew);
         check("hills: one flight at most from each hill, for every ship", flights > 50 && again == 0, flights + " flights, " + again + " second ones");
     }

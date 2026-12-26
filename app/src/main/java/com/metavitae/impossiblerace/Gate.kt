@@ -65,7 +65,8 @@ class Gate(private val track: Track) {
         val c = when (lamp) { 3 -> RED; 2 -> YELLOW; 1, 0 -> GREEN; else -> colour }
         if (main) { val dt = if (lastT < 0f) 0f else (t - lastT).coerceIn(0f, 0.1f); lastT = t; out += ((if (flags) 1f else 0f) - out) * (1f - exp(-dt * 3f)); for (i in 0..2) shown[i] += (c[i] - shown[i]) * (1f - exp(-dt * 10f)) }
         Matrix.multiplyMM(mvp, 0, vp, 0, m, 0)
-        fun at(p: Int, n: String) = GLES20.glGetAttribLocation(p, n); fun u(p: Int, n: String) = GLES20.glGetUniformLocation(p, n)
+        fun at(p: Int, n: String) = GLES20.glGetAttribLocation(p, n)
+        fun u(p: Int, n: String) = GLES20.glGetUniformLocation(p, n)
         GLES20.glDisable(GLES20.GL_CULL_FACE); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND)
         val pulse = 0.85f + 0.15f * sin(t * (4f + 10f * wild))
         GLES20.glUseProgram(tubeProg); GLES20.glUniformMatrix4fv(u(tubeProg, "m"), 1, false, mvp, 0); GLES20.glUniform3f(u(tubeProg, "c"), shown[0] * pulse, shown[1] * pulse, shown[2] * pulse)
@@ -77,7 +78,8 @@ class Gate(private val track: Track) {
         sheet(floor!!, 6); if (out > 0.03f) sheet(cloth!!, clothN); GLES20.glDisableVertexAttribArray(cl)
         // the bulbs and the three lamps
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); GLES20.glDepthMask(false); GLES20.glGetIntegerv(GLES20.GL_VIEWPORT, port, 0)
-        var k = 0; fun dot(x: Float, y: Float, z: Float, size: Float, r: Float, g: Float, b: Float, solid: Float) { row[k] = x; row[k + 1] = y; row[k + 2] = z; row[k + 3] = size; row[k + 4] = r; row[k + 5] = g; row[k + 6] = b; row[k + 7] = solid; k += 8 }
+        var k = 0
+        fun dot(x: Float, y: Float, z: Float, size: Float, r: Float, g: Float, b: Float, solid: Float) { row[k] = x; row[k + 1] = y; row[k + 2] = z; row[k + 3] = size; row[k + 4] = r; row[k + 5] = g; row[k + 6] = b; row[k + 7] = solid; k += 8 }
         for (i in 0 until BULBS) { val p = spot((i + 0.5f) / BULBS); val run = 0.35f + 0.65f * (0.5f + 0.5f * sin(i * 0.9f - t * (3f + 14f * wild))).pow(3f); val w = 0.35f * run; dot(p[0] - fx * 0.008f, p[1], p[2] - fz * 0.008f, 0.040f, (shown[0] + w) * run, (shown[1] + w) * run, (shown[2] + w) * run, 0f) }
         for (i in 0..2) { val col = LAMPS[i]; val on = lamp >= 0 && (if (lamp == 0) 1 else lamp) == 3 - i; val x = (i - 1) * 0.062f; val y = q[1] + high + 0.036f; val px = q[0] - sx * -x - fx * 0.014f; val pz = q[2] - sz * -x - fz * 0.014f
             dot(px, y, pz, 0.058f, 0.05f, 0.05f, 0.09f, 1f); val b = if (on) 1f else 0.14f; dot(px - fx * 0.002f, y, pz - fz * 0.002f, 0.046f, col[0] * b, col[1] * b, col[2] * b, 1f); if (on) dot(px - fx * 0.004f, y, pz - fz * 0.004f, 0.17f, col[0] * 0.8f, col[1] * 0.8f, col[2] * 0.8f, 0f) }

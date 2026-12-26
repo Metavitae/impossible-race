@@ -124,7 +124,8 @@ class DriveIn(private val track: Track) {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, lightVbo); GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, lightN * 32, lights, GLES20.GL_STATIC_DRAW); GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0) }
         Matrix.multiplyMM(mvp, 0, vp, 0, m, 0)
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_BLEND); GLES20.glDisable(GLES20.GL_CULL_FACE)
-        fun at(p: Int, n: String) = GLES20.glGetAttribLocation(p, n); fun u(p: Int, n: String) = GLES20.glGetUniformLocation(p, n)
+        fun at(p: Int, n: String) = GLES20.glGetAttribLocation(p, n)
+        fun u(p: Int, n: String) = GLES20.glGetUniformLocation(p, n)
         if (shipN > 0) { GLES20.glUseProgram(shipProg); GLES20.glUniformMatrix4fv(u(shipProg, "m"), 1, false, mvp, 0); GLES20.glUniform2f(u(shipProg, "k"), t % 1000f, calm)
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, shipVbo); val a = at(shipProg, "p"); val n = at(shipProg, "n"); val c = at(shipProg, "c")
             GLES20.glVertexAttribPointer(a, 3, GLES20.GL_FLOAT, false, 40, 0); GLES20.glVertexAttribPointer(n, 3, GLES20.GL_FLOAT, false, 40, 12); GLES20.glVertexAttribPointer(c, 4, GLES20.GL_FLOAT, false, 40, 24)

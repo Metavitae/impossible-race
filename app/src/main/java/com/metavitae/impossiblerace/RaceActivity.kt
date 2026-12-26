@@ -817,10 +817,12 @@ class RaceActivity : Activity() {
         makeCommentary()
         countingDown = true
         mistralIn()
-        var n = 3
+        var n = 3; val since = System.currentTimeMillis(); val f0 = view.frames
         val go = object : Runnable {
             override fun run() {
                 if (isFinishing) return
+                // 3 waits for the first pictures: the track is still being made, and the red smoke would go unseen
+                if (n == 3 && view.frames < f0 + 3 && System.currentTimeMillis() - since < 9000) { ui.postDelayed(this, 60); return }
                 val c = n; if (testStep == null) view.queueEvent { view.party.smoke(c) }   // red, yellow, green, GO
                 view.driveIn.say(if (c > 0) "$c" else tr("GO"), "", when (c) { 3 -> floatArrayOf(1f, 0.25f, 0.2f); 2 -> floatArrayOf(1f, 0.8f, 0.15f); else -> floatArrayOf(0.25f, 1f, 0.4f) })
                 view.driveIn.cheer(if (c > 0) 0.55f else 1f, if (c > 0) 1.5f else 4f); view.gate.lamp = c; view.gate.wild = if (c == 0) 0.8f else 0.2f

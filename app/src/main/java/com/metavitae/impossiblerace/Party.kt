@@ -32,7 +32,7 @@ class Party(private val track: Track) {
             val i = (if (n < max) n++ else (seed * 977f).toInt().mod(max)) * N
             p[i] = x; p[i + 1] = y; p[i + 2] = z; p[i + 3] = vx; p[i + 4] = vy; p[i + 5] = vz; p[i + 6] = 0f; p[i + 7] = life; p[i + 8] = size; p[i + 9] = c[0]; p[i + 10] = c[1]; p[i + 11] = c[2]; p[i + 12] = seed }
         fun drop(k: Int) { n--; if (k < n) System.arraycopy(p, n * N, p, k * N, N) } }
-    private val smoke = Cloud(300); private val sparks = Cloud(1800); private val paper = Cloud(700); private var paperDue = 0f
+    private val smoke = Cloud(520); private val sparks = Cloud(2600); private val paper = Cloud(700); private var paperDue = 0f
     /** Rockets on their way up: x y z, vx vy vz, time left, r g b, how big it opens. */
     private val rockets = ArrayList<FloatArray>()
 
@@ -42,13 +42,13 @@ class Party(private val track: Track) {
     fun smoke(count: Int) { jet = count; jetT = if (count == 0) 0.35f else 0.85f; jetDue = 0f; heard?.invoke("jet", 1f) }
     private fun jets(dt: Float) {
         if (jetT <= 0f) return
-        jetT -= dt; jetDue += dt * 55f * power
+        jetT -= dt; jetDue += dt * 95f * power
         val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }
         while (jetDue >= 1f) { jetDue -= 1f
             // nozzles on both rails of the stretch in front of the grid, blowing inwards and up
             val side = if (rnd.nextBoolean()) 1f else -1f; val q = track.pose(track.wrap(0.20f + 0.10f * rnd.nextInt(if (power > 1f) 6 else 4)), side * Track.HALF_W * 0.96f)
             val nx = -sin(q[3]) * -side; val nz = cos(q[3]) * -side; val v = f(0.18f, 0.62f)
-            smoke.add(q[0], q[1] + 0.008f, q[2], nx * v + f(-0.05f, 0.05f), f(0.06f, 0.20f), nz * v + f(-0.05f, 0.05f), if (jet == 0) 2.6f else 1.3f + 0.9f * jet, f(0.060f, 0.105f), c, rnd.nextFloat()) }
+            smoke.add(q[0], q[1] + 0.008f, q[2], nx * v + f(-0.05f, 0.05f), f(0.06f, 0.20f), nz * v + f(-0.05f, 0.05f), if (jet == 0) 2.6f else 1.3f + 0.9f * jet, f(0.085f, 0.145f), c, rnd.nextFloat()) }
     }
     /** The ships push the clouds apart as they go through. */
     private fun scatter(race: Race, dt: Float) {
@@ -72,11 +72,11 @@ class Party(private val track: Track) {
     }
     private fun show(race: Race, dt: Float) {
         if (showT > 0f) { showT -= dt; nextUp -= dt
-            while (opening > 0) { opening--; rocket(track.wrap(0.04f + f(-0.05f, 0.05f)), f(-1.2f, 1.2f), 1.25f, f(0.28f, 0.55f)) }
+            while (opening > 0) { opening--; rocket(track.wrap(0.04f + f(-0.05f, 0.75f)), f(-1.2f, 1.2f), 1.25f, f(0.28f, 0.55f)) }
             if (nextUp <= 0f) { nextUp = f(0.16f, 0.30f) / strength
-                // half of them at the finish line, a quarter ahead of your ship (it flies on), a quarter anywhere on the track
-                val x = rnd.nextFloat(); val at = if (x < 0.5f) 0.04f + f(-0.15f, 0.25f) else if (x < 0.75f) race.s + f(0.5f, 1.8f) else f(0f, track.length())
-                rocket(track.wrap(at), f(-1.5f, 1.5f), if (x < 0.5f) 1.25f else 0.95f, f(0.45f, 0.75f)) } }
+                // most of them at the finish line, many ahead of your ship (it flies on), the rest anywhere on the track
+                val x = rnd.nextFloat(); val at = if (x < 0.45f) 0.04f + f(-0.15f, 0.25f) else if (x < 0.80f) race.s + f(0.6f, 1.6f) else f(0f, track.length())
+                rocket(track.wrap(at), f(-1.5f, 1.5f), if (x < 0.45f) 1.25f else 1f, f(0.45f, 0.75f)) } }
         // confetti, sinking over the line and in front of your ship
         if (showT > 0f) { paperDue += dt * 85f * strength
             while (paperDue >= 1f) { paperDue -= 1f; val q = track.pose(track.wrap(if (rnd.nextInt(5) < 2) 0.04f + f(-0.20f, 0.30f) else race.s + f(0.05f, 0.80f)), f(-1.3f, 1.3f) * Track.HALF_W); val c = rnd.nextInt(8)
@@ -85,25 +85,29 @@ class Party(private val track: Track) {
             // fountains of sparks on both rails: a row at the line, others all round the track
             while (fountDue >= 1f) { fountDue -= 1f; val line = rnd.nextFloat() < 0.55f; val k = rnd.nextInt(if (line) 5 else 14); val side = if (rnd.nextBoolean()) 1f else -1f
                 val q = track.pose(track.wrap(if (line) 0.04f + (k - 2) * 0.07f else track.length() * (k + 0.5f) / 14f), side * Track.HALF_W); val out = f(0f, 0.07f) * side
-                sparks.add(q[0], q[1] + 0.004f, q[2], -sin(q[3]) * out + f(-0.03f, 0.03f), f(0.30f, 0.52f), cos(q[3]) * out + f(-0.03f, 0.03f), f(0.55f, 0.95f), 0.008f, if (rnd.nextInt(3) == 0) WHITE else if (line) colour else GOLD, rnd.nextFloat()) } }
+                sparks.add(q[0], q[1] + 0.004f, q[2], -sin(q[3]) * out + f(-0.03f, 0.03f), f(0.30f, 0.52f), cos(q[3]) * out + f(-0.03f, 0.03f), f(0.55f, 0.95f), 0.013f, if (rnd.nextInt(3) == 0) WHITE else if (line) colour else GOLD, rnd.nextFloat()) } }
     }
     private fun rocket(s: Float, off: Float, big: Float, fuse: Float) {
         val q = track.pose(s, off * Track.HALF_W); val c = when (rnd.nextInt(6)) { 0 -> GOLD; 1 -> WHITE; 2, 3 -> colour; else -> BRIGHT[rnd.nextInt(BRIGHT.size)] }
         rockets.add(floatArrayOf(q[0], q[1], q[2], f(-0.08f, 0.08f), f(0.75f, 1.05f), f(-0.08f, 0.08f), fuse, c[0], c[1], c[2], big)); heard?.invoke("up", 0.4f)
     }
     private fun open(r: FloatArray) {
-        val c = floatArrayOf(r[7], r[8], r[9]); val n = (70 * r[10]).toInt(); val kind = rnd.nextInt(3); val v0 = f(0.55f, 0.80f) * r[10]; val tilt = f(0f, 3f)
+        val c = floatArrayOf(r[7], r[8], r[9]); val n = (95 * r[10]).toInt(); val kind = rnd.nextInt(3); val v0 = f(0.55f, 0.80f) * r[10]; val tilt = f(0f, 3f)
+        sparks.add(r[0], r[1], r[2], 0f, 0f, 0f, 0.28f, 0.34f * r[10], c, 0.1f)   // the flash as it opens
         for (i in 0 until n) {
             // a ball; a ring; or a ball with a white heart
             val a = rnd.nextFloat() * 2f * PI.toFloat(); val u = if (kind == 1) f(-0.08f, 0.08f) else f(-1f, 1f); val h = sqrt(1f - u * u); val v = if (kind == 2 && i % 3 == 0) v0 * 0.45f else v0 * f(0.85f, 1.05f)
             var x = h * cos(a); var y = u; val z = h * sin(a); if (kind == 1) { val yy = y * cos(tilt) - x * sin(tilt); x = y * sin(tilt) + x * cos(tilt); y = yy }
-            sparks.add(r[0], r[1], r[2], x * v, y * v, z * v, f(0.9f, 1.7f), 0.013f, if (kind == 2 && i % 3 == 0) WHITE else c, rnd.nextFloat()) }
+            sparks.add(r[0], r[1], r[2], x * v, y * v, z * v, f(0.9f, 1.7f), 0.024f, if (kind == 2 && i % 3 == 0) WHITE else c, rnd.nextFloat()) }
     }
 
     // ---------- every frame ----------
     private var lastT = -1f
     fun step(race: Race?, t: Float) {
-        val dt = if (lastT < 0f) 0f else (t - lastT).coerceIn(0f, 0.05f); lastT = t; if (dt == 0f) return
+        var left = if (lastT < 0f) 0f else (t - lastT).coerceIn(0f, 0.4f); lastT = t
+        while (left > 0.0001f) { val dt = minOf(left, 0.05f); left -= dt; move(race, dt) }   // a slow phone sees the whole show too, in the same time
+    }
+    private fun move(race: Race?, dt: Float) {
         jets(dt); if (race != null) { scatter(race, dt); show(race, dt) }
         val slow = exp(-dt * 3.2f); var k = 0
         while (k < smoke.n) { val i = k * N; val p = smoke.p; p[i + 6] += dt; if (p[i + 6] >= p[i + 7]) { smoke.drop(k); continue }
@@ -116,15 +120,15 @@ class Party(private val track: Track) {
             val w = p[i + 6] * 5f + p[i + 12] * 40f; p[i] += (p[i + 3] + 0.05f * sin(w)) * dt; p[i + 1] += p[i + 4] * dt; p[i + 2] += (p[i + 5] + 0.05f * cos(w)) * dt; k++ }
         val it = rockets.iterator()
         while (it.hasNext()) { val r = it.next(); r[6] -= dt; r[0] += r[3] * dt; r[1] += r[4] * dt; r[2] += r[5] * dt; r[4] -= 0.5f * dt
-            sparks.add(r[0], r[1], r[2], f(-0.02f, 0.02f), f(-0.10f, 0f), f(-0.02f, 0.02f), 0.35f, 0.008f, GOLD, rnd.nextFloat())
+            sparks.add(r[0], r[1], r[2], f(-0.02f, 0.02f), f(-0.10f, 0f), f(-0.02f, 0.02f), 0.35f, 0.016f, GOLD, rnd.nextFloat())
             if (r[6] <= 0f) { open(r); heard?.invoke("boom", if (r[10] > 1f) 1f else 0.6f); it.remove() } }
     }
 
     private var paperProg = 0; private var smokeProg = 0; private var sparkProg = 0
     /** A new drawing surface: the old programs are gone. */
     fun fresh() { smokeProg = 0; sparkProg = 0; paperProg = 0 }
-    private val buf: FloatBuffer = ByteBuffer.allocateDirect(1800 * 8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-    private val row = FloatArray(1800 * 8); private val mvp = FloatArray(16); private val port = IntArray(4)
+    private val buf: FloatBuffer = ByteBuffer.allocateDirect(2600 * 8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+    private val row = FloatArray(2600 * 8); private val mvp = FloatArray(16); private val port = IntArray(4)
     fun draw(m: FloatArray, vp: FloatArray) {
         if (smoke.n == 0 && sparks.n == 0 && paper.n == 0) return
         if (smokeProg == 0) { smokeProg = Gl.program(VERT, SMOKE); sparkProg = Gl.program(VERT, SPARK); paperProg = Gl.program(VERT, PAPER) }
@@ -132,17 +136,19 @@ class Party(private val track: Track) {
         val scale = sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]); val focal = sqrt(vp[1] * vp[1] + vp[5] * vp[5] + vp[9] * vp[9])
         GLES20.glEnable(GLES20.GL_BLEND); GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false)
         if (smoke.n > 0) { GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); put(smoke, smokeProg, scale, focal * port[3] * 0.5f * scale, port[3] * 0.45f) { a, i, p ->
-            val u = a / p[i + 7]; row2(0.35f + 0.9f * (1f - exp(-a * 2.5f)), minOf(1f, a * 6f) * (1f - u) * 0.62f) } }
+            val u = a / p[i + 7]; row2(0.35f + 0.9f * (1f - exp(-a * 2.5f)), minOf(1f, a * 6f) * (1f - u) * 0.75f) } }
         if (paper.n > 0) { GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE_MINUS_SRC_ALPHA); put(paper, paperProg, scale, focal * port[3] * 0.5f * scale, port[3] * 0.035f) { a, i, p -> row2(1f, 0.25f + 0.75f * kotlin.math.abs(sin(a * 7f + p[i + 12] * 30f))) } }
-        if (sparks.n > 0) { GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE); put(sparks, sparkProg, scale, focal * port[3] * 0.5f * scale, port[3] * 0.06f) { a, i, p ->
-            val u = a / p[i + 7]; val blink = if (u > 0.55f) 0.55f + 0.45f * sin(a * 60f + p[i + 12] * 40f) else 1f; row2(1f - 0.4f * u, (1f - u * u) * blink) } }
+        if (sparks.n > 0) { GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE); put(sparks, sparkProg, scale, focal * port[3] * 0.5f * scale, port[3] * 0.5f) { a, i, p ->
+            val u = a / p[i + 7]; val blink = if (u > 0.55f) 0.55f + 0.45f * sin(a * 60f + p[i + 12] * 40f) else 1f; row2(1f - 0.4f * u, (1f - u * u) * blink) }
+            // the tail: the same sparks twice more, a moment behind and dimmer
+            for (b in 1..2) put(sparks, sparkProg, scale, focal * port[3] * 0.5f * scale, port[3] * 0.06f, b * 0.032f) { a, i, p -> val u = a / p[i + 7]; row2(if (p[i + 8] > 0.1f) 0f else 0.8f - 0.2f * b, (1f - u) * (0.65f - 0.2f * b)) } }
         GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
     private var outSize = 0f; private var outA = 0f
     private fun row2(size: Float, a: Float) { outSize = size; outA = a }
-    private inline fun put(c: Cloud, prog: Int, scale: Float, px: Float, most: Float, look: (Float, Int, FloatArray) -> Unit) {
+    private inline fun put(c: Cloud, prog: Int, scale: Float, px: Float, most: Float, back: Float = 0f, look: (Float, Int, FloatArray) -> Unit) {
         val p = c.p; for (k in 0 until c.n) { val i = k * N; val o = k * 8; look(p[i + 6], i, p)
-            row[o] = p[i]; row[o + 1] = p[i + 1]; row[o + 2] = p[i + 2]; row[o + 3] = p[i + 8] * outSize; row[o + 4] = p[i + 9]; row[o + 5] = p[i + 10]; row[o + 6] = p[i + 11]; row[o + 7] = outA }
+            row[o] = p[i] - p[i + 3] * back; row[o + 1] = p[i + 1] - p[i + 4] * back; row[o + 2] = p[i + 2] - p[i + 5] * back; row[o + 3] = p[i + 8] * outSize; row[o + 4] = p[i + 9]; row[o + 5] = p[i + 10]; row[o + 6] = p[i + 11]; row[o + 7] = outA }
         buf.position(0); buf.put(row, 0, c.n * 8)
         GLES20.glUseProgram(prog); GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(prog, "m"), 1, false, mvp, 0)
         GLES20.glUniform3f(GLES20.glGetUniformLocation(prog, "k"), px, most, scale)

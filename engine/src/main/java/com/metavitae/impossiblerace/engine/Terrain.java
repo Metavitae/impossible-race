@@ -71,8 +71,8 @@ public final class Terrain {
         // it: on step 2 or 3 the ring carries the ship (a warp push). On a Rings planet it replaces the small rings.
         boolean road = false;
         if (p.rings) {
-            float[] st = longestStraight(free);
-            if (st != null) { free.remove(st); float mid = (st[0] + st[1]) / 2, half = Math.min(0.3f, (st[1] - st[0]) * 0.3f); zs.add(new Zone(Cosmos.Twist.RINGS, mid - half, mid + half, -1, 1, 0, 0, false)); road = true; }
+            float[] st = longestStraight(offHills(t, free));   // flat road only: a ship flying off a hill would miss the ring
+            if (st != null) { final float a = st[0], b = st[1]; free.removeIf(c -> c[0] < b && c[1] > a); float mid = (st[0] + st[1]) / 2, half = Math.min(0.3f, (st[1] - st[0]) * 0.3f); zs.add(new Zone(Cosmos.Twist.RINGS, mid - half, mid + half, -1, 1, 0, 0, false)); road = true; }
         }
         if (!(road && p.twist == Cosmos.Twist.RINGS)) add(zs, t, r, free, p.twist, 1 + h, false);
         if (p.sun.signature != p.twist && onTrack(p.sun)) add(zs, t, r, free, p.sun.signature, h >= 3 ? 2 : 1, true);
@@ -92,6 +92,16 @@ public final class Terrain {
     }
 
     /** The longest straight free stretch (or the longest free stretch when there is no straight), null when none. */
+    /** The same stretches without the hills, and without the road a fast ship still flies over after one. (No hills: the very same list.) */
+    static List<float[]> offHills(Track t, List<float[]> free) {
+        if (t.hills.isEmpty()) return free;
+        List<float[]> out = new ArrayList<>();
+        for (float[] c : free) { float a = c[0];
+            for (Track.Hill h : t.hills) { if (h.s1 + HILL_CLEAR <= a || h.s0 >= c[1]) continue; if (h.s0 - a > 0.15f) out.add(new float[]{a, h.s0, c[2]}); a = Math.max(a, h.s1 + HILL_CLEAR); }
+            if (c[1] - a > 0.15f) out.add(new float[]{a, c[1], c[2]}); }
+        return out;
+    }
+    static final float HILL_CLEAR = 0.20f;
     static float[] longestStraight(List<float[]> free) {
         float[] best = null;
         for (float[] c : free) if (c[2] == 1 && (best == null || c[1] - c[0] > best[1] - best[0])) best = c;

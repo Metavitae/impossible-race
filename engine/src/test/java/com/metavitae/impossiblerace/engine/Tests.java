@@ -45,8 +45,29 @@ public final class Tests {
             "end y " + Race.fmt(end[1]) + ", start y " + Race.fmt(start[1]));
         check("inner lane is slower in a corner", t.safeSpeed(t.segment("Turn 1").at(0.5f), Track.laneOffset(Track.LANES - 1), 1) < t.safeSpeed(t.segment("Turn 1").at(0.5f), Track.laneOffset(0), 1), "");
 
+        // ---- hills (founder, Dec 25): every planet its own ----
+        {   int some = 0, up = 0, clear = 0, slow = 0, flies = 0, ring = 0, rings = 0, same = 0, land = 0, n = 0; float shortest = 99, longest = 0;
+            for (int k = 0; k < 30; k++) { Cosmos.Planet p = Cosmos.planet(k); Track b = Track.generate(p.seed, 2f, 0.11f), c = Track.generate(p.seed, 2f, 0.11f); float g = p.gravity();
+                shortest = Math.min(shortest, b.length()); longest = Math.max(longest, b.length()); if (b.hills.size() >= 5) some++;
+                boolean eq = b.hills.size() == c.hills.size() && b.length() == c.length(); for (float s = 0; eq && s < b.length(); s += 0.3f) eq = b.pose(s, 0)[1] == c.pose(s, 0)[1]; if (eq) same++;
+                Terrain.Zone z = Terrain.make(b, p).road(); if (z != null) { rings++; boolean ok = z.s1 - z.s0 > 0.25f; for (Track.Hill h : b.hills) ok &= h.s1 <= z.s0 || h.s0 >= z.s1; if (ok) ring++; }
+                for (Track.Hill h : b.hills) { n++; float y0 = b.pose(h.s0, 0)[1], y = b.pose(h.top, 0)[1]; if (Math.abs(y - y0 - h.h) < 0.02f && Math.abs(b.pose(h.s1, 0)[1] - y0) < 0.02f) up++;
+                    boolean free = true; for (float s = h.s0; s < h.s1; s += 0.05f) for (float o = 0; o < b.length(); o += 0.05f) { if (o > h.s0 - 0.6f && o < h.s1 + 0.6f) continue; float[] u = b.pose(s, 0), w = b.pose(o, 0); if (Math.hypot(u[0] - w[0], u[2] - w[2]) < Track.LANE_W && w[1] > u[1] - 0.005f && w[1] - u[1] < 0.05f) free = false; } if (free) clear++;
+                    if (b.lift(h.top + 0.3f, Physics.STEP_V[0], g) == 0) slow++;
+                    float hi = 0; for (float d = 0; d < 1f; d += 0.02f) hi = Math.max(hi, b.lift(h.top + d, Physics.STEP_V[2], g)); if (hi > Physics.LIFTED) flies++;
+                    boolean dn = true; for (float d = 0; d < h.s1 - h.top + 0.9f; d += 0.02f) if (h.top + d + 0.02f < b.length()) dn &= b.pose(h.top + d + 0.02f, 0)[1] + b.lift(h.top + d + 0.02f, 0.5f, g) <= b.pose(h.top + d, 0)[1] + b.lift(h.top + d, 0.5f, g) + 0.02f || b.hillAt(h.top + d) != h; if (dn) land++; } }
+            check("hills: every planet has at least five", some == 30, some + "/30");
+            check("hills: the same planet always has the same hills", same == 30, same + "/30");
+            check("hills: up from the road and back down to it", up == n, up + "/" + n);
+            check("hills: never into the road above", clear == n, clear + "/" + n);
+            check("hills: step 1 stays on the road, step 3 flies off most of them", slow == n && flies > n * 0.6f, slow + " and " + flies + " of " + n);
+            check("hills: a flight only goes down after the top", land == n, land + "/" + n);
+            check("hills: the ring road lies on flat road", ring == rings && rings > 0, ring + "/" + rings);
+            check("hills: some laps last longer than others", longest > shortest * 1.2f, Race.fmt(shortest) + " to " + Race.fmt(longest));
+            check("hills: races saved before them stay flat", Track.generate(1001, 2f, 0.11f, 3).hills.isEmpty(), "");
+        }
         // ---- big tracks (founder, Dec 24): the shapes of always, 1.75 times bigger, every ship inside its lane ----
-        {   Track b = Track.generate(2, 1.4f + 2 * 0.35f, 0.11f), o = Track.generate(2, 1.4f + 2 * 0.35f, 0.11f, 2); float[] q = b.pose(b.length() * 0.25f, 0);
+        {   Track b = Track.generate(2, 1.4f + 2 * 0.35f, 0.11f, 3), o = Track.generate(2, 1.4f + 2 * 0.35f, 0.11f, 2); float[] q = b.pose(b.length() * 0.25f, 0);
             check("big tracks: track 2 keeps its shape", Math.abs(b.length() / G - 20.38f) < 0.01f && b.segments.size() == 66 && Math.abs(q[0] / G - 2.50f) < 0.01f && Math.abs(q[2] / G - 2.21f) < 0.01f, Race.fmt(b.length() / G));
             check("big tracks: a saved race of the five-lane days finds its boxes", new Race(o).pickups.size() == 54, "" + new Race(o).pickups.size());
             for (Race.Pickup k : new Race(o).pickups) if (k.lane < 0 || k.lane >= Track.LANES) check("big tracks: old boxes stay on the road", false, "lane " + k.lane);
@@ -267,7 +288,7 @@ public final class Tests {
     static int[] rivalRace(Track t, Terrain g, long seed, int mode, float level, float season) {
         Race r = g == null ? new Race(t) : new Race(t, g); r.addRivals(5, 3, seed); r.rivalLevel = level; r.season = season;
         Race.Input in = new Race.Input(); int overlaps = 0, fires = 0, falls = 0;
-        for (int i = 0; i < 60 * 600; i++) {   // 3 long laps (about 45-60 s each) and the last rival home
+        for (int i = 0; i < 60 * 900; i++) {   // 3 long laps (up to 62 long since the hills, 0.86) and the last rival home
             boolean all = r.raceDone(); for (Rival x : r.rivals) all &= x.finished(); if (all) break;
             r.events.clear(); r.autopilot(in);
             if (mode == 1) { in.left = in.right = false; if (r.speedStep >= 2) in.up = false; if (r.speedStep > 2) in.down = true; }

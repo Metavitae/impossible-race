@@ -41,6 +41,8 @@ class Sounds(private val ctx: Context) {
         loopFile("meteorloop", 1.5f, 500f, 1.0f)
         make("beep", 0.18f) { t -> tone(660f, t) * env(t, 0.18f) }
         make("go", 0.45f) { t -> (tone(990f, t) + 0.4f * tone(1980f, t)) * env(t, 0.45f) * 0.7f }
+        // the public's horns: five ships, each its own two notes, not quite together
+        make("horns", 1.7f) { t -> var x = 0f; for (k in 0 until 5) { val at = 0.13f * k; val u = t - at; val on = u > 0f && u < 1.25f && (u % 0.46f) < (if (k % 2 == 0) 0.34f else 0.44f); if (on) { val fr = 262f * floatArrayOf(1f, 1.26f, 0.84f, 1.5f, 1.12f)[k]; val e = minOf(1f, (u % 0.46f) * 40f); x += (saw(fr * u) + saw(fr * 1.26f * u)) * 0.085f * e } }; x * minOf(1f, (1.7f - t) * 6f) }
         make("pickup", 0.25f) { t -> tone(600f + 1600f * t, t) * env(t, 0.25f) }
         make("shot", 0.22f) { t -> tone(900f - 2600f * t, t) * env(t, 0.22f) }
         make("rocket", 0.5f) { t -> ((rnd.nextFloat() - 0.5f) * 1.4f + 0.5f * saw(80f + 300f * t)) * env(t, 0.5f) * 0.6f }

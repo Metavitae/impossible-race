@@ -297,13 +297,14 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     private var winnerSeen = false; private var mineSeen = false
     /** Smoke at the start, fireworks at the finish; call it on the drawing thread (queueEvent). */
     val party: Party get() = scene.party
+    val driveIn: DriveIn get() = scene.driveIn
     private fun celebrate(r: Race, dt: Float) {
         if (!winnerSeen && r.time > 1f) {
             val who = r.firstHome(forFun?.invoke() == true)
-            if (who != -2) { winnerSeen = true; val c = if (who < 0) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else r.rivals[who].color; scene.party.finish(c, 1f); onWinner?.invoke(who) }
+            if (who != -2) { winnerSeen = true; val c = if (who < 0) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else r.rivals[who].color; scene.party.finish(c, 1f); scene.driveIn.cheer(1f, 14f); onWinner?.invoke(who) }
         }
         // my own finish, when somebody else won: the show goes on for me too
-        if (!mineSeen && r.finishTime >= 0f && r.time > 1f) { mineSeen = true; val mine = com.metavitae.impossiblerace.engine.Rival.colorOf(r.me); val p = r.place(); scene.party.finish(mine, if (p == 1) 1f else if (p <= 3) 0.8f else 0.55f) }
+        if (!mineSeen && r.finishTime >= 0f && r.time > 1f) { mineSeen = true; scene.driveIn.cheer(1f, 14f); val mine = com.metavitae.impossiblerace.engine.Rival.colorOf(r.me); val p = r.place(); scene.party.finish(mine, if (p == 1) 1f else if (p <= 3) 0.8f else 0.55f) }
     }
     private fun stepRace(dt: Float, ignoreTracking: Boolean = false) {
         val r = race ?: return

@@ -204,7 +204,7 @@ class RaceActivity : Activity() {
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.forFun = { forFun }
         // the festivities: smoke at the start, fireworks at the finish; twice as much for the last race of the Grand Prix
-        view.party.power = if (finalRace) 2f else 1f
+        view.party.power = if (finalRace) 2f else 1f; view.driveIn.power = view.party.power
         view.party.heard = { what, k -> ui.post { val now = android.os.SystemClock.uptimeMillis()
             if (!isFinishing) when (what) { "jet" -> sounds.play("gust", 0.8f, 1.5f)
                 "boom" -> if (now - boomAt > 140) { boomAt = now; sounds.play("boom", 0.55f * k, 0.8f + 0.5f * Math.random().toFloat()) }
@@ -565,6 +565,10 @@ class RaceActivity : Activity() {
     /** The moment the race has a winner (any ship, any phone): fireworks (RaceView), a brass fanfare, the name big. */
     private fun onWinner(who: Int) {
         if (isFinishing || testStep != null) return
+        // the winner's name on the giant screen, and all the horns
+        val wr = race.rivals.getOrNull(who)
+        view.driveIn.say(if (who < 0) tr("YOU WIN!") else tr("{0} WINS!", (wr?.name ?: "").removePrefix("★").substringBefore(' ').uppercase()), if (finalRace) tr("THE FINAL") else Race.clock(wr?.finishTime ?: race.finishTime) + " s", wr?.color ?: mineC)
+        sounds.play("horns", 0.8f)
         music?.fadeOut()
         fanfare = try { android.media.MediaPlayer.create(this, R.raw.fanfare_track)?.apply { val v = Settings.musicVol(this@RaceActivity); setVolume(v, v); setOnCompletionListener { it.release(); fanfare = null }; start() } } catch (e: Exception) { null }
         val nm = winnerName(who)
@@ -636,6 +640,8 @@ class RaceActivity : Activity() {
     private fun showFinish() {
         if (finishShown || (remote && !joined)) return
         finishShown = true; music?.fadeOut()
+        // my own crossing in slow motion (alone only: friends' phones keep the real time)
+        if (testStep == null && !together && !remote && tutorial == null) { view.slowMo = 0.3f; moonSlowUntil = System.currentTimeMillis() + 1500 }
         nightlifeFinish()
         recordResult("finished")
         ui.postDelayed({ stopRecording() }, 5000)   // the saved race keeps 5 s after the line
@@ -816,6 +822,8 @@ class RaceActivity : Activity() {
             override fun run() {
                 if (isFinishing) return
                 val c = n; if (testStep == null) view.queueEvent { view.party.smoke(c) }   // red, yellow, green, GO
+                view.driveIn.say(if (c > 0) "$c" else tr("GO"), "", when (c) { 3 -> floatArrayOf(1f, 0.25f, 0.2f); 2 -> floatArrayOf(1f, 0.8f, 0.15f); else -> floatArrayOf(0.25f, 1f, 0.4f) })
+                view.driveIn.cheer(if (c > 0) 0.55f else 1f, if (c > 0) 1.5f else 4f); if (c == 0) sounds.play("horns", 0.6f)
                 countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
@@ -1343,6 +1351,8 @@ class RaceActivity : Activity() {
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
+                    view.driveIn.say(if (left == 1) tr("LAST LAP!") else tr("LAP {0}/{1}", race.lapsDone + 1, race.raceLaps), "P${race.place()}", if (left == 1) floatArrayOf(1f, 0.8f, 0.3f) else floatArrayOf(0.5f, 0.8f, 1f))
+                    if (left == 1) { view.driveIn.cheer(0.8f, 9f); sounds.play("horns", 0.45f) }
                     if (left == 1) { sounds.play("lap"); hint(tr("Final lap! You're P{0}", race.place()), 2200) }
                     else if (left > 1) hint(tr("Lap {0} of {1} · P{2}", race.lapsDone + 1, race.raceLaps, race.place()), 1800)
                 } else {

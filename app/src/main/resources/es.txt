@@ -376,6 +376,7 @@ A MOON! Its gravity swings your ship round it. Be at FULL SPEED (step 3) before 
 Moon ahead: full speed! => ¡Luna adelante: a toda velocidad!
 YOU BEAT YOUR FRIENDS! => ¡LES GANASTE A TUS AMIGOS!
 YOU WIN! => ¡GANASTE!
+LAST LAP! => ¡ÚLTIMA VUELTA!
 {0} IS THE FIRST FRIEND HOME! => ¡{0} LLEGA ANTES QUE SUS AMIGOS!
 {0} WINS! => ¡GANA {0}!
 Waiting for {0} to finish => Esperando a que termine {0}

@@ -11,8 +11,8 @@ android {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
         targetSdk = 36
-        versionCode = 137
-        versionName = "0.83"
+        versionCode = 138
+        versionName = "0.84"
     }
     buildFeatures { buildConfig = true; resValues = true }
 
@@ -58,7 +58,9 @@ android {
         }
     }
     buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("debug") }
+        // not inspectable: Android double-checks every drawing call of an inspectable app, which made the POCO stutter (Dec 25).
+        // -Pinspect makes the same version inspectable, only to copy and restore saves on the test phones (run-as).
+        getByName("debug") { signingConfig = signingConfigs.getByName("debug"); isDebuggable = project.hasProperty("inspect") }
     }
     // The race rules are plain Java, shared with the computer tests.
     sourceSets["main"].java.srcDirs("src/main/java", "../engine/src/main/java")

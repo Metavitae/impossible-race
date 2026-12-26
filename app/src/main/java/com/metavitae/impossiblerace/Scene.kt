@@ -354,12 +354,13 @@ class Scene(val track: Track) {
         GLES20.glDepthMask(true); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
     /** The shape of the road you are on goes into the picture's depth first, a touch further away so that its own paint lies on top. */
+    private val sunkM = FloatArray(16)
     private fun roadDepth(m: FloatArray, vp: FloatArray) {
         GLES20.glEnable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(true); GLES20.glColorMask(false, false, false, false)
         GLES20.glEnable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glPolygonOffset(2f, 8f)
-        val on = 0.5f * (1f + DIM)
-        for (f in 0 until track.floors()) if (floorGlow[f] > on) roads[f]?.solidShape { drawLines(it, m, vp, SHELL, 1f, 0.02f, false) }
-        for (lk in links) if (maxOf(floorGlow[lk.from], floorGlow[lk.to]) > on) lk.road.solidShape { drawLines(it, m, vp, SHELL, 1f, 0.02f, false) }
+        val on = 0.5f * (1f + DIM); Matrix.translateM(sunkM, 0, m, 0, 0f, -0.0025f, 0f)   // under the paint: on a bending hill the two do not match exactly, and the lane lines came out chopped
+        for (f in 0 until track.floors()) if (floorGlow[f] > on) roads[f]?.solidShape { drawLines(it, sunkM, vp, SHELL, 1f, 0.02f, false) }
+        for (lk in links) if (maxOf(floorGlow[lk.from], floorGlow[lk.to]) > on) lk.road.solidShape { drawLines(it, sunkM, vp, SHELL, 1f, 0.02f, false) }
         GLES20.glDisable(GLES20.GL_POLYGON_OFFSET_FILL); GLES20.glColorMask(true, true, true, true); GLES20.glDisable(GLES20.GL_DEPTH_TEST)
     }
     private fun drawLines(m: Mesh?, model: FloatArray, vp: FloatArray, c: FloatArray, a: Float, sharp: Float, additive: Boolean) {

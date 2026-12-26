@@ -9,6 +9,22 @@ permissions:
   contents: write
 
 jobs:
+  # The race rules, on the app's real code: six parts, each on its own machine. Beside the APK build on one machine they ran out of time (b152). All six must pass.
+  rules:
+    name: rules (${{ matrix.part }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { part: [a, b, c, d, e, f] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - run: |
+          mkdir -p engine/build/main engine/build/test
+          javac -d engine/build/main $(find engine/src/main -name "*.java")
+          javac -cp engine/build/main -d engine/build/test engine/src/test/java/com/metavitae/impossiblerace/engine/Tests.java
+          java -cp engine/build/main:engine/build/test com.metavitae.impossiblerace.engine.Tests ${{ matrix.part }}
+
   build:
     runs-on: ubuntu-latest
     steps:
@@ -20,15 +36,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-
-      - name: Race rules tests (on the computer, the app's real code)
-        run: |
-          mkdir -p engine/build/main engine/build/test
-          javac -d engine/build/main $(find engine/src/main -name "*.java")
-          javac -cp engine/build/main -d engine/build/test engine/src/test/java/com/metavitae/impossiblerace/engine/Tests.java
-          # they run beside the APK build; the step before publishing waits for them, and a failure stops the release
-          # six parts of their own: as one long run it sometimes took 20 minutes (b146, b147) instead of 5. All six must pass.
-          (for p in a b c d e f; do echo $p; done | xargs -P 3 -I{} sh -c 'timeout 600 java -cp engine/build/main:engine/build/test com.metavitae.impossiblerace.engine.Tests {} > rules-{}.log 2>&1; r=$?; echo "part {}: code $r" >> rules-{}.log; exit $r'; echo $? > rules.code) > /dev/null 2>&1 &
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -42,22 +49,31 @@ jobs:
           # the same beta, inspectable: only for copying saves on the test phones
           gradle assembleBetaDebug -Pinspect --no-daemon
 
-      - name: Race rules tests, the result
-        timeout-minutes: 20
-        run: |
-          while [ ! -s rules.code ]; do sleep 2; done
-          cat rules-*.log; for p in a b c d e f; do grep -q "part $p: code 0" rules-$p.log || exit 1; done; exit $(cat rules.code)
-
-      # A GitHub Release per build (the account's artifact storage is full and shared by all projects).
-      - name: Publish APK as a release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Name the APKs
         run: |
           V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp out/app-lab-debug.apk ImpossibleRace-$V-b${{ github.run_number }}.apk
           cp out/app-beta-debug.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk
           cp out/app-circle-debug.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk
           cp app/build/outputs/apk/beta/debug/app-beta-debug.apk inspect-$V-b${{ github.run_number }}.apk
+          mkdir -p rel && mv *-$V-b${{ github.run_number }}.apk rel/
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: rel/*.apk, retention-days: 1, if-no-files-found: error }
+
+  # Published only when the build and all six rule parts are good.
+  publish:
+    needs: [rules, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apks, path: . }
+      # A GitHub Release per build (the account's artifact storage is full and shared by all projects).
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           gh release create "b${{ github.run_number }}" inspect-$V-b${{ github.run_number }}.apk ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk \
             --prerelease --title "Impossible Race (working name) $V build ${{ github.run_number }}" \
             --notes "Test build (test-only signing key). Commit ${{ github.sha }}."

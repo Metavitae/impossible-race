@@ -137,6 +137,8 @@ class Scene(val track: Track) {
     // ---------- feel: sparks and speed lines ----------
     private class Burst(val c: FloatArray, val p: FloatArray, var life: Float) // p: x, y, z, vx, vy, vz per spark
     private val bursts = ArrayList<Burst>(); private var partT = -1f
+    /** Smoke at the start, fireworks at the finish. */
+    val party = Party(track)
     /** Sparks flying out from a spot (board units), with a little gravity. */
     @Synchronized fun burst(x: Float, y: Float, z: Float, n: Int, speed: Float, c: FloatArray) {
         if (bursts.size > 24) bursts.removeAt(0)
@@ -414,6 +416,7 @@ class Scene(val track: Track) {
     private var frozenTrails = false
 
     private fun initSolids() {
+        party.fresh()
         solidProg = Gl.program(
             "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 gc; varying vec3 wp; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
@@ -747,6 +750,8 @@ class Scene(val track: Track) {
         if (!hidePlayer && !race.out) drawShip(m, vp, race.s, race.off, mine, false, race.spinT > 0, t, trail, race, race.low(), model = shipKey(race.me), dm = race.dmg, lv = race.parts, slot = 5, mine = chase) else if (!frozenTrails) trail.clear()
         drawCrashes(m, vp, t, hidePlayer)
         drawBursts(m, vp, t)
+        if (!frozenTrails) party.step(race, t)
+        party.draw(m, vp)
         // a bobbing marker over your ship, so it is easy to find on a big track
         // your ship stands out (founder: each player must find their own ship at a glance): a pulsing ring of light on the
         // track under it, a soft glow round it, and a bigger marker bobbing over it; on your own phone only you get these

@@ -203,6 +203,12 @@ class RaceActivity : Activity() {
         view.aimOn = !watching && (!remote || joined)
         view.onEvents = { evs -> ui.post { onRaceEvents(evs) } }
         view.forFun = { forFun }
+        // the festivities: smoke at the start, fireworks at the finish; twice as much for the last race of the Grand Prix
+        view.party.power = if (finalRace) 2f else 1f
+        view.party.heard = { what, k -> ui.post { val now = android.os.SystemClock.uptimeMillis()
+            if (!isFinishing) when (what) { "jet" -> sounds.play("gust", 0.8f, 1.5f)
+                "boom" -> if (now - boomAt > 140) { boomAt = now; sounds.play("boom", 0.55f * k, 0.8f + 0.5f * Math.random().toFloat()) }
+                "up" -> if (now - upAt > 260) { upAt = now; sounds.play("swish", 0.35f * k, 1.6f) } } } }
         view.onWinner = { who -> ui.post { onWinner(who) } }
         // Nightlife (bar nights): this phone's own screen can go to the bar's TVs; nothing is sent without Nightlife on the wifi
         if (testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay") && Age.friends(this)) {
@@ -441,7 +447,7 @@ class RaceActivity : Activity() {
     /** AR: two fingers anywhere grow or shrink the track on the floor or table, before and after it is set (founder, Nov 12). */
     private var arPinch = 0f; private var arPinchSaid = 0L
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { lastTouch = System.currentTimeMillis(); if (hudHidden) showHud(true) }
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) { lastTouch = System.currentTimeMillis(); if (hudHidden) showHud(true); if (skipParty != null && lastTouch > skipFrom) skipParty?.run() }
         if (!ar || ev.pointerCount < 2) return super.dispatchTouchEvent(ev)
         val dx = ev.getX(1) - ev.getX(0); val dy = ev.getY(1) - ev.getY(0); val d = kotlin.math.sqrt(dx * dx + dy * dy)
         when (ev.actionMasked) {
@@ -650,8 +656,14 @@ class RaceActivity : Activity() {
         say(tr("Waiting for {0} to finish", left.joinToString(", ")), 1500)
         ui.postDelayed({ afterFriends(t0, then) }, 1000)
     }
+    /** The fireworks first (founder, Dec 26: the podium used to cover them after a second), longer after the last race; a tap goes on. */
+    private var skipParty: Runnable? = null; private var skipFrom = 0L
     private fun closing() {
-        ui.postDelayed({ if (!isFinishing) showPodium() }, 1200)   // the podium first; the results wait under it
+        val go = Runnable { if (skipParty != null) { skipParty = null; podiumNow() } }; skipParty = go; skipFrom = System.currentTimeMillis() + 1500
+        ui.postDelayed(go, if (finalRace) 10000 else 5500)
+    }
+    private fun podiumNow() {
+        if (!isFinishing) showPodium()   // the podium first; the results wait under it
         ui.postDelayed({
             val p = race.place()   // read together with the list, so they always agree
             val rows = race.order().filter { it != null || !watching }.map { rv ->
@@ -664,7 +676,7 @@ class RaceActivity : Activity() {
             else if (together) ResultCard.show(this, title, rows, "", tr("NEXT RACE"), { startActivity(ChooseActivity.host(this)); finish() }, tr("HOME"), { finish() })
             else ResultCard.show(this, title, rows, "", tr("RACE AGAIN"), { newRace() }, tr("HOME"), { finish() })
             if (selfFly) ui.postDelayed({ if (!isFinishing) { TrackChoice.nextWorld(this); recreate() } }, 12000)   // the next race on its own, on the next of the 30 worlds
-        }, 1900)
+        }, 700)
     }
 
     // ---------- racing together, the host's own ship (Nov 17: "the host's race never ends if nobody flies it") ----------
@@ -792,6 +804,7 @@ class RaceActivity : Activity() {
         commentary = Commentary(this).also { c -> c.onLine = { l -> if (::diary.isInitialized) diary.line("SAY $l") }; ui.postDelayed({ if (::diary.isInitialized) diary.line("COMMENTATORS ${if (c.on) c.voices() else "off"}") }, 3000) }
     }
 
+    private var boomAt = 0L; private var upAt = 0L
     private fun startCountdown() {
         if (started || countingDown) return
         if (together && !hostGo) { showWaitCard(); return }
@@ -802,6 +815,7 @@ class RaceActivity : Activity() {
         val go = object : Runnable {
             override fun run() {
                 if (isFinishing) return
+                val c = n; if (testStep == null) view.queueEvent { view.party.smoke(c) }   // red, yellow, green, GO
                 countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()

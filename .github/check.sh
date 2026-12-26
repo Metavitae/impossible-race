@@ -12,7 +12,7 @@ Z='<int name="pilotShip" value="0" /><int name="race" value="6" /><string name="
 pref gp "$Z"
 tapon(){ adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb shell cat /sdcard/u.xml | tr '>' '\n' | grep -m1 "text=\"$1" | sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' | { read a b c d; [ -n "$a" ] && adb shell input tap $(((a+c)/2)) $(((b+d)/2)); }; sleep 2; }
 for l in es en; do adb shell am force-stop $P; pref settings "<string name=\"language\">$l</string>"
-adb shell wm size 1080x2400; adb shell wm density 400; go ${l}1home 8 HomeActivity; tapon "$([ $l = es ] && echo 'VER UNA CARRERA' || echo 'WATCH A RACE')"; sleep 1; shot ${l}2watch
-adb shell am force-stop $P; adb shell wm density 450; go ${l}3home450 7 HomeActivity
-adb shell am force-stop $P; adb shell wm size 1080x1920; adb shell wm density 420; go ${l}4homeshort 7 HomeActivity; done
+adb shell wm size 1080x2400; adb shell wm density 400; sleep 5; go ${l}1home 8 HomeActivity; tapon "$([ $l = es ] && echo 'VER UNA CARRERA' || echo 'WATCH A RACE')"; sleep 1; shot ${l}2watch
+adb shell am force-stop $P; adb shell wm density 480; sleep 5; go ${l}3home480 9 HomeActivity
+adb shell am force-stop $P; adb shell wm size 1080x1920; adb shell wm density 420; sleep 5; go ${l}4homeshort 9 HomeActivity; done
 adb logcat -d | grep -E "FATAL|AndroidRuntime|es.txt" | head -40 > shots/crash.txt; cat shots/crash.txt; true

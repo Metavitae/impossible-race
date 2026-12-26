@@ -975,26 +975,6 @@
 ]
 }
 ],
-"sun_2": [
-{
-"w": "L",
-"p": [
-"Brasa is burning! Watch that engine heat!"
-]
-},
-{
-"w": "D",
-"p": [
-"Brasa. Go flat out here and you'll cook your own engine."
-]
-},
-{
-"w": "D",
-"p": [
-"The winner under Brasa is the one who knows when to breathe."
-]
-}
-],
 "sun_3": [
 {
 "w": "L",
@@ -1754,6 +1734,240 @@
 "w": "D",
 "p": [
 "You bought yourself some time. Use it."
+]
+}
+],
+"bye": [
+{
+"w": "L",
+"p": [
+"That's all from us! What a show!"
+]
+},
+{
+"w": "L",
+"p": [
+"Thank you for being here, everyone!"
+]
+},
+{
+"w": "L",
+"p": [
+"And that's the race! Give them all a big hand!"
+]
+},
+{
+"w": "L",
+"p": [
+"From Dex and me, thank you for watching!"
+]
+},
+{
+"w": "D",
+"p": [
+"That's it from the commentary box. Fly home safely."
+]
+},
+{
+"w": "D",
+"p": [
+"My voice is gone, and so is my biscuit. Goodbye, everyone."
+]
+},
+{
+"w": "D",
+"p": [
+"Thank you for coming. Mind the asteroids on the way out."
+]
+},
+{
+"w": "D",
+"p": [
+"From Lyra and me, goodbye and clear skies."
+]
+}
+],
+"invite": [
+{
+"w": "L",
+"p": [
+"Don't go far! The next race is coming up!"
+]
+},
+{
+"w": "L",
+"p": [
+"Same six ships, same big hearts! See you at the next race!"
+]
+},
+{
+"w": "L",
+"p": [
+"Come back for the next one! You won't want to miss it!"
+]
+},
+{
+"w": "L",
+"p": [
+"Bring your friends to the next race! There's always room to park!"
+]
+},
+{
+"w": "D",
+"p": [
+"The next race won't watch itself. See you there."
+]
+},
+{
+"w": "D",
+"p": [
+"Keep your parking spot. There's another race coming."
+]
+},
+{
+"w": "D",
+"p": [
+"See you at the next one. I'll save you a seat."
+]
+},
+{
+"w": "D",
+"p": [
+"Next race, same voices. I'm afraid you're stuck with us."
+]
+}
+],
+"captain": [
+{
+"w": "L",
+"p": [
+"We have a new Star Captain!",
+"{s} wins the Grand Prix!"
+]
+},
+{
+"w": "L",
+"p": [
+"{s}!",
+"The new Star Captain of the Six Suns!"
+]
+},
+{
+"w": "D",
+"p": [
+"Thirty races, six Suns, and one Star Captain.",
+"It's {s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"{s} takes the Grand Prix!",
+"All hail the new Star Captain!"
+]
+}
+],
+"captain_you": [
+{
+"w": "L",
+"p": [
+"You did it! You are the new Star Captain!"
+]
+},
+{
+"w": "L",
+"p": [
+"The Grand Prix is yours! Welcome, Star Captain!"
+]
+},
+{
+"w": "D",
+"p": [
+"Thirty races, six Suns, and the Star Captain is you!"
+]
+},
+{
+"w": "D",
+"p": [
+"I've waited all season to say this. Congratulations, Star Captain!"
+]
+}
+],
+"captain_cheer": [
+{
+"w": "L",
+"p": [
+"Light up the sky! Every horn, every light, all of it!"
+]
+},
+{
+"w": "L",
+"p": [
+"Listen to that! The whole galaxy is honking!"
+]
+},
+{
+"w": "D",
+"p": [
+"I've called a lot of races. I've never seen a party like this one!"
+]
+},
+{
+"w": "D",
+"p": [
+"I'm not crying. It's the smoke."
+]
+}
+],
+"bye_gp": [
+{
+"w": "L",
+"p": [
+"This is our last goodbye of the season. Thank you, all of you!"
+]
+},
+{
+"w": "L",
+"p": [
+"From the bottom of my heart, thank you for thirty wonderful races!"
+]
+},
+{
+"w": "D",
+"p": [
+"Thirty races, and I'd call every one of them again. Goodbye, my friends."
+]
+},
+{
+"w": "D",
+"p": [
+"For the last time this season, from Lyra and me, goodbye."
+]
+}
+],
+"invite_gp": [
+{
+"w": "L",
+"p": [
+"See you at the next Grand Prix!"
+]
+},
+{
+"w": "L",
+"p": [
+"The next Grand Prix is waiting! Come and be the next Star Captain!"
+]
+},
+{
+"w": "D",
+"p": [
+"Rest those engines. We'll see you at the next Grand Prix."
+]
+},
+{
+"w": "D",
+"p": [
+"A new Grand Prix, a new Star Captain. Be there!"
 ]
 }
 ]

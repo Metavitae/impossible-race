@@ -273,3 +273,40 @@ reply|D|dry|I need a biscuit.
 reply|D|warm|Now that was worth the ticket.
 reply|D|dry|My grandmother drives like that.
 reply|D|dry|Interesting choice.
+# --- 0.90 (founder, Dec 26): after the result, a goodbye and an invitation to the next race, then silence; at the Final the new Star Captain, the last goodbye, the next Grand Prix
+bye|L|hype|That's all from us! What a show!
+bye|L|warm|Thank you for being here, everyone!
+bye|L|hype|And that's the race! Give them all a big hand!
+bye|L|warm|From Dex and me, thank you for watching!
+bye|D|warm|That's it from the commentary box. Fly home safely.
+bye|D|dry|My voice is gone, and so is my biscuit. Goodbye, everyone.
+bye|D|warm|Thank you for coming. Mind the asteroids on the way out.
+bye|D|warm|From Lyra and me, goodbye and clear skies.
+invite|L|hype|Don't go far! The next race is coming up!
+invite|L|hype|Same six ships, same big hearts! See you at the next race!
+invite|L|warm|Come back for the next one! You won't want to miss it!
+invite|L|hype|Bring your friends to the next race! There's always room to park!
+invite|D|warm|The next race won't watch itself. See you there.
+invite|D|dry|Keep your parking spot. There's another race coming.
+invite|D|warm|See you at the next one. I'll save you a seat.
+invite|D|dry|Next race, same voices. I'm afraid you're stuck with us.
+captain|L|shout|We have a new Star Captain! / {s} wins the Grand Prix!
+captain|L|shout|{s}! / The new Star Captain of the Six Suns!
+captain|D|hype|Thirty races, six Suns, and one Star Captain. / It's {s}!
+captain|D|shout|{s} takes the Grand Prix! / All hail the new Star Captain!
+captain_you|L|shout|You did it! You are the new Star Captain!
+captain_you|L|shout|The Grand Prix is yours! Welcome, Star Captain!
+captain_you|D|hype|Thirty races, six Suns, and the Star Captain is you!
+captain_you|D|warm|I've waited all season to say this. Congratulations, Star Captain!
+captain_cheer|L|shout|Light up the sky! Every horn, every light, all of it!
+captain_cheer|L|shout|Listen to that! The whole galaxy is honking!
+captain_cheer|D|hype|I've called a lot of races. I've never seen a party like this one!
+captain_cheer|D|warm|I'm not crying. It's the smoke.
+bye_gp|L|warm|This is our last goodbye of the season. Thank you, all of you!
+bye_gp|L|hype|From the bottom of my heart, thank you for thirty wonderful races!
+bye_gp|D|warm|Thirty races, and I'd call every one of them again. Goodbye, my friends.
+bye_gp|D|warm|For the last time this season, from Lyra and me, goodbye.
+invite_gp|L|shout|See you at the next Grand Prix!
+invite_gp|L|hype|The next Grand Prix is waiting! Come and be the next Star Captain!
+invite_gp|D|warm|Rest those engines. We'll see you at the next Grand Prix.
+invite_gp|D|hype|A new Grand Prix, a new Star Captain. Be there!

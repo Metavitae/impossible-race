@@ -39,10 +39,10 @@ class Party(private val track: Track) {
     // ---------- the start ----------
     private var jet = -1; private var jetT = 0f; private var jetDue = 0f
     /** 3 = red, 2 = yellow, 1 = green, 0 = GO: one more push of green. */
-    fun smoke(count: Int) { jet = count; jetT = if (count == 0) 0.35f else 0.85f; jetDue = 0f; heard?.invoke("jet", 1f) }
+    fun smoke(count: Int) { jet = count; jetT = if (count == 0) 0.20f else 1.10f; jetDue = 0f; heard?.invoke("jet", 1f) }
     private fun jets(dt: Float) {
         if (jetT <= 0f) return
-        jetT -= dt; jetDue += dt * 125f * (if (power > 1f) 1.5f else 1f)
+        jetT -= dt; jetDue += dt * (if (jet > 1) 97f else 72f) * (if (power > 1f) 1.5f else 1f)
         // three clouds one after the other along the road: the ships fly through red, then yellow, then green (founder, Dec 26: "I could see the ships going through the smoke")
         val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = 0.20f + long * when (jet) { 3 -> 0; 2 -> 1; else -> 2 }
         while (jetDue >= 1f) { jetDue -= 1f

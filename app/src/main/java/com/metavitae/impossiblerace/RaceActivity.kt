@@ -269,7 +269,7 @@ class RaceActivity : Activity() {
     }
 
     private fun buildScreen(): View {
-        val root = FrameLayout(this)
+        val root = FrameLayout(this); raceRoot = root
         root.addView(view, FrameLayout.LayoutParams(-1, -1))
 
         // steering zones: the whole left and right half (behind the buttons)
@@ -656,6 +656,7 @@ class RaceActivity : Activity() {
         if (testStep == null && !together && !remote && tutorial == null) { view.slowMo = 0.3f; moonSlowUntil = System.currentTimeMillis() + 1500 }
         // the lap of honour flies itself (nobody at the wheel spun out in the first tight turn)
         if (testStep == null && tutorial == null && !remote && !view.autopilot) { lapPilot = true; view.autopilot = true }
+        if (testStep == null && tutorial == null && !selfFly) clearScreen(true)
         nightlifeFinish()
         recordResult("finished")
         ui.postDelayed({ stopRecording() }, 5000)   // the saved race keeps 5 s after the line
@@ -673,20 +674,19 @@ class RaceActivity : Activity() {
         if (isFinishing) return
         val left = if (together && !remote) race.rivals.filter { it.human && !it.out && !it.finished() }.map { it.name.removePrefix("★") } else emptyList()
         if (left.isEmpty() || System.currentTimeMillis() - t0 > 90_000) { then(); return }
-        say(tr("Waiting for {0} to finish", left.joinToString(", ")), 1500)
+        say(tr("Waiting for {0} to finish", left.joinToString(", ")), 1500, always = true)
         ui.postDelayed({ afterFriends(t0, then) }, 1000)
     }
     /** The party goes on until the player taps (founder, Dec 26: "don't let the celebrations die until the player clicks on the screen"); then the podium, or the pit garage. */
     private var skipParty: Runnable? = null; private var skipFrom = 0L; private var lapPilot = false
-    private val tapHint = Runnable { if (skipParty != null) say(tr("Tap the screen when you're ready"), 3_600_000) }
     private fun closing() {
-        val go = Runnable { if (skipParty != null) { skipParty = null; ui.removeCallbacks(tapHint); ui.post(hideBanner); view.queueEvent { view.party.keep = false }; podiumNow() } }
+        val go = Runnable { if (skipParty != null) { skipParty = null; commentary?.partyOver(); clearScreen(false); view.queueEvent { view.party.keep = false }; podiumNow() } }
         skipParty = go; skipFrom = System.currentTimeMillis() + 2000
         // nobody there to tap (a race that flies itself), or nothing to celebrate (my ship broke): it goes on by itself
         if (selfFly || race.out) { ui.postDelayed(go, if (finalRace) 10000 else 5500); return }
-        view.queueEvent { view.party.keep = true }; view.driveIn.cheer(1f, 1e6f); ui.postDelayed(tapHint, 5000)
+        view.queueEvent { view.party.keep = true }; view.driveIn.cheer(1f, 1e6f)
     }
-    /** A tap on the screen ends the party. Not the small window (it changes the view), not the buttons on top, not two fingers (they resize). */
+    /** A tap on the screen ends the party. Not the small window (it changes the view), not two fingers (they resize). */
     private var tapX = 0f; private var tapY = 0f; private var tapOne = false
     private fun partyTap(ev: MotionEvent) {
         when (ev.actionMasked) {
@@ -694,7 +694,7 @@ class RaceActivity : Activity() {
             MotionEvent.ACTION_POINTER_DOWN -> tapOne = false
             MotionEvent.ACTION_UP -> if (tapOne && kotlin.math.abs(ev.x - tapX) < 24 * dp && kotlin.math.abs(ev.y - tapY) < 24 * dp) {
                 tapOne = false; val r = android.graphics.Rect(); val pip = ::pipFrame.isInitialized && pipFrame.isShown && pipFrame.getGlobalVisibleRect(r) && r.contains(ev.x.toInt(), ev.y.toInt())
-                if (!pip && ev.y > 56 * dp) skipParty?.run() }
+                if (!pip) skipParty?.run() }
         }
     }
     private fun podiumNow() {
@@ -792,7 +792,7 @@ class RaceActivity : Activity() {
     private var lastFlash = 0L
     /** A colour flash around the screen edge. At most 3 a second (comfort: fast flashing can bother people). */
     private fun flash(c: FloatArray, strength: Float = 1f) {
-        if (!Settings.flashes(this)) return
+        if (clearShow || !Settings.flashes(this)) return
         val now = android.os.SystemClock.uptimeMillis(); if (now - lastFlash < 333) return; lastFlash = now
         edge.background = GradientDrawable().apply { setColor(Color.TRANSPARENT); setStroke((10 * dp).toInt(), Palette.argb(c, 0.9f)) }
         edge.animate().cancel(); edge.alpha = strength
@@ -800,7 +800,22 @@ class RaceActivity : Activity() {
         measure.flashes++
     }
 
-    private fun say(msg: String, ms: Long = 2200) {
+    /** Over the line the screen clears (founder, Dec 26): only the show and the small window stay, no buttons, no words, no flashes, until the player taps. */
+    private var clearShow = false; private val cleared = ArrayList<View>()
+    private fun clearScreen(on: Boolean) {
+        if (on == clearShow) return
+        clearShow = on
+        if (on) { ui.removeCallbacks(hideBanner); banner.animate().cancel(); banner.alpha = 0f; edge.animate().cancel(); edge.alpha = 0f; keepClear() }
+        else { for (v in cleared) v.visibility = View.VISIBLE; cleared.clear() }
+    }
+    private fun keepClear() {
+        if (!clearShow) return
+        for (i in 0 until raceRoot.childCount) { val v = raceRoot.getChildAt(i); if (v === view || v === pipFrame || v === banner || v === edge || v.visibility != View.VISIBLE) continue; if (v !in cleared) cleared.add(v); v.visibility = View.INVISIBLE }
+    }
+    private lateinit var raceRoot: FrameLayout
+    /** `always`: also while the screen is clear (waiting for a friend, so a tap that does nothing yet is understood). */
+    private fun say(msg: String, ms: Long = 2200, always: Boolean = false) {
+        if (clearShow && !always) return
         banner.text = msg; banner.animate().cancel()
         banner.translationY = -8 * dp
         banner.animate().alpha(1f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator()).start()
@@ -846,6 +861,7 @@ class RaceActivity : Activity() {
         if (together && !hostGo) { showWaitCard(); return }
         makeCommentary()
         countingDown = true
+        clearScreen(false)
         if (lapPilot) { lapPilot = false; view.autopilot = selfFly }
         // the festivities start fresh for every race
         view.party.power = if (finalRace) 2f else 1f; view.driveIn.power = view.party.power; view.gate.flags = false; view.gate.wild = 0f; view.gate.colour = floatArrayOf(0.45f, 0.75f, 1f)
@@ -863,13 +879,14 @@ class RaceActivity : Activity() {
                 countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
-                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, 1000) }
+                if (n > 0) { sounds.play("beep"); n--; ui.postDelayed(this, COUNT_MS) }
                 else { sounds.play("go"); started = true; countingDown = false; view.running = true; measure.start(); measure.startCam(view.cam); onStarted() }
             }
         }
         ui.postDelayed(go, 400)
     }
     private var countingDown = false
+    private val COUNT_MS = 1500L   // founder, Dec 26: "the countdown a little bit slower" (it was a second)
 
     /** The host's waiting card: who has joined, and START when everyone is in. */
     private fun showWaitCard() {
@@ -1176,6 +1193,7 @@ class RaceActivity : Activity() {
             setup.visibility = if (setting) View.VISIBLE else View.GONE
             cross.visibility = setup.visibility
             for (v in raceOnly) v.visibility = if (setting || (remote && !joined && v !== timesPanel && v !== pipFrame)) View.GONE else View.VISIBLE   // a spectator gets no pilot controls
+            keepClear()
             testCard?.let { c -> if (cardAtTop != setting) { cardAtTop = setting
                 if (setting) { c.text = testCardText(true); c.layoutParams = lp(-2, -2, Gravity.TOP or Gravity.START, l = 16, t = 16) }
                 else { c.text = testCardText(false); c.layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = (16 * dp).toInt() } } } }
@@ -1317,10 +1335,10 @@ class RaceActivity : Activity() {
             rampChip.put(if (moon) (if (need >= 3) tr("MOON · FULL SPEED") else tr("MOON · STEP {0}", need)) + if (lvl >= need && need >= 3 || on) "  ✓" else if (lvl < need) "  ▲" else "  ▼"
                 else tr("RAMP · STEP {0}", need) + if (on) "  ✓" else if (lvl < need) "  ▲" else "  ▼")
             repaint(rampChip, (if (on) 1 else if (moon) 2 else 3)) { GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (on) Color.argb(0xCC, 30, 170, 90) else if (moon) Color.argb(0xDD, 200, 40, 40) else Color.argb(0xCC, 210, 130, 20)) } }
-            if (moon) moonWarning(need, ramp[0])
+            if (moon && !r.raceDone()) moonWarning(need, ramp[0])
             val sign = moon || tutorial != null
             if (sign != signShown) { signShown = sign; if (sign) gustIn(rampChip) else gustOut(rampChip) }
-            if (!rampShown) { rampShown = true; commentary?.warnRamp(need, moon, lvl) }
+            if (r.raceDone()) { } else if (!rampShown) { rampShown = true; commentary?.warnRamp(need, moon, lvl) }
             else commentary?.rampStep(need, moon, lvl)
         } else if (rampShown) { rampShown = false; if (signShown) { signShown = false; gustOut(rampChip) } }
         showLock(r)
@@ -1344,6 +1362,8 @@ class RaceActivity : Activity() {
         for (e in evs) {
             diary.line(e.toString()); measure.event(e, race)
             commentary?.event(e, race)
+            // the lap of honour is only a show: no bumps, skids or pickups to hear or feel
+            if (clearShow && e.type != "FINISH" && e.type != "RIVAL_OUT") continue
             if (!watching && !selfFly && testStep == null) buzz.event(e.type)
             when (e.type) {
                 "STEP" -> when {

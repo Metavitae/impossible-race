@@ -895,6 +895,7 @@ class Scene(val track: Track) {
     @Volatile var aimOn = false
     private var aim: List<FloatArray>? = null
     private val LOCKED = floatArrayOf(0.25f, 1f, 0.35f); private val SEEK = floatArrayOf(1f, 0.95f, 0.8f)   // green = fire now (red is for danger); pale while it finds nobody
+    private val CLEARS = floatArrayOf(0.35f, 0.75f, 1f)
     private val AIM_DASH = 0.030f; private val AIM_GAP = 0.022f
     /** A thin line along the real flight, bends and bounces included; a ring where it ends; two rings on the ship it would hit now. */
     private fun drawAim(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
@@ -913,9 +914,12 @@ class Scene(val track: Track) {
                 k++ }
             gone += n }
         val sm = st.into(fm); lines(sm, m, vp, c, if (hit != null) 0.95f else 0.75f, 0.02f, false); lines(sm, m, vp, c, 0.6f, 1.2f)   // a solid core, and its glow (glow alone was too faint, 0.81)
+        // blue rings: the perils this shot would clear; a thin white ring: the ship ahead it has seen, not yet the moment (founder, Dec 25)
+        for (p in race.aimPerils) floorRing(m, vp, track.pose(p.s, p.off), 0.026f + 0.003f * sin(t * 9f), 0.004f, CLEARS, 0.95f)
+        if (hit == null) race.rivals.getOrNull(race.aimNear)?.let { floorRing(m, vp, track.pose(it.s, it.off), 0.036f, 0.0035f, SEEK, 0.8f) }
         if (hit != null) { val q = track.pose(hit.s, hit.off); val k = 0.5f + 0.5f * sin(t * 14f)
             floorRing(m, vp, q, 0.030f + 0.004f * k, 0.005f, LOCKED, 0.95f); floorRing(m, vp, q, 0.044f - 0.006f * k, 0.003f, LOCKED, 0.6f) }
-        else { val e = l.last(); floorRing(m, vp, track.pose(e[0], e[1]), 0.016f, 0.004f, c, 0.7f) }
+        else if (race.aimPerils.isEmpty()) { val e = l.last(); floorRing(m, vp, track.pose(e[0], e[1]), 0.016f, 0.004f, c, 0.7f) }
     }
     /** A meteor breaking apart: a puff, and eight chunks that fly out, tumble, fall and shrink away. k = 0 the crack .. 1 gone. */
     private fun pieces(m: FloatArray, vp: FloatArray, q: FloatArray, k: Float, seed: Float) {
@@ -946,6 +950,8 @@ class Scene(val track: Track) {
             toon.toy(toys[shape], place(m, q[0], q[1] + bob, q[2], spin, tilt, 1.25f * PK), viewM, vp, globe)
             toon.bubble(solids["ball"], place(m, q[0], q[1] + bob, q[2], 0f, 0f, 2.35f * PK), viewM, vp, globe, c, (0.55f + 0.15f * pulse) * near)
         }
+        for (b in race.pops.toTypedArray()) { val k = b[2] / Race.POP_T; val c = Palette.item(Item.values()[b[3].toInt()]); val q = track.pose(b[0], b[1])   // a peril shot off the road: a ring and a puff of its own colour
+            floorRing(m, vp, q, 0.016f + 0.05f * kotlin.math.sqrt(k), 0.006f, c, 0.95f * (1f - k)); solid(solids["ball"], place(m, q[0], q[1] + 0.012f + 0.03f * k, q[2], 0f, 0f, 1.2f + 5f * k), vp, dim(c, 0.02f), dim(c, 0.7f * (1f - k)), 1f, true) }
         for (b in race.breaks.toTypedArray()) pieces(m, vp, track.pose(b[0], b[1]), b[2] / Race.BREAK_T, b[0] * 50f)
         // rocket blasts: a hot core and an orange shell that swell and fade in 0.6 s
         for (b in race.blasts.toTypedArray()) {

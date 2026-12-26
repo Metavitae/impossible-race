@@ -1299,6 +1299,7 @@ class RaceActivity : Activity() {
                 "BLAST" -> loud(race.blasts.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("boom", 0.55f * it, 1.15f) }
                 "BEND" -> { sounds.play("chime", 0.8f); say("AROUND THE BEND!" + if (gpPlanet != null) " +${Gp.BEND_BONUS}" else "", 1700) }
                 "GRUDGE" -> say("${e.detail.substringBefore(' ').uppercase()} WANTS REVENGE!", 1500)
+                "CLEAR" -> loud(race.pops.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.5f * it, 1.5f) }   // a peril shot off the road
                 "BREAK" -> loud(race.breaks.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.6f * it, 0.7f) }   // a thrown rock breaks apart
                 "BUMP" -> sounds.play("hit", 0.4f, 1.5f)   // my thrown rock bounces off a rail
                 "JUMP" -> sounds.play("jump")

@@ -111,6 +111,17 @@ public final class Race {
     public final List<float[]> breaks = new ArrayList<>();
     public static final float BREAK_T = 1.6f;
     /** Every thrown rock ends in pieces (founder, Dec 25): on a ship, at the fourth rail, at a ramp, or when it runs out of speed. */
+    /** Perils just shot off the road (founder, Dec 25: "shoot down perils like oil or freeze"): {s, off, age, kind}, a puff where each one was. */
+    public final List<float[]> pops = new ArrayList<>();
+    public static final float POP_T = 1.2f;
+    private final List<Thing> toClear = new ArrayList<>();
+    private static boolean isPeril(Thing p) { return p.stopped && dropsBehind(p.kind); }
+    private boolean meets(Thing t, Thing p) { return isPeril(p) && Math.abs(dist(t.s, p.s)) < Physics.HIT_DS && Math.abs(t.off - p.off) < Physics.HIT_DOFF; }
+    /** Take the perils that were shot off the road. (Not on the spot: others are walking the same list.) */
+    private void clearShot() {
+        for (Thing p : toClear) if (things.remove(p)) { pops.add(new float[]{p.s, p.off, 0f, p.kind.ordinal()}); ev("CLEAR", p.kind.name()); }
+        toClear.clear();
+    }
     private void breakUp(Thing t) { breaks.add(new float[]{t.s, t.off, 0f}); ev("BREAK", t.kind.name()); }
     private void blast(float bs, float boff) { blasts.add(new float[]{bs, boff, 0f}); ev("BLAST", "rocket"); }
     /** Pickups that come back every lap (founder): Warp and Rockets reload; everything else is gone once taken. */
@@ -1108,14 +1119,18 @@ public final class Race {
     private void moveThings(float dt) {
         for (int i = blasts.size() - 1; i >= 0; i--) { float[] b = blasts.get(i); b[2] += dt; if (b[2] > BLAST_T) blasts.remove(i); }
         for (int i = breaks.size() - 1; i >= 0; i--) { float[] b = breaks.get(i); b[2] += dt; if (b[2] > BREAK_T) breaks.remove(i); }
+        for (int i = pops.size() - 1; i >= 0; i--) { float[] b = pops.get(i); b[2] += dt; if (b[2] > POP_T) pops.remove(i); }
         for (int i = things.size() - 1; i >= 0; i--) {
             Thing t = things.get(i);
             t.age += dt;
             if (t.stopped) continue;
             int was = t.bounces; boolean end = advance(t, dt);
             if (t.bounces > was && t.owner == Owner.PLAYER) ev("BUMP", t.kind.name());
+            // a rocket goes off on the first peril it meets (its blast clears the ones around); a rock rolls on and sweeps them away
+            if (t.owner != Owner.GHOST) for (Thing p : things) if (meets(t, p)) { if (t.isRocket()) end = true; else toClear.add(p); }
             if (end) { things.remove(i); if (t.isRocket()) explode(t, null, false); else breakUp(t); }
         }
+        clearShot();
     }
     /** A flying rocket or rock, one step on; true when its flight is over (a ramp, the rail, no speed or range left). */
     private boolean advance(Thing t, float dt) {
@@ -1135,21 +1150,30 @@ public final class Race {
     // ---------- the player's aim (founder, Dec 25): where the rocket or rock they carry would fly ----------
     /** The ship a shot fired this moment would hit (a rival's index), or -1. Filled by aimLine(). */
     public int aimHit = -1;
+    /** The nearest ship ahead that a shot could reach at all (a rival's index), or -1: the line has seen it, the moment may not be right yet. */
+    public int aimNear = -1;
+    /** The perils that shot would clear. */
+    public final List<Thing> aimPerils = new ArrayList<>();
     /** The flight of the shot the player carries, as {s, off} points from the nose on; null when there is nothing to aim. */
     public List<float[]> aimLine() {
-        aimHit = -1;
+        aimHit = -1; aimNear = -1; aimPerils.clear();
         if (held != Item.ROCKET && held != Item.METEOR || airborne() || out || spinT > 0 || finishTime >= 0) return null;
         Thing t = new Thing(held, Owner.PLAYER, track.wrap(s + 0.035f), off, v + shotSpeed(held) * myWeapons(), 0);
+        float near = Physics.ROCKET_RANGE;
+        for (int k = 0; k < rivals.size(); k++) { Rival r = rivals.get(k); float d = dist(s, r.s); if (!r.out && !r.airborne(track) && d > 0.02f && d < near) { near = d; aimNear = k; } }
         List<float[]> l = new ArrayList<>(); l.add(new float[]{t.s, t.off}); float dt = 1 / 60f;
         for (int i = 1; i < 240; i++) {
             boolean end = advance(t, dt); if (i % 2 == 0 || end) l.add(new float[]{t.s, t.off});
+            for (Thing p : things) if (meets(t, p) && !aimPerils.contains(p)) { aimPerils.add(p); if (t.isRocket() && !end) { end = true; if (i % 2 != 0) l.add(new float[]{t.s, t.off}); } }
             if (end || t.travelled > 1.6f) break;
             for (int k = 0; k < rivals.size(); k++) { Rival r = rivals.get(k);
                 if (r.out || r.spinT > 0 || r.airborne(track) || Math.abs(r.off - t.off) >= Physics.HIT_DOFF || Math.abs(dist(track.wrap(r.s + r.v * dt * i), t.s)) >= Physics.HIT_DS) continue;
-                aimHit = k; l.add(new float[]{t.s, t.off}); return l; }
+                aimHit = k; l.add(new float[]{t.s, t.off}); aimBlast(t); return l; }
         }
-        return l;
+        aimBlast(t); return l;
     }
+    /** ...and the perils around the place where the rocket goes off. */
+    private void aimBlast(Thing t) { if (t.isRocket()) for (Thing p : things) if (isPeril(p) && inBlast(t, p.s, p.off) && !aimPerils.contains(p)) aimPerils.add(p); }
     private static float shotSpeed(Item k) { return k == Item.ROCKET ? Physics.ROCKET_SPEED : Physics.SHOT_SPEED; }
     private float myWeapons() { return partX(2) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[2] : 1f); }
     /** Direct hits with a rocket that crossed at least one lane on its way (bonus credits in the Grand Prix, like a clean leap). */
@@ -1226,6 +1250,7 @@ public final class Race {
     /** A rocket goes off: the ship it struck (`hit`, or the player) is dealt with by the caller; ships within one lane take half of it. */
     private void explode(Thing t, Rival hit, boolean hitMe) {
         blast(t.s, t.off);
+        for (Thing p : things) if (isPeril(p) && inBlast(t, p.s, p.off)) toClear.add(p);
         boolean byP = t.owner == Owner.PLAYER;
         for (Rival r : rivals) {
             if (r == hit || r == t.by || r.out || r.spinT > 0 || r.airborne(track) || !inBlast(t, r.s, r.off)) continue;

@@ -372,6 +372,16 @@ public final class Tests {
             for (int i = 0; i < 240; i++) h.step(DT, in.clear()); fl += f.leaps; pl += h.leaps; }
         check("score: a friend's clean leap counts as the player's does", fl >= 1 && pl >= 1 && fl == pl, "friend " + fl + ", player " + pl);
 
+        // perils can be shot: a rocket goes off on the first and clears those around it, a rock sweeps every one on its way; the line says which
+        for (Item k : new Item[]{Item.ROCKET, Item.METEOR}) { Race h = new Race(t); h.addRivals(1, 3, 1); h.things.clear(); h.crossings.clear(); h.pickups.clear(); Rival o = h.rivals.get(0); h.s = at + 0.02f; h.lane = 1; h.off = Track.laneOffset(1); h.v = Physics.STEP_V[2]; h.held = k;
+            float[][] put = {{0.12f, 1}, {0.17f, 2}, {0.32f, 1}, {0.32f, 3}}; Race.Thing[] pr = new Race.Thing[4]; Item[] kd = {Item.SLICK, Item.ICE, Item.GLUE, Item.SLICK};
+            for (int i = 0; i < 4; i++) { pr[i] = new Race.Thing(kd[i], Race.Owner.TRACK, at + put[i][0], Track.laneOffset((int) put[i][1]), 0, 0); pr[i].stopped = true; h.things.add(pr[i]); }
+            hold(o, at + 0.45f, 1); h.aimLine(); java.util.Set<Race.Thing> said = new java.util.HashSet<>(h.aimPerils); boolean seen = h.aimNear == 0, blocked = h.aimHit < 0; Race.Input use = new Race.Input(); use.use = true; int clears = 0; boolean rivalHit = false;
+            for (int i = 0; i < 150; i++) { hold(o, at + 0.45f, 1); if (i > 0) h.v = 0; h.s = at + 0.02f; h.events.clear(); h.step(DT, i == 0 ? use : in.clear()); for (Race.Event e : h.events) if (e.type.equals("CLEAR")) clears++; rivalHit |= has(h, "HIT_RIVAL", o.name); }
+            String left = ""; for (int i = 0; i < 4; i++) left += h.things.contains(pr[i]) ? "1" : "0"; boolean asSaid = true; for (Race.Thing z2 : pr) asSaid &= said.contains(z2) != h.things.contains(z2);
+            boolean rk = k == Item.ROCKET;
+            check("perils: a " + (rk ? "rocket goes off on the first and clears its blast" : "rock sweeps its lane and rolls on to the ship"), left.equals(rk ? "0011" : "0101") && clears == 2 && asSaid && seen && rivalHit != rk && blocked == rk, "left " + left + ", cleared " + clears + ", the line told it " + asSaid + ", ship seen " + seen + ", ship hit " + rivalHit); }
+
         // rivals buy parts too: never more than their money, more as they win more, all the shelf only for the best near the end
         boolean fair = true, grows = true; int[] cost = {0, 500, 1500, 3200};
         for (int who = 0; who < 6; who++) for (int k = 0; k <= 30; k++) for (int p = k; p <= 10 * k; p += 3) { int[] lv = Shop.parts(who, p, k); int c = 0, n = 0, m = 0; for (int x : lv) { c += cost[x]; n += x; } for (int x : Shop.parts(who, p + 3, k)) m += x; fair &= c <= Shop.earned(p, k) && lv[3] == 0; grows &= m >= n; }

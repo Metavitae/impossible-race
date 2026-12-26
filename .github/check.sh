@@ -17,7 +17,7 @@ jshot(){ adb exec-out screencap -p | convert - -resize 900x shots/$1.jpg; }
 adb shell am force-stop $P; pref app "<boolean name=\"howto\" value=\"true\" /><boolean name=\"tutorial\" value=\"true\" /><int name=\"sun\" value=\"0\" /><int name=\"planetIdx\" value=\"0\" /><float name=\"sizeM\" value=\"2.0\" />"
 adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei ship 3 >/dev/null; sleep 4
 for i in $(seq 100 130); do jshot a$i; done; adb shell input tap 420 250
-for i in $(seq 131 330); do jshot a$i; done
+for i in $(seq 131 250); do jshot a$i; done
 adb shell am force-stop $P
 adb shell am start -n $P/$C.RaceActivity --ez space true --ez auto true --ei gp 29 >/dev/null; sleep 4; for i in $(seq 100 118); do jshot f$i; done; adb shell input tap 420 250; for i in $(seq 119 140); do jshot f$i; done
 adb logcat -d | grep -E "FATAL|AndroidRuntime|impossiblerace.*Exception|GL_INVALID" | head -40 > shots/crash.txt; cat shots/crash.txt; true

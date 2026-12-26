@@ -547,6 +547,21 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             scene.burst(q[0] - sin(q[3]) * 0.02f * sd, q[1] + 0.004f, q[2] + cos(q[3]) * 0.02f * sd, 3, 0.1f, floatArrayOf(1f, 0.75f, 0.3f))
         }
     }
+    /** Going straight up round a Moon the chase camera cut through it (a grey screen): it goes round instead, and the Moon never hides the ship. */
+    private fun clearOfMoons(ship: FloatArray) {
+        val e = chaseEye
+        for (g in track.segments) if (g.kind == com.metavitae.impossiblerace.engine.Track.Kind.ORBIT) {
+            val far = g.mr * 1.08f + 0.01f
+            for (n in 0 until 4) {
+                val dx = ship[0] - e[0]; val dy = ship[1] - e[1]; val dz = ship[2] - e[2]
+                val u = (((g.mx - e[0]) * dx + (g.my - e[1]) * dy + (g.mz - e[2]) * dz) / (dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-9f)).coerceIn(0f, 0.7f)
+                val x = e[0] + dx * u - g.mx; val y = e[1] + dy * u - g.my; val z = e[2] + dz * u - g.mz
+                val l = sqrt(x * x + y * y + z * z).coerceAtLeast(1e-5f); if (l >= far) break
+                val k = (far - l) / l / (1f - u); e[0] += x * k; e[1] += y * k; e[2] += z * k
+            }
+        }
+    }
+
     /**
      * First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed).
      * Chase: the eye floats a little behind and above the ship, so you see your ship racing in the track.
@@ -572,6 +587,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
             chaseEye[0] += (tx - chaseEye[0]) * kc; chaseEye[1] += (ty - chaseEye[1]) * ky; chaseEye[2] += (tz - chaseEye[2]) * kc
             // coming down a hill the road behind the ship is higher than the ship: the camera stays over it
             if (track.hills.isNotEmpty()) for (b in 1..3) { val sb = track.wrap(fo[0] - back * b / 3f); if (track.hillAt(sb) != null) chaseEye[1] = maxOf(chaseEye[1], track.pose(sb, 0f)[1] + 0.035f) }
+            clearOfMoons(q)
             val ux = -kotlin.math.sin(th) * lean * 0.12f; val uz = kotlin.math.cos(th) * lean * 0.12f
             val j = jolt(t, 0.003f)
             val la = rivalLook(r, q[0] + fx * 0.12f, y + 0.012f, q[2] + fz * 0.12f)

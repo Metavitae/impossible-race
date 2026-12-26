@@ -46,7 +46,7 @@ class Party(private val track: Track) {
         val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }
         while (jetDue >= 1f) { jetDue -= 1f
             // nozzles on both rails of the stretch in front of the grid, blowing inwards and up
-            val side = if (rnd.nextBoolean()) 1f else -1f; val q = track.pose(track.wrap(0.20f + 0.10f * rnd.nextInt(if (power > 1f) 6 else 4)), side * Track.HALF_W * 0.96f)
+            val side = if (rnd.nextBoolean()) 1f else -1f; val q = track.pose(track.wrap(f(0.18f, if (power > 1f) 0.80f else 0.56f)), side * Track.HALF_W * 0.96f)
             val nx = -sin(q[3]) * -side; val nz = cos(q[3]) * -side; val v = f(0.18f, 0.62f)
             smoke.add(q[0], q[1] + 0.008f, q[2], nx * v + f(-0.05f, 0.05f), f(0.06f, 0.20f), nz * v + f(-0.05f, 0.05f), if (jet == 0) 2.6f else 1.3f + 0.9f * jet, f(0.085f, 0.145f), c, rnd.nextFloat()) }
     }
@@ -73,10 +73,11 @@ class Party(private val track: Track) {
     private fun show(race: Race, dt: Float) {
         if (showT > 0f) { showT -= dt; nextUp -= dt
             while (opening > 0) { opening--; rocket(track.wrap(0.04f + f(-0.05f, 0.75f)), f(-1.2f, 1.2f), 1.25f, f(0.28f, 0.55f)) }
-            if (nextUp <= 0f) { nextUp = f(0.16f, 0.30f) / strength
+            if (nextUp <= 0f) { nextUp = f(0.10f, 0.20f) / strength
                 // most of them at the finish line, many ahead of your ship (it flies on), the rest anywhere on the track
-                val x = rnd.nextFloat(); val at = if (x < 0.45f) 0.04f + f(-0.15f, 0.25f) else if (x < 0.80f) race.s + f(0.6f, 1.6f) else f(0f, track.length())
-                rocket(track.wrap(at), f(-1.5f, 1.5f), if (x < 0.45f) 1.25f else 1f, f(0.45f, 0.75f)) } }
+                val x = rnd.nextFloat(); val line = if (race.finishTime >= 0f) 0.30f else 0.50f   // once you are past the line, more of them in front of you
+                val at = if (x < line) 0.04f + f(-0.15f, 0.25f) else if (x < 0.85f) race.s + f(0.8f, 1.9f) else f(0f, track.length())
+                rocket(track.wrap(at), f(-1.5f, 1.5f), if (x < line) 1.25f else 1.1f, f(0.45f, 0.75f)) } }
         // confetti, sinking over the line and in front of your ship
         if (showT > 0f) { paperDue += dt * 85f * strength
             while (paperDue >= 1f) { paperDue -= 1f; val q = track.pose(track.wrap(if (rnd.nextInt(5) < 2) 0.04f + f(-0.20f, 0.30f) else race.s + f(0.05f, 0.80f)), f(-1.3f, 1.3f) * Track.HALF_W); val c = rnd.nextInt(8)

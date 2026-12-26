@@ -34,7 +34,7 @@ class DriveIn(private val track: Track) {
     /** What the giant screen says. */
     fun say(big: String, small: String, c: FloatArray) { words = Words(big, small, Color.rgb((c[0] * 255).toInt().coerceIn(0, 255), (c[1] * 255).toInt().coerceIn(0, 255), (c[2] * 255).toInt().coerceIn(0, 255))) }
 
-    private var built = false; private var ships: FloatBuffer? = null; private var shipN = 0; private var lights: FloatBuffer? = null; private var lightN = 0
+    private var built = false; private var builtFor = 1f; private var ships: FloatBuffer? = null; private var shipN = 0; private var lights: FloatBuffer? = null; private var lightN = 0
     private var shipVbo = 0; private var lightVbo = 0; private var shipProg = 0; private var lightProg = 0; private var screenProg = 0; private var tex = 0
     private var screen: FloatBuffer? = null
     fun fresh() { shipVbo = 0; lightVbo = 0; shipProg = 0; lightProg = 0; screenProg = 0; tex = 0; shown = null }
@@ -120,7 +120,7 @@ class DriveIn(private val track: Track) {
     // ---------- drawing ----------
     private var calm = 0.12f; private var lastT = -1f; private val mvp = FloatArray(16); private val port = IntArray(4)
     fun draw(m: FloatArray, vp: FloatArray, t: Float, main: Boolean) {
-        if (!built) build()
+        if (!built || builtFor != power) { builtFor = power; build(); shipProg = 0 }
         if (main) { val dt = if (lastT < 0f) 0f else (t - lastT).coerceIn(0f, 0.1f); lastT = t; if (cheerFor > 0f) cheerFor -= dt
             calm += ((if (cheerFor > 0f) cheerUp else 0.12f) - calm) * (1f - exp(-dt * 5f)) }
         if (shipProg == 0) { shipProg = Gl.program(SHIP_V, SHIP_F); lightProg = Gl.program(LIGHT_V, LIGHT_F); screenProg = Gl.program(SCREEN_V, SCREEN_F)

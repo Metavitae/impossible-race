@@ -189,7 +189,7 @@ class Party(private val track: Track) {
         GLES20.glEnableVertexAttribArray(a); GLES20.glEnableVertexAttribArray(b); GLES20.glDrawArrays(GLES20.GL_POINTS, 0, c.n); GLES20.glDisableVertexAttribArray(a); GLES20.glDisableVertexAttribArray(b)
     }
 
-    private companion object {
+    companion object {
         const val N = 14; const val REACH = 0.085f; const val HANG = 40f
         /** How long one colour blows, seconds. */
         const val JET = 1.10f

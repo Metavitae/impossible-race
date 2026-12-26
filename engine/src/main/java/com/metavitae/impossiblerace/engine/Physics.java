@@ -37,6 +37,12 @@ public final class Physics {
     public static final float HILL_G = 0.17f;
     /** Hills: how much a climb slows a ship and a descent speeds it up (times the slope and the planet's pull), and the most of each. */
     public static final float HILL_X = 0.45f, HILL_UP = 0.70f, HILL_DOWN = 1.22f;
+    /** Hills: how hard a top throws a ship up, from this speed on (step 1 stays on the road) and no harder than at the second speed. */
+    public static final float HILL_KICK = 0.35f, KICK_FROM = 0.20f, KICK_MAX = 0.38f;
+    /** Coming down on a ship (founder's pick, Dec 26): under this height it touches, this far along the road; the one below spins, the one above bounces on. */
+    public static final float STOMP_H = 0.020f, STOMP_DS = 0.055f, STOMP_SPIN = 0.7f, BOUNCE_T = 0.6f, BOUNCE_H = 0.022f;
+    /** Taking off this close behind a ship in the same lane, the flight glides onto it: at most this much faster, down this far behind it (so a lane change made in the air still saves it). */
+    public static final float GLIDE_REACH = 0.16f, GLIDE_X = 1.4f, GLIDE_GAP = 0.035f;
     /** Hills: from this height over the road a ship is flying (no steering, nothing on the road touches it); a rocket this high passes over ships. */
     public static final float LIFTED = 0.006f, SHOT_OVER = 0.040f;
 

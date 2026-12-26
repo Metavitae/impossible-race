@@ -336,6 +336,13 @@ public final class Race {
     private static boolean humanCanFire(Item k) { return k == Item.SHIELD || k == Item.ROCKET || k == Item.SLICK || k == Item.ICE || k == Item.GLUE || k == Item.METEOR; }
 
     private static Item arm(java.util.Random q) { float x = q.nextFloat(); return x < 0.35f ? Item.ROCKET : x < 0.6f ? Item.METEOR : x < 0.75f ? Item.SLICK : x < 0.88f ? Item.ICE : Item.GLUE; }
+    /** Somebody is coming down on this pilot: they see it or they don't, once for each flight. */
+    private boolean dodges(Rival r, float sk) {
+        int me = rivals.indexOf(r); Track.Flight f = null; for (int w = -1; w < rivals.size() && f == null; w++) if (landsOn(w) == me) f = flightOf(w);
+        if (f == null) { r.dodged = null; return false; }
+        if (r.dodged == f) return false;
+        r.dodged = f; return r.rnd.nextFloat() < 0.35f * sk;
+    }
     private void stepRival(Rival r, float dt) {
         r.spinT = Math.max(0, r.spinT - dt); r.slowT = Math.max(0, r.slowT - dt); r.shieldT = Math.max(0, r.shieldT - dt); r.guardT = Math.max(0, r.guardT - dt); r.fireWait -= dt;
         if (r.falling > 0) {
@@ -359,7 +366,8 @@ public final class Race {
         float L = track.length();
         Track.Segment seg = track.segmentAt(r.s);
         r.pull = gravity();
-        boolean air = r.airborne(track);
+        r.flight.note(track, r.s, r.v, r.pull);
+        boolean air = r.airborne(track) && (r.bounceT <= 0 || seg.air());
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
         if (finishTime < 0 && !out && !r.human) {
             float diff = progress() - r.progress(track), want = diff > 0.5f * L ? 0.045f + 0.045f * season : diff < -0.5f * L ? -0.05f * (1f - 0.7f * season) : 0f;
@@ -417,6 +425,8 @@ public final class Race {
                 if (best >= 0) r.lane = best;
             }
         }
+        if (!r.human && r.spinT <= 0 && !seg.air() && r.bounceT <= 0 && dodges(r, sk))   // on the road or in the air, as the player
+            for (int nl : new int[]{r.lane + 1, r.lane - 1}) if (nl >= 0 && nl < Track.LANES && !laneTaken(nl, r.s, r)) { r.lane = nl; break; }
         float d = Track.laneOffset(r.lane) - r.off, mv = Physics.LANE_SPEED * Climate.steer(climate) * (r.human ? r.humanSteerX : r.partX(1)) * dt;
         r.off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
         // ammo: rolling over a pickup spot fills its hold (more likely when behind the player)
@@ -437,7 +447,7 @@ public final class Race {
         if (!r.human) fight(r, dt);
         // move, laps, the finish
         float before = r.s;
-        r.s += r.v * dt;
+        r.s += r.v * (r.flight.flying && !seg.air() ? glide(rivals.indexOf(r)) : 1f) * dt;
         if (r.s >= L) {
             r.s -= L; r.lapsDone++;
             for (int i = 0; i < 4; i++) r.dmg[i] *= 1f - Physics.REPAIR;   // the repair strip
@@ -691,11 +701,69 @@ public final class Race {
 
     /** 1 to 3, or 4 while warp runs. */
     public int speedLevel() { return warpT > 0 ? 4 : speedStep; }
-    public boolean airborne() { return falling > 0 || track.segmentAt(s).air() || lifted(); }
+    public boolean airborne() { return falling > 0 || bounceT > 0 || track.segmentAt(s).air() || lifted(); }
     /** For drawing: how far under the road's own height my ship is (falling), or over it (minus: flying off a hill). */
-    public float low() { return falling > 0 ? drop : drop - track.lift(s, v, gravity()); }
+    public float low() { return falling > 0 ? drop : drop - flight.lift(track, s, v, gravity()); }
     /** Flying off the top of a hill. */
-    private boolean lifted() { return track.lift(s, v, gravity()) > Physics.LIFTED; }
+    private boolean lifted() { return flight.lift(track, s, v, gravity()) > Physics.LIFTED; }
+    public final Track.Flight flight = new Track.Flight();
+    /** A phone that only draws the race: call after every new set of positions, so its ships fly off the hills as on the host's. */
+    public void noteFlights() { flight.note(track, s, v, gravity()); for (Rival r : rivals) { r.pull = gravity(); r.flight.note(track, r.s, r.v, r.pull); } for (int w = -1; w < rivals.size(); w++) glide(w); }
+
+    // ---------- coming down on a ship (founder's pick, Dec 26) ----------
+    /** Bouncing off a ship I came down on: seconds left. */
+    public float bounceT;
+    private Track.Flight flightOf(int w) { return w < 0 ? flight : rivals.get(w).flight; }
+    private boolean below(int w) { if (w < 0) return !out && finishTime < 0 && !airborne(); Rival x = rivals.get(w); return !x.out && !x.finished() && !x.airborne(track); }
+    /** How much faster ship w flies to come down on the ship just ahead in its lane, 1 = nobody there; flight.prey says who. */
+    private float glide(int w) {
+        Track.Flight f = flightOf(w); f.prey = Rival.NOBODY; float at = sOf(w), left = dist(at, f.land), near = Physics.GLIDE_REACH, x = 1f; if (!f.flying || f.used || left <= 0.02f) return 1f;
+        for (int k = -1; k < rivals.size(); k++) {
+            if (k == w || (k < 0 ? out || finishTime >= 0 || falling > 0 || bounceT > 0 : rivals.get(k).out || rivals.get(k).finished() || rivals.get(k).falling > 0 || rivals.get(k).bounceT > 0) || Math.abs(offOf(k) - offOf(w)) >= SIDE) continue;
+            float gap = dist(at, sOf(k)); if (gap <= 0 || gap >= near) continue;
+            float t = (left - gap + Physics.GLIDE_GAP) / Math.max(0.05f, vOf(k)), need = t <= 0 ? 9 : left / t / Math.max(0.05f, vOf(w)); if (need > Physics.GLIDE_X || need < 0.8f) continue;
+            near = gap; x = Math.max(1f, need); f.prey = k;
+        }
+        return x;
+    }
+    /** The ship (-1 = the player) that ship w will come down on if nobody does anything, or Rival.NOBODY. */
+    public int landsOn(int w) {
+        Track.Flight f = flightOf(w); if (!f.flying || f.used || w < 0 && out || w >= 0 && rivals.get(w).out) return Rival.NOBODY;
+        if (f.prey != Rival.NOBODY) return f.prey;
+        float t = dist(sOf(w), f.land) / Math.max(0.05f, vOf(w)); if (t < 0) return Rival.NOBODY;
+        for (int k = -1; k < rivals.size(); k++) if (k != w && below(k) && Math.abs(offOf(k) - offOf(w)) < SIDE && Math.abs(dist(f.land, track.wrap(sOf(k) + vOf(k) * t))) < Physics.STOMP_DS * 1.3f) return k;
+        return Rival.NOBODY;
+    }
+    /** The rival about to come down on the player, or -1: move over! */
+    public int overMe() { for (int w = 0; w < rivals.size(); w++) if (landsOn(w) == -1) return w; return -1; }
+    private void stomps(float dt) {
+        for (int w = -1; w < rivals.size(); w++) {
+            Rival r = w < 0 ? null : rivals.get(w); float b = w < 0 ? bounceT : r.bounceT;
+            if (b > 0) {   // the bounce: a small arc over the ship below
+                b = Math.max(0, b - dt); boolean off = (w < 0 ? falling : r.falling) > 0 || track.segmentAt(sOf(w)).air(); if (off) b = 0;
+                float u = b / Physics.BOUNCE_T, y = -Physics.BOUNCE_H * 4 * u * (1 - u);
+                if (w < 0) { bounceT = b; if (!off) drop = y; else if (falling == 0) drop = 0; } else { r.bounceT = b; if (!off) r.drop = y; else if (r.falling == 0) r.drop = 0; }
+                continue;
+            }
+            Track.Flight f = flightOf(w); if (!f.down || f.used || (w < 0 ? out : r.out) || f.lift(track, sOf(w), vOf(w), gravity()) > Physics.STOMP_H) continue;
+            for (int k = -1; k < rivals.size(); k++) {
+                if (k == w || !below(k) || (k < 0 ? spinT : rivals.get(k).spinT) > 0 || Math.abs(offOf(k) - offOf(w)) >= SIDE || Math.abs(dist(sOf(w), sOf(k))) >= Physics.STOMP_DS) continue;
+                f.used = true; stomp(w, k); break;
+            }
+        }
+    }
+    /** Ship w comes down on ship k. */
+    private void stomp(int w, int k) {
+        if (w < 0) { bounceT = Physics.BOUNCE_T; boostT = Physics.BOOST_T; ev("STOMP", rivals.get(k).name); }
+        else { Rival r = rivals.get(w); r.bounceT = Physics.BOUNCE_T; r.boostT = Physics.BOOST_T; if (k < 0) ev("STOMPED", r.name); }
+        if (k < 0) {
+            if (shieldT > 0) { shieldT = 0; ev("SHIELD", "SHIP"); return; }
+            v *= 0.4f; spinT = Physics.STOMP_SPIN; skid = 0; ev("SPIN", "stomp"); damage(3, 0.10f); return;
+        }
+        Rival x = rivals.get(k); if (x.shieldT > 0) { x.shieldT = 0; if (w < 0) ev("SHIELD_RIVAL", x.name); return; }
+        x.v *= 0.4f; x.spinT = Physics.STOMP_SPIN; x.skid = 0; damageRival(x, 3, 0.10f, w < 0);
+        if (!x.human) { x.grudge = w; x.grudgeT = Physics.GRUDGE_T; x.fireWait = Math.min(x.fireWait, 1f); }
+    }
     /** Hills: slower up, faster down, more so where the planet pulls hard. */
     private float hillX(float at) { return Math.max(Physics.HILL_UP, Math.min(Physics.HILL_DOWN, 1f - Physics.HILL_X * track.hillSlope(at) * gravity())); }
     /** A rocket that came over a hill flies over whoever hides right behind it. */
@@ -784,10 +852,11 @@ public final class Race {
         if (falling > 0) { stepFalling(dt, in); return; }
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.air();
+        flight.note(track, s, v, gravity());
         boolean hop = !air && lifted();   // over the top of a hill: as in any flight, the speed stays and steering waits
         if (hop != wasLifted) { ev(hop ? "HOP" : "LAND", hop ? "" : "hill"); wasLifted = hop; }
         air |= hop;
-        boolean control = spinT <= 0 && !air;
+        boolean control = spinT <= 0 && (!air || hop && (in.left || in.right || steerWant != 0) && overMe() >= 0);   // somebody coming down on me: I can slip aside in the air too
         float grip = (gripT > 0 ? Physics.GRIP_X : 1f) * ground(s, time) * (damageOn() ? 1f - 0.5f * Physics.DMG_EFFECT * dmg[1] : 1f);
         boolean ice = terrain.onIce(track, s);
 
@@ -824,7 +893,7 @@ public final class Race {
                 if (nl < 0 || nl >= Track.LANES) { ev("RAIL", steerWant > 0 ? "left" : "right"); off += steerWant * 0.008f; damage(1, 0.02f); }
                 else { lane = nl; ev("LANE", steerWant > 0 ? "left" : "right"); }
                 steerWant = 0;
-            } else if ((steerAge += dt) > Physics.STEER_WAIT) { ev("LOST", air ? "air" : "spin"); steerWant = 0; }
+            } else if (!hop && (steerAge += dt) > Physics.STEER_WAIT) { ev("LOST", air ? "air" : "spin"); steerWant = 0; }
         }
         float laneAt = Track.laneOffset(lane), d = laneAt - off, mv = Physics.LANE_SPEED * Climate.steer(climate) * partX(1) * (atHome() ? HOME_STEER : 1f) * (damageOn() ? 1f - Physics.DMG_EFFECT * dmg[1] : 1f) * dt;
         off += Math.abs(d) <= mv ? d : Math.signum(d) * mv;
@@ -834,7 +903,7 @@ public final class Race {
 
         // move
         float before = s;
-        s += v * dt;
+        s += v * (hop ? glide(-1) : 1f) * dt;
         if (s >= track.length()) { s -= track.length(); finishLap(); }
         Track.Segment now = track.segmentAt(s);
         if (!seg.air() && now.air()) takeOff(now);
@@ -855,6 +924,7 @@ public final class Race {
         hits();
         meteorHits();
         stepRivals(dt);
+        stomps(dt);
     }
 
     // ---------- the planet's ground ----------
@@ -1400,6 +1470,11 @@ public final class Race {
                 if (lane < Track.LANES - 1 && !laneTaken(lane + 1, s, null) && !laneDanger(lane + 1, s, 0.22f)) in.left = true;
                 else if (lane > 0 && !laneTaken(lane - 1, s, null) && !laneDanger(lane - 1, s, 0.22f)) in.right = true;
             }
+        }
+        // somebody is about to come down on me: move over
+        if (!rivals.isEmpty() && !airborne() && !in.left && !in.right && overMe() >= 0) {
+            if (lane < Track.LANES - 1 && !laneTaken(lane + 1, s, null) && !laneDanger(lane + 1, s, 0.22f)) in.left = true;
+            else if (lane > 0 && !laneTaken(lane - 1, s, null) && !laneDanger(lane - 1, s, 0.22f)) in.right = true;
         }
         // a hazard lying ahead in this lane (only in races with rivals: the ghost tests keep their old driver)
         if (!rivals.isEmpty() && !airborne() && !in.left && !in.right && laneDanger(lane, s, 0.22f)) {

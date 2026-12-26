@@ -738,6 +738,7 @@ class Scene(val track: Track) {
         if (race == null) return
         drawThings(m, vp, race, t)
         if (aimOn) drawAim(m, vp, race, t)
+        drawLandings(m, vp, race, t)
         lastRace = race
         if (!frozenTrails) watchDamage(race, t)
         race.ghost()?.let { g -> drawShip(m, vp, g[0], g[1], Palette.ghost, true, g[2] > 0, t, ghostTrail, null, g[4]) }
@@ -961,6 +962,21 @@ class Scene(val track: Track) {
         if (hit != null) { val q = track.pose(hit.s, hit.off); val k = 0.5f + 0.5f * sin(t * 14f)
             faceRing(m, vp, q, 0.040f + 0.004f * k, 0.042f + 0.004f * k, LOCKED, 1f); faceRing(m, vp, q, 0.054f - 0.005f * k, 0.056f - 0.005f * k, LOCKED, 0.8f) }
         else if (race.aimPerils.isEmpty()) { val e = l.last(); floorRing(m, vp, track.pose(e[0], e[1]), 0.016f, 0.004f, c, 0.7f) }
+    }
+    private val DANGER = floatArrayOf(1f, 0.16f, 0.12f)
+    /** Ships in the air off a hill: a ring on the road where each comes down, closing in as it falls. Green rings on the ship I am about to
+     *  come down on, red ones on my own when somebody is about to come down on me (founder's pick, Dec 26). */
+    private fun drawLandings(m: FloatArray, vp: FloatArray, race: Race, t: Float) {
+        for (w in -1 until race.rivals.size) {
+            val rv = race.rivals.getOrNull(w); if (w >= 0 && rv == null || (rv?.out ?: race.out)) continue
+            val f = rv?.flight ?: race.flight; if (!f.flying || f.used) continue
+            val on = race.landsOn(w); val s = rv?.s ?: race.s; val left = race.dist(s, f.land).coerceIn(0f, 0.6f) / 0.6f
+            val c = if (on == -1) DANGER else if (w < 0) (if (on >= 0) LOCKED else SEEK) else rv!!.color
+            floorRing(m, vp, track.pose(f.land, rv?.off ?: race.off), 0.020f + 0.040f * left, 0.005f, c, if (on == -1 || w < 0) 0.95f else 0.6f)
+            if (on == -1 && !race.out || w < 0 && on >= 0 && aimOn) {
+                val o = race.rivals.getOrNull(on); val q = track.pose(o?.s ?: race.s, o?.off ?: race.off); q[1] -= o?.low(track) ?: race.low(); val k = 0.5f + 0.5f * sin(t * 16f)
+                faceRing(m, vp, q, 0.036f + 0.030f * left, 0.038f + 0.030f * left, c, 1f); faceRing(m, vp, q, 0.050f + 0.004f * k, 0.052f + 0.004f * k, c, 0.7f) }
+        }
     }
     /** A meteor breaking apart: a puff, and eight chunks that fly out, tumble, fall and shrink away. k = 0 the crack .. 1 gone. */
     private fun pieces(m: FloatArray, vp: FloatArray, q: FloatArray, k: Float, seed: Float) {

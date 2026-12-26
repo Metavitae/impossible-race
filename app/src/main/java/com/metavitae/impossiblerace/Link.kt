@@ -166,6 +166,7 @@ object Link {
             val me = ships[mine + 1]
             if (me.fin >= 0) r.finishPlace = 1 + r.rivals.count { it.finishTime >= 0 && it.finishTime < me.fin }
             r.s = me.s; r.off = me.off; r.v = me.v; r.drop = me.drop; r.spinT = me.spin; r.lane = me.lane; r.lapsDone = me.laps; r.held = me.held; r.speedStep = me.step.coerceIn(1, 3); r.out = me.out; r.finishTime = me.fin
+            r.noteFlights()
             // the rest comes in the same order: the host first, then the seats. k = 0 the host, 1.. the seats; null = this phone's own ship
             fun who(k: Int) = if (k == mine + 1) null else r.rivals.getOrNull(if (k == 0) mine else k - 1)
             fun has(k: Int) = k == mine + 1 || who(k) != null

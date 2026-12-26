@@ -19,5 +19,5 @@ go2(){ adb shell am force-stop $P; adb shell am start -n $P/$C.RaceActivity --ez
 adb shell am start -n $P/$C.HomeActivity >/dev/null; sleep 9; jshot home
 go2 POV 100 230
 adb shell input tap 1200 500; for i in $(seq 231 245); do jshot a$i; done
-go2 CHASE 300 345
+for d in files shared_prefs; do adb shell run-as $P grep -rhE "SAY|FINISH|MOON|RAMP|LEAP|LAND|END SCREENS|NEW RACE" $d 2>/dev/null; done > shots/diary.txt; adb shell "grep -rhE 'SAY|FINISH|LEAP|LAND|END SCREENS' /sdcard/Android/data/$P/files 2>/dev/null" >> shots/diary.txt
 adb logcat -d | grep -E "FATAL|AndroidRuntime|impossiblerace.*Exception|GL_INVALID" | head -40 > shots/crash.txt; cat shots/crash.txt; true

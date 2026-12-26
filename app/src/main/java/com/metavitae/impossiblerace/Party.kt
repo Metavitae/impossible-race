@@ -77,9 +77,11 @@ class Party(private val track: Track) {
     }
     /** The winner's lap (founder, Dec 26: "the winner needs to feel that the party follows its celebration lap"): the ship the party flies along with, -1 = this phone's own, and for how long. */
     private var hero = -1; private var heroT = 0f; private var salvo = 0f; private var trail = 0f; private var beat = 0
-    fun lap(who: Int, c: FloatArray) { hero = who; heroT = if (power > 1f) 24f else 18f; salvo = 0.5f; colour = c; showT = maxOf(showT, heroT); fountT = maxOf(fountT, heroT) }
+    fun lap(who: Int, c: FloatArray) { lapOn = true; hero = who; heroT = if (power > 1f) 24f else 18f; salvo = 0.5f; colour = c; showT = maxOf(showT, heroT); fountT = maxOf(fountT, heroT) }
     /** A new race: nothing of the last party goes on. */
-    fun over() { heroT = 0f; showT = 0f; fountT = 0f; opening = 0 }
+    fun over() { keep = false; lapOn = false; heroT = 0f; showT = 0f; fountT = 0f; opening = 0 }
+    /** On: the party goes on and on, until somebody taps. */
+    @Volatile var keep = false; private var lapOn = false
     private fun heroS(race: Race) = if (hero < 0) race.s else race.rivals.getOrNull(hero)?.s ?: race.s
     private fun along(race: Race, dt: Float) {
         if (heroT <= 0f) return
@@ -93,6 +95,7 @@ class Party(private val track: Track) {
             smoke.add(q[0], q[1] + 0.014f, q[2], f(-0.02f, 0.02f), f(-0.01f, 0.01f), f(-0.02f, 0.02f), f(2.2f, 3.2f), f(0.030f, 0.050f), if (side > 0f) colour else WHITE, rnd.nextFloat()) }
     }
     private fun show(race: Race, dt: Float) {
+        if (keep) { showT = maxOf(showT, 1f); fountT = maxOf(fountT, 1f); if (lapOn) heroT = maxOf(heroT, 1f) }
         along(race, dt); val lap = heroT > 0f; val hs = if (lap) heroS(race) else race.s
         if (showT > 0f) { showT -= dt; nextUp -= dt
             while (opening > 0) { opening--; rocket(track.wrap(0.04f + f(-0.05f, 0.75f)), f(-1.2f, 1.2f), 1.25f, f(0.28f, 0.55f)) }

@@ -327,7 +327,8 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
         }
         if (!running || (ar && trackingLost && !ignoreTracking)) return
         val tu = tutorial
-        if (autopilot) { if (tu != null) tu.helper(r, input) else r.autopilot(input) } else input.clear()
+        if (autopilot) { if (tu != null) tu.helper(r, input) else r.autopilot(input); if (r.finishTime >= 0f) input.use = false }   // no shooting on the lap of honour
+        else input.clear()
         if (tapUp) { input.up = true; tapUp = false }
         if (tapDown) { input.down = true; tapDown = false }
         if (tapLeft) { input.left = true; tapLeft = false }

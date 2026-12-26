@@ -141,6 +141,8 @@ class Scene(val track: Track) {
     val party = Party(track)
     /** The public: a drive-in cinema of parked ships, and its giant screen. */
     val driveIn = DriveIn(track)
+    /** The arch over the line, its lights and the checkered flags. */
+    val gate = Gate(track)
     /** Sparks flying out from a spot (board units), with a little gravity. */
     @Synchronized fun burst(x: Float, y: Float, z: Float, n: Int, speed: Float, c: FloatArray) {
         if (bursts.size > 24) bursts.removeAt(0)
@@ -418,7 +420,7 @@ class Scene(val track: Track) {
     private var frozenTrails = false
 
     private fun initSolids() {
-        party.fresh(); driveIn.fresh()
+        party.fresh(); driveIn.fresh(); gate.fresh()
         solidProg = Gl.program(
             "uniform mat4 m; uniform mat4 mv; uniform mat4 wm; attribute vec3 p; attribute vec3 n; varying vec3 vn; varying vec3 wp; void main(){ vn=(mv*vec4(n,0.0)).xyz; wp=(wm*vec4(p,1.0)).xyz; gl_Position=m*vec4(p,1.0); }",
             "precision mediump float; uniform vec4 gc; varying vec3 wp; uniform vec3 c; uniform vec3 em; uniform float a; varying vec3 vn; void main(){ if(gc.w>0.0 && length(wp-gc.xyz)>gc.w*0.92) discard; vec3 N=normalize(vn); float l=abs(dot(N,normalize(vec3(0.3,0.8,0.5)))); float rim=pow(1.0-abs(N.z),2.0); vec3 col=c*(0.30+0.70*l)+em*(0.35+1.3*rim); gl_FragColor=vec4(col*a,a); }")
@@ -741,7 +743,7 @@ class Scene(val track: Track) {
         for (p in portalToys) toon.toy(p, m, viewM, vp, globe, floatArrayOf(1f, 0.85f, 1f, 0.35f * pulse))
         drawAsteroids(m, vp, t)
         if (race == null) return
-        if (race.rivals.isNotEmpty()) driveIn.draw(m, vp, t, !frozenTrails)
+        if (race.rivals.isNotEmpty()) { driveIn.draw(m, vp, t, !frozenTrails); gate.draw(m, vp, t, !frozenTrails) }
         drawThings(m, vp, race, t)
         if (aimOn) drawAim(m, vp, race, t)
         drawLandings(m, vp, race, t)

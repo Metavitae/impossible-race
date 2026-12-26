@@ -823,7 +823,8 @@ class RaceActivity : Activity() {
                 if (isFinishing) return
                 val c = n; if (testStep == null) view.queueEvent { view.party.smoke(c) }   // red, yellow, green, GO
                 view.driveIn.say(if (c > 0) "$c" else tr("GO"), "", when (c) { 3 -> floatArrayOf(1f, 0.25f, 0.2f); 2 -> floatArrayOf(1f, 0.8f, 0.15f); else -> floatArrayOf(0.25f, 1f, 0.4f) })
-                view.driveIn.cheer(if (c > 0) 0.55f else 1f, if (c > 0) 1.5f else 4f); if (c == 0) sounds.play("horns", 0.6f)
+                view.driveIn.cheer(if (c > 0) 0.55f else 1f, if (c > 0) 1.5f else 4f); view.gate.lamp = c; view.gate.wild = if (c == 0) 0.8f else 0.2f
+                if (c == 0) { sounds.play("horns", 0.6f); ui.postDelayed({ if (view.gate.lamp == 0) { view.gate.lamp = -1; if (!view.gate.flags) view.gate.wild = 0f } }, 4000) }
                 countdown.text = if (n > 0) "$n" else tr("GO")
                 countdown.alpha = 1f; countdown.scaleX = 1.4f; countdown.scaleY = 1.4f
                 countdown.animate().scaleX(1f).scaleY(1f).alpha(if (n > 0) 0.9f else 0f).setDuration(if (n > 0) 600 else 700).start()
@@ -1352,7 +1353,7 @@ class RaceActivity : Activity() {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
                     view.driveIn.say(if (left == 1) tr("LAST LAP!") else tr("LAP {0}/{1}", race.lapsDone + 1, race.raceLaps), "P${race.place()}", if (left == 1) floatArrayOf(1f, 0.8f, 0.3f) else floatArrayOf(0.5f, 0.8f, 1f))
-                    if (left == 1) { view.driveIn.cheer(0.8f, 9f); sounds.play("horns", 0.45f) }
+                    if (left == 1) { view.gate.flags = true; view.gate.colour = floatArrayOf(1f, 0.8f, 0.3f); view.gate.wild = 0.5f; view.driveIn.cheer(0.8f, 9f); sounds.play("horns", 0.45f) }
                     if (left == 1) { sounds.play("lap"); hint(tr("Final lap! You're P{0}", race.place()), 2200) }
                     else if (left > 1) hint(tr("Lap {0} of {1} · P{2}", race.lapsDone + 1, race.raceLaps, race.place()), 1800)
                 } else {

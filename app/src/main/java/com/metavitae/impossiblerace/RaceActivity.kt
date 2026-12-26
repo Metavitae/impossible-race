@@ -558,7 +558,18 @@ class RaceActivity : Activity() {
         if (remote || watching || testStep != null) return
         music = RaceMusic(this, view.sky.sun?.index ?: 0) { commentary?.talking == true }.also { it.play(); diary.line("MUSIC ${it.piece} at ${Settings.musicVol(this)}") }
     }
-    private val finalRace: Boolean get() = intent.getIntExtra("gp", -1) == Gp.RACES - 1
+    private val finalRace: Boolean get() = intent.getIntExtra("gp", -1) == Gp.RACES - 1 || previewStage == 2
+    /**
+     * The party preview (founder, Dec 26: "just see those two parts, start and finish"): the real start, a jump to just before the line,
+     * the real finish; then once more as the last race of the Grand Prix. The ship flies itself. No Grand Prix, nothing saved.
+     */
+    private val preview: Boolean by lazy { intent.getBooleanExtra("party", false) && !intent.hasExtra("gp") && !remote && testStep == null && tutorial == null }
+    private var previewStage = 1
+    private val toTheLine = Runnable { if (!isFinishing && preview && started) {
+        say(tr("Straight to the finish!"), 1600)
+        view.queueEvent { val r = race; val end = track.length() - 4.5f; r.lapsDone = r.raceLaps - 1; r.s = end
+            for ((i, rv) in r.rivals.withIndex()) { rv.lapsDone = r.raceLaps - 1; rv.s = end + 0.35f - 0.22f * i } }
+        view.gate.flags = true; view.gate.colour = floatArrayOf(1f, 0.8f, 0.3f); view.gate.wild = 0.5f; view.driveIn.cheer(0.8f, 9f); view.driveIn.say(tr("LAST LAP!"), "", floatArrayOf(1f, 0.8f, 0.3f)); sounds.play("horns", 0.45f) } }
     /** Friends on several phones, not a Grand Prix race: the celebration is for the best friend (founder, Dec 23). */
     private val forFun: Boolean get() = gpPlanet == null && !gpShared && race.rivals.any { it.friend } && !(remote && !joined && listener?.latest?.let { Link.meta(it) }?.gp == true)
     private fun winnerName(who: Int): String = if (who < 0) (if (watching) intent.getStringExtra("host") ?: tr("HOST") else tr("YOU")) else race.rivals.getOrNull(who)?.name?.removePrefix("★") ?: ""
@@ -676,7 +687,8 @@ class RaceActivity : Activity() {
                 ResultCard.Row(pictureOf(rv), rv?.name?.removePrefix("★") ?: tr("YOU"), rv?.color ?: mineC, when {
                     if (rv == null) race.out else rv.out -> tr("OUT"); rv == null -> Race.clock(race.finishTime) + " s"; rv.finished() -> Race.clock(rv.finishTime) + " s"; else -> tr("still racing") }, rv == null) }
             val title = if (watching) tr("Race over") else if (race.out) tr("Eliminated") else when (p) { 1 -> tr("You won!"); 2 -> tr("2nd place!"); 3 -> tr("3rd place"); else -> tr("Place {0} of {1}", p, race.rivals.size + 1) }
-            if (joined && gpShared && hostIsMine) ResultCard.show(this, title, rows, tr("Your other phone keeps this race in your shared season."), tr("DONE"), { finish() })
+            if (preview) ResultCard.show(this, title, rows, tr("Only a preview: nothing was saved."), if (previewStage == 1) tr("NOW THE FINAL") else tr("RACE AGAIN"), { previewStage = 3 - previewStage; newRace() }, tr("HOME"), { finish() })
+            else if (joined && gpShared && hostIsMine) ResultCard.show(this, title, rows, tr("Your other phone keeps this race in your shared season."), tr("DONE"), { finish() })
             else if (joined && gpShared) ResultCard.show(this, title, rows, tr("This race counts in your own Grand Prix."), tr("CONTINUE"), { startActivity(Intent(this, GpActivity::class.java)); finish() })
             else if ((gpPlanet != null && !watching) || joined) ResultCard.show(this, title, rows, "", if (joined) tr("DONE") else tr("CONTINUE"), { finish() })
             else if (together) ResultCard.show(this, title, rows, "", tr("NEXT RACE"), { startActivity(ChooseActivity.host(this)); finish() }, tr("HOME"), { finish() })
@@ -816,6 +828,8 @@ class RaceActivity : Activity() {
         if (together && !hostGo) { showWaitCard(); return }
         makeCommentary()
         countingDown = true
+        // the festivities start fresh for every race
+        view.party.power = if (finalRace) 2f else 1f; view.driveIn.power = view.party.power; view.gate.flags = false; view.gate.wild = 0f; view.gate.colour = floatArrayOf(0.45f, 0.75f, 1f)
         mistralIn()
         var n = 3; val since = System.currentTimeMillis(); val f0 = view.frames
         val go = object : Runnable {
@@ -1073,7 +1087,7 @@ class RaceActivity : Activity() {
     /** Saved races: every race flown on this phone is kept (not tests, the guided lap or watching). */
     private var recorder: Replay.Recorder? = null; private var recMeta: Link.Meta? = null
     private fun startRecording() {
-        if (remote || testStep != null || watching || tutorial != null || recorder != null) return
+        if (remote || testStep != null || watching || tutorial != null || recorder != null || preview) return
         val pn = (gpPlanet ?: TrackChoice.planet(this))?.let { it.sun.index * 5 + it.index } ?: -1
         recMeta = Link.Meta(track.seed, sizeM, view.sky.sun?.index ?: 0, pn, race.raceLaps, race.rivals.size, android.os.Build.MODEL, false)
         recorder = Replay.Recorder(this); ui.post(recordTick)
@@ -1088,6 +1102,7 @@ class RaceActivity : Activity() {
     }
     private fun stopRecording() { recorder?.close(); recorder = null; ui.removeCallbacks(recordTick) }
     private fun onStarted() {
+        if (preview) { view.autopilot = true; ui.removeCallbacks(toTheLine); ui.postDelayed(toTheLine, 8000) }
         startRecording()
         startMusic()
         nightlifeStart()
@@ -1354,7 +1369,8 @@ class RaceActivity : Activity() {
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
-                    view.driveIn.say(if (left == 1) tr("LAST LAP!") else tr("LAP {0}/{1}", race.lapsDone + 1, race.raceLaps), "P${race.place()}", if (left == 1) floatArrayOf(1f, 0.8f, 0.3f) else floatArrayOf(0.5f, 0.8f, 1f))
+                    if (left >= 1 && race.finishTime < 0 && race.rivals.none { it.finished() })   // once somebody won, the winner's name stays
+                        view.driveIn.say(if (left == 1) tr("LAST LAP!") else tr("LAP {0}/{1}", race.lapsDone + 1, race.raceLaps), "P${race.place()}", if (left == 1) floatArrayOf(1f, 0.8f, 0.3f) else floatArrayOf(0.5f, 0.8f, 1f))
                     if (left == 1) { view.gate.flags = true; view.gate.colour = floatArrayOf(1f, 0.8f, 0.3f); view.gate.wild = 0.5f; view.driveIn.cheer(0.8f, 9f); sounds.play("horns", 0.45f) }
                     if (left == 1) { sounds.play("lap"); hint(tr("Final lap! You're P{0}", race.place()), 2200) }
                     else if (left > 1) hint(tr("Lap {0} of {1} · P{2}", race.lapsDone + 1, race.raceLaps, race.place()), 1800)

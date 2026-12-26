@@ -294,12 +294,13 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var onWinner: ((Int) -> Unit)? = null
     /** True when friends race for fun (not a Grand Prix): then the first friend home is the one to celebrate. */
     @Volatile var forFun: (() -> Boolean)? = null
-    private var winnerSeen = false; private var mineSeen = false
+    private var winnerSeen = false; private var mineSeen = false; private var seenRace: Race? = null
     /** Smoke at the start, fireworks at the finish; call it on the drawing thread (queueEvent). */
     val party: Party get() = scene.party
     val driveIn: DriveIn get() = scene.driveIn
     val gate: Gate get() = scene.gate
     private fun celebrate(r: Race, dt: Float) {
+        if (r !== seenRace) { seenRace = r; winnerSeen = false; mineSeen = false }   // raced again: a new party (it never came a second time)
         if (!winnerSeen && r.time > 1f) {
             val who = r.firstHome(forFun?.invoke() == true)
             if (who != -2) { winnerSeen = true; val c = if (who < 0) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else r.rivals[who].color; scene.party.finish(c, 1f); scene.driveIn.cheer(1f, 14f); scene.gate.colour = c; scene.gate.wild = 1f; scene.gate.flags = true; onWinner?.invoke(who) }

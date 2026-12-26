@@ -27,6 +27,18 @@ public final class Tests {
         while (r.lapsDone < laps && guard++ < 60 * 400) { r.autopilot(in); if (!use) in.use = false; r.step(DT, in); }
     }
 
+    /** A hill gives a ship one flight at most (Dec 26: on Lava ships hopped up to five times on one slope). Lava, Miel, Viento, where it was worst. */
+    static void hopChecks() {
+        int flights = 0, again = 0;
+        for (int k : new int[]{11, 12, 1, 2, 3}) { Cosmos.Planet p = Cosmos.planet(k); Track t = Track.generate(p.seed, 2f, 0.11f); Race r = new Race(t); r.addRivals(1, 5, 7); Race.Input in = new Race.Input();
+            int n = r.rivals.size(); boolean[] was = new boolean[n + 1]; Track.Hill[] last = new Track.Hill[n + 1]; float[] at = new float[n + 1];
+            for (int i = 0; i < 60 * 200 && r.lapsDone < 1; i++) { r.autopilot(in); r.step(DT, in);
+                for (int q = 0; q <= n; q++) { Rival v = q == 0 ? null : r.rivals.get(q - 1); float s = q == 0 ? r.s : v.s; boolean air = (q == 0 ? r.falling : v.falling) == 0 && !t.segmentAt(s).air() && (q == 0 ? r.airborne() : v.airborne(t));
+                    if (air && !was[q]) { Track.Hill h = null; for (Track.Hill b : t.hills) if (b.top <= t.wrap(s)) h = b; flights++; if (h == last[q] && r.time - at[q] < 8) again++; last[q] = h; at[q] = r.time; }
+                    was[q] = air; } } }
+        check("hills: one flight at most from each hill, for every ship", flights > 50 && again == 0, flights + " flights, " + again + " second ones");
+    }
+
     public static void main(String[] a) {
         Track t = Track.first();
 
@@ -266,7 +278,7 @@ public final class Tests {
         if (part.isEmpty() || part.equals("a")) newChecks(t, none);
         for (String q : new String[]{"b", "d", "e"}) if (part.isEmpty() || part.equals(q)) rivalChecks(q);
         if (part.isEmpty() || part.equals("f")) twinChecks();
-        if (part.isEmpty() || part.equals("c")) { tutorialChecks(); shotChecks(); fightChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
+        if (part.isEmpty() || part.equals("c")) { hopChecks(); tutorialChecks(); shotChecks(); fightChecks(); togetherChecks(); smoothChecks(); moonChecks(); damageChecks(); climateChecks(); pullUpChecks(); }
 
         for (String line : out) System.out.println(line);
         System.out.println("SUMMARY " + pass + " passed, " + fail + " failed. Lap 1 by autopilot: " + Race.fmt(lap1) + " s");

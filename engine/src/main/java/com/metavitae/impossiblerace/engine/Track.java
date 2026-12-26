@@ -376,6 +376,18 @@ public final class Track {
         for (Hill b : hills) if (b != last && b.s0 <= s && b.s0 >= last.s1) return 0;   // the next hill has begun: down again
         float t = (s - last.top) / v; return Math.max(0, last.y - 0.5f * Physics.HILL_G * gravity * t * t - sample(s, new float[6])[1]);
     }
+    /** The last hill whose top lies behind s, or null. */
+    private Hill passed(float s) { s = wrap(s); Hill last = null; for (Hill b : hills) if (b.top <= s) last = b; else break; return last; }
+    /**
+     * One ship's flight off a hill: it goes with the speed it had at the top, so a hill gives one flight at most. (With the speed of
+     * the moment, a ship that landed and sped up down the slope took off again and again: tiny hops, founder's race on Lava, Dec 26.)
+     */
+    public static final class Flight {
+        private Hill hill; private float top;
+        /** Once a step, before anything asks: a new top sets the speed, going slower than that brings the ship down sooner. */
+        void note(Track t, float s, float v) { Hill h = t.passed(s); if (h != hill) { hill = h; top = v; } else top = Math.min(top, v); }
+        float lift(Track t, float s, float v, float gravity) { return t.lift(s, t.passed(s) == hill ? Math.min(top, v) : v, gravity); }
+    }
     /** How high over the road a rocket flies that came over the top of a hill: it goes straight on, then comes down to the foot. */
     public float shotLift(float s, float travelled) {
         Hill b = hillAt(s); s = wrap(s); if (b == null || s <= b.top || travelled < s - b.top + 0.01f) return 0;

@@ -359,6 +359,7 @@ public final class Race {
         float L = track.length();
         Track.Segment seg = track.segmentAt(r.s);
         r.pull = gravity();
+        r.flight.note(track, r.s, r.v);
         boolean air = r.airborne(track);
         // a little catch-up when far behind, a little ease-off when far ahead (never enough to beat a good player)
         if (finishTime < 0 && !out && !r.human) {
@@ -693,9 +694,12 @@ public final class Race {
     public int speedLevel() { return warpT > 0 ? 4 : speedStep; }
     public boolean airborne() { return falling > 0 || track.segmentAt(s).air() || lifted(); }
     /** For drawing: how far under the road's own height my ship is (falling), or over it (minus: flying off a hill). */
-    public float low() { return falling > 0 ? drop : drop - track.lift(s, v, gravity()); }
+    public float low() { return falling > 0 ? drop : drop - flight.lift(track, s, v, gravity()); }
     /** Flying off the top of a hill. */
-    private boolean lifted() { return track.lift(s, v, gravity()) > Physics.LIFTED; }
+    private boolean lifted() { return flight.lift(track, s, v, gravity()) > Physics.LIFTED; }
+    private final Track.Flight flight = new Track.Flight();
+    /** A phone that only draws the race: call after every new set of positions, so its ships fly off the hills as on the host's. */
+    public void noteFlights() { flight.note(track, s, v); for (Rival r : rivals) { r.pull = gravity(); r.flight.note(track, r.s, r.v); } }
     /** Hills: slower up, faster down, more so where the planet pulls hard. */
     private float hillX(float at) { return Math.max(Physics.HILL_UP, Math.min(Physics.HILL_DOWN, 1f - Physics.HILL_X * track.hillSlope(at) * gravity())); }
     /** A rocket that came over a hill flies over whoever hides right behind it. */
@@ -784,6 +788,7 @@ public final class Race {
         if (falling > 0) { stepFalling(dt, in); return; }
         Track.Segment seg = track.segmentAt(s);
         boolean air = seg.air();
+        flight.note(track, s, v);
         boolean hop = !air && lifted();   // over the top of a hill: as in any flight, the speed stays and steering waits
         if (hop != wasLifted) { ev(hop ? "HOP" : "LAND", hop ? "" : "hill"); wasLifted = hop; }
         air |= hop;

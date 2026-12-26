@@ -68,7 +68,7 @@ object Link {
         b.putInt(MAGIC); b.put(2)
         b.putLong(m.seed); b.putFloat(m.sizeM); b.put(m.sun.toByte()); b.put(m.planet.toByte()); b.put(m.laps.toByte()); b.put(r.rivals.size.toByte())
         val hn = m.host.take(24).toByteArray(); b.put(hn.size.toByte()); b.put(hn)
-        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0) or 8 or 16 or 32).toByte())   // 8: tracks made by rules 2 (since 0.65; saved races from before play on their own old track); 16: rules 3, the big tracks with four lanes (0.76)
+        b.put(((if (m.together) 1 else 0) or (if (m.started) 2 else 0) or (if (m.gp) 4 else 0) or 8 or 16 or 32 or 64).toByte())   // 8: tracks made by rules 2 (since 0.65; saved races from before play on their own old track); 16: rules 3, the big tracks with four lanes (0.76); 64: rules 4, the hills (0.86)
         //   // 4: a Grand Prix race, it counts in every pilot's own season
         b.putFloat(r.time)
         ship(b, r.s, r.off, r.v, r.drop, r.spinT, r.lane, r.lapsDone, r.out, r.finishTime, r.held, r.speedStep)
@@ -119,7 +119,7 @@ object Link {
         val b = ByteBuffer.wrap(bytes); b.int; b.get()
         val seed = b.long; val size = b.float; val sun = b.get().toInt(); val planet = b.get().toInt(); val laps = b.get().toInt(); val n = b.get().toInt()
         val hn = ByteArray(b.get().toInt()); b.get(hn); val fl = b.get().toInt()
-        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, if (fl and 16 != 0) 3 else if (fl and 8 != 0) 2 else 1)
+        Meta(seed, size, sun, planet, laps, n, String(hn), fl and 1 != 0, fl and 2 != 0, fl and 4 != 0, if (fl and 64 != 0) 4 else if (fl and 16 != 0) 3 else if (fl and 8 != 0) 2 else 1)
     } catch (e: Exception) { null }
 
     /** Which ships are taken in a race waiting on the wifi, and by whom (the pilot page turns them grey): the host's, then each friend's. */

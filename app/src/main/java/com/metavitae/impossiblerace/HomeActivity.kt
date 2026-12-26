@@ -283,7 +283,7 @@ class HomeActivity : Activity() {
             val m = l.latest?.let { Link.meta(it) }
             if (m != null && m.together && (who == null || l.from == who.addr)) {
                 joining = false; l.stop(); btn.text = tr("JOIN"); btn.isEnabled = true
-                enter(l.latest!!, Intent(this@HomeActivity, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
+                enter(l.latest!!, Intent(this@HomeActivity, RaceActivity::class.java).putExtra("space", true).putExtra("remote", true).putExtra("rules", m.rules).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", true).putExtra("gpShared", m.gp), m.gp)
             } else if (System.currentTimeMillis() - t0 > 6000) {
                 joining = false; if (who != null) { showOffer(null); openFriends(false) }; l.stop(); btn.text = tr("JOIN"); btn.isEnabled = true
@@ -454,7 +454,7 @@ class HomeActivity : Activity() {
             if (m == null) startActivity(Intent(this, RaceActivity::class.java).putExtra("space", true).putExtra("watch", true))
             else {
                 // room = watch through the camera, the race on the real floor or table (founder, Nov 12); never when joining
-                fun go(join: Boolean, room: Boolean = false) = (if (join) { i: Intent -> enter(bytes, i.putExtra("gpShared", m.gp), m.gp) } else { i: Intent -> startActivity(i) })(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
+                fun go(join: Boolean, room: Boolean = false) = (if (join) { i: Intent -> enter(bytes, i.putExtra("gpShared", m.gp), m.gp) } else { i: Intent -> startActivity(i) })(Intent(this, RaceActivity::class.java).putExtra("space", !room).putExtra("room", room).putExtra("remote", true).putExtra("rules", m.rules).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM)
                     .putExtra("sun", m.sun).putExtra("planet", m.planet).putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host).putExtra("join", join))
                 if (m.together) android.app.AlertDialog.Builder(this).setTitle(tr("Race together"))
                     .setMessage(tr("{0} has a race waiting on this wifi. Join it and fly one of the ships?", m.host))

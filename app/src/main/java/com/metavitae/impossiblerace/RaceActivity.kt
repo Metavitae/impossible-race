@@ -1014,7 +1014,7 @@ class RaceActivity : Activity() {
             // the racing phone moved on to a new race (self-flying practice): follow it onto the new track
             val m = l.latest?.let { Link.meta(it) }
             if (!joined && m != null && m.seed != intent.getLongExtra("seed", m.seed)) {
-                intent.putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
+                intent.putExtra("rules", m.rules).putExtra("seed", m.seed).putExtra("sizeM", m.sizeM).putExtra("sun", m.sun).putExtra("planet", m.planet)
                     .putExtra("laps", m.laps).putExtra("rivals", m.rivals).putExtra("host", m.host)
                 recreate(); return
             }
@@ -1308,7 +1308,7 @@ class RaceActivity : Activity() {
                 "CLEAR" -> loud(race.pops.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.5f * it, 1.5f) }   // a peril shot off the road
                 "BREAK" -> loud(race.breaks.lastOrNull()?.get(0)).let { if (it > 0.05f) sounds.play("hit", 0.6f * it, 0.7f) }   // a thrown rock breaks apart
                 "BUMP" -> sounds.play("hit", 0.4f, 1.5f)   // my thrown rock bounces off a rail
-                "JUMP" -> sounds.play("jump")
+                "JUMP" -> sounds.play("jump"); "HOP" -> sounds.play("jump", 0.35f, 1.4f)
                 "MOON" -> { sounds.play("jump"); sounds.play("swish", 0.7f, 0.6f) }
                 "CRASH" -> { sounds.play("boom", 0.9f, 0.5f); flash(floatArrayOf(1f, 0.5f, 0.3f), 0.6f) }
                 "LANE" -> { sounds.play("swish", 0.55f, if (e.detail == "left") 0.9f else 1.1f); sounds.play("beep", 0.15f, if (e.detail == "left") 0.85f else 1.05f) }
@@ -1320,7 +1320,7 @@ class RaceActivity : Activity() {
                     say(if (e.detail == "moon_in") tr("Too slow for the Moon! It needs full speed") else tr("Too fast: you flew off into space! It needs STEP {0}", need), 2600) } else { sounds.play("lose"); flash(floatArrayOf(1f, 0.6f, 0.1f)); val need = track.segmentAt(race.s).need
                     hint(if (e.detail == "short") tr("Too slow for the ramp! It needs step {0}", need) else tr("Too fast for the ramp! It needs step {0}", need), 2200) }
                 "BACK" -> { sounds.play("portal", 0.6f, 1.3f); flash(Palette.player, 0.5f) }
-                "LAND" -> { sounds.play("hit", 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); hint(tr("Orbit made! Moon pass done"), 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
+                "LAND" -> { sounds.play("hit", if (e.detail == "hill") 0.15f else 0.4f, 1.6f); if (e.detail == "moon") { sounds.play("win", 0.6f, 1.2f); hint(tr("Orbit made! Moon pass done"), 1300); if (auto && testStep?.id == "T19") view.queueEvent { race.autoMissMoon = true } }; if (auto && testStep?.id == "T14") view.queueEvent { race.autoMissRamp = true } }
                 "LAP" -> if (race.rivals.isNotEmpty()) {
                     sounds.play("portal")
                     val left = race.raceLaps - race.lapsDone
@@ -1622,7 +1622,7 @@ class Measure {
             "SLIPPING" -> slips++
             "LOST" -> lostSteer++
             "FALL" -> { falls++; if (e.detail.startsWith("moon")) moonFails++ }
-            "LAND" -> { lands++; if (e.detail == "moon") moonLands++ }
+            "LAND" -> if (e.detail != "hill") { lands++; if (e.detail == "moon") moonLands++ }
             "BACK" -> backs++
             "PULLED" -> pulled++; "GLUE_ZONE" -> glues++; "GUST" -> gusts++; "HEAT" -> heats++; "SLING", "RING_ROAD" -> slings++; "ICE_ZONE" -> ices++; "ECLIPSE" -> eclipses++
         }

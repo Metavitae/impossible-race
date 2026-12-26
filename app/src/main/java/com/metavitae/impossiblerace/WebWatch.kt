@@ -89,7 +89,7 @@ class WebWatch(private val ctx: Context, private val track: Track, private val r
         val ord = r.order(); var first = true
         for ((i, rv) in ord.withIndex()) {
             val me = rv == null
-            val s0 = if (me) r.s else rv!!.s; val off = if (me) r.off else rv!!.off; val drop = if (me) r.drop else rv!!.drop
+            val s0 = if (me) r.s else rv!!.s; val off = if (me) r.off else rv!!.off; val drop = if (me) r.low() else rv!!.low(track)
             val q = track.pose(s0, off)
             if (!first) sb.append(','); first = false
             val name = if (me) "PILOT" else (if (names || !rv!!.friend) rv!!.name else PilotNames.of(rv.who(), rv.second)).substringBefore(' ').uppercase()

@@ -81,6 +81,7 @@ public final class Track {
         for (float[] p : pts) { p[0] *= g; p[1] *= g; p[2] *= g; p[4] /= g; }
         laid = (pts.size() - 1) * DS;
         for (Segment s : segments) { s.l0 = s.s0; s.l1 = s.s1; s.s0 *= g; s.s1 *= g; s.mx *= g; s.my *= g; s.mz *= g; s.mr *= g; }
+        for (Hill b : hills) { b.s0 *= g; b.s1 *= g; b.top *= g; b.h *= g; b.y *= g; }
         for (int i = 0; i < floorY.length; i++) floorY[i] *= g;
         sizeX *= g; width *= g; x *= g; y *= g; z *= g;
         if (fieldS0 >= 0) { fieldS0 *= g; fieldS1 *= g; }
@@ -286,8 +287,8 @@ public final class Track {
      * is taken back and another is tried. The end leads through the portal back to the start.
      */
     public static Track generate(long seed, float sizeX, float floorGap) { return generate(seed, sizeX, floorGap, RULES); }
-    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed, 3 = the same shapes with four wide lanes (0.76). */
-    public static final int RULES = 3;
+    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed, 3 = the same shapes with four wide lanes (0.76), 4 = hills, and laps of different lengths (0.86). */
+    public static final int RULES = 4;
     public static Track generate(long seed, float sizeX, float floorGap, int rules) {
         // make up to 3 tracks and keep the one whose end portal is closest to the start line
         // (AR: the player should not have to swing round to the far side); stop early when one ends close
@@ -302,11 +303,83 @@ public final class Track {
             if (t == null) continue;
             found++;
             float d = t.portalGap();
+            if (rules >= 4) {   // hills matter most: the try with the best ones wins, a far portal counts against it
+                t.layHills(gravityOf(seed), new java.util.Random(seed * 6151L + 17)); float sum = 0; for (Hill h : t.hills) sum += h.h;
+                float sc = (t.closed ? 0 : 0.15f * d) - sum; if (sc < bestD) { best = t; bestD = sc; }
+                continue;
+            }
             if (d < bestD) { best = t; bestD = d; }
             if (d <= Gen.HOME) break;
         }
         if (best == null) return first();
         best.rules = rules; return best.grow();
+    }
+
+    // ---------- hills (founder, Dec 25: "we're missing hills on those tracks"; each planet has its own) ----------
+    /** A hill on a floor: from s0 up to its top and down to s1, h high. Only ever upward, clear of the road above. */
+    public static final class Hill { public float s0, top, s1, h, y; }
+    public final List<Hill> hills = new ArrayList<>();
+    /** The ground's pull on the planet this track belongs to (1 = a track of no planet). */
+    static float gravityOf(long seed) { return seed >= 1001 && seed <= 1030 ? Cosmos.planet((int) (seed - 1001)).gravity() : 1f; }
+    /** How much longer than the shortest lap this track's lap is meant to be: 1 to 1.3 (founder: "some tracks will last longer than others"). */
+    static float lapX(long seed) { long z = (seed + 77) * 0x9E3779B97F4A7C15L; z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L; z ^= z >>> 27; return 1f + 0.3f * ((z >>> 40) / (float) (1L << 24)); }
+
+    /** Lays the hills over a finished layout, before it grows. Light worlds: low and many. Heavy worlds: tall and long. */
+    private void layHills(float g, java.util.Random r) {
+        float heavy = Math.max(0, Math.min(1, (g - 0.55f) / 0.65f)), s = 0.45f, end = length() - 0.20f;
+        while (s < end) {
+            float len = 0.42f + 0.18f * heavy + r.nextFloat() * 0.14f, want = 0.045f + 0.045f * heavy + r.nextFloat() * 0.025f;
+            float h = s + len > end ? 0 : room(s, s + len, Math.min(want, len * 0.17f));
+            if (h < 0.032f) { s += 0.05f; continue; }
+            Hill b = new Hill(); b.s0 = s; b.s1 = s + len; b.top = s + len / 2; b.h = h; hills.add(b);
+            for (int i = Math.round(b.s0 / DS); i <= Math.round(b.s1 / DS); i++) pts.get(i)[1] += h * wave((i * DS - b.s0) / len);
+            b.y = pts.get(Math.round(b.top / DS))[1];
+            s += len + (r.nextFloat() < 0.3f ? 0.02f : 0.40f + r.nextFloat() * 0.90f);   // sometimes two in a row
+        }
+    }
+    private static float wave(float u) { return u <= 0 || u >= 1 ? 0 : 0.5f - 0.5f * (float) Math.cos(2 * Math.PI * u); }
+    /** How high a hill may be from a to b (0 = none here): plain road only, no hard corner, nothing to land from or take off to near it, clear of all other road. */
+    private float room(float a, float b, float want) {
+        for (float q = a - 0.08f; q < b + 0.40f; q += 0.02f) {
+            if (q < 0 || q >= length()) { if (q < b) return 0; else break; }
+            Segment g = segmentAt(q); boolean on = q >= a && q <= b;
+            if (g.air() || on && (g.kind != Kind.FLOOR || g.name.contains("un-up") || Math.abs(kappa(q)) > 1f / 0.30f)) return 0;
+        }
+        float h = want, clear = 2 * LAY_W + 0.02f, gap = floorY.length > 1 ? floorY[1] - floorY[0] : 0.1f, keep = Math.max(0.6f * gap, 0.045f);
+        int i0 = Math.round(a / DS), i1 = Math.round(b / DS), near = Math.round(0.30f / DS);
+        for (int i = i0; i <= i1; i += 4) {
+            float[] p = pts.get(i); float w = wave((i - i0) / (float) (i1 - i0));
+            for (Segment m : segments) if (m.kind == Kind.ORBIT) { float dx = p[0] - m.mx, dz = p[2] - m.mz, lim = m.mr + LAY_W + 0.05f; if (dx * dx + dz * dz < lim * lim && m.my > p[1] - m.mr) return 0; }
+            for (int j = 0; j < pts.size(); j += 4) {
+                if (j >= i0 - near && j <= i1 + near) continue;
+                float[] q = pts.get(j); float dx = p[0] - q[0], dz = p[2] - q[2];
+                if (q[1] < p[1] - 0.01f || dx * dx + dz * dz >= clear * clear) continue;
+                float free = q[1] - p[1] - keep; if (free <= 0) { if (w > 0.02f) return 0; continue; }
+                if (w > 0.02f) h = Math.min(h, free / w);
+            }
+        }
+        return h;
+    }
+    /** The hill at s (its foot to its foot), or null. */
+    public Hill hillAt(float s) { s = wrap(s); for (Hill b : hills) if (s >= b.s0 && s <= b.s1) return b; return null; }
+    /** How steep the hill is at s: + going up, - going down, 0 off the hills. */
+    public float hillSlope(float s) { Hill b = hillAt(s); return b == null ? 0 : (float) (Math.PI * b.h / (b.s1 - b.s0) * Math.sin(2 * Math.PI * (wrap(s) - b.s0) / (b.s1 - b.s0))); }
+    /**
+     * How high over the road a ship at s flies after the top of a hill, going v: it leaves the top level and falls with the planet's
+     * pull while the road drops away under it. Only from where and how fast it is, so a friend's phone sees the same flight.
+     */
+    public float lift(float s, float v, float gravity) {
+        if (hills.isEmpty() || v < 0.05f) return 0;
+        s = wrap(s); Hill last = null;
+        for (Hill b : hills) if (b.top <= s) last = b; else break;
+        if (last == null || s > last.s1 + 0.5f) return 0;
+        for (Hill b : hills) if (b != last && b.s0 <= s && b.s0 >= last.s1) return 0;   // the next hill has begun: down again
+        float t = (s - last.top) / v; return Math.max(0, last.y - 0.5f * Physics.HILL_G * gravity * t * t - sample(s, new float[6])[1]);
+    }
+    /** How high over the road a rocket flies that came over the top of a hill: it goes straight on, then comes down to the foot. */
+    public float shotLift(float s, float travelled) {
+        Hill b = hillAt(s); s = wrap(s); if (b == null || s <= b.top || travelled < s - b.top + 0.01f) return 0;
+        float u = (s - b.top) / (b.s1 - b.top); return Math.max(0, b.y - sample(s, new float[6])[1]) * (1 - u * u * u);
     }
 
     /** How far apart (along the floor) the end portal and the start line are. */
@@ -345,7 +418,7 @@ public final class Track {
             float target = sizeX * (2.3f + r.nextFloat() * 1.5f) * (floors == 3 ? 1f : 0.85f) * roomy; g.target = target;
             if (g.loop) { target *= 0.7f; g.target = target; } // leave room on the board for the way back to the start
             // a lap of at least about 45 s (the way back of a loop adds the rest)
-            target = Math.max(target, MIN_LAP * (g.loop ? 0.92f : 1f)); g.target = target;
+            target = Math.max(target, MIN_LAP * (g.loop ? 0.92f : 1f) * (rules >= 4 ? lapX(seed) : 1f)); g.target = target;
             t.straight("Start straight", 0, 0.30f + r.nextFloat() * 0.25f);
             g.addGrid(0);
             if (!g.ok(0)) return null;
@@ -438,6 +511,8 @@ public final class Track {
                 t.straight(nm("Landing"), floor, 0.12f);
                 return;
             }
+            // a long open stretch for the hills
+            if (rules >= 4 && r.nextFloat() < 0.20f) { if (r.nextFloat() < 0.6f) t.straight(nm("Hills"), floor, rnd(0.50f, 0.85f)); else t.arc(nm("Hills"), floor, rnd(0.50f, 0.80f), sgn() * rnd(45f, 80f)); return; }
             if (u < 0.25f) t.straight(nm("Straight"), floor, rnd(0.15f, 0.55f * k + 0.05f));
             else if (u < 0.55f) t.arc(nm("Sweeper"), floor, rnd(0.22f, Math.max(0.24f, 0.45f * k)), sgn() * rnd(30f, 110f));
             else if (u < 0.68f) { t.arc(nm("Turn"), floor, rnd(0.11f, 0.16f), sgn() * rnd(60f, 110f)); tight = true; }

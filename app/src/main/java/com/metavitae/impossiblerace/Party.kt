@@ -49,7 +49,7 @@ class Party(private val track: Track) {
         val c = when (jet) { 3 -> RED; 2 -> YELLOW; else -> GREEN }; val long = if (power > 1f) 0.52f else 0.36f; val from = long / 2f * when (jet) { 3 -> 3f; 2 -> 1.5f; else -> 0f }
         while (jetDue >= 1f) { jetDue -= 1f
             // nozzles at every height of both rails, blowing inwards. There is no up in space: a cloud stays where it was blown, until the ships are through
-            val side = if (rnd.nextBoolean()) 1f else -1f; val s = track.wrap(from + f(0f, long) + f(-0.03f, 0.03f)); val q = track.pose(s, side * Track.HALF_W * 0.98f)
+            val side = if (rnd.nextBoolean()) 1f else -1f; val s = track.wrap((from + f(0f, long) + f(-0.03f, 0.03f)).coerceAtLeast(0f))   /* never behind the line: it would count as a lap ahead and hang there */; val q = track.pose(s, side * Track.HALF_W * 0.98f)
             val nx = -sin(q[3]) * -side; val nz = cos(q[3]) * -side; val v = f(0.05f, 0.95f)
             smoke.add(q[0], q[1] + f(0.004f, 0.105f), q[2], nx * v + f(-0.05f, 0.05f), f(-0.03f, 0.03f), nz * v + f(-0.05f, 0.05f), HANG, f(0.075f, 0.130f), c, rnd.nextFloat(), s) }
     }

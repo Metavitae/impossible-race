@@ -28,7 +28,7 @@ public final class Track {
     public enum Kind { FLOOR, SPIRAL, JUMP, ORBIT }
 
     public static final class Segment {
-        public final String name; public final Kind kind; public final int floor; // floor -1 = link between floors
+        public String name; public final Kind kind; public final int floor; // floor -1 = link between floors
         public float s0, s1;
         /** The same two places as the track was laid out, before it grew. */
         float l0, l1;
@@ -65,6 +65,8 @@ public final class Track {
     private float x, y, z, th;
     /** True: the lap closes on itself (the end runs back into the start line), no portal. */
     public boolean closed;
+    /** The sample right before the portal when it stands somewhere along the lap (rules 5), -1 = it is at the start line, or there is none. */
+    private int joint = -1;
     /** The distance between two samples, and how hard a corner can be taken: both change when the track grows. */
     private float ds = DS, latAcc = Physics.LAT_ACC * GROW;
     /** 1 while the track is laid out, GROW once it is finished. */
@@ -86,6 +88,54 @@ public final class Track {
         sizeX *= g; width *= g; x *= g; y *= g; z *= g;
         if (fieldS0 >= 0) { fieldS0 *= g; fieldS1 *= g; }
         return this;
+    }
+    // ---------- the portal, somewhere along the lap (founder, Dec 26: at the start line it hid the finish; "scramble them within the tracks") ----------
+    /** Where the lap goes into the portal, and where it comes out. -1 = no portal. */
+    public float portalIn() { return closed ? -1 : joint >= 0 ? joint * ds : length() - 0.01f; }
+    public float portalOut() { return closed ? -1 : joint >= 0 ? (joint + 1) * ds : 0.005f; }
+    /** The portal stands along the lap, away from the start line. */
+    public boolean portalAway() { return joint >= 0; }
+    /** Is the portal on the stretch that starts at s and goes on for d? (Only when it stands along the lap.) */
+    public boolean portalWithin(float s, float d) { return joint >= 0 && d > 0 && wrap((joint + 0.5f) * ds - s) < d; }
+
+    /** Moves the start line of a grown track to a straight in the middle of the lap: the course stays as it is, its two ends (the portal) now lie along the way. */
+    private Track portalAlong() {
+        if (closed || joint >= 0) return this;
+        int n = pts.size() - 1, best = -1; float bestSc = 0; java.util.Random r = new java.util.Random(seed * 3571L + 11);
+        for (int ease = 0; ease < 2 && best < 0; ease++) for (int k = Math.round(n * (ease == 0 ? 0.22f : 0.15f)); k <= n * (ease == 0 ? 0.80f : 0.85f); k += 6 - 4 * ease) { float sc = startAt(k, ease == 1); if (sc <= 0) continue; sc *= 0.55f + 0.45f * r.nextFloat(); if (sc > bestSc) { bestSc = sc; best = k; } }
+        if (best < 0) return this;
+        int k = best, m = segments.size(), from = (int) pts.get(k)[5]; float cut = k * ds, on = (n - k + 1) * ds, u = DS / ds;   // u: grown to laid
+        List<float[]> old = new ArrayList<>(pts); List<Segment> was = new ArrayList<>(segments); pts.clear(); segments.clear();
+        for (int i = k; i <= n; i++) { float[] p = old.get(i).clone(); p[5] -= from; pts.add(p); }
+        for (int i = 0; i <= k; i++) { float[] p = old.get(i).clone(); p[5] += m - from; pts.add(p); }
+        Segment g = was.get(from), a = new Segment("Start straight", g.kind, g.floor), b = new Segment("To the line", g.kind, g.floor);
+        a.s1 = g.s1 - cut; b.s0 = g.s0 + on; b.s1 = length(); segments.add(a);
+        for (int i = from + 1; i < m; i++) { Segment q = was.get(i); q.s0 -= cut; q.s1 -= cut; segments.add(q); }
+        for (int i = 0; i < from; i++) { Segment q = was.get(i); q.s0 += on; q.s1 += on; if (i == 0) q.name = "Out of the portal"; segments.add(q); }
+        segments.add(b); for (Segment q : segments) { q.l0 = q.s0 * u; q.l1 = q.s1 * u; }
+        for (Hill h : hills) { float d = h.s0 >= cut ? -cut : on; h.s0 += d; h.s1 += d; h.top += d; }
+        hills.sort((p, q) -> Float.compare(p.top, q.top));
+        if (fieldS0 >= 0) { float d = fieldS0 >= cut ? -cut : on; fieldS0 += d; fieldS1 += d; }
+        joint = n - k; laid = (pts.size() - 1) * DS; return this;
+    }
+    /** How good a place for the start line sample k is (0 = none): flat straight road under the grid and after the line, no ramp or Moon near, no road close above. ease = a crowded track: less room will do. */
+    private float startAt(int k, boolean ease) {
+        float s = k * ds, g = grown; Segment at = segments.get((int) pts.get(k)[5]);
+        if (at.kind != Kind.FLOOR || s - at.s0 < 0.04f * g || at.s1 - s < 0.04f * g) return 0;
+        if (fieldS0 >= 0 && s > fieldS0 - (ease ? 0.01f : 0.2f) * g && s < fieldS1 + (ease ? 0.01f : 0.2f) * g) return 0;
+        for (Hill h : hills) if (h.s1 > s - (ease ? 0.09f : 0.30f) * g && h.s0 < s + (ease ? 0.17f : 0.30f) * g) return 0;
+        for (Segment q : segments) {
+            if (q.kind == Kind.FLOOR) continue;
+            if (q.kind == Kind.ORBIT && q.s0 > s - 0.01f && q.s0 - s < 1.10f * g) return 0;
+            if (q.s1 > s - (ease ? 0.09f : 0.20f) * g && q.s0 < s + (ease ? 0.17f : q.kind == Kind.JUMP ? 0.45f : 0.30f) * g) return 0;
+        }
+        int back = 0, on = 0, most = Math.round(0.60f / DS), i = k;   // straight road behind and ahead, in samples
+        while (i > 0 && back < most && Math.abs(pts.get(i)[4]) < 1e-3f) { i--; back++; }
+        i = k + 1; while (i < pts.size() && on < most && Math.abs(pts.get(i)[4]) < 1e-3f) { i++; on++; }
+        float b = back * DS, a = on * DS; if (b < 0.09f || a < 0.16f) return 0;
+        float sc = Math.min(b, 0.25f) + Math.min(a, 0.55f); float[] p = pts.get(k);
+        for (int j = 0; j < pts.size(); j += 6) { if (Math.abs(j - k) < Math.round(0.6f / DS)) continue; float[] q = pts.get(j); float dx = q[0] - p[0], dz = q[2] - p[2]; if (q[1] > p[1] + 0.01f && dx * dx + dz * dz < 0.09f * g * g) return sc * 0.35f; }
+        return sc;
     }
     /** How long the board is for its width before it grew, in board units: what a size in metres is measured with, so a track keeps its size in the room. */
     public float roomLength() { return sizeX / Math.max(1f, width / grown); }
@@ -287,8 +337,8 @@ public final class Track {
      * is taken back and another is tried. The end leads through the portal back to the start.
      */
     public static Track generate(long seed, float sizeX, float floorGap) { return generate(seed, sizeX, floorGap, RULES); }
-    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed, 3 = the same shapes with four wide lanes (0.76), 4 = hills, and laps of different lengths (0.86). */
-    public static final int RULES = 4;
+    /** How tracks are made: 1 = up to 0.64 (saved races of that time), 2 = with Moon passes straight up, every Moon at full speed, 3 = the same shapes with four wide lanes (0.76), 4 = hills, and laps of different lengths (0.86), 5 = the portal somewhere along the lap, not at the start line (0.89). */
+    public static final int RULES = 5;
     public static Track generate(long seed, float sizeX, float floorGap, int rules) {
         // make up to 3 tracks and keep the one whose end portal is closest to the start line
         // (AR: the player should not have to swing round to the far side); stop early when one ends close
@@ -312,7 +362,7 @@ public final class Track {
             if (d <= Gen.HOME) break;
         }
         if (best == null) return first();
-        best.rules = rules; return best.grow();
+        best.rules = rules; best.grow(); return rules >= 5 ? best.portalAlong() : best;
     }
 
     // ---------- hills (founder, Dec 25: "we're missing hills on those tracks"; each planet has its own) ----------
@@ -371,14 +421,15 @@ public final class Track {
      */
     public float lift(float s, float v, float gravity) { Hill h = passed(s); return h == null ? 0 : lift(h, s, v, gravity); }
     private float lift(Hill h, float s, float v, float gravity) {
-        s = wrap(s); float d = s - h.top; if (d < 0) { if (!closed) return 0; d += length(); }
+        s = wrap(s); float d = s - h.top; if (d < 0) { if (!closed && joint < 0) return 0; d += length(); }
+        if (portalWithin(h.top, d)) return 0;
         if (d > 2.2f || v < 0.05f || segmentAt(s).air()) return 0;
         float fast = Math.max(0, Math.min(1, (v - Physics.KICK_FROM) / 0.06f)), pull = gravity * (1 + (gravity - 1) * fast);   // step 1 stays on the road everywhere
         float t = d / v, up = Physics.HILL_KICK * Math.max(0, Math.min(v, Physics.KICK_MAX) - Physics.KICK_FROM) * (float) Math.sqrt(gravity);
         return Math.max(0, h.y + up * t - 0.5f * Physics.HILL_G * pull * t * t - sample(s, new float[6])[1]);
     }
     /** The last hill whose top lies behind s, or null. */
-    private Hill passed(float s) { s = wrap(s); Hill last = null; for (Hill b : hills) if (b.top <= s) last = b; else break; return last; }
+    private Hill passed(float s) { s = wrap(s); Hill last = null; for (Hill b : hills) if (b.top <= s) last = b; else break; return last != null && portalWithin(last.top, s - last.top) ? null : last; }
     /**
      * One ship's flight off a hill: it goes with the speed it had at the top, so a hill gives one flight at most. (With the speed of
      * the moment, a ship that landed and sped up down the slope took off again and again: tiny hops, founder's race on Lava, Dec 26.)
@@ -755,6 +806,7 @@ public final class Track {
         s = ((s % L) + L) % L;
         float f = s / ds; int i = (int) f; if (i >= pts.size() - 1) i = pts.size() - 2;
         float u = f - i; float[] a = pts.get(i), b = pts.get(i + 1);
+        if (i == joint) { if (u < 0.5f) b = a; else a = b; }   // through the portal: on this side of it or on the other, never between
         for (int k = 0; k < 5; k++) out[k] = a[k] + (b[k] - a[k]) * u;
         out[5] = a[5];
         return out;
@@ -767,7 +819,7 @@ public final class Track {
         float[] p = sample(s, new float[6]);
         float th = p[3];
         float[] q = sample(s + ds, new float[6]);
-        float slope = (q[1] - p[1]) / ds;
+        float slope = portalWithin(s, ds) ? 0 : (q[1] - p[1]) / ds;
         Segment g = segments.get((int) p[5]);
         if (g.vertical) {   // the lanes roll over together: side by side all the way, the other way up at the top
             float[] a = roll(s); float k = off * (float) Math.cos(a[1]), u = -off * (float) Math.sin(a[1]), f = -u * (float) Math.sin(a[0]);

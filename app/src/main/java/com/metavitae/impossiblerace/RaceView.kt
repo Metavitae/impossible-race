@@ -300,10 +300,10 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     val driveIn: DriveIn get() = scene.driveIn
     val gate: Gate get() = scene.gate
     private fun celebrate(r: Race, dt: Float) {
-        if (r !== seenRace) { seenRace = r; winnerSeen = false; mineSeen = false }   // raced again: a new party (it never came a second time)
+        if (r !== seenRace) { seenRace = r; winnerSeen = false; mineSeen = false; scene.party.over() }   // raced again: a new party (it never came a second time)
         if (!winnerSeen && r.time > 1f) {
             val who = r.firstHome(forFun?.invoke() == true)
-            if (who != -2) { winnerSeen = true; val c = if (who < 0) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else r.rivals[who].color; scene.party.finish(c, 1f); scene.driveIn.cheer(1f, 14f); scene.gate.colour = c; scene.gate.wild = 1f; scene.gate.flags = true; onWinner?.invoke(who) }
+            if (who != -2) { winnerSeen = true; val c = if (who < 0) com.metavitae.impossiblerace.engine.Rival.colorOf(r.me) else r.rivals[who].color; scene.party.finish(c, 1f); scene.party.lap(who, c); scene.driveIn.cheer(1f, 24f); scene.gate.colour = c; scene.gate.wild = 1f; scene.gate.flags = true; onWinner?.invoke(who) }
         }
         // my own finish, when somebody else won: the show goes on for me too
         if (!mineSeen && r.finishTime >= 0f && r.time > 1f) { mineSeen = true; scene.driveIn.cheer(1f, 14f); val mine = com.metavitae.impossiblerace.engine.Rival.colorOf(r.me); val p = r.place(); scene.party.finish(mine, if (p == 1) 1f else if (p <= 3) 0.8f else 0.55f) }
@@ -637,12 +637,16 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
      * First person: the eye sits just above the ship's nose and looks where the ship is going (smoothed).
      * Chase: the eye floats a little behind and above the ship, so you see your ship racing in the track.
      */
+    private var eyeAt = 0f
     private fun povCamera(r: Race, t: Float, dt: Float, aspect: Float = w / h.toFloat(), chase: Boolean = false) {
         val fo = follow(r)
         val q = track.pose(fo[0], fo[1]); val th = q[3]
         val y = q[1] - fo[2].coerceAtMost(0.12f)
         var dx = kotlin.math.cos(th); var dy = q[4].coerceIn(-1f, 1f) * (if (chase) 0.2f else 0.35f); var dz = kotlin.math.sin(th)
         if (fo[3] > 0) { val sway = kotlin.math.sin(t * 14f) * 0.6f * (fo[3] / 1f); val c = kotlin.math.cos(sway); val sn = kotlin.math.sin(sway); val nx = dx * c - dz * sn; dz = dx * sn + dz * c; dx = nx }
+        // through the portal: the camera comes out with the ship instead of gliding across the board
+        val gone = track.wrap(fo[0] - eyeAt); if (gone < track.length() / 2 && track.portalWithin(eyeAt, gone + 0.0005f)) { lookInit = false; chaseInit = false }
+        eyeAt = fo[0]
         if (!lookInit) { look[0] = dx; look[1] = dy; look[2] = dz; lookInit = true }
         // a race camera turns a little after the ship (not with the rail, like a roller coaster)
         val k = (dt * (if (chase) 3.2f else 5f)).coerceAtMost(1f)

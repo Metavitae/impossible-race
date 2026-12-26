@@ -259,10 +259,10 @@ class Scene(val track: Track) {
         for (r in roads) r?.done()
         for (f in 0 until 3) { railGlow[f] = glow[f].mesh(); railCore[f] = core[f].mesh(); surface[f] = surf[f].mesh(); dividers[f] = div[f].mesh() }
 
-        // portal rings: one at the top floor's end, one at the start (standing up, across the track)
+        // portal rings: where the lap goes in and where it comes out (standing up, across the track; along the lap since Dec 26)
         val pg = Strip(); val pc = Strip()
         // (a loop track runs straight back into its start: no portal)
-        for (s in if (track.closed) floatArrayOf() else floatArrayOf(track.length() - 0.01f, 0.005f)) {
+        for (s in if (track.closed) floatArrayOf() else floatArrayOf(track.portalIn(), track.portalOut())) {
             val p = track.pose(s, 0f); val th = p[3]; val n = side(th); val r = Track.HALF_W + 0.012f
             val ring = (0..40).map { i -> val a = (i / 40f) * 2 * PI.toFloat(); floatArrayOf(p[0] + n[0] * r * cos(a), p[1] + r * 0.9f + r * sin(a), p[2] + n[2] * r * cos(a)) }
             val fwd = (0..40).map { floatArrayOf(cos(th), 0f, sin(th)) }
@@ -270,7 +270,7 @@ class Scene(val track: Track) {
         }
         portalGlow = pg.mesh(); portalCore = pc.mesh()
 
-        // start and finish line, just after the portal
+        // start and finish line
         val sl = Strip()
         run {
             val p = track.pose(0.04f, 0f); val n = side(p[3]); val fw = floatArrayOf(cos(p[3]), 0f, sin(p[3]))
@@ -437,7 +437,7 @@ class Scene(val track: Track) {
         toys["drop"] = Toys.oilCan(); toys["crystal"] = Toys.ice(); toys["goo"] = Toys.glue(); toys["meteor"] = Toys.meteor(); toys["oil"] = Toys.oil(); toys["tail"] = Toys.fireTail()
         for (k in 0 until 4) toys["ast$k"] = Toys.asteroid(k)
         val r = Track.HALF_W + 0.012f
-        if (!track.closed) { portals.add(Models.portal(track.pose(track.length() - 0.01f, 0f), r)); portals.add(Models.portal(track.pose(0.005f, 0f), r)) }
+        if (!track.closed) { portals.add(Models.portal(track.pose(track.portalIn(), 0f), r)); portals.add(Models.portal(track.pose(track.portalOut(), 0f), r)) }
         jumpToys = jumpWedges.map { Toys.of(it, floatArrayOf(1f, 0.70f, 0.12f)) }; portalToys = portals.map { Toys.of(it, floatArrayOf(0.72f, 0.36f, 1f), 0.5f) }
         // the asteroid field (scenery: rocks drift beside and above the track, never in the lanes)
         for (k in 0 until 4) solids["ast$k"] = Models.meteor(1.1f + k * 1.7f, 0.010f)

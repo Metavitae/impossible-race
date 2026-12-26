@@ -596,6 +596,9 @@ public final class Race {
             if (g.kind != Track.Kind.FLOOR || g.l1 - g.l0 < 0.12f) continue;
             if (g.name.startsWith("Landing") || g.name.startsWith("To the portal")) continue;
             float a = Math.max(g.l0 + 0.04f, 0.30f), b = g.l1 - 0.04f;
+            if (track.portalAway()) {   // clean road on both sides of the portal, and under the grid
+                float in = track.portalIn() / G, out = track.portalOut() / G; if (a < in) b = Math.min(b, in - 0.06f); else a = Math.max(a, out + 0.30f); b = Math.min(b, len0 - 0.16f);
+            }
             // a Moon pass needs a clean run from where a fallen ship is put back to the launch: nothing lies there
             // (before a ramp there are boxes since Dec 23: it asks for no speed any more; only traps stay away from it, below)
             for (Track.Segment j : track.segments) if (j.kind == Track.Kind.ORBIT) {

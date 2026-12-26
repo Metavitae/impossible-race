@@ -818,3 +818,7 @@ E => M
 S => D
 W => A
 Sh => E
+# the party button (testing days)
+WATCH THE PARTY => VER LA FIESTA
+Watch the party => Ver la fiesta
+Just the start and the finish of a race, then of the final. The ship flies itself and nothing is saved. => Solo la salida y la llegada de una carrera, y luego las de la final. La nave vuela sola y no se guarda nada.

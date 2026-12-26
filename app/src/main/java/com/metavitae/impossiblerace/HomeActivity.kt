@@ -180,11 +180,21 @@ class HomeActivity : Activity() {
         val last = LinearLayout(this)
         fun link(t: String, go: () -> Unit) = small(t) { go() }.apply { setPadding((18 * dp).toInt(), 0, (18 * dp).toInt(), 0) }.also { last.addView(it, LinearLayout.LayoutParams(-2, -1).apply { if (last.childCount > 0) marginStart = (10 * dp).toInt() }) }
         newGp = link(tr("New Grand Prix")) { askNewGp() }; link(tr("Settings")) { openSettings() }
+        if (PARTY_BUTTON) link(tr("WATCH THE PARTY")) { watchParty() }
         testBtn = small("TEST") {}
         if (BuildConfig.LAB) { holdButton(testBtn, { startActivity(Intent(this, TestActivity::class.java)) }, { askStartOver(this) }); last.addView(testBtn, LinearLayout.LayoutParams((110 * dp).toInt(), -1).apply { marginStart = (10 * dp).toInt() }) }
         add(last, 10, 44)
         row.addView(col, LinearLayout.LayoutParams(-2, -2).apply { marginStart = (26 * dp).toInt() })
         return row
+    }
+    /** Only for the testing days (founder, Dec 26): the start and the finish of a race, then of the final. Turn it off before the game goes out. */
+    private val PARTY_BUTTON = true
+    private fun watchParty() {
+        fun go(room: Boolean) {
+            if (room && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.CAMERA), 77); return }
+            startActivity(Intent(this, RaceActivity::class.java).putExtra("party", true).putExtra("space", !room)) }
+        if (!RaceView.arAvailable(this)) { go(false); return }
+        Look.confirm(this, tr("Watch the party"), tr("Just the start and the finish of a race, then of the final. The ship flies itself and nothing is saved."), tr("IN THE ROOM"), tr("ON SCREEN"), { go(false) }) { go(true) }
     }
     private lateinit var faceBox: FrameLayout; private lateinit var meName: TextView; private lateinit var meLine: TextView; private lateinit var newGp: View
     /** The season's pilot, or the last one flown while a new Grand Prix has none yet. */

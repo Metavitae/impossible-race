@@ -10,6 +10,14 @@ D = "/tmp/ck"; os.makedirs(D, exist_ok=True); ES = "ResembleAI/Chatterbox-Multil
 for repo, f, to in [("ResembleAI/chatterbox", "ve.pt", "ve.pt"), ("ResembleAI/chatterbox", "conds.pt", "conds.pt"), ("ResembleAI/chatterbox", "Cangjie5_TC.json", "Cangjie5_TC.json"),
                     (ES, "t3_es_mx_latam.safetensors", "t3_es_mx_latam.safetensors"), (ES, "s3gen_v3.pt", "s3gen.pt"), (ES, "grapheme_mtl_merged_expanded_v1.json", "grapheme_mtl_merged_expanded_v1.json")]:
     if not os.path.exists(f"{D}/{to}"): os.symlink(os.path.realpath(get(repo, f)), f"{D}/{to}")
+# the V3 speech decoder file leaves out two fixed tables (mel filters, window): the ones made at start-up are kept, anything else missing is an error
+import chatterbox.mtl_tts as mt
+_load = mt.S3Gen.load_state_dict
+def load(self, sd, strict=True, **kw):
+    r = _load(self, sd, strict=False, **kw); left = set(r.missing_keys) - {"tokenizer._mel_filters", "tokenizer.window"}
+    assert not left and not r.unexpected_keys, (left, r.unexpected_keys)
+    return r
+mt.S3Gen.load_state_dict = load
 m = ChatterboxMultilingualTTS.from_local(D, "cpu", t3_model="t3_es_mx_latam.safetensors")
 ear = WhisperModel("small", device="cpu", compute_type="int8")
 M = {"hype": (0.85, 0.35, 0.80), "shout": (1.05, 0.30, 0.80), "tense": (0.70, 0.35, 0.75), "dry": (0.55, 0.40, 0.75), "warm": (0.75, 0.35, 0.80), "solemn": (0.45, 0.40, 0.65), "proud": (0.65, 0.35, 0.70)}

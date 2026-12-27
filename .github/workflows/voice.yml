@@ -1,5 +1,5 @@
 name: Voice (the narrator)
-# Branch commentator-samples: Lyra (bf_emma) and Dex (am_fenrir), the whole line bank. Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
+# Branch spanish-samples: Lyra, Dex and the narrator in Spanish, two voices each. Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
 on:
   workflow_dispatch: {}
 permissions:
@@ -7,8 +7,8 @@ permissions:
 jobs:
   speak:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
-    strategy: { fail-fast: false, matrix: { i: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] } }
+    timeout-minutes: 50
+    strategy: { fail-fast: false, matrix: { who: [lyra, dex, narrador], ver: [A, B] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,11 +21,15 @@ jobs:
           import soundfile as sf
           from kokoro_onnx import Kokoro
           K=Kokoro("/tmp/k.onnx","/tmp/v.bin")
-          for w,v in (("L","bf_emma"),("D","am_fenrir")):
-           a,r=K.create("Welcome back, everyone! What a day for racing! The ships are on the line, the crowd is on its feet, and I honestly cannot wait to see who gets away first!", voice=v, speed=1.05, lang="en-gb" if v[0]=="b" else "en-us")
-           sf.write(f"/tmp/ref_{w}.wav",a,r); print(w,len(a)/r)
+          EN="Welcome back, everyone! What a day for racing! The ships are on the line, the crowd is on its feet, and I honestly cannot wait to see who gets away first!"
+          ES="¡Bienvenidos de nuevo! ¡Qué día para una carrera! Las naves están en la línea, el público está de pie, y la verdad, no puedo esperar a ver quién sale primero."
+          SO="Hace mucho tiempo, seis pueblos vivían bajo la luz de seis soles. Cada uno aprendió a mirar el cielo, y cada uno creyó que su luz era la única."
+          for f,v,l,t,s in (("lyra_A","bf_emma","en-gb",EN,1.05),("dex_A","am_fenrir","en-us",EN,1.05),("lyra_B","ef_dora","es-419",ES,1.05),("dex_B","em_alex","es-419",ES,1.05),("narrador_B","em_santa","es-419",SO,0.9)):
+           a,r=K.create(t, voice=v, speed=s, lang=l); sf.write(f"/tmp/ref_{f}.wav",a,r); print(f,len(a)/r)
           P
-      - run: pip install -q "setuptools<80" chatterbox-tts soundfile faster-whisper && (which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg))
-      - run: python narration/commentators/record.py ${{ matrix.i }} 10
+      - run: |
+          pip install -q "setuptools<80" "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git" soundfile faster-whisper huggingface_hub
+          which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+      - run: python narration/spanish/sample.py ${{ matrix.who }} ${{ matrix.ver }}
       - uses: actions/upload-artifact@v4
-        with: { name: "bank_${{ matrix.i }}", path: out/*, retention-days: 7 }
+        with: { name: "es_${{ matrix.who }}_${{ matrix.ver }}", path: out/*, retention-days: 7 }

@@ -1,0 +1,289 @@
+# Spanish bank (founder, Dec 27: native voices). group | who | mood | sentence. {s} = a ship, {pl} = a planet, P{n} = a place (said "segundo lugar"), {n} = a step (marcha)
+# Written to be SPOKEN in Latin American Spanish, not word for word. The player is always "tú", never he or she.
+start|L|hype|¡Se apagan las luces! ¡Seis naves, y un solo ganador en {pl}!
+start|D|warm|¡Aquí vamos, {pl}! Nadie quiere llegar al último a la primera curva.
+start_any|L|hype|¡Luz verde! ¡Y arrancan!
+start_any|D|dry|Motores encendidos. Seis pilotos, un ganador. Esto se va a poner bueno.
+start_any|L|shout|¡Vamos, vamos, vamos! ¡Ya salieron!
+start_any|D|warm|Tres vueltas, seis naves. A ver quién tiene más ganas.
+start_ghost|L|hype|¡Solo tú y tu fantasma! ¡Supera tu mejor vuelta!
+start_ghost|D|dry|Carrera contra el fantasma. Tu único rival es tu mejor tiempo.
+lead|L|shout|¡Y tomas la delantera!
+lead|L|hype|¡Primer lugar! ¡Ahora, a defenderlo!
+lead|D|hype|¡Vas a la cabeza del Grand Prix de los Seis Soles! ¡La luz es tuya!
+lead|D|dry|Primer lugar. Ahora todos van viendo tus motores.
+lead|L|shout|¡Sí! ¡Vas al frente!
+lead|D|warm|La punta es tuya. Ahora viene lo difícil.
+lead|L|hype|¡Delante de ti solo hay estrellas!
+up 2-5|L|hype|¡Qué buena maniobra! / ¡Ya vas en P{n}!
+up 2-5|D|warm|Rebase limpio. / Vas en P{n}.
+up 2-5|L|shout|¡Pasaste de largo! / ¡Ya vas en P{n}!
+up 2-5|D|dry|Uno más que se queda atrás. / Vas en P{n}.
+up 1-1|L|hype|¡Ahora sigue {s}!
+up 1-1|D|tense|¡{s}, cuidado atrás!
+down 2-6|L|tense|¡Ay, no! ¡{s} se te mete! / ¡Bajas al P{n}!
+down 2-6|L|tense|¡{s} te pasa! / ¡Bajas al P{n}!
+down 2-6|D|dry|Perdiste un lugar contra {s}. / Ahora vas en P{n}. A pelear.
+down 2-6|D|dry|{s} encontró un hueco. / Ahora vas en P{n}. A pelear.
+down 2-6|L|tense|¡Te pasaron! / ¡Bajas al P{n}!
+down 2-6|D|warm|Con calma. / Ahora vas en P{n}. A pelear.
+hit_them|L|shout|¡Le diste de lleno a {s}!
+hit_them|L|hype|¡Pum! ¡{s} está dando vueltas!
+hit_them|D|dry|Le diste a {s}. Eso la va a frenar.
+hit_them|D|dry|{s} recibe el golpe. Sin piedad.
+hit_oil|L|tense|¡Aceite! ¡No hay nada de agarre!
+hit_oil|L|tense|¡Directo al aceite! ¡Con cuidado!
+hit_oil|D|dry|Resbaloso. Alguien te dejó un regalito en la pista.
+hit_oil|D|warm|Solo espera. El agarre regresa.
+hit_oil|L|shout|¡Resbalas por todos lados! ¿De quién era ese aceite?
+hit_ice|L|shout|¡Bomba de hielo! ¡Te vas un carril!
+hit_ice|D|dry|Te congelaron. Eso fue una bomba de hielo.
+hit_ice|D|dry|Había hielo en la pista, y tú lo encontraste.
+hit_ice|L|tense|¡Por un segundo fuiste un cubo de hielo!
+hit_glue|L|hype|¡Qué pegajoso! ¡Sal de ese carril!
+hit_glue|D|dry|Pegamento. Como mosca en la miel.
+hit_glue|D|warm|Directo al pegamento. Eso le duele a la velocidad.
+hit_glue|L|tense|¡Pegamento! ¡Vamos, despégate!
+hit_rock|L|shout|¡Un meteorito! ¡Te mandó de lado!
+hit_rock|L|tense|¡Golpe de roca! ¡Aguanta, aguanta!
+hit_rock|D|dry|Ese meteorito tenía tu nombre.
+hit_rock|L|shout|¡Pum! ¡Directo contra una roca!
+hit_rock|D|dry|El espacio está lleno de rocas. Encontraste otra.
+hit_rock|D|warm|Auch. Sacúdete y sigue.
+hit_rock|L|tense|¡Esa roca salió de la nada!
+hit_rock|D|dry|Un día esa roca les va a contar a sus amigas de ti.
+too_fast|L|shout|¡Muy rápido en esa curva!
+too_fast|L|tense|¡Demasiada velocidad! ¡Qué trompo!
+too_fast|D|dry|Frenos. Antes de las curvas se usan los frenos.
+too_fast|D|dry|Esa curva era más chica de lo que pensabas.
+too_fast|L|shout|¡Uy! ¡Y das la vuelta completa!
+too_fast|D|warm|Entra lento, sal rápido. Pruébalo en la próxima.
+rocketed|L|shout|¡Te dio un cohete! ¡Estás dando vueltas!
+rocketed|L|shout|¡Bum! ¡Alguien te lanzó un cohete!
+rocketed|D|dry|Un cohete. Eso te va a costar un lugar o dos.
+knocked_out|L|shout|¡Sacaste a {s} de la carrera!
+knocked_out|D|hype|¡{s} ya no sigue! ¡Y fuiste tú!
+rival_down|L|tense|¡Ay! ¡{s} queda fuera de la carrera!
+rival_down|D|warm|Perdemos a {s}. Demasiado daño.
+rival_down|D|dry|{s} ya tuvo suficiente.
+you_out|L|tense|¡Fuera de la carrera! ¡Quédate a ver, que esto sigue!
+you_out|D|warm|Hasta aquí. La nave ya no aguanta más. Quedas fuera.
+you_out|D|dry|Tu nave terminó por hoy. Mira y aprende.
+leap|L|shout|¡Qué salto! ¡Y qué aterrizaje!
+leap|L|hype|¡Salta y aterriza! ¡Al público le encanta!
+leap|D|warm|Mira cuánto tiempo en el aire. Y cae limpio.
+leap|D|dry|Arriba, por encima y abajo. Como si fuera fácil.
+leap|L|shout|¡Volando! ¡Y clavas el aterrizaje!
+warp|L|shout|¡Turbo! ¡Mira esa velocidad!
+warp|L|hype|¡Turbo encendido! ¡Agárrate de algo!
+warp|D|dry|Ahí va el turbo.
+moon|L|hype|¡Pasaste la Luna! ¡Qué órbita tan hermosa!
+moon|L|shout|¡Qué paso por la Luna!
+moon|D|warm|Le da la vuelta a la Luna y baja. Perfecto.
+fall|L|shout|¡Se sale de la rampa, directo a la oscuridad!
+fall|L|tense|¡Ay, falló el aterrizaje!
+fall|D|dry|Esa no era la marcha para esa rampa. Y para abajo.
+fall|D|warm|Para abajo. No te preocupes, te ponemos de vuelta.
+fall|L|shout|¡Ay, no! ¡Se fue por el borde!
+rival_wins|L|hype|¡{s} se lleva la bandera! ¡A pelear por lo demás!
+rival_wins|D|warm|¡Gana {s}! Pero los lugares todavía cuentan.
+last_lap 1-6|L|shout|¡Última vuelta! / ¡Vas en P{n}!
+last_lap 1-6|D|tense|Falta una vuelta. / Vas en P{n}.
+win|L|shout|¡Ganaste! ¡Qué carrera!
+win|L|hype|¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!
+win|D|warm|Victoria bajo los Seis Soles. Saluda al público.
+win|D|hype|¡Ganaste! ¡Qué manera de volar!
+win|D|dry|Primer lugar. Nada mal. Nada mal.
+win|L|shout|¡Victoria! ¡Escucha a ese público!
+podium 2-3|L|hype|¡P{n}! ¡Subes al podio!
+podium 2-3|D|warm|Podio, en P{n}. Bien corrido.
+finished 4-6|L|warm|¡Cruzas la meta en P{n}!
+finished 4-6|D|dry|P{n}. Siempre queda el próximo planeta.
+ramp_slow 1-3|L|tense|¡Viene rampa! ¡Acelera, marcha {n}!
+ramp_slow 1-3|D|tense|¡Muy lento para esa rampa! ¡Marcha {n}!
+ramp_fast 1-3|L|tense|¡Viene rampa! ¡Frena, marcha {n}!
+ramp_fast 1-3|D|tense|¡Muy rápido para esa rampa! ¡Marcha {n}!
+moon_slow 1-3|L|tense|¡Viene la Luna! ¡Más rápido, marcha {n}!
+moon_slow 1-3|D|tense|¡Muy lento para la Luna! ¡Marcha {n}!
+moon_fast 1-3|L|tense|¡Viene la Luna! ¡Frena, marcha {n}!
+moon_fast 1-3|D|tense|¡Con calma! ¡La Luna pide marcha {n}!
+moon_ok|L|tense|¡Viene la Luna! ¡Velocidad perfecta, no la sueltes!
+moon_ok|D|warm|Ahí está la Luna. Vas bien. No toques nada.
+ramp_locked|L|hype|¡Esa es la marcha!
+ramp_locked|D|warm|Ahora sí, buena velocidad.
+moon_locked|L|hype|¡Eso es! ¡A darle la vuelta a la Luna!
+moon_locked|D|warm|Perfecto. Así pasas la Luna.
+reply|L|shout|¡Increíble!
+reply|L|hype|¡Eso no lo vi venir!
+reply|L|tense|¡Ay, por favor!
+reply|L|hype|¡Así se corre!
+reply|L|hype|¡Me encanta!
+reply|L|dry|Qué valor. Pero qué valor.
+reply|L|hype|¡Por esto amo mi trabajo!
+reply|L|tense|¡Mi corazón no aguanta esto!
+reply|L|shout|¡Guau!
+reply|L|warm|Aquí nadie se rinde.
+reply|L|hype|¿Viste eso, Dex?
+reply|D|dry|Con calma.
+reply|D|dry|Eso ya lo había visto. No muchas veces.
+reply|D|dry|Eso va a dejar marca.
+reply|D|dry|Un clásico.
+reply|D|dry|Con permiso.
+reply|D|dry|Mmm. Atrevido.
+reply|D|dry|Lo vi, Lyra. Todavía no sé si creerlo.
+reply|D|warm|Eso es pilotar de verdad.
+reply|D|dry|Necesito una galleta.
+reply|D|warm|Eso solito ya valió el boleto.
+reply|D|dry|Mi abuela maneja así.
+reply|D|dry|Interesante decisión.
+shout_excited|L|shout|¡{s}!
+shout_worried|L|tense|¡Ay, no, {s}!
+shout_amazed|L|hype|¡Guau! ¡{s}!
+shout_excited|D|hype|¡{s}!
+shout_worried|D|tense|¡Uy, no, {s}!
+shout_amazed|D|warm|¡Pero miren a {s}!
+# the welcome under each Sun
+sun_0|L|hype|¡Bienvenidos a Auren, el Sol dorado! ¡Cielo tranquilo, carrera pareja!
+sun_0|D|warm|Auren es el Sol amable. Si pierdes aquí, no le eches la culpa al clima.
+sun_0|L|warm|Bajo Auren hay buen agarre en todos lados. ¡Confía en tu nave!
+sun_1|L|hype|¡Cobre gira rápido, y su viento también! ¡Fíjate hacia dónde sopla!
+sun_1|D|dry|Cobre. Agárrate el casco. Aquí el viento muerde.
+sun_1|D|warm|Bajo Cobre corres contra cinco rivales y el viento.
+sun_3|L|hype|¡Cian, el Sol helado! ¡Aquí todo resbala!
+sun_3|D|dry|Cian. Frena antes. Y luego, un poquito antes de eso.
+sun_3|L|tense|¡Allá afuera hace un frío terrible! ¡Los frenos están medio dormidos!
+sun_4|L|hype|¡Dos Soles, dos atracciones! ¡Bienvenidos a Albor!
+sun_4|D|dry|Albor no se decide. Izquierda, derecha, izquierda, derecha.
+sun_4|D|warm|Los gemelos jalan para un lado, y luego para el otro. Apréndete el ritmo.
+sun_5|L|tense|Umbra, el Sol que se apaga. ¡La luz no va a durar!
+sun_5|D|dry|Umbra. Apréndete dónde están las curvas. No siempre las vas a ver.
+sun_5|L|hype|¡Enciendan sus luces! ¡Bajo Umbra se pone oscuro!
+# the middle of the race
+mid_0|D|warm|Auren les da a todos la misma oportunidad. Ahora todo está en tus manos.
+mid_0|L|hype|¡Bajo el Sol dorado no hay pretextos! ¡Esto es pura carrera!
+mid_1|L|hype|¡El viento está cambiando! ¡Lo que te ayudaba, ahora te va a estorbar!
+mid_1|D|dry|He visto a ese viento robarse más carreras que cualquier piloto.
+mid_2|D|dry|Hasta acá arriba me llega el olor de los motores.
+mid_2|L|tense|¡Cada vez hace más calor allá afuera!
+mid_3|L|tense|¡Nadie se atreve a frenar tarde en este hielo!
+mid_3|D|dry|Se me congeló el café. Qué lugar tan lindo, Cian.
+mid_4|D|warm|Baila con los gemelos. No te pelees con ellos.
+mid_4|L|hype|¡Para allá y para acá, para allá y para acá! ¡Ya me mareé!
+mid_5|D|warm|Aquí todos los pilotos tienen un poco de miedo. Los buenos lo aprovechan.
+mid_5|L|tense|¡Allá abajo solo veo lucecitas que se mueven!
+# Cobre
+wind_soon|L|tense|¡Viene viento de lado!
+wind_soon|D|tense|Ahí viene el viento. Mantén tu línea.
+wind_soon|L|tense|¡Prepárate, ya va a soplar!
+wind_soon|D|dry|Esa ráfaga se oye venir.
+wind|L|shout|¡El viento se lleva la nave!
+wind|L|hype|¡Uy! ¡Te movió un carril entero!
+wind|D|dry|Así es Cobre. Te empuja de lado.
+wind|D|warm|El viento dijo: hazte a un lado. Y te hiciste.
+wind|L|tense|¡Qué ráfaga! ¡Regresa a tu línea!
+wind_rail|L|shout|¡El viento te estrella contra el borde!
+wind_rail|D|dry|No hay a dónde ir. El viento te clava en el borde.
+tail|L|hype|¡Llevas el viento a favor! ¡Vuela!
+tail|D|warm|Viento a favor. Velocidad gratis. Tómala.
+tail|L|shout|¡Mira nada más! ¡El viento te va empujando!
+head|L|tense|¡Directo contra el viento! ¡Es como correr en sopa!
+head|D|dry|Viento de frente. Ahora todo cuesta más.
+head|D|warm|Paciencia. Este viento va a cambiar.
+wind_cost|L|tense|¡Y el viento te cuesta un lugar!
+wind_cost|D|dry|Una ráfaga, un lugar menos. Así es Cobre.
+tail_gain|L|hype|¡Usaste el viento para rebasar! ¡Qué inteligencia!
+tail_gain|D|warm|Así se hace. Deja que el viento los rebase por ti.
+# Brasa
+burst|L|shout|¡Una llamarada! ¡Justo en tu carril!
+burst|D|dry|Te metiste al horno. Estaba abierto.
+# Cian
+slide|L|tense|¡Resbala, resbala! ¡Frena antes!
+slide|D|dry|El hielo no discute. Solo te suelta.
+slide|L|shout|¡Uy, mira ese derrape!
+slide|D|warm|Con calma. Aquí los frenos muerden tarde.
+ice_spin|L|shout|¡Vueltas y vueltas sobre el hielo!
+ice_spin|D|dry|Qué bonito giro. Deporte equivocado.
+ice_spin|L|tense|¡Esta la ganó el hielo! ¡Qué trompo!
+ice_cost|L|tense|¡Un resbalón en el hielo, y adiós a un lugar!
+ice_cost|D|dry|El hielo te quitó un lugar. Y no los devuelve.
+# Albor
+twins_soon|L|tense|¡Los gemelos están girando! ¡Ahí viene!
+twins_soon|D|tense|Prepárate. El jalón está por cambiar.
+twins_soon|D|dry|Ahora del otro lado. Espéralo.
+twins|L|shout|¡Los gemelos te jalan!
+twins|D|dry|Ahí está el jalón. Muy puntual.
+twins|L|hype|¡Epa! ¡Allá vas, al otro lado!
+twins|D|warm|Déjate llevar, y luego corrige.
+twins|L|tense|¡Te jaló un carril entero! ¡Vuelve a tu línea!
+twins_rail|L|shout|¡Te jaló directo contra el borde!
+twins_rail|D|dry|Mal carril para ese jalón. Le diste un beso al borde.
+twins_cost|L|tense|¡Los gemelos acaban de regalar tu lugar!
+twins_cost|D|dry|Perdiste el ritmo, y con él un lugar.
+# Umbra
+dark_soon|L|tense|¡Se va la luz! ¡Memoriza esta pista!
+dark_soon|D|tense|Ahí viene la oscuridad. Ojos en los bordes.
+dark_soon|L|tense|¡Umbra está cerrando el ojo!
+dark|L|tense|¡Oscuridad total! ¡Sigue tus propias luces!
+dark|D|dry|Bueno. Yo no veo nada. ¿Y tú?
+dark|D|warm|Confía en tus luces. Confía en tus manos.
+dark|L|hype|¡Está negro como la noche, y nadie baja la velocidad!
+light|L|hype|¡Volvió la luz! ¿Quién sigue en la pista?
+light|D|warm|Ahí está el Sol otra vez. Qué gusto verlos a todos.
+light|D|dry|Luz. A ver, contemos las naves.
+dark_cost|L|tense|¡Alguien te pasó en la oscuridad!
+dark_cost|D|dry|No los viste venir. Literalmente.
+dark_gain|L|hype|¡Los pasaste a oscuras! ¿Cómo viste eso?
+dark_gain|D|warm|Rebasar en plena oscuridad. Para eso hay que tener valor.
+# the ground
+pulled|L|tense|¡Te está jalando! ¡Corrige!
+pulled|D|dry|Sigue las flechas y verás a dónde te lleva.
+pulled|D|warm|Un jaloncito. Corrige.
+gust|L|shout|¡Una ráfaga cruza toda la pista!
+gust|D|dry|Cruzaste esa línea de viento en mal momento.
+ice_zone|L|tense|¡Escarcha en el piso! ¡Suavecito!
+ice_zone|D|dry|Zona resbalosa. Manos suaves.
+glue_zone|L|tense|¡Charco de pegamento! ¡Cambia de carril!
+glue_zone|D|dry|Verde es pegamento. No es siga.
+ring|L|hype|¡El anillo te lleva!
+ring|D|warm|Montas el anillo. Qué belleza.
+ring|L|shout|¡Impulso del anillo! ¡Mírate nada más!
+slow_time|L|hype|¡El tiempo se hace lento para los demás!
+slow_time|D|dry|Cinco naves en cámara lenta. Qué buen truco.
+slow_time|D|warm|Te compraste un poco de tiempo. Úsalo.
+# the goodbyes
+bye|L|hype|¡Eso es todo de nuestra parte! ¡Qué espectáculo!
+bye|L|warm|¡Gracias a todos por estar aquí!
+bye|L|hype|¡Y esa fue la carrera! ¡Un gran aplauso para todos!
+bye|L|warm|De parte de Dex y mía, ¡gracias por vernos!
+bye|D|warm|Eso es todo desde la cabina. Vuelen con cuidado a casa.
+bye|D|dry|Se me acabó la voz, y también la galleta. Adiós a todos.
+bye|D|warm|Gracias por venir. Cuidado con los asteroides a la salida.
+bye|D|warm|De parte de Lyra y mía, adiós y cielos despejados.
+invite|L|hype|¡No se vayan lejos! ¡Ya viene la próxima carrera!
+invite|L|hype|¡Las mismas seis naves, el mismo corazón! ¡Nos vemos en la próxima carrera!
+invite|L|warm|¡Regresen a la próxima! ¡No se la van a querer perder!
+invite|L|hype|¡Traigan a sus amigos a la próxima carrera! ¡Siempre hay lugar para estacionarse!
+invite|D|warm|La próxima carrera no se va a ver sola. Allá nos vemos.
+invite|D|dry|No muevan la nave. Viene otra carrera.
+invite|D|warm|Nos vemos en la próxima. Te aparto un lugar.
+invite|D|dry|Próxima carrera, las mismas voces. Me temo que les tocamos nosotros.
+captain|L|shout|¡Tenemos nuevo Capitán Estelar! / ¡{s} gana el Grand Prix!
+captain|L|shout|¡{s}! / ¡Nuevo Capitán Estelar de los Seis Soles!
+captain|D|hype|Treinta carreras, seis Soles, y un solo Capitán Estelar. / ¡Es {s}!
+captain|D|shout|¡{s} se lleva el Grand Prix! / ¡Viva el nuevo Capitán Estelar!
+captain_you|L|shout|¡Lo lograste! ¡Eres Capitán Estelar!
+captain_you|L|shout|¡El Grand Prix es tuyo! ¡Saludos, Capitán Estelar!
+captain_you|D|hype|¡Treinta carreras, seis Soles, y el Capitán Estelar eres tú!
+captain_you|D|warm|Esperé toda la temporada para decir esto. ¡Felicidades, Capitán Estelar!
+captain_cheer|L|shout|¡Iluminen el cielo! ¡Todas las bocinas, todas las luces, todo!
+captain_cheer|L|shout|¡Escuchen eso! ¡Toda la galaxia está tocando la bocina!
+captain_cheer|D|hype|He narrado muchas carreras. ¡Nunca había visto una fiesta como esta!
+captain_cheer|D|warm|No estoy llorando. Es el humo.
+bye_gp|L|warm|Este es nuestro último adiós de la temporada. ¡Gracias a todos!
+bye_gp|L|hype|De todo corazón, ¡gracias por treinta carreras maravillosas!
+bye_gp|D|warm|Treinta carreras, y las narraría todas otra vez. Adiós, amigos.
+bye_gp|D|warm|Por última vez en esta temporada, de parte de Lyra y mía, adiós.
+invite_gp|L|shout|¡Nos vemos en el próximo Grand Prix!
+invite_gp|L|hype|¡El próximo Grand Prix te espera! ¡Ven por el título de Capitán Estelar!
+invite_gp|D|warm|Que descansen esos motores. Nos vemos en el próximo Grand Prix.
+invite_gp|D|hype|Nuevo Grand Prix, nuevo Capitán Estelar. ¡No falten!

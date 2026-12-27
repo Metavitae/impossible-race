@@ -108,7 +108,7 @@ class RaceView(private val act: Activity, val ar: Boolean, val track: Track) : G
     @Volatile var frames = 0L
 
     private var session: Session? = null
-    private val scene = Scene(track)
+    private val scene = Scene(track, act)
     /** Show the player's aiming line (only in a race they fly themselves). */
     var aimOn: Boolean get() = scene.aimOn; set(v) { scene.aimOn = v }
     /** The Sun and the planet in the sky (set before the surface is made). */

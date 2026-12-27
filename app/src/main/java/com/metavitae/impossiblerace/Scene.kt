@@ -95,7 +95,7 @@ class Strip {
 }
 
 /** Everything drawn in board units; `model` turns board units into the world (or the space view). */
-class Scene(val track: Track) {
+class Scene(val track: Track, ctx: android.content.Context) {
     /** One strip and one mesh reused for everything made every frame (no garbage, no new buffers). */
     private val METEOR_C = floatArrayOf(1f, 0.45f, 0.1f); private val METEOR_TRAIL_C = floatArrayOf(1f, 0.5f, 0.15f)
     private val fs = Strip(); private val fm = Mesh(GLES20.GL_TRIANGLE_STRIP, FloatArray(5))
@@ -140,7 +140,7 @@ class Scene(val track: Track) {
     /** Smoke at the start, fireworks at the finish. */
     val party = Party(track)
     /** The public: a drive-in cinema of parked ships, and its giant screen. */
-    val driveIn = DriveIn(track)
+    val driveIn = DriveIn(track, ctx.applicationContext)
     /** The arch over the line, its lights and the checkered flags. */
     val gate = Gate(track)
     /** Sparks flying out from a spot (board units), with a little gravity. */

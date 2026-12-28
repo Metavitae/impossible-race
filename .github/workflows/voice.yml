@@ -1,5 +1,5 @@
 name: Voice (the narrator)
-# Branch spanish-samples: the whole Spanish bank, Lyra (ef_dora), Dex (em_alex) and the narrator (em_santa). Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
+# Branch spanish-samples: livelier commentators, samples (narration/emotion). Timbre from Kokoro (Apache 2.0), acting by Chatterbox (MIT).
 on:
   workflow_dispatch: {}
 permissions:
@@ -8,7 +8,7 @@ jobs:
   speak:
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { i: [0,1] } }
+    strategy: { fail-fast: false, matrix: { lang: [es,en], who: [L,D], ver: [A,B] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -22,13 +22,13 @@ jobs:
           from kokoro_onnx import Kokoro
           K=Kokoro("/tmp/k.onnx","/tmp/v.bin")
           ES="¡Bienvenidos de nuevo! ¡Qué día para una carrera! Las naves están en la línea, el público está de pie, y la verdad, no puedo esperar a ver quién sale primero."
-          SO="Hace mucho tiempo, seis pueblos vivían bajo la luz de seis soles. Cada uno aprendió a mirar el cielo, y cada uno creyó que su luz era la única."
-          for f,v,l,t,s in (("L","ef_dora","es-419",ES,1.05),("D","em_alex","es-419",ES,1.05),("N","em_santa","es-419",SO,0.9)):
-           a,r=K.create(t, voice=v, speed=s, lang=l); sf.write(f"/tmp/ref_{f}.wav",a,r); print(f,len(a)/r)
+          EN="Welcome back, everyone! What a day for racing! The ships are on the line, the crowd is on its feet, and I honestly cannot wait to see who gets away first!"
+          for f,v,l,t in (("es_L","ef_dora","es-419",ES),("es_D","em_alex","es-419",ES),("en_L","bf_emma","en-gb",EN),("en_D","am_fenrir","en-us",EN)):
+           a,r=K.create(t, voice=v, speed=1.05, lang=l); sf.write(f"/tmp/ref_{f}.wav",a,r); print(f,len(a)/r)
           P
       - run: |
           pip install -q "setuptools<80" "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git" soundfile faster-whisper huggingface_hub
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - run: python narration/spanish/record_es.py ${{ matrix.i }} 2
+      - run: python narration/emotion/sample.py ${{ matrix.lang }} ${{ matrix.who }} ${{ matrix.ver }}
       - uses: actions/upload-artifact@v4
-        with: { name: "es_bank_${{ matrix.i }}", path: out/*, retention-days: 7 }
+        with: { name: "emotion_${{ matrix.lang }}_${{ matrix.who }}_${{ matrix.ver }}", path: out/*, retention-days: 7 }

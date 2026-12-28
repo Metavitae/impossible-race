@@ -1,0 +1,21 @@
+# Only in the last race of a Grand Prix (founder, Dec 27: more emotion in the Final). Said before the usual lines of the same group. Recorded with the all-out voice (B).
+start|L|shout|¡Se apagan las luces en la Gran Final!
+start|D|shout|¡Treinta carreras, y todo termina esta noche!
+start|L|shout|¡Es la Gran Final! ¡Y se van, se van, se van!
+lead|L|shout|¡Tomas la punta! ¡No lo puedo creer!
+lead|D|shout|¡Vas primero en la Gran Final! ¡Aguanta, aguanta!
+lead|L|shout|¡Primer lugar, en la última carrera de todas!
+up|L|shout|¡Uno menos! ¡Vamos, vamos, vamos!
+up|D|shout|¡Qué rebase! ¡Qué rebase, en plena Final!
+down|D|shout|¡{s} se te mete! ¡Defiéndete!
+down|L|shout|¡No, no, no! ¡{s} te pasa en la Gran Final!
+mid_5|L|shout|¡Escuchen a ese público! ¡Nadie está sentado!
+mid_5|D|shout|¡Toda la temporada se juega en esta carrera!
+last_lap|L|shout|¡Última vuelta! ¡Aquí se decide todo!
+last_lap|D|shout|¡Es la última vuelta de la temporada!
+rival_wins|L|shout|¡{s} gana la Gran Final! ¡Pero tú sigue, sigue hasta la meta!
+win|D|shout|¡Ganaste! ¡Ganaste la Gran Final!
+win|L|shout|¡La Gran Final es tuya! ¡Qué locura!
+reply|L|shout|¡Dex, estoy temblando!
+reply|D|shout|¡Yo también, Lyra! ¡Yo también!
+reply|D|shout|¡Qué Final! ¡Qué Final, señoras y señores!

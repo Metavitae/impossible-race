@@ -1293,7 +1293,7 @@ class RaceActivity : Activity() {
         val k = if (watching || remote && !joined || r.out || r.raceDone() || over < 0 && r.lockT < 0.04f) 0f else if (over >= 0) 1f else r.lockT
         if (k <= 0f) { if (lockShown) { lockShown = false; lockHot = false; lockChip.animate().cancel(); lockChip.animate().alpha(0f).setDuration(160).start() }; return }
         val now = android.os.SystemClock.uptimeMillis(); if (k > 0.75f) lockHot = true; val hot = lockHot   // once the shot is coming it stays red until it is over
-        lockChip.put(if (over >= 0) tr("{0} IS LANDING ON YOU!", r.rivals.getOrNull(over)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) else if (hot) tr("CHANGE LANE!") else (r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) + tr(" AIMS AT YOU"))
+        lockChip.put(if (over >= 0) tr("{0} IS LANDING ON YOU!", r.rivals.getOrNull(over)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")) else if (hot) tr("CHANGE LANE!") else tr("{0} AIMS AT YOU", r.rivals.getOrNull(r.lockBy)?.name?.removePrefix("★")?.substringBefore(' ')?.uppercase() ?: tr("A RIVAL")))
         repaint(lockChip, (if (hot) 1 else 2)) { GradientDrawable().apply { cornerRadius = 14 * dp; setColor(if (hot) Color.argb(0xE6, 215, 30, 30) else Color.argb(0xCC, 210, 110, 20)) } }
         if (!lockShown) { lockShown = true; lockChip.animate().cancel(); lockChip.scaleX = 1.3f; lockChip.scaleY = 1.3f; lockChip.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(180).start(); buzz.touch(60, 0.8f) }
         if (now - lockBeep > (420 - 270 * k).toLong()) { lockBeep = now; sounds.play("beep", 0.35f + 0.25f * k, 1f + 0.5f * k) }

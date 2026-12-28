@@ -33,6 +33,17 @@ class Commentary(private val ctx: Context) {
     private class Variant(val who: Who, val parts: List<String>)
     private val bank = HashMap<String, List<Variant>>()
     private val clips = HashSet<String>()
+    /** Their recordings in the game's language (Spanish: narration/commentators/lines_es.txt). */
+    private val dir = L.voices
+    /**
+     * The last race of a Grand Prix has recordings of its own, far more excited (founder, Dec 27: "more emotion into the commentators while the
+     * final race"), and lines only heard there (groups "final_…", said before the usual ones). What is missing there is said in the usual voice.
+     */
+    private val finalDir = "${dir}_final"
+    private val finalClips = HashSet<String>()
+    private var inFinal = false
+    private fun recorded(f: String) = f in clips || (inFinal && f in finalClips)
+    private fun path(f: String) = if (inFinal && f in finalClips) "$finalDir/$f.ogg" else "$dir/$f.ogg"
     private var lastLine = ""
     val on = Settings.voicesOn(ctx)
     private val vol = Settings.voices(ctx)
@@ -43,13 +54,14 @@ class Commentary(private val ctx: Context) {
 
     init {
         try {
-            ctx.assets.list("voices")?.forEach { if (it.endsWith(".ogg")) clips.add(it.removeSuffix(".ogg")) }
-            val j = JSONObject(ctx.assets.open("voices/bank.json").bufferedReader().readText())
+            ctx.assets.list(dir)?.forEach { if (it.endsWith(".ogg")) clips.add(it.removeSuffix(".ogg")) }
+            ctx.assets.list(finalDir)?.forEach { if (it.endsWith(".ogg")) finalClips.add(it.removeSuffix(".ogg")) }
+            val j = JSONObject(ctx.assets.open("$dir/bank.json").bufferedReader().readText())
             for (g in j.keys()) { val a = j.getJSONArray(g); bank[g] = (0 until a.length()).map { i -> val o = a.getJSONObject(i); val p = o.getJSONArray("p"); Variant(if (o.getString("w") == "L") Who.LYRA else Who.DEX, (0 until p.length()).map { p.getString(it) }) } }
         } catch (e: Exception) { android.util.Log.e("SixSuns", "commentators", e) }
     }
     /** What they have to work with (for the race diary). */
-    fun voices(): String = "recorded, ${clips.size} sentences in ${bank.size} groups"
+    fun voices(): String = "recorded ($dir), ${clips.size} sentences in ${bank.size} groups, ${finalClips.size} for the Final"
 
     /**
      * One voice at a time (founder, Nov 12: they "stumble into each other's words or interrupt"). Lines wait in a short
@@ -96,7 +108,7 @@ class Commentary(private val ctx: Context) {
         fun over() { if (player !== m) return; player = null; m.release(); if (i + 1 < files.size) ui.postDelayed({ play(files, i + 1) }, 110) else play(files, files.size) }
         try {
             m.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            ctx.assets.openFd("voices/${files[i]}.ogg").use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            ctx.assets.openFd(path(files[i])).use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             m.setVolume(vol, vol); m.setOnCompletionListener { over() }; m.setOnErrorListener { _, _, _ -> over(); true }; m.setOnPreparedListener { it.start() }; m.prepareAsync()
         } catch (e: Exception) { android.util.Log.e("SixSuns", "voice ${files[i]}", e); over() }
     }
@@ -115,18 +127,21 @@ class Commentary(private val ctx: Context) {
         if (key in saidNow || (sunNow != 5 && "Umbra" in key)) return@mapNotNull null
         val said = v.parts.map { it.replace("{s}", ship ?: "{s}").replace("{n}", n?.toString() ?: "{n}").replace("{pl}", planet ?: "{pl}") }
         val f = said.map { file(v.who, it) }
-        if (said.any { '{' in it } || f.any { it !in clips }) null else Triple(v.who, said.joinToString(" "), f).also { keys[it.second] = key }
+        if (said.any { '{' in it } || f.any { !recorded(it) }) null else Triple(v.who, said.joinToString(" "), f).also { keys[it.second] = key }
     }
     private fun fresh(l: List<Triple<Who, String, List<String>>>) = l.filter { keys[it.second] !in RECENT }.randomOrNull() ?: l.minByOrNull { RECENT.indexOf(keys[it.second]) }
+    /** In the Final its own lines come first; once they are said, the usual ones. */
+    private fun pick(group: String, ship: String?, n: Int?, planet: String?, only: (Triple<Who, String, List<String>>) -> Boolean = { true }): Triple<Who, String, List<String>>? =
+        (if (inFinal) ready("final_" + if (group == "start_any") "start" else group, ship, n, planet).filter(only).randomOrNull() else null) ?: fresh(ready(group, ship, n, planet).filter(only))
     /** One line, sometimes with a ship's name shouted first, and sometimes the other one answers (after a breath). */
     private fun call(group: String, ship: String? = null, n: Int? = null, planet: String? = null, urgent: Boolean = false, reply: Float = 0.35f, shout: String? = null, mood: String = "excited", bad: Boolean = false, within: Long = 0) {
         if (!on) return
-        val l = fresh(ready(group, ship, n, planet)) ?: return
+        val l = pick(group, ship, n, planet) ?: return
         val cry = if (shout != null && Random.nextFloat() < 0.35f) ready("shout_$mood", shout, null, null).firstOrNull { it.first == l.first } else null
         val before = queue.size
         enqueue(Line(l.first, listOfNotNull(cry?.second, l.second).joinToString(" "), (cry?.third ?: emptyList()) + l.third, urgent, false, System.currentTimeMillis(), expires = if (within > 0) System.currentTimeMillis() + within else 0, key = keys[l.second] ?: ""))
         if (queue.size > before && Random.nextFloat() < reply) {
-            val a = fresh(ready("reply", null, null, null).filter { it.first != l.first && !(bad && it.second in CHEERFUL) }) ?: return
+            val a = pick("reply", null, null, null) { it.first != l.first && !(bad && it.second in CHEERFUL) } ?: return
             enqueue(Line(a.first, a.second, a.third, false, true, System.currentTimeMillis(), key = keys[a.second] ?: ""))
         }
     }
@@ -137,9 +152,10 @@ class Commentary(private val ctx: Context) {
 
     /** The lights go out. */
     fun start(r: Race, sun: String, planet: String, final: Boolean = false) {
-        last.clear(); ui.removeCallbacks(farewell); saidNow.clear()
+        last.clear(); ui.removeCallbacks(farewell); saidNow.clear(); inFinal = final
         // two lines that make no sense in the last race: there is no next planet, and the Star Captain is only now being made
-        if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.") }
+        if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.")
+            saidNow.add("LYRA¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!"); saidNow.add("DEXP{n}. Siempre queda el próximo planeta.") }
         sunNow = r.climate; hurtBy = ""; helpedBy = ""
         if (r.rivals.isEmpty()) call("start_ghost", urgent = true, reply = 0f)
         else call(if (r.rivals.size == 5 && Random.nextFloat() < 0.75f && ready("start", null, null, planet).isNotEmpty()) "start" else "start_any", planet = planet, urgent = true, reply = 0f)
@@ -270,5 +286,6 @@ class Commentary(private val ctx: Context) {
     fun stop() = hush()
 
     private companion object {
-        val RECENT = ArrayDeque<String>(); val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.") }
+        val RECENT = ArrayDeque<String>(); val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.", "¡Me encanta!", "Con permiso.", "¡Así se corre!", "Un clásico.",
+            "What a Final! What a Final, ladies and gentlemen!", "¡Qué Final! ¡Qué Final, señoras y señores!") }
 }

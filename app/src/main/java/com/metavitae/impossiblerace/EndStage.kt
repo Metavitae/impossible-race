@@ -65,7 +65,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
         try {
-            val cj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject(narration).getJSONArray("cues")
+            val cj = JSONObject(assets.open("${L.narration}/timing.json").bufferedReader().readText()).getJSONObject(narration).getJSONArray("cues")
             for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat() + voiceAt, c.getDouble(1).toFloat() + voiceAt, c.getString(2))) }
         } catch (e: Exception) { }
         root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
@@ -78,7 +78,7 @@ abstract class EndFilm : Activity(), Choreographer.FrameCallback {
         val skip = Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255), true).apply { text = tr("SKIP  ›"); setPadding((14 * dp).toInt(), (6 * dp).toInt(), (14 * dp).toInt(), (6 * dp).toInt()); setOnClickListener { leave() } }
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
         setContentView(root)
-        music = load(score, Settings.musicVol(this)); voice = load("narration/$narration.ogg", Settings.narrator(this))
+        music = load(score, Settings.musicVol(this)); voice = load("${L.narration}/$narration.ogg", Settings.narrator(this))
         val from = intent.getFloatExtra("from", 0f); t0 = SystemClock.uptimeMillis() - (from * 1000).toLong()
         if (from > voiceAt) voice?.let { if (from - voiceAt < it.duration / 1000f) it.seekTo(((from - voiceAt) * 1000).toInt()) else voiceOn = true }
         if (from > scoreAt) music?.seekTo(((from - scoreAt) * 1000).toInt())

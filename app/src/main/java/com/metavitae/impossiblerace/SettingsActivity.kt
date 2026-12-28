@@ -77,9 +77,9 @@ class SettingsActivity : Activity() {
 
         head(tr("VOLUME"), tr("Let go of a slider to hear it. The phone's own volume buttons still change everything together."))
         slider(tr("Music"), "musicVol", Settings.musicVol(this)) { v -> hear(v) { MediaPlayer.create(this, R.raw.fanfare_track) } }
-        slider(tr("Narrator"), "narrator", Settings.narrator(this)) { v -> hear(v) { asset("narration/sun0.ogg") } }
+        slider(tr("Narrator"), "narrator", Settings.narrator(this)) { v -> hear(v) { asset("${L.narration}/sun0.ogg") } }
         toggle(tr("Commentators Lyra and Dex"), "voicesOn", Settings.voicesOn(this))
-        slider(tr("Commentators"), "voices", Settings.voices(this)) { v -> hear(v) { asset("voices/l_nice_move.ogg") } }
+        slider(tr("Commentators"), "voices", Settings.voices(this)) { v -> hear(v) { asset(if (L.spanish) "voices_es/l_que_buena_maniobra.ogg" else "voices/l_nice_move.ogg") } }
         slider(tr("Sound effects"), "fx", Settings.fx(this)) { v -> withSounds { it.fxVol = v; it.play("pickup") } }
         slider(tr("Engines and whoosh"), "engines", Settings.engines(this)) { v -> withSounds { it.loopVol = v; it.loop("try", "engine", 0.6f, 0f, 1f); ui.postDelayed({ it.stopLoop("try") }, 1000) } }
 

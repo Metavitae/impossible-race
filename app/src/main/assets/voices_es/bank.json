@@ -1,0 +1,1984 @@
+{
+"start": [
+{
+"w": "L",
+"p": [
+"¡Se apagan las luces! ¡Seis naves, y un solo ganador en {pl}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Aquí vamos, {pl}! Nadie quiere llegar al último a la primera curva."
+]
+}
+],
+"start_any": [
+{
+"w": "L",
+"p": [
+"¡Luz verde! ¡Y arrancan!"
+]
+},
+{
+"w": "D",
+"p": [
+"Motores encendidos. Seis pilotos, un ganador. Esto se va a poner bueno."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Vamos, vamos, vamos! ¡Ya salieron!"
+]
+},
+{
+"w": "D",
+"p": [
+"Tres vueltas, seis naves. A ver quién tiene más ganas."
+]
+}
+],
+"start_ghost": [
+{
+"w": "L",
+"p": [
+"¡Solo tú y tu fantasma! ¡Supera tu mejor vuelta!"
+]
+},
+{
+"w": "D",
+"p": [
+"Carrera contra el fantasma. Tu único rival es tu mejor tiempo."
+]
+}
+],
+"lead": [
+{
+"w": "L",
+"p": [
+"¡Y tomas la delantera!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Primer lugar! ¡Ahora, a defenderlo!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Vas a la cabeza del Grand Prix de los Seis Soles! ¡La luz es tuya!"
+]
+},
+{
+"w": "D",
+"p": [
+"Primer lugar. Ahora todos van viendo tus motores."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Sí! ¡Vas al frente!"
+]
+},
+{
+"w": "D",
+"p": [
+"La punta es tuya. Ahora viene lo difícil."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Delante de ti solo hay estrellas!"
+]
+}
+],
+"up": [
+{
+"w": "L",
+"p": [
+"¡Qué buena maniobra!",
+"¡Ya vas en P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Rebase limpio.",
+"Vas en P{n}."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Pasaste de largo!",
+"¡Ya vas en P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Uno más que se queda atrás.",
+"Vas en P{n}."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Ahora sigue {s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡{s}, cuidado atrás!"
+]
+}
+],
+"down": [
+{
+"w": "L",
+"p": [
+"¡Ay, no! ¡{s} se te mete!",
+"¡Bajas al P{n}!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡{s} te pasa!",
+"¡Bajas al P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Perdiste un lugar contra {s}.",
+"Ahora vas en P{n}. A pelear."
+]
+},
+{
+"w": "D",
+"p": [
+"{s} encontró un hueco.",
+"Ahora vas en P{n}. A pelear."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Te pasaron!",
+"¡Bajas al P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Con calma.",
+"Ahora vas en P{n}. A pelear."
+]
+}
+],
+"hit_them": [
+{
+"w": "L",
+"p": [
+"¡Le diste de lleno a {s}!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Pum! ¡{s} está dando vueltas!"
+]
+},
+{
+"w": "D",
+"p": [
+"Le diste a {s}. Eso la va a frenar."
+]
+},
+{
+"w": "D",
+"p": [
+"{s} recibe el golpe. Sin piedad."
+]
+}
+],
+"hit_oil": [
+{
+"w": "L",
+"p": [
+"¡Aceite! ¡No hay nada de agarre!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Directo al aceite! ¡Con cuidado!"
+]
+},
+{
+"w": "D",
+"p": [
+"Resbaloso. Alguien te dejó un regalito en la pista."
+]
+},
+{
+"w": "D",
+"p": [
+"Solo espera. El agarre regresa."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Resbalas por todos lados! ¿De quién era ese aceite?"
+]
+}
+],
+"hit_ice": [
+{
+"w": "L",
+"p": [
+"¡Bomba de hielo! ¡Te vas un carril!"
+]
+},
+{
+"w": "D",
+"p": [
+"Te congelaron. Eso fue una bomba de hielo."
+]
+},
+{
+"w": "D",
+"p": [
+"Había hielo en la pista, y tú lo encontraste."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Por un segundo fuiste un cubo de hielo!"
+]
+}
+],
+"hit_glue": [
+{
+"w": "L",
+"p": [
+"¡Qué pegajoso! ¡Sal de ese carril!"
+]
+},
+{
+"w": "D",
+"p": [
+"Pegamento. Como mosca en la miel."
+]
+},
+{
+"w": "D",
+"p": [
+"Directo al pegamento. Eso le duele a la velocidad."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Pegamento! ¡Vamos, despégate!"
+]
+}
+],
+"hit_rock": [
+{
+"w": "L",
+"p": [
+"¡Un meteorito! ¡Te mandó de lado!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Golpe de roca! ¡Aguanta, aguanta!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ese meteorito tenía tu nombre."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Pum! ¡Directo contra una roca!"
+]
+},
+{
+"w": "D",
+"p": [
+"El espacio está lleno de rocas. Encontraste otra."
+]
+},
+{
+"w": "D",
+"p": [
+"Auch. Sacúdete y sigue."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Esa roca salió de la nada!"
+]
+},
+{
+"w": "D",
+"p": [
+"Un día esa roca les va a contar a sus amigas de ti."
+]
+}
+],
+"too_fast": [
+{
+"w": "L",
+"p": [
+"¡Muy rápido en esa curva!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Demasiada velocidad! ¡Qué trompo!"
+]
+},
+{
+"w": "D",
+"p": [
+"Frenos. Antes de las curvas se usan los frenos."
+]
+},
+{
+"w": "D",
+"p": [
+"Esa curva era más chica de lo que pensabas."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Uy! ¡Y das la vuelta completa!"
+]
+},
+{
+"w": "D",
+"p": [
+"Entra lento, sal rápido. Pruébalo en la próxima."
+]
+}
+],
+"rocketed": [
+{
+"w": "L",
+"p": [
+"¡Te dio un cohete! ¡Estás dando vueltas!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Bum! ¡Alguien te lanzó un cohete!"
+]
+},
+{
+"w": "D",
+"p": [
+"Un cohete. Eso te va a costar un lugar o dos."
+]
+}
+],
+"knocked_out": [
+{
+"w": "L",
+"p": [
+"¡Sacaste a {s} de la carrera!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡{s} ya no sigue! ¡Y fuiste tú!"
+]
+}
+],
+"rival_down": [
+{
+"w": "L",
+"p": [
+"¡Ay! ¡{s} queda fuera de la carrera!"
+]
+},
+{
+"w": "D",
+"p": [
+"Perdemos a {s}. Demasiado daño."
+]
+},
+{
+"w": "D",
+"p": [
+"{s} ya tuvo suficiente."
+]
+}
+],
+"you_out": [
+{
+"w": "L",
+"p": [
+"¡Fuera de la carrera! ¡Quédate a ver, que esto sigue!"
+]
+},
+{
+"w": "D",
+"p": [
+"Hasta aquí. La nave ya no aguanta más. Quedas fuera."
+]
+},
+{
+"w": "D",
+"p": [
+"Tu nave terminó por hoy. Mira y aprende."
+]
+}
+],
+"leap": [
+{
+"w": "L",
+"p": [
+"¡Qué salto! ¡Y qué aterrizaje!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Salta y aterriza! ¡Al público le encanta!"
+]
+},
+{
+"w": "D",
+"p": [
+"Mira cuánto tiempo en el aire. Y cae limpio."
+]
+},
+{
+"w": "D",
+"p": [
+"Arriba, por encima y abajo. Como si fuera fácil."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Volando! ¡Y clavas el aterrizaje!"
+]
+}
+],
+"warp": [
+{
+"w": "L",
+"p": [
+"¡Turbo! ¡Mira esa velocidad!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Turbo encendido! ¡Agárrate de algo!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahí va el turbo."
+]
+}
+],
+"moon": [
+{
+"w": "L",
+"p": [
+"¡Pasaste la Luna! ¡Qué órbita tan hermosa!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Qué paso por la Luna!"
+]
+},
+{
+"w": "D",
+"p": [
+"Le da la vuelta a la Luna y baja. Perfecto."
+]
+}
+],
+"fall": [
+{
+"w": "L",
+"p": [
+"¡Se sale de la rampa, directo a la oscuridad!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Ay, falló el aterrizaje!"
+]
+},
+{
+"w": "D",
+"p": [
+"Esa no era la marcha para esa rampa. Y para abajo."
+]
+},
+{
+"w": "D",
+"p": [
+"Para abajo. No te preocupes, te ponemos de vuelta."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Ay, no! ¡Se fue por el borde!"
+]
+}
+],
+"rival_wins": [
+{
+"w": "L",
+"p": [
+"¡{s} se lleva la bandera! ¡A pelear por lo demás!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Gana {s}! Pero los lugares todavía cuentan."
+]
+}
+],
+"last_lap": [
+{
+"w": "L",
+"p": [
+"¡Última vuelta!",
+"¡Vas en P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"Falta una vuelta.",
+"Vas en P{n}."
+]
+}
+],
+"win": [
+{
+"w": "L",
+"p": [
+"¡Ganaste! ¡Qué carrera!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!"
+]
+},
+{
+"w": "D",
+"p": [
+"Victoria bajo los Seis Soles. Saluda al público."
+]
+},
+{
+"w": "D",
+"p": [
+"¡Ganaste! ¡Qué manera de volar!"
+]
+},
+{
+"w": "D",
+"p": [
+"Primer lugar. Nada mal. Nada mal."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Victoria! ¡Escucha a ese público!"
+]
+}
+],
+"podium": [
+{
+"w": "L",
+"p": [
+"¡P{n}! ¡Subes al podio!"
+]
+},
+{
+"w": "D",
+"p": [
+"Podio, en P{n}. Bien corrido."
+]
+}
+],
+"finished": [
+{
+"w": "L",
+"p": [
+"¡Cruzas la meta en P{n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"P{n}. Siempre queda el próximo planeta."
+]
+}
+],
+"ramp_slow": [
+{
+"w": "L",
+"p": [
+"¡Viene rampa! ¡Acelera, marcha {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Muy lento para esa rampa! ¡Marcha {n}!"
+]
+}
+],
+"ramp_fast": [
+{
+"w": "L",
+"p": [
+"¡Viene rampa! ¡Frena, marcha {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Muy rápido para esa rampa! ¡Marcha {n}!"
+]
+}
+],
+"moon_slow": [
+{
+"w": "L",
+"p": [
+"¡Viene la Luna! ¡Más rápido, marcha {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Muy lento para la Luna! ¡Marcha {n}!"
+]
+}
+],
+"moon_fast": [
+{
+"w": "L",
+"p": [
+"¡Viene la Luna! ¡Frena, marcha {n}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Con calma! ¡La Luna pide marcha {n}!"
+]
+}
+],
+"moon_ok": [
+{
+"w": "L",
+"p": [
+"¡Viene la Luna! ¡Velocidad perfecta, no la sueltes!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahí está la Luna. Vas bien. No toques nada."
+]
+}
+],
+"ramp_locked": [
+{
+"w": "L",
+"p": [
+"¡Esa es la marcha!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahora sí, buena velocidad."
+]
+}
+],
+"moon_locked": [
+{
+"w": "L",
+"p": [
+"¡Eso es! ¡A darle la vuelta a la Luna!"
+]
+},
+{
+"w": "D",
+"p": [
+"Perfecto. Así pasas la Luna."
+]
+}
+],
+"reply": [
+{
+"w": "L",
+"p": [
+"¡Increíble!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Eso no lo vi venir!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Ay, por favor!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Así se corre!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Me encanta!"
+]
+},
+{
+"w": "L",
+"p": [
+"Qué valor. Pero qué valor."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Por esto amo mi trabajo!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Mi corazón no aguanta esto!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Guau!"
+]
+},
+{
+"w": "L",
+"p": [
+"Aquí nadie se rinde."
+]
+},
+{
+"w": "L",
+"p": [
+"¿Viste eso, Dex?"
+]
+},
+{
+"w": "D",
+"p": [
+"Con calma."
+]
+},
+{
+"w": "D",
+"p": [
+"Eso ya lo había visto. No muchas veces."
+]
+},
+{
+"w": "D",
+"p": [
+"Eso va a dejar marca."
+]
+},
+{
+"w": "D",
+"p": [
+"Un clásico."
+]
+},
+{
+"w": "D",
+"p": [
+"Con permiso."
+]
+},
+{
+"w": "D",
+"p": [
+"Mmm. Atrevido."
+]
+},
+{
+"w": "D",
+"p": [
+"Lo vi, Lyra. Todavía no sé si creerlo."
+]
+},
+{
+"w": "D",
+"p": [
+"Eso es pilotar de verdad."
+]
+},
+{
+"w": "D",
+"p": [
+"Necesito una galleta."
+]
+},
+{
+"w": "D",
+"p": [
+"Eso solito ya valió el boleto."
+]
+},
+{
+"w": "D",
+"p": [
+"Mi abuela maneja así."
+]
+},
+{
+"w": "D",
+"p": [
+"Interesante decisión."
+]
+}
+],
+"shout_excited": [
+{
+"w": "L",
+"p": [
+"¡{s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡{s}!"
+]
+}
+],
+"shout_worried": [
+{
+"w": "L",
+"p": [
+"¡Ay, no, {s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Uy, no, {s}!"
+]
+}
+],
+"shout_amazed": [
+{
+"w": "L",
+"p": [
+"¡Guau! ¡{s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Pero miren a {s}!"
+]
+}
+],
+"sun_0": [
+{
+"w": "L",
+"p": [
+"¡Bienvenidos a Auren, el Sol dorado! ¡Cielo tranquilo, carrera pareja!"
+]
+},
+{
+"w": "D",
+"p": [
+"Auren es el Sol amable. Si pierdes aquí, no le eches la culpa al clima."
+]
+},
+{
+"w": "L",
+"p": [
+"Bajo Auren hay buen agarre en todos lados. ¡Confía en tu nave!"
+]
+}
+],
+"sun_1": [
+{
+"w": "L",
+"p": [
+"¡Cobre gira rápido, y su viento también! ¡Fíjate hacia dónde sopla!"
+]
+},
+{
+"w": "D",
+"p": [
+"Cobre. Agárrate el casco. Aquí el viento muerde."
+]
+},
+{
+"w": "D",
+"p": [
+"Bajo Cobre corres contra cinco rivales y el viento."
+]
+}
+],
+"sun_3": [
+{
+"w": "L",
+"p": [
+"¡Cian, el Sol helado! ¡Aquí todo resbala!"
+]
+},
+{
+"w": "D",
+"p": [
+"Cian. Frena antes. Y luego, un poquito antes de eso."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Allá afuera hace un frío terrible! ¡Los frenos están medio dormidos!"
+]
+}
+],
+"sun_4": [
+{
+"w": "L",
+"p": [
+"¡Dos Soles, dos atracciones! ¡Bienvenidos a Albor!"
+]
+},
+{
+"w": "D",
+"p": [
+"Albor no se decide. Izquierda, derecha, izquierda, derecha."
+]
+},
+{
+"w": "D",
+"p": [
+"Los gemelos jalan para un lado, y luego para el otro. Apréndete el ritmo."
+]
+}
+],
+"sun_5": [
+{
+"w": "L",
+"p": [
+"Umbra, el Sol que se apaga. ¡La luz no va a durar!"
+]
+},
+{
+"w": "D",
+"p": [
+"Umbra. Apréndete dónde están las curvas. No siempre las vas a ver."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Enciendan sus luces! ¡Bajo Umbra se pone oscuro!"
+]
+}
+],
+"mid_0": [
+{
+"w": "D",
+"p": [
+"Auren les da a todos la misma oportunidad. Ahora todo está en tus manos."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Bajo el Sol dorado no hay pretextos! ¡Esto es pura carrera!"
+]
+}
+],
+"mid_1": [
+{
+"w": "L",
+"p": [
+"¡El viento está cambiando! ¡Lo que te ayudaba, ahora te va a estorbar!"
+]
+},
+{
+"w": "D",
+"p": [
+"He visto a ese viento robarse más carreras que cualquier piloto."
+]
+}
+],
+"mid_2": [
+{
+"w": "D",
+"p": [
+"Hasta acá arriba me llega el olor de los motores."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Cada vez hace más calor allá afuera!"
+]
+}
+],
+"mid_3": [
+{
+"w": "L",
+"p": [
+"¡Nadie se atreve a frenar tarde en este hielo!"
+]
+},
+{
+"w": "D",
+"p": [
+"Se me congeló el café. Qué lugar tan lindo, Cian."
+]
+}
+],
+"mid_4": [
+{
+"w": "D",
+"p": [
+"Baila con los gemelos. No te pelees con ellos."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Para allá y para acá, para allá y para acá! ¡Ya me mareé!"
+]
+}
+],
+"mid_5": [
+{
+"w": "D",
+"p": [
+"Aquí todos los pilotos tienen un poco de miedo. Los buenos lo aprovechan."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Allá abajo solo veo lucecitas que se mueven!"
+]
+}
+],
+"wind_soon": [
+{
+"w": "L",
+"p": [
+"¡Viene viento de lado!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahí viene el viento. Mantén tu línea."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Prepárate, ya va a soplar!"
+]
+},
+{
+"w": "D",
+"p": [
+"Esa ráfaga se oye venir."
+]
+}
+],
+"wind": [
+{
+"w": "L",
+"p": [
+"¡El viento se lleva la nave!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Uy! ¡Te movió un carril entero!"
+]
+},
+{
+"w": "D",
+"p": [
+"Así es Cobre. Te empuja de lado."
+]
+},
+{
+"w": "D",
+"p": [
+"El viento dijo: hazte a un lado. Y te hiciste."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Qué ráfaga! ¡Regresa a tu línea!"
+]
+}
+],
+"wind_rail": [
+{
+"w": "L",
+"p": [
+"¡El viento te estrella contra el borde!"
+]
+},
+{
+"w": "D",
+"p": [
+"No hay a dónde ir. El viento te clava en el borde."
+]
+}
+],
+"tail": [
+{
+"w": "L",
+"p": [
+"¡Llevas el viento a favor! ¡Vuela!"
+]
+},
+{
+"w": "D",
+"p": [
+"Viento a favor. Velocidad gratis. Tómala."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Mira nada más! ¡El viento te va empujando!"
+]
+}
+],
+"head": [
+{
+"w": "L",
+"p": [
+"¡Directo contra el viento! ¡Es como correr en sopa!"
+]
+},
+{
+"w": "D",
+"p": [
+"Viento de frente. Ahora todo cuesta más."
+]
+},
+{
+"w": "D",
+"p": [
+"Paciencia. Este viento va a cambiar."
+]
+}
+],
+"wind_cost": [
+{
+"w": "L",
+"p": [
+"¡Y el viento te cuesta un lugar!"
+]
+},
+{
+"w": "D",
+"p": [
+"Una ráfaga, un lugar menos. Así es Cobre."
+]
+}
+],
+"tail_gain": [
+{
+"w": "L",
+"p": [
+"¡Usaste el viento para rebasar! ¡Qué inteligencia!"
+]
+},
+{
+"w": "D",
+"p": [
+"Así se hace. Deja que el viento los rebase por ti."
+]
+}
+],
+"burst": [
+{
+"w": "L",
+"p": [
+"¡Una llamarada! ¡Justo en tu carril!"
+]
+},
+{
+"w": "D",
+"p": [
+"Te metiste al horno. Estaba abierto."
+]
+}
+],
+"slide": [
+{
+"w": "L",
+"p": [
+"¡Resbala, resbala! ¡Frena antes!"
+]
+},
+{
+"w": "D",
+"p": [
+"El hielo no discute. Solo te suelta."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Uy, mira ese derrape!"
+]
+},
+{
+"w": "D",
+"p": [
+"Con calma. Aquí los frenos muerden tarde."
+]
+}
+],
+"ice_spin": [
+{
+"w": "L",
+"p": [
+"¡Vueltas y vueltas sobre el hielo!"
+]
+},
+{
+"w": "D",
+"p": [
+"Qué bonito giro. Deporte equivocado."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Esta la ganó el hielo! ¡Qué trompo!"
+]
+}
+],
+"ice_cost": [
+{
+"w": "L",
+"p": [
+"¡Un resbalón en el hielo, y adiós a un lugar!"
+]
+},
+{
+"w": "D",
+"p": [
+"El hielo te quitó un lugar. Y no los devuelve."
+]
+}
+],
+"twins_soon": [
+{
+"w": "L",
+"p": [
+"¡Los gemelos están girando! ¡Ahí viene!"
+]
+},
+{
+"w": "D",
+"p": [
+"Prepárate. El jalón está por cambiar."
+]
+},
+{
+"w": "D",
+"p": [
+"Ahora del otro lado. Espéralo."
+]
+}
+],
+"twins": [
+{
+"w": "L",
+"p": [
+"¡Los gemelos te jalan!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahí está el jalón. Muy puntual."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Epa! ¡Allá vas, al otro lado!"
+]
+},
+{
+"w": "D",
+"p": [
+"Déjate llevar, y luego corrige."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Te jaló un carril entero! ¡Vuelve a tu línea!"
+]
+}
+],
+"twins_rail": [
+{
+"w": "L",
+"p": [
+"¡Te jaló directo contra el borde!"
+]
+},
+{
+"w": "D",
+"p": [
+"Mal carril para ese jalón. Le diste un beso al borde."
+]
+}
+],
+"twins_cost": [
+{
+"w": "L",
+"p": [
+"¡Los gemelos acaban de regalar tu lugar!"
+]
+},
+{
+"w": "D",
+"p": [
+"Perdiste el ritmo, y con él un lugar."
+]
+}
+],
+"dark_soon": [
+{
+"w": "L",
+"p": [
+"¡Se va la luz! ¡Memoriza esta pista!"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahí viene la oscuridad. Ojos en los bordes."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Umbra está cerrando el ojo!"
+]
+}
+],
+"dark": [
+{
+"w": "L",
+"p": [
+"¡Oscuridad total! ¡Sigue tus propias luces!"
+]
+},
+{
+"w": "D",
+"p": [
+"Bueno. Yo no veo nada. ¿Y tú?"
+]
+},
+{
+"w": "D",
+"p": [
+"Confía en tus luces. Confía en tus manos."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Está negro como la noche, y nadie baja la velocidad!"
+]
+}
+],
+"light": [
+{
+"w": "L",
+"p": [
+"¡Volvió la luz! ¿Quién sigue en la pista?"
+]
+},
+{
+"w": "D",
+"p": [
+"Ahí está el Sol otra vez. Qué gusto verlos a todos."
+]
+},
+{
+"w": "D",
+"p": [
+"Luz. A ver, contemos las naves."
+]
+}
+],
+"dark_cost": [
+{
+"w": "L",
+"p": [
+"¡Alguien te pasó en la oscuridad!"
+]
+},
+{
+"w": "D",
+"p": [
+"No los viste venir. Literalmente."
+]
+}
+],
+"dark_gain": [
+{
+"w": "L",
+"p": [
+"¡Los pasaste a oscuras! ¿Cómo viste eso?"
+]
+},
+{
+"w": "D",
+"p": [
+"Rebasar en plena oscuridad. Para eso hay que tener valor."
+]
+}
+],
+"pulled": [
+{
+"w": "L",
+"p": [
+"¡Te está jalando! ¡Corrige!"
+]
+},
+{
+"w": "D",
+"p": [
+"Sigue las flechas y verás a dónde te lleva."
+]
+},
+{
+"w": "D",
+"p": [
+"Un jaloncito. Corrige."
+]
+}
+],
+"gust": [
+{
+"w": "L",
+"p": [
+"¡Una ráfaga cruza toda la pista!"
+]
+},
+{
+"w": "D",
+"p": [
+"Cruzaste esa línea de viento en mal momento."
+]
+}
+],
+"ice_zone": [
+{
+"w": "L",
+"p": [
+"¡Escarcha en el piso! ¡Suavecito!"
+]
+},
+{
+"w": "D",
+"p": [
+"Zona resbalosa. Manos suaves."
+]
+}
+],
+"glue_zone": [
+{
+"w": "L",
+"p": [
+"¡Charco de pegamento! ¡Cambia de carril!"
+]
+},
+{
+"w": "D",
+"p": [
+"Verde es pegamento. No es siga."
+]
+}
+],
+"ring": [
+{
+"w": "L",
+"p": [
+"¡El anillo te lleva!"
+]
+},
+{
+"w": "D",
+"p": [
+"Montas el anillo. Qué belleza."
+]
+},
+{
+"w": "L",
+"p": [
+"¡Impulso del anillo! ¡Mírate nada más!"
+]
+}
+],
+"slow_time": [
+{
+"w": "L",
+"p": [
+"¡El tiempo se hace lento para los demás!"
+]
+},
+{
+"w": "D",
+"p": [
+"Cinco naves en cámara lenta. Qué buen truco."
+]
+},
+{
+"w": "D",
+"p": [
+"Te compraste un poco de tiempo. Úsalo."
+]
+}
+],
+"bye": [
+{
+"w": "L",
+"p": [
+"¡Eso es todo de nuestra parte! ¡Qué espectáculo!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Gracias a todos por estar aquí!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Y esa fue la carrera! ¡Un gran aplauso para todos!"
+]
+},
+{
+"w": "L",
+"p": [
+"De parte de Dex y mía, ¡gracias por vernos!"
+]
+},
+{
+"w": "D",
+"p": [
+"Eso es todo desde la cabina. Vuelen con cuidado a casa."
+]
+},
+{
+"w": "D",
+"p": [
+"Se me acabó la voz, y también la galleta. Adiós a todos."
+]
+},
+{
+"w": "D",
+"p": [
+"Gracias por venir. Cuidado con los asteroides a la salida."
+]
+},
+{
+"w": "D",
+"p": [
+"De parte de Lyra y mía, adiós y cielos despejados."
+]
+}
+],
+"invite": [
+{
+"w": "L",
+"p": [
+"¡No se vayan lejos! ¡Ya viene la próxima carrera!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Las mismas seis naves, el mismo corazón! ¡Nos vemos en la próxima carrera!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Regresen a la próxima! ¡No se la van a querer perder!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Traigan a sus amigos a la próxima carrera! ¡Siempre hay lugar para estacionarse!"
+]
+},
+{
+"w": "D",
+"p": [
+"La próxima carrera no se va a ver sola. Allá nos vemos."
+]
+},
+{
+"w": "D",
+"p": [
+"No muevan la nave. Viene otra carrera."
+]
+},
+{
+"w": "D",
+"p": [
+"Nos vemos en la próxima. Te aparto un lugar."
+]
+},
+{
+"w": "D",
+"p": [
+"Próxima carrera, las mismas voces. Me temo que les tocamos nosotros."
+]
+}
+],
+"captain": [
+{
+"w": "L",
+"p": [
+"¡Tenemos nuevo Capitán Estelar!",
+"¡{s} gana el Grand Prix!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡{s}!",
+"¡Nuevo Capitán Estelar de los Seis Soles!"
+]
+},
+{
+"w": "D",
+"p": [
+"Treinta carreras, seis Soles, y un solo Capitán Estelar.",
+"¡Es {s}!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡{s} se lleva el Grand Prix!",
+"¡Viva el nuevo Capitán Estelar!"
+]
+}
+],
+"captain_you": [
+{
+"w": "L",
+"p": [
+"¡Lo lograste! ¡Eres Capitán Estelar!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡El Grand Prix es tuyo! ¡Saludos, Capitán Estelar!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Treinta carreras, seis Soles, y el Capitán Estelar eres tú!"
+]
+},
+{
+"w": "D",
+"p": [
+"Esperé toda la temporada para decir esto. ¡Felicidades, Capitán Estelar!"
+]
+}
+],
+"captain_cheer": [
+{
+"w": "L",
+"p": [
+"¡Iluminen el cielo! ¡Todas las bocinas, todas las luces, todo!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Escuchen eso! ¡Toda la galaxia está tocando la bocina!"
+]
+},
+{
+"w": "D",
+"p": [
+"He narrado muchas carreras. ¡Nunca había visto una fiesta como esta!"
+]
+},
+{
+"w": "D",
+"p": [
+"No estoy llorando. Es el humo."
+]
+}
+],
+"bye_gp": [
+{
+"w": "L",
+"p": [
+"Este es nuestro último adiós de la temporada. ¡Gracias a todos!"
+]
+},
+{
+"w": "L",
+"p": [
+"De todo corazón, ¡gracias por treinta carreras maravillosas!"
+]
+},
+{
+"w": "D",
+"p": [
+"Treinta carreras, y las narraría todas otra vez. Adiós, amigos."
+]
+},
+{
+"w": "D",
+"p": [
+"Por última vez en esta temporada, de parte de Lyra y mía, adiós."
+]
+}
+],
+"invite_gp": [
+{
+"w": "L",
+"p": [
+"¡Nos vemos en el próximo Grand Prix!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡El próximo Grand Prix te espera! ¡Ven por el título de Capitán Estelar!"
+]
+},
+{
+"w": "D",
+"p": [
+"Que descansen esos motores. Nos vemos en el próximo Grand Prix."
+]
+},
+{
+"w": "D",
+"p": [
+"Nuevo Grand Prix, nuevo Capitán Estelar. ¡No falten!"
+]
+}
+],
+"final_start": [
+{
+"w": "L",
+"p": [
+"¡Se apagan las luces en la Gran Final!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Treinta carreras, y todo termina esta noche!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Es la Gran Final! ¡Y se van, se van, se van!"
+]
+}
+],
+"final_lead": [
+{
+"w": "L",
+"p": [
+"¡Tomas la punta! ¡No lo puedo creer!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Vas primero en la Gran Final! ¡Aguanta, aguanta!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Primer lugar, en la última carrera de todas!"
+]
+}
+],
+"final_up": [
+{
+"w": "L",
+"p": [
+"¡Uno menos! ¡Vamos, vamos, vamos!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Qué rebase! ¡Qué rebase, en plena Final!"
+]
+}
+],
+"final_down": [
+{
+"w": "D",
+"p": [
+"¡{s} se te mete! ¡Defiéndete!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡No, no, no! ¡{s} te pasa en la Gran Final!"
+]
+}
+],
+"final_mid_5": [
+{
+"w": "L",
+"p": [
+"¡Escuchen a ese público! ¡Nadie está sentado!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Toda la temporada se juega en esta carrera!"
+]
+}
+],
+"final_last_lap": [
+{
+"w": "L",
+"p": [
+"¡Última vuelta! ¡Aquí se decide todo!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Es la última vuelta de la temporada!"
+]
+}
+],
+"final_rival_wins": [
+{
+"w": "L",
+"p": [
+"¡{s} gana la Gran Final! ¡Pero tú sigue, sigue hasta la meta!"
+]
+}
+],
+"final_win": [
+{
+"w": "D",
+"p": [
+"¡Ganaste! ¡Ganaste la Gran Final!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡La Gran Final es tuya! ¡Qué locura!"
+]
+}
+],
+"final_reply": [
+{
+"w": "L",
+"p": [
+"¡Dex, estoy temblando!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Yo también, Lyra! ¡Yo también!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Qué Final! ¡Qué Final, señoras y señores!"
+]
+}
+]
+}

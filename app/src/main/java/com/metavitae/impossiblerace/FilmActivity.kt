@@ -94,13 +94,13 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         root.addView(skip, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { rightMargin = (14 * dp).toInt(); topMargin = (6 * dp).toInt() })
         setContentView(root)
         try {
-            val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject("sun$sunIx")
+            val tj = JSONObject(assets.open("${L.narration}/timing.json").bufferedReader().readText()).getJSONObject("sun$sunIx")
             val cj = tj.getJSONArray("cues")
             for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat() + PRE, c.getDouble(1).toFloat() + PRE, c.getString(2))) }
             makePlan(tj.getDouble("length").toFloat())?.let { plan = it }
         } catch (e: Exception) { }
         music = play("film/${FILES[sunIx]}_score.ogg", Settings.musicVol(this) * duck)
-        voice = load("narration/sun$sunIx.ogg", Settings.narrator(this))
+        voice = load("${L.narration}/sun$sunIx.ogg", Settings.narrator(this))
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)
     }

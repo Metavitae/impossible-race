@@ -1970,5 +1970,143 @@
 "A new Grand Prix, a new Star Captain. Be there!"
 ]
 }
+],
+"final_start": [
+{
+"w": "L",
+"p": [
+"Lights out for the Grand Final!"
+]
+},
+{
+"w": "D",
+"p": [
+"Thirty races, and it all ends tonight!"
+]
+},
+{
+"w": "L",
+"p": [
+"This is the Grand Final! And they're off, they're off!"
+]
+}
+],
+"final_lead": [
+{
+"w": "L",
+"p": [
+"You take the lead! I can't believe it!"
+]
+},
+{
+"w": "D",
+"p": [
+"You're leading the Grand Final! Hold on, hold on!"
+]
+},
+{
+"w": "L",
+"p": [
+"First place, in the last race of them all!"
+]
+}
+],
+"final_up": [
+{
+"w": "L",
+"p": [
+"One down! Come on, come on!"
+]
+},
+{
+"w": "D",
+"p": [
+"What a pass! What a pass, in the Final!"
+]
+}
+],
+"final_down": [
+{
+"w": "D",
+"p": [
+"{s} dives inside! Defend it!"
+]
+},
+{
+"w": "L",
+"p": [
+"No, no, no! {s} gets you in the Grand Final!"
+]
+}
+],
+"final_mid_5": [
+{
+"w": "L",
+"p": [
+"Listen to that crowd! Nobody is sitting down!"
+]
+},
+{
+"w": "D",
+"p": [
+"The whole season comes down to this race!"
+]
+}
+],
+"final_last_lap": [
+{
+"w": "L",
+"p": [
+"Final lap! Everything is decided right here!"
+]
+},
+{
+"w": "D",
+"p": [
+"This is the last lap of the season!"
+]
+}
+],
+"final_rival_wins": [
+{
+"w": "L",
+"p": [
+"{s} wins the Grand Final! But keep going, all the way to the line!"
+]
+}
+],
+"final_win": [
+{
+"w": "D",
+"p": [
+"You won! You won the Grand Final!"
+]
+},
+{
+"w": "L",
+"p": [
+"The Grand Final is yours! Unbelievable!"
+]
+}
+],
+"final_reply": [
+{
+"w": "L",
+"p": [
+"Dex, I'm shaking!"
+]
+},
+{
+"w": "D",
+"p": [
+"So am I, Lyra! So am I!"
+]
+},
+{
+"w": "D",
+"p": [
+"What a Final! What a Final, ladies and gentlemen!"
+]
+}
 ]
 }

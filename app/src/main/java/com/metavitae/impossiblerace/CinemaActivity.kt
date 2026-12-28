@@ -67,7 +67,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
 
         val key = when (mode) { "origin" -> "origin"; "end" -> "end"; else -> "sun$sun" }
         try {
-            val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject(key)
+            val tj = JSONObject(assets.open("${L.narration}/timing.json").bufferedReader().readText()).getJSONObject(key)
             length = tj.getDouble("length").toFloat()
             val cj = tj.getJSONArray("cues")
             for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat(), c.getDouble(1).toFloat(), c.getString(2))) }
@@ -80,7 +80,7 @@ class CinemaActivity : Activity(), Choreographer.FrameCallback {
         val quiet = intent.getBooleanExtra("quiet", false)
         if (mode == "origin") score = try { MediaPlayer().apply { val fd = assets.openFd("film/origin_score.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close(); val v = if (quiet) 0f else Settings.musicVol(this@CinemaActivity); setVolume(v, v); prepare(); start() } } catch (e: Exception) { null }
         player = try { MediaPlayer().apply {
-            val fd = assets.openFd("narration/$key.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
+            val fd = assets.openFd("${L.narration}/$key.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
             val v = if (quiet) 0f else Settings.narrator(this@CinemaActivity); setVolume(v, v); prepare(); setOnCompletionListener { img.postDelayed({ end() }, if (score != null) 2200L else 1200L) }; start() }
         } catch (e: Exception) { null }
         t0 = SystemClock.uptimeMillis()

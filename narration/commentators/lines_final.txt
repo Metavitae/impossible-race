@@ -1,0 +1,21 @@
+# Only in the last race of a Grand Prix (founder, Dec 27: more emotion in the Final). Said before the usual lines of the same group.
+start|L|shout|Lights out for the Grand Final!
+start|D|shout|Thirty races, and it all ends tonight!
+start|L|shout|This is the Grand Final! And they're off, they're off!
+lead|L|shout|You take the lead! I can't believe it!
+lead|D|shout|You're leading the Grand Final! Hold on, hold on!
+lead|L|shout|First place, in the last race of them all!
+up|L|shout|One down! Come on, come on!
+up|D|shout|What a pass! What a pass, in the Final!
+down|D|shout|{s} dives inside! Defend it!
+down|L|shout|No, no, no! {s} gets you in the Grand Final!
+mid_5|L|shout|Listen to that crowd! Nobody is sitting down!
+mid_5|D|shout|The whole season comes down to this race!
+last_lap|L|shout|Final lap! Everything is decided right here!
+last_lap|D|shout|This is the last lap of the season!
+rival_wins|L|shout|{s} wins the Grand Final! But keep going, all the way to the line!
+win|D|shout|You won! You won the Grand Final!
+win|L|shout|The Grand Final is yours! Unbelievable!
+reply|L|shout|Dex, I'm shaking!
+reply|D|shout|So am I, Lyra! So am I!
+reply|D|shout|What a Final! What a Final, ladies and gentlemen!

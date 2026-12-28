@@ -45,8 +45,12 @@ def takes(text, ref, sets, n, seed):
         exp = .35 + len(text) * .07; clear = difflib.SequenceMatcher(None, norm(text), norm(heard)).ratio() - max(0, d / exp - 1.8) - max(0, .45 - d / exp); mid, move = pitch(a, m.sr)
         res.append({"a": a, "clear": round(clear, 3), "mid": round(mid, 1), "move": round(move, 1), "live": round(mid + .6 * move, 1), "heard": heard, "sec": round(d, 2), "set": (e, g, t)})
         print({q: v for q, v in res[-1].items() if q != "a"}, flush=True)
-    top = max(r["clear"] for r in res); return max((r for r in res if r["clear"] >= min(.93, top)), key=lambda r: r["live"])
-HOT = [(1.0, .30, .80), (1.3, .30, .85), (1.6, .25, .80)]; os.makedirs("out", exist_ok=True); rep = []
+    top = max(r["clear"] for r in res); ok = [r for r in res if r["clear"] >= min(.93, top)]
+    # too high is a squeak, not excitement: the liveliest take under the ceiling, else the lowest one
+    return max([r for r in ok if r["mid"] <= CAP] or [min(ok, key=lambda r: r["mid"])], key=lambda r: r["live"])
+CAP = {"es": {"L": 17, "D": 12}, "en": {"L": 18, "D": 13}}[lang][who] + (2 if ver == "B" else 0)     # semitones over 100 Hz
+HOT = [(1.0, .30, .80), (1.3, .30, .85), (1.6, .25, .80)]
+if lang == "en": HOT = [(.85, .35, .80), (1.0, .30, .80), (1.15, .30, .80)]     # over 1.3 the English voice jumps far too high; os.makedirs("out", exist_ok=True); rep = []
 if ver == "B":
     T = {"es": "¡Increíble! ¡Increíble lo que estamos viendo! ¡Se van, se van, se van! ¡Qué carrera, señoras y señores, qué carrera!", "en": "Unbelievable! Unbelievable what we are seeing! There they go, there they go! What a race, ladies and gentlemen, what a race!"}[lang]
     b = takes(T, ref, HOT, 7, 300); ref = "/tmp/hot.wav"; sf.write(ref, b["a"], m.sr); sf.write(f"out/ref_{lang}_{who}.wav", b["a"], m.sr); rep.append({**{q: v for q, v in b.items() if q != "a"}, "text": "REFERENCE"})

@@ -8,7 +8,7 @@ jobs:
   speak:
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { lang: [es,en], who: [L,D], ver: [A,B] } }
+    strategy: { fail-fast: false, matrix: { lang: [en], who: [L,D], ver: [A,B] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

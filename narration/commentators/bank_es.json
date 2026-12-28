@@ -1842,5 +1842,143 @@
 "Nuevo Grand Prix, nuevo Capitán Estelar. ¡No falten!"
 ]
 }
+],
+"final_start": [
+{
+"w": "L",
+"p": [
+"¡Se apagan las luces en la Gran Final!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Treinta carreras, y todo termina esta noche!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Es la Gran Final! ¡Y se van, se van, se van!"
+]
+}
+],
+"final_lead": [
+{
+"w": "L",
+"p": [
+"¡Tomas la punta! ¡No lo puedo creer!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Vas primero en la Gran Final! ¡Aguanta, aguanta!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡Primer lugar, en la última carrera de todas!"
+]
+}
+],
+"final_up": [
+{
+"w": "L",
+"p": [
+"¡Uno menos! ¡Vamos, vamos, vamos!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Qué rebase! ¡Qué rebase, en plena Final!"
+]
+}
+],
+"final_down": [
+{
+"w": "D",
+"p": [
+"¡{s} se te mete! ¡Defiéndete!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡No, no, no! ¡{s} te pasa en la Gran Final!"
+]
+}
+],
+"final_mid_5": [
+{
+"w": "L",
+"p": [
+"¡Escuchen a ese público! ¡Nadie está sentado!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Toda la temporada se juega en esta carrera!"
+]
+}
+],
+"final_last_lap": [
+{
+"w": "L",
+"p": [
+"¡Última vuelta! ¡Aquí se decide todo!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Es la última vuelta de la temporada!"
+]
+}
+],
+"final_rival_wins": [
+{
+"w": "L",
+"p": [
+"¡{s} gana la Gran Final! ¡Pero tú sigue, sigue hasta la meta!"
+]
+}
+],
+"final_win": [
+{
+"w": "D",
+"p": [
+"¡Ganaste! ¡Ganaste la Gran Final!"
+]
+},
+{
+"w": "L",
+"p": [
+"¡La Gran Final es tuya! ¡Qué locura!"
+]
+}
+],
+"final_reply": [
+{
+"w": "L",
+"p": [
+"¡Dex, estoy temblando!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Yo también, Lyra! ¡Yo también!"
+]
+},
+{
+"w": "D",
+"p": [
+"¡Qué Final! ¡Qué Final, señoras y señores!"
+]
+}
 ]
 }

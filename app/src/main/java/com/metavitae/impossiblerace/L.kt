@@ -27,6 +27,9 @@ object L {
         m
     } catch (e: Exception) { android.util.Log.w("SixSuns", "es.txt: $e"); emptyMap() }
     fun of(s: String): String = words?.get(s) ?: s
+    /** Where the narrator's and the commentators' recordings are (founder, Dec 27: Spanish voices). The Spanish timing.json keeps the English sentences, as tr() and the films' plan look for them. */
+    val narration get() = if (spanish) "narration_es" else "narration"
+    val voices get() = if (spanish) "voices_es" else "voices"
     fun locale(): Locale = if (spanish) Locale("es", "MX") else Locale.US
 }
 

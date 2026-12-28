@@ -1,0 +1,1267 @@
+{
+"origin": {
+"length": 34.32,
+"cues": [
+[
+0.0,
+3.82,
+"Six Suns gave life to six peoples, and bound each one to its light."
+],
+[
+4.93,
+6.83,
+"The peoples learned their Suns."
+],
+[
+7.25,
+8.86,
+"Then learned to fight over them."
+],
+[
+9.61,
+12.67,
+"The wars were long. And ended nothing."
+],
+[
+13.48,
+16.53,
+"So the rivals made a bargain. Race, instead."
+],
+[
+16.98,
+20.21,
+"Every old anger poured into ships, and into pilots like you."
+],
+[
+22.0,
+27.3,
+"Five hundred and one years on, the Grand Prix still stands. And one title is prized above all."
+],
+[
+27.96,
+29.06,
+"The Star Captain."
+],
+[
+30.25,
+32.44,
+"This is the Six Suns Grand Prix!"
+]
+]
+},
+"sun0": {
+"length": 42.64,
+"cues": [
+[
+0.0,
+0.63,
+"Auren."
+],
+[
+1.12,
+2.08,
+"The golden Sun."
+],
+[
+3.13,
+5.81,
+"The people of Auren are the hosts of the Grand Prix."
+],
+[
+6.18,
+9.16,
+"They learned care, and they will welcome you."
+],
+[
+9.46,
+13.28,
+"Calm, steady, the kindest of the six, and still a ruler."
+],
+[
+13.58,
+17.1,
+"Its pull reaches every track, leaning your ship toward the light."
+],
+[
+17.4,
+20.93,
+"Lumen, clear and fast, where overconfidence is the only danger."
+],
+[
+21.68,
+25.38,
+"Miel, sweet and sticky, with glue pools waiting on the line."
+],
+[
+25.82,
+29.24,
+"Escarcha, frozen white, where the corners will not hold you."
+],
+[
+29.54,
+33.51,
+"Roca, rough rock, where sudden gusts push you off course."
+],
+[
+33.81,
+35.57,
+"And Anillo, the ringed world."
+],
+[
+36.12,
+38.42,
+"Its rings are beautiful, and dangerous."
+],
+[
+39.09,
+41.02,
+"Every pilot learns to race here."
+],
+[
+41.32,
+42.09,
+"Few forget it."
+]
+]
+},
+"sun1": {
+"length": 35.88,
+"cues": [
+[
+0.0,
+0.42,
+"Cobre."
+],
+[
+1.1,
+5.13,
+"The copper Sun, squashed and spinning so fast its stripes blur."
+],
+[
+5.43,
+7.09,
+"The people of Cobre are the Readers."
+],
+[
+8.08,
+11.75,
+"They learned foresight: they know the wind before it blows."
+],
+[
+12.05,
+16.14,
+"Wind pours out of it in spirals, and its planets feel every turn."
+],
+[
+16.44,
+19.5,
+"Polvo, the dust world, blind with gusts."
+],
+[
+19.8,
+22.15,
+"Charco, where pools of glue drag you down."
+],
+[
+23.11,
+26.84,
+"Vidrio, glass and ice, long slides on a thin skin."
+],
+[
+27.14,
+30.44,
+"Iman, the magnet, pulling your ship sideways when you least expect it."
+],
+[
+31.91,
+35.33,
+"And Aro, ringed in sand, narrow and fast."
+]
+]
+},
+"sun2": {
+"length": 39.69,
+"cues": [
+[
+0.0,
+0.54,
+"Brasa."
+],
+[
+1.19,
+2.7,
+"A giant of fire."
+],
+[
+3.35,
+5.1,
+"The people of Brasa are the Patient."
+],
+[
+6.0,
+8.69,
+"They learned to hold back under a burning sky."
+],
+[
+8.99,
+12.83,
+"Its lava cells turn with patience, and everything in its orbit lives by its heat."
+],
+[
+13.83,
+18.13,
+"Ceniza, the ash world, where whole lanes flare without warning."
+],
+[
+18.62,
+21.2,
+"Lava, where molten pools grab and hold."
+],
+[
+21.85,
+24.71,
+"Viento, scoured by supersonic winds."
+],
+[
+25.01,
+27.44,
+"Horno, the furnace, cracked and ready to burst."
+],
+[
+28.33,
+32.34,
+"And Corona, closest to the fire, where its rings hand you a burst of speed."
+],
+[
+32.87,
+34.84,
+"Under Brasa, heat is constant."
+],
+[
+35.86,
+37.33,
+"Speed is everything."
+],
+[
+37.99,
+39.03,
+"Respect the Sun."
+]
+]
+},
+"sun3": {
+"length": 37.81,
+"cues": [
+[
+0.0,
+0.32,
+"Cian."
+],
+[
+1.2,
+4.41,
+"Tiny, sharp, and brighter than it has any right to be."
+],
+[
+5.02,
+7.22,
+"The people of Cian are the Precise."
+],
+[
+7.82,
+11.39,
+"They learned skill on a surface that forgives nothing."
+],
+[
+11.69,
+12.87,
+"Cian gives no warmth."
+],
+[
+13.29,
+14.53,
+"Its light is a blade."
+],
+[
+15.43,
+18.65,
+"Hielo, frosted ice where every corner slips."
+],
+[
+18.95,
+22.05,
+"Bruma, the mist, where cutting winds steer for you."
+],
+[
+22.35,
+25.87,
+"Cristal, ringed in crystal, where the corners barely hold."
+],
+[
+26.17,
+29.1,
+"Ancla, the anchor, whose currents drag you off the line."
+],
+[
+29.89,
+33.05,
+"And Halo, where rings of light give speed to the brave."
+],
+[
+33.51,
+34.79,
+"Run fast under Cian."
+],
+[
+35.51,
+37.26,
+"Everything else is frozen."
+]
+]
+},
+"sun4": {
+"length": 44.21,
+"cues": [
+[
+0.0,
+0.58,
+"Albor."
+],
+[
+1.21,
+2.41,
+"The blue crown."
+],
+[
+2.72,
+6.63,
+"One Sun, two storms, turning forever on its face."
+],
+[
+6.95,
+9.19,
+"The people of Albor are the Mediators."
+],
+[
+10.61,
+15.24,
+"They learned to live between two storms, and no Grand Prix has ever been held without them."
+],
+[
+15.54,
+19.32,
+"Its pull comes in waves, and every wave changes the rules."
+],
+[
+19.62,
+22.34,
+"Abismo, the abyss, where currents shove you sideways."
+],
+[
+23.83,
+26.62,
+"Llama, where the heat is fierce, and it burns."
+],
+[
+26.92,
+29.57,
+"Nieve, snow and ice, where grip is a memory."
+],
+[
+29.87,
+32.9,
+"Aceite, heavy and oily, where everything sticks."
+],
+[
+33.2,
+37.91,
+"And Orbita, ringed and fast, where every ring is a gift of speed."
+],
+[
+38.35,
+39.35,
+"Learn the wave."
+],
+[
+39.76,
+41.07,
+"Respect the planet."
+],
+[
+41.54,
+43.65,
+"Albor rewards the pilot who flows."
+]
+]
+},
+"sun5": {
+"length": 39.69,
+"cues": [
+[
+0.0,
+0.52,
+"Umbra."
+],
+[
+1.84,
+2.7,
+"The dark Sun."
+],
+[
+3.67,
+4.74,
+"Home of the eclipse."
+],
+[
+5.7,
+7.64,
+"The people of Umbra are the Willing."
+],
+[
+8.09,
+11.12,
+"They learned will, where there is no light at all."
+],
+[
+11.42,
+15.84,
+"A star in eternal twilight, ringed and spotted, half in shadow."
+],
+[
+16.14,
+18.82,
+"Sombra, where the track falls into darkness."
+],
+[
+19.38,
+21.1,
+"Noche, the frozen veil."
+],
+[
+21.96,
+24.34,
+"Tormenta, the howling gale."
+],
+[
+24.64,
+27.33,
+"Fragua, the forge, where flares warp the track."
+],
+[
+28.07,
+31.17,
+"And Final, the eclipse path, where there is no light at all."
+],
+[
+32.19,
+33.09,
+"Only instinct."
+],
+[
+33.84,
+35.53,
+"In the light, you race for glory."
+],
+[
+36.69,
+39.08,
+"In the dark, you race to survive."
+]
+]
+},
+"p0": {
+"length": 7.19,
+"cues": [
+[
+0.0,
+0.62,
+"Lumen."
+],
+[
+1.05,
+3.06,
+"A pale blue world with a clear track."
+],
+[
+3.77,
+4.81,
+"Nothing in the way."
+],
+[
+5.43,
+6.64,
+"Learn the lines."
+]
+]
+},
+"p1": {
+"length": 8.68,
+"cues": [
+[
+0.0,
+0.48,
+"Miel."
+],
+[
+1.11,
+3.19,
+"Honey gold, and sticky."
+],
+[
+3.49,
+5.85,
+"Green glue pools wait on one lane."
+],
+[
+6.15,
+8.13,
+"Change lanes, or crawl."
+]
+]
+},
+"p2": {
+"length": 6.21,
+"cues": [
+[
+0.0,
+0.62,
+"Escarcha."
+],
+[
+1.32,
+2.78,
+"Frost on every floor."
+],
+[
+3.12,
+5.66,
+"The corners hold less, and braking is slow."
+]
+]
+},
+"p3": {
+"length": 7.24,
+"cues": [
+[
+0.0,
+0.46,
+"Roca."
+],
+[
+1.21,
+2.86,
+"A rough brown rock."
+],
+[
+3.31,
+4.63,
+"Watch for the streaks."
+],
+[
+5.07,
+6.69,
+"A gust will push you a lane."
+]
+]
+},
+"p4": {
+"length": 6.82,
+"cues": [
+[
+0.0,
+0.5,
+"Anillo."
+],
+[
+1.22,
+2.22,
+"The ringed world."
+],
+[
+3.03,
+6.27,
+"Fly through a ring on step two or three, and take the burst of speed."
+]
+]
+},
+"p5": {
+"length": 6.82,
+"cues": [
+[
+0.0,
+0.58,
+"Polvo."
+],
+[
+1.17,
+2.18,
+"The dust world."
+],
+[
+2.77,
+4.51,
+"Gusts blow across the track."
+],
+[
+5.12,
+6.27,
+"Hold your lane."
+]
+]
+},
+"p6": {
+"length": 7.31,
+"cues": [
+[
+0.0,
+0.54,
+"Charco."
+],
+[
+1.38,
+3.1,
+"Murky pools of glue."
+],
+[
+3.4,
+4.6,
+"They slow you to a crawl."
+],
+[
+5.39,
+6.76,
+"Pick your lane early."
+]
+]
+},
+"p7": {
+"length": 6.54,
+"cues": [
+[
+0.0,
+0.62,
+"Vidrio."
+],
+[
+1.2,
+2.79,
+"A world of glass and ice."
+],
+[
+3.85,
+5.61,
+"Long slides on every corner."
+]
+]
+},
+"p8": {
+"length": 6.43,
+"cues": [
+[
+0.0,
+0.64,
+"Iman."
+],
+[
+1.05,
+1.9,
+"The magnet."
+],
+[
+2.41,
+4.53,
+"Arrows on the floor pull you sideways."
+],
+[
+5.13,
+5.71,
+"Steer back."
+]
+]
+},
+"p9": {
+"length": 5.86,
+"cues": [
+[
+0.0,
+0.5,
+"Aro."
+],
+[
+1.09,
+4.13,
+"Rings of sand, narrow tracks, high speed."
+],
+[
+4.43,
+5.31,
+"Hit the rings."
+]
+]
+},
+"p10": {
+"length": 7.5,
+"cues": [
+[
+0.0,
+0.53,
+"Ceniza."
+],
+[
+1.19,
+2.33,
+"The ash world."
+],
+[
+2.92,
+5.52,
+"A lane glows orange, then flares."
+],
+[
+5.82,
+6.41,
+"Be somewhere else."
+]
+]
+},
+"p11": {
+"length": 5.62,
+"cues": [
+[
+0.0,
+0.42,
+"Lava."
+],
+[
+1.26,
+3.02,
+"Molten pools that grab and hold."
+],
+[
+4.05,
+5.07,
+"Stay out of them."
+]
+]
+},
+"p12": {
+"length": 5.9,
+"cues": [
+[
+0.0,
+0.64,
+"Viento."
+],
+[
+1.26,
+2.75,
+"Supersonic winds."
+],
+[
+3.12,
+5.35,
+"A gust can throw you a lane in a heartbeat."
+]
+]
+},
+"p13": {
+"length": 6.34,
+"cues": [
+[
+0.0,
+0.54,
+"Horno."
+],
+[
+1.14,
+2.32,
+"The furnace."
+],
+[
+2.62,
+4.06,
+"Heat bursts everywhere."
+],
+[
+4.66,
+5.79,
+"Read the glow."
+]
+]
+},
+"p14": {
+"length": 5.83,
+"cues": [
+[
+0.0,
+0.43,
+"Corona."
+],
+[
+1.34,
+2.64,
+"Closest to the fire."
+],
+[
+2.94,
+4.93,
+"Fly the rings and ride the light."
+]
+]
+},
+"p15": {
+"length": 4.74,
+"cues": [
+[
+0.0,
+0.52,
+"Hielo."
+],
+[
+1.1,
+2.63,
+"Fragile ice under every turn."
+],
+[
+3.29,
+4.19,
+"Brake early."
+]
+]
+},
+"p16": {
+"length": 5.26,
+"cues": [
+[
+0.0,
+0.52,
+"Bruma."
+],
+[
+1.28,
+1.87,
+"The mist."
+],
+[
+2.58,
+4.71,
+"Cutting winds will steer you if you let them."
+]
+]
+},
+"p17": {
+"length": 6.02,
+"cues": [
+[
+0.0,
+0.65,
+"Cristal."
+],
+[
+1.3,
+3.46,
+"Crystal and ice, ringed and sharp."
+],
+[
+3.76,
+5.47,
+"Corners hold less here."
+]
+]
+},
+"p18": {
+"length": 6.2,
+"cues": [
+[
+0.0,
+0.57,
+"Ancla."
+],
+[
+0.94,
+2.19,
+"The anchor."
+],
+[
+2.49,
+4.38,
+"Currents pull your ship sideways."
+],
+[
+4.97,
+5.65,
+"Fight them."
+]
+]
+},
+"p19": {
+"length": 5.02,
+"cues": [
+[
+0.0,
+0.44,
+"Halo."
+],
+[
+1.17,
+3.28,
+"Rings of light on a fast track."
+],
+[
+3.58,
+4.41,
+"Go through them fast."
+]
+]
+},
+"p20": {
+"length": 7.57,
+"cues": [
+[
+0.0,
+0.58,
+"Abismo."
+],
+[
+1.28,
+2.58,
+"The abyss pulls hard."
+],
+[
+4.52,
+7.02,
+"Arrows on the floor drag you off the line."
+]
+]
+},
+"p21": {
+"length": 6.78,
+"cues": [
+[
+0.0,
+0.38,
+"Llama."
+],
+[
+1.36,
+2.6,
+"A flame world."
+],
+[
+2.98,
+4.55,
+"Lanes burst with heat."
+],
+[
+5.11,
+6.23,
+"Keep moving."
+]
+]
+},
+"p22": {
+"length": 5.55,
+"cues": [
+[
+0.0,
+0.44,
+"Nieve."
+],
+[
+1.2,
+2.47,
+"Snow and ice."
+],
+[
+3.24,
+4.8,
+"Gentle hands on these corners."
+]
+]
+},
+"p23": {
+"length": 6.67,
+"cues": [
+[
+0.0,
+0.63,
+"Aceite."
+],
+[
+1.16,
+2.85,
+"Heavy, oily ground."
+],
+[
+3.39,
+4.73,
+"Glue pools on the line."
+],
+[
+5.16,
+6.12,
+"Change lanes."
+]
+]
+},
+"p24": {
+"length": 5.09,
+"cues": [
+[
+0.0,
+0.57,
+"Orbita."
+],
+[
+1.37,
+2.74,
+"Rings on every straight."
+],
+[
+3.1,
+4.54,
+"Take them for speed."
+]
+]
+},
+"p25": {
+"length": 5.75,
+"cues": [
+[
+0.0,
+0.62,
+"Sombra."
+],
+[
+1.0,
+2.21,
+"The shadow world."
+],
+[
+2.83,
+5.2,
+"When the eclipse comes, the floors go dark."
+]
+]
+},
+"p26": {
+"length": 5.01,
+"cues": [
+[
+0.0,
+0.54,
+"Noche."
+],
+[
+1.31,
+2.25,
+"The frozen veil."
+],
+[
+2.8,
+4.46,
+"Black ice and bitter cold."
+]
+]
+},
+"p27": {
+"length": 6.32,
+"cues": [
+[
+0.0,
+0.71,
+"Tormenta."
+],
+[
+1.46,
+2.95,
+"The howling gale."
+],
+[
+3.25,
+5.36,
+"Gusts and turbulence on every straight."
+]
+]
+},
+"p28": {
+"length": 6.62,
+"cues": [
+[
+0.0,
+0.5,
+"Fragua."
+],
+[
+1.25,
+2.29,
+"The forge."
+],
+[
+2.59,
+4.27,
+"Heat flares warp the track."
+],
+[
+4.77,
+6.07,
+"Watch the glow."
+]
+]
+},
+"p29": {
+"length": 12.22,
+"cues": [
+[
+0.0,
+0.5,
+"Final."
+],
+[
+1.07,
+2.76,
+"The last track of the Grand Prix."
+],
+[
+3.24,
+4.28,
+"Total eclipse."
+],
+[
+5.13,
+6.03,
+"Only instinct."
+],
+[
+6.53,
+11.67,
+"One last race. Then the points are counted, and the Suns name their Star Captain."
+]
+]
+},
+"end": {
+"length": 7.97,
+"cues": [
+[
+0.0,
+1.15,
+"The eclipse passes."
+],
+[
+1.69,
+2.61,
+"The light returns."
+],
+[
+4.09,
+6.45,
+"And the Six Suns name their Star Captain."
+],
+[
+6.8,
+7.28,
+"You."
+]
+]
+},
+"after": {
+"length": 61.6,
+"cues": [
+[
+0.0,
+1.55,
+"Not everything ended with the wars."
+],
+[
+2.27,
+6.98,
+"At the edge of the dark, a new era is beginning, and the dust has not yet risen."
+],
+[
+7.44,
+9.82,
+"The Grand Prix was never only a race."
+],
+[
+10.12,
+15.11,
+"It is how the six peoples find their best pilots, for a fight that has not come yet."
+],
+[
+15.41,
+17.46,
+"Two roads lie ahead of a Star Captain."
+],
+[
+17.76,
+18.99,
+"One stays in the light."
+],
+[
+19.63,
+22.24,
+"The six peoples will cheer your name for years."
+],
+[
+23.01,
+27.75,
+"And far from the cheering, at the edge of the dark, small lights are beginning to move."
+],
+[
+28.05,
+29.58,
+"Each one a ship."
+],
+[
+29.97,
+33.37,
+"Each one a sphere on a screen the six peoples never see."
+],
+[
+33.67,
+36.48,
+"The door stays open, for those who choose to serve in the dark."
+],
+[
+37.52,
+39.77,
+"The Captains that go through the door are welcome."
+],
+[
+40.95,
+43.01,
+"The Federation has a place for you."
+],
+[
+43.35,
+45.21,
+"Out there the fleets are already moving."
+],
+[
+45.95,
+47.01,
+"You will not see them."
+],
+[
+49.42,
+53.01,
+"You will see only spheres of light on a screen, and you will learn to read them."
+],
+[
+54.07,
+55.84,
+"The enemy is not one of ours."
+],
+[
+56.42,
+57.87,
+"It is bigger than any race."
+],
+[
+58.66,
+61.05,
+"The Admiralty of the Stars is waiting."
+]
+]
+}
+}

@@ -52,7 +52,7 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_FULLSCREEN)
         val n = intent.getIntExtra("planet", 0).coerceIn(0, Gp.RACES - 1)
         try {
-            val tj = JSONObject(assets.open("narration/timing.json").bufferedReader().readText()).getJSONObject("p$n")
+            val tj = JSONObject(assets.open("${L.narration}/timing.json").bufferedReader().readText()).getJSONObject("p$n")
             end = PRE + tj.getDouble("length").toFloat() + POST
             val cj = tj.getJSONArray("cues")
             for (i in 0 until cj.length()) { val c = cj.getJSONArray(i); cues.add(Triple(c.getDouble(0).toFloat() + PRE, c.getDouble(1).toFloat() + PRE, c.getString(2))) }
@@ -75,7 +75,7 @@ class PlanetFilmActivity : Activity(), Choreographer.FrameCallback {
         root.setOnClickListener { leave() }
         setContentView(root)
         voice = try { MediaPlayer().apply {
-            val fd = assets.openFd("narration/p$n.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
+            val fd = assets.openFd("${L.narration}/p$n.ogg"); setDataSource(fd.fileDescriptor, fd.startOffset, fd.length); fd.close()
             val v = if (intent.getBooleanExtra("quiet", false)) 0f else Settings.narrator(this@PlanetFilmActivity); setVolume(v, v); prepare() } } catch (e: Exception) { null }
         t0 = SystemClock.uptimeMillis()
         Choreographer.getInstance().postFrameCallback(this)

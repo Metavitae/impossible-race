@@ -33,6 +33,8 @@ class Commentary(private val ctx: Context) {
     private class Variant(val who: Who, val parts: List<String>)
     private val bank = HashMap<String, List<Variant>>()
     private val clips = HashSet<String>()
+    /** Their recordings in the game's language (Spanish: narration/commentators/lines_es.txt). */
+    private val dir = L.voices
     private var lastLine = ""
     val on = Settings.voicesOn(ctx)
     private val vol = Settings.voices(ctx)
@@ -43,13 +45,13 @@ class Commentary(private val ctx: Context) {
 
     init {
         try {
-            ctx.assets.list("voices")?.forEach { if (it.endsWith(".ogg")) clips.add(it.removeSuffix(".ogg")) }
-            val j = JSONObject(ctx.assets.open("voices/bank.json").bufferedReader().readText())
+            ctx.assets.list(dir)?.forEach { if (it.endsWith(".ogg")) clips.add(it.removeSuffix(".ogg")) }
+            val j = JSONObject(ctx.assets.open("$dir/bank.json").bufferedReader().readText())
             for (g in j.keys()) { val a = j.getJSONArray(g); bank[g] = (0 until a.length()).map { i -> val o = a.getJSONObject(i); val p = o.getJSONArray("p"); Variant(if (o.getString("w") == "L") Who.LYRA else Who.DEX, (0 until p.length()).map { p.getString(it) }) } }
         } catch (e: Exception) { android.util.Log.e("SixSuns", "commentators", e) }
     }
     /** What they have to work with (for the race diary). */
-    fun voices(): String = "recorded, ${clips.size} sentences in ${bank.size} groups"
+    fun voices(): String = "recorded ($dir), ${clips.size} sentences in ${bank.size} groups"
 
     /**
      * One voice at a time (founder, Nov 12: they "stumble into each other's words or interrupt"). Lines wait in a short
@@ -96,7 +98,7 @@ class Commentary(private val ctx: Context) {
         fun over() { if (player !== m) return; player = null; m.release(); if (i + 1 < files.size) ui.postDelayed({ play(files, i + 1) }, 110) else play(files, files.size) }
         try {
             m.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            ctx.assets.openFd("voices/${files[i]}.ogg").use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            ctx.assets.openFd("$dir/${files[i]}.ogg").use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             m.setVolume(vol, vol); m.setOnCompletionListener { over() }; m.setOnErrorListener { _, _, _ -> over(); true }; m.setOnPreparedListener { it.start() }; m.prepareAsync()
         } catch (e: Exception) { android.util.Log.e("SixSuns", "voice ${files[i]}", e); over() }
     }
@@ -139,7 +141,8 @@ class Commentary(private val ctx: Context) {
     fun start(r: Race, sun: String, planet: String, final: Boolean = false) {
         last.clear(); ui.removeCallbacks(farewell); saidNow.clear()
         // two lines that make no sense in the last race: there is no next planet, and the Star Captain is only now being made
-        if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.") }
+        if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.")
+            saidNow.add("LYRA¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!"); saidNow.add("DEXP{n}. Siempre queda el próximo planeta.") }
         sunNow = r.climate; hurtBy = ""; helpedBy = ""
         if (r.rivals.isEmpty()) call("start_ghost", urgent = true, reply = 0f)
         else call(if (r.rivals.size == 5 && Random.nextFloat() < 0.75f && ready("start", null, null, planet).isNotEmpty()) "start" else "start_any", planet = planet, urgent = true, reply = 0f)
@@ -270,5 +273,5 @@ class Commentary(private val ctx: Context) {
     fun stop() = hush()
 
     private companion object {
-        val RECENT = ArrayDeque<String>(); val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.") }
+        val RECENT = ArrayDeque<String>(); val CHEERFUL = setOf("Love it!", "Don't mind if I do.", "That's racing!", "Classic.", "¡Me encanta!", "Con permiso.", "¡Así se corre!", "Un clásico.") }
 }

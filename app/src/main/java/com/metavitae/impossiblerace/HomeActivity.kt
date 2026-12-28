@@ -164,11 +164,13 @@ class HomeActivity : Activity() {
         add(Look.text(this, 23f, bold = true).apply { text = Names.APP + if (BuildConfig.LAB) " · LAB" else ""; letterSpacing = 0.06f; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)); setOnLongClickListener { venueScreen(); true } }, 0)
         fun head(t: String) = Look.text(this, 14f, bold = true).apply { text = t }
         fun door(t: String, line: String, c: FloatArray, main: Boolean, go: () -> Unit): Pair<View, TextView> {
-            val l = Look.text(this, 13f, if (main) Color.WHITE else Color.argb(0xCC, 255, 255, 255)).apply { text = line; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+            val l = Look.text(this, 13f, if (main) Color.WHITE else Color.argb(0xCC, 255, 255, 255)).apply { text = line; maxLines = 1
+                // the Spanish line is longer: it gets a little smaller instead of being cut (Dec 28)
+                setAutoSizeTextTypeUniformWithConfiguration(10, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }
             val v = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL; setPadding((16 * dp).toInt(), 0, (12 * dp).toInt(), 0)
                 background = Look.glass(this@HomeActivity, 18f, if (main) Color.rgb(206, 56, 122) else Palette.argb(c, 0.24f), Palette.argb(c)); addView(Look.text(this@HomeActivity, 18f, bold = true).apply { text = t; maxLines = 1
                     // a long name (RETA A TUS AMIGOS) gets a little smaller instead of a second line
-                    setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }, LinearLayout.LayoutParams(-1, (25 * dp).toInt())); addView(l, LinearLayout.LayoutParams(-1, -2).apply { topMargin = (3 * dp).toInt() }); setOnClickListener { go() } }
+                    setAutoSizeTextTypeUniformWithConfiguration(12, 18, 1, android.util.TypedValue.COMPLEX_UNIT_SP) }, LinearLayout.LayoutParams(-1, (25 * dp).toInt())); addView(l, LinearLayout.LayoutParams(-1, (20 * dp).toInt()).apply { topMargin = (1 * dp).toInt() }); setOnClickListener { go() } }
             return v to l }
         fun pair(a: View, b: View) = LinearLayout(this).apply { addView(a, LinearLayout.LayoutParams(0, -1, 1f)); addView(b, LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = (12 * dp).toInt() }) }
         val alone = door(tr("ALONE"), "", Palette.player, true) { startActivity(Intent(this, GpActivity::class.java)) }; gpLine = alone.second

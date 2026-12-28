@@ -26,10 +26,11 @@ def norm(t):
     t = re.sub(r"\b1er\b", "primer", t.lower()); t = re.sub(r"\b3er\b", "tercer", t); t = re.sub(r"\d+", lambda x: NUM.get(x[0], x[0]), t)
     return re.sub(r"[^a-z]", "", unicodedata.normalize("NFD", t))
 os.makedirs("out", exist_ok=True); rep = []
-for c in json.load(open("narration/spanish/clips_es.json"))[share::shares]:
+redo = json.load(open("narration/spanish/redo.json"))   # ids to record again with other takes; empty = the whole bank
+for c in [c for c in json.load(open("narration/spanish/clips_es.json")) if not redo or c["id"] in redo][share::shares]:
     e, g, t = M[c["mood"]]; text = c["text"]; best = None
-    for k in range(5):
-        torch.manual_seed(5000 + k * 77)
+    for k in range(8 if redo else 5):
+        torch.manual_seed((9100 if redo else 5000) + k * 77)
         a = m.generate(text, language_id="es", audio_prompt_path=f"/tmp/ref_{c['who']}.wav", exaggeration=e, cfg_weight=g, temperature=t).squeeze(0).cpu().numpy()
         w = int(m.sr * 0.02); r = np.array([np.sqrt(np.mean(a[j:j + w] ** 2)) for j in range(0, len(a) - w, w)]); on = np.where(r > max(0.012, r.max() * 0.04))[0] if len(r) else []
         if len(on) == 0: continue
@@ -39,7 +40,7 @@ for c in json.load(open("narration/spanish/clips_es.json"))[share::shares]:
         s = difflib.SequenceMatcher(None, norm(text), norm(heard)).ratio(); exp = 0.35 + len(text) * 0.07
         score = s - max(0, d / exp - 1.8) - max(0, 0.45 - d / exp)
         if best is None or score > best[0]: best = (score, a, heard, d, k)
-        if score >= 0.97: break
+        if score >= 0.995 or (not redo and score >= 0.97): break
     if best is None: rep.append({"id": c["id"], "score": 0, "text": text}); print("NOTHING", c["id"], flush=True); continue
     sf.write("/tmp/b.wav", best[1], m.sr)
     # the narrator's sentences are joined later, so they stay lossless; the commentators' go straight into the game

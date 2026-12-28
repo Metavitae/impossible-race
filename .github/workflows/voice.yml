@@ -8,7 +8,7 @@ jobs:
   speak:
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    strategy: { fail-fast: false, matrix: { i: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19] } }
+    strategy: { fail-fast: false, matrix: { i: [0,1] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,6 +29,6 @@ jobs:
       - run: |
           pip install -q "setuptools<80" "chatterbox-tts @ git+https://github.com/resemble-ai/chatterbox.git" soundfile faster-whisper huggingface_hub
           which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
-      - run: python narration/spanish/record_es.py ${{ matrix.i }} 20
+      - run: python narration/spanish/record_es.py ${{ matrix.i }} 2
       - uses: actions/upload-artifact@v4
         with: { name: "es_bank_${{ matrix.i }}", path: out/*, retention-days: 7 }

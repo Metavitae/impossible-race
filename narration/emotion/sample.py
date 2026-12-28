@@ -50,7 +50,8 @@ def takes(text, ref, sets, n, seed):
     return max([r for r in ok if r["mid"] <= CAP] or [min(ok, key=lambda r: r["mid"])], key=lambda r: r["live"])
 CAP = {"es": {"L": 17, "D": 12}, "en": {"L": 18, "D": 13}}[lang][who] + (2 if ver == "B" else 0)     # semitones over 100 Hz
 HOT = [(1.0, .30, .80), (1.3, .30, .85), (1.6, .25, .80)]
-if lang == "en": HOT = [(.85, .35, .80), (1.0, .30, .80), (1.15, .30, .80)]     # over 1.3 the English voice jumps far too high; os.makedirs("out", exist_ok=True); rep = []
+if lang == "en": HOT = [(.85, .35, .80), (1.0, .30, .80), (1.15, .30, .80)]     # over 1.3 the English voice jumps far too high
+os.makedirs("out", exist_ok=True); rep = []
 if ver == "B":
     T = {"es": "¡Increíble! ¡Increíble lo que estamos viendo! ¡Se van, se van, se van! ¡Qué carrera, señoras y señores, qué carrera!", "en": "Unbelievable! Unbelievable what we are seeing! There they go, there they go! What a race, ladies and gentlemen, what a race!"}[lang]
     b = takes(T, ref, HOT, 7, 300); ref = "/tmp/hot.wav"; sf.write(ref, b["a"], m.sr); sf.write(f"out/ref_{lang}_{who}.wav", b["a"], m.sr); rep.append({**{q: v for q, v in b.items() if q != "a"}, "text": "REFERENCE"})

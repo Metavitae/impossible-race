@@ -1,4 +1,4 @@
-# Records one share of the livelier commentators (founder, Dec 27: A for normal races, B for the Final). usage: record.py es|en share shares
+# Records one share of the livelier commentators (founder, Dec 27: A for normal races, B for the Final). usage: record.py es|en share shares [A|B]
 # A = the usual voice, the liveliest clear take. B = the voice learned from its own shouted sample (hot_*.wav), the one the founder heard.
 import json, sys, os, re, difflib, subprocess, unicodedata
 import torch, numpy as np, soundfile as sf
@@ -39,6 +39,7 @@ _norm = norm
 def norm(t):
     t = t.lower()
     if lang == "es": t = re.sub(r"\b1er\b", "primer", t); t = re.sub(r"\b3er\b", "tercer", t); t = re.sub(r"\b([245])[ºo°]\b", lambda x: {"2": "segundo", "4": "cuarto", "5": "quinto"}[x[1]], t)
+    if lang == "en": t = re.sub(r"\bp ?-?([1-6])\b", r"p \1", t)
     return _norm(re.sub(r"\b[1-6]\b", lambda x: NUM[x[0]], t))
 def best(text, who, ver, mood):
     ref = f"/tmp/ref_{lang}_{who}.wav" if ver == "A" else f"narration/emotion/hot_{lang}_{who}.wav"; up = 2 if ver == "B" else 0; calm = mood in ("dry", "warm")
@@ -60,7 +61,7 @@ def best(text, who, ver, mood):
     ok = [r for r in res if r["clear"] >= min(.93, max(r["clear"] for r in res))]
     return max([r for r in ok if r["mid"] <= cap] or [min(ok, key=lambda r: r["mid"])], key=lambda r: r["mid"] + .6 * r["move"])
 os.makedirs("out/usual", exist_ok=True); os.makedirs("out/final", exist_ok=True); rep = []
-jobs = [(c, v) for c in json.load(open(f"narration/emotion/clips_{lang}.json")) if c["who"] != "N" for v in "AB" if c["usual" if v == "A" else "final"]]
+jobs = [(c, v) for c in json.load(open(f"narration/emotion/clips_{lang}.json")) if c["who"] != "N" for v in (sys.argv[4] if len(sys.argv) > 4 else "AB") if c["usual" if v == "A" else "final"]]
 for c, v in jobs[share::shares]:
     b = best(c["text"], c["who"], v, c["mood"]); row = {"id": c["id"], "ver": v, "mood": c["mood"], "text": c["text"], "clear": 0}
     if b:

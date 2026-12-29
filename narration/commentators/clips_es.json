@@ -2064,6 +2064,22 @@
 "final": true
 },
 {
+"id": "l_ahi_esta_la_meta_ahi_esta_la_meta",
+"who": "L",
+"mood": "shout",
+"text": "¡Ahí está la meta! ¡Ahí está la meta!",
+"usual": false,
+"final": true
+},
+{
+"id": "d_ahi_esta_la_meta_ahi_esta_la_meta",
+"who": "D",
+"mood": "shout",
+"text": "¡Ahí está la meta! ¡Ahí está la meta!",
+"usual": false,
+"final": true
+},
+{
 "id": "l_ganaste_que_carrera",
 "who": "L",
 "mood": "shout",

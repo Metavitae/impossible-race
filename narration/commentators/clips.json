@@ -2133,6 +2133,24 @@
 "final": true
 },
 {
+"id": "l_there_s_the_line_there_s_the_finish_line",
+"who": "L",
+"mood": "shout",
+"text": "There's the line! There's the finish line!",
+"name": "",
+"usual": false,
+"final": true
+},
+{
+"id": "d_there_s_the_line_there_s_the_finish_line",
+"who": "D",
+"mood": "shout",
+"text": "There's the line! There's the finish line!",
+"name": "",
+"usual": false,
+"final": true
+},
+{
 "id": "l_you_win_what_a_race",
 "who": "L",
 "mood": "shout",

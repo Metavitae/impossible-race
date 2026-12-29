@@ -1334,6 +1334,7 @@ class RaceActivity : Activity() {
             gap.put((if (g <= 0) tr("AHEAD ") else tr("BEHIND +")) + String.format(Locale.US, "%.1f s", kotlin.math.abs(g) / Race.PACE))
             gap.setTextColor(if (g <= 0) Color.rgb(120, 255, 170) else Color.rgb(255, 120, 120))
         }
+        commentary?.approach(r)
         val lvl = r.speedLevel()
         // a Moon pass is announced from further away (it is the most dangerous piece)
         if (moonSlowUntil > 0 && System.currentTimeMillis() > moonSlowUntil) { view.slowMo = 1f; moonSlowUntil = 0 }

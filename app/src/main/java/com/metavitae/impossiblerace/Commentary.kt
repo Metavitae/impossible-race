@@ -42,7 +42,7 @@ class Commentary(private val ctx: Context) {
     private val finalDir = "${dir}_final"
     private val finalClips = HashSet<String>()
     private var inFinal = false
-    private fun recorded(f: String) = f in clips || (inFinal && f in finalClips)
+    private fun recorded(f: String) = f in clips || ((inFinal || climb() > 0f) && f in finalClips)   // some lines exist only excited (the finish line call)
     private fun path(f: String, hot: Boolean) = if (hot && f in finalClips) "$finalDir/$f.ogg" else "$dir/$f.ogg"
     /**
      * The voices climb to the line in EVERY race (founder, Dec 28, sample 1 "climbs"): from 40% of the last lap the usual lines are said in their
@@ -162,7 +162,7 @@ class Commentary(private val ctx: Context) {
 
     /** The lights go out. */
     fun start(r: Race, sun: String, planet: String, final: Boolean = false) {
-        last.clear(); ui.removeCallbacks(farewell); saidNow.clear(); inFinal = final; race = r
+        last.clear(); ui.removeCallbacks(farewell); saidNow.clear(); inFinal = final; race = r; lineSaid = false; pace = 0f; paceAt = 0L
         // two lines that make no sense in the last race: there is no next planet, and the Star Captain is only now being made
         if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.")
             saidNow.add("LYRA¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!"); saidNow.add("DEXP{n}. Siempre queda el próximo planeta.") }
@@ -171,6 +171,22 @@ class Commentary(private val ctx: Context) {
         else call(if (r.rivals.size == 5 && Random.nextFloat() < 0.75f && ready("start", null, null, planet).isNotEmpty()) "start" else "start_any", planet = planet, urgent = true, reply = 0f)
         // then the Sun they race under: a welcome and what to watch for
         if (sunNow >= 0) fresh(ready("sun_$sunNow", null, null, null))?.let { enqueue(Line(it.first, it.second, it.third, false, true, System.currentTimeMillis(), key = keys[it.second] ?: "")) }
+    }
+
+    /**
+     * "There's the finish line!" (founder, Dec 29): once per race, about 4.5 s before this ship crosses. The time left comes from how fast the race
+     * is really moving on screen. If someone is still talking and it could no longer end before the line, it is not said at all.
+     */
+    private var lineSaid = false; private var pace = 0f; private var paceAt = 0L; private var paceFrom = 0f
+    fun approach(r: Race) {
+        if (!on || lineSaid || race !== r || r.rivals.isEmpty() || r.raceLaps <= 0 || r.finishTime >= 0f || r.out || r.raceDone()) return
+        val now = System.currentTimeMillis(); val at = r.progress().toFloat(); val left = r.raceLaps * r.track.length().toFloat() - at
+        if (paceAt == 0L || now - paceAt > 1500) { paceAt = now; paceFrom = at; return }     // the first look, or back from a pause
+        if (now - paceAt >= 200) { val v = (at - paceFrom) / (now - paceAt); pace = if (pace <= 0f) v else pace + 0.4f * (v - pace); paceAt = now; paceFrom = at }
+        if (pace <= 0f || climb() <= 0f || left / pace > 4500f) return
+        lineSaid = true
+        val time = (left / pace).toLong() - 2600;   // the call lasts up to 2.5 s
+        if (time > 0) call("line", urgent = true, reply = 0f, within = time)
     }
 
     /** What the Sun just did to you: if a place is lost or won right after, they say why. */

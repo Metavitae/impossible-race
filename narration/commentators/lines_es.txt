@@ -89,6 +89,8 @@ rival_wins|L|hype|¡{s} se lleva la bandera! ¡A pelear por lo demás!
 rival_wins|D|warm|¡Gana {s}! Pero los lugares todavía cuentan.
 last_lap 1-6|L|shout|¡Última vuelta! / ¡Vas en P{n}!
 last_lap 1-6|D|tense|Falta una vuelta. / Vas en P{n}.
+line|L|shout|¡Ahí está la meta! ¡Ahí está la meta!
+line|D|shout|¡Ahí está la meta! ¡Ahí está la meta!
 win|L|shout|¡Ganaste! ¡Qué carrera!
 win|L|hype|¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!
 win|D|warm|Victoria bajo los Seis Soles. Saluda al público.

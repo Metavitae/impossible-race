@@ -63,6 +63,8 @@ rival_wins|L|hype|{s} takes the flag! Fight for the rest!
 rival_wins|D|warm|{s} wins it! But the places still count.
 last_lap 1-6|L|shout|Final lap! / You're P{n}!
 last_lap 1-6|D|tense|One lap to go. / You're P{n}.
+line|L|shout|There's the line! There's the finish line!
+line|D|shout|There's the line! There's the finish line!
 win|L|shout|You win! What a race!
 win|L|hype|First across the line! The Star Captain is watching!
 win|D|warm|Victory under the Six Suns. Take a bow.

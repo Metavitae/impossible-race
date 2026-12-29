@@ -2,7 +2,7 @@
 # The Final is always under Umbra (Sun 5) on the planet Final, so the other Suns' groups, the other planets and the ghost run are left out.
 import re
 OTHER = re.compile(r"^(sun_[0-4]|mid_[0-4]|wind.*|tail.*|head|burst|slide|ice_spin|ice_cost|twins.*|start_ghost|bye|invite|hot|overheat|cooled|engine_back|heat_cost|cool_gain|rival_hot)$")
-ONLY = {"captain", "captain_you", "captain_cheer", "bye_gp", "invite_gp"}      # heard nowhere else: no need of a calm version
+ONLY = {"captain", "captain_you", "captain_cheer", "bye_gp", "invite_gp", "line"}      # only ever said excited: no need of a calm version
 # two lines that make no sense in the last race (Commentary.start skips them too)
 SKIP = {"First across the line! The Star Captain is watching!", "P{n}. There's always the next planet.", "¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!", "P{n}. Siempre queda el próximo planeta."}
 def lines(H, usual, final):

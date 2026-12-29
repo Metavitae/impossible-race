@@ -43,7 +43,16 @@ class Commentary(private val ctx: Context) {
     private val finalClips = HashSet<String>()
     private var inFinal = false
     private fun recorded(f: String) = f in clips || (inFinal && f in finalClips)
-    private fun path(f: String) = if (inFinal && f in finalClips) "$finalDir/$f.ogg" else "$dir/$f.ogg"
+    private fun path(f: String, hot: Boolean) = if (hot && f in finalClips) "$finalDir/$f.ogg" else "$dir/$f.ogg"
+    /**
+     * The voices climb to the line in EVERY race (founder, Dec 28, sample 1 "climbs"): from 40% of the last lap the usual lines are said in their
+     * excited recordings (the Final's), and the pauses close up, 1.1 s down to 0.3 s at the line, as real race callers do.
+     */
+    private var race: Race? = null
+    /** 0 until 40% of the last lap, 1 at the line and after it. */
+    private fun climb(): Float { val r = race ?: return 0f; if (r.raceLaps <= 0 || r.rivals.isEmpty()) return 0f
+        val left = r.raceLaps - r.progress() / r.track.length(); return ((0.6f - left) / 0.6f).coerceIn(0f, 1f) }
+    private fun closing(from: Long, to: Long): Long = from - ((from - to) * climb()).toLong()
     private var lastLine = ""
     val on = Settings.voicesOn(ctx)
     private val vol = Settings.voices(ctx)
@@ -69,7 +78,7 @@ class Commentary(private val ctx: Context) {
      * 1.1 s before a new line. An urgent line never cuts a sentence: it waits for it to end, jumps the queue and drops
      * the chatter behind it; an urgent line older than 4 s is stale and dropped. Chatter is skipped while anyone talks.
      */
-    private class Line(val who: Who, val text: String, val files: List<String>, val urgent: Boolean, val reply: Boolean, val at: Long, val ramp: Boolean = false, val expires: Long = 0, val key: String = "")
+    private class Line(val who: Who, val text: String, val files: List<String>, val urgent: Boolean, val reply: Boolean, val at: Long, val ramp: Boolean = false, val expires: Long = 0, val key: String = "", val hot: Boolean = false)
     private val queue = ArrayList<Line>()
     private var speaking = false
     /** Someone is speaking now (the race music steps back). */
@@ -80,12 +89,13 @@ class Commentary(private val ctx: Context) {
     private val pump = object : Runnable {
         override fun run() { next(); if (queue.isNotEmpty()) ui.postDelayed(this, 120) }
     }
-    private fun enqueue(l: Line) {
+    private fun enqueue(line: Line) {
         if (!on) return
+        val l = Line(line.who, line.text, line.files, line.urgent, line.reply, line.at, line.ramp, line.expires, line.key, inFinal || climb() > 0f)
         if (l.ramp) queue.removeAll { it.ramp }   // ramps close together: only the newest ramp word is worth saying
         if (l.urgent) { queue.removeAll { !it.urgent }; queue.add(queue.indexOfFirst { !it.urgent }.let { if (it < 0) queue.size else it }, l) }
         else if (l.reply) queue.add(l)
-        else { if (speaking || queue.isNotEmpty() || System.currentTimeMillis() - lastEnd < 2500) return; queue.add(l) }
+        else { if (speaking || queue.isNotEmpty() || System.currentTimeMillis() - lastEnd < closing(2500, 700)) return; queue.add(l) }
         ui.removeCallbacks(pump); ui.post(pump)
     }
     private fun next() {
@@ -93,22 +103,22 @@ class Commentary(private val ctx: Context) {
         queue.removeAll { (it.urgent && now - it.at > 4000) || (it.expires > 0 && now > it.expires) }
         if (queue.isEmpty() || speaking) return
         val l = queue.first()
-        if (now - lastEnd < (if (l.reply) 500 else 1100)) return
+        if (now - lastEnd < (if (l.reply) closing(500, 250) else closing(1100, 300))) return
         queue.removeAt(0)
         if (l.text == lastLine || (l.key.isNotEmpty() && l.key in saidNow)) return
         if (l.key.isNotEmpty()) remember(l.key)
-        lastLine = l.text; lastSaid = "${l.who.name}: ${l.text}"; onLine?.invoke(lastSaid)
-        speaking = true; play(l.files, 0)
+        lastLine = l.text; lastSaid = "${l.who.name}: ${l.text}"; onLine?.invoke(if (l.hot && !inFinal) "$lastSaid (excited)" else lastSaid)
+        speaking = true; play(l.files, 0, l.hot)
     }
     /** Plays the sentences of one line, one after the other, with a short breath between. */
-    private fun play(files: List<String>, i: Int) {
+    private fun play(files: List<String>, i: Int, hot: Boolean) {
         if (!speaking) return
         if (i >= files.size) { speaking = false; lastEnd = System.currentTimeMillis(); ui.removeCallbacks(pump); ui.post(pump); return }
         val m = MediaPlayer(); player = m
-        fun over() { if (player !== m) return; player = null; m.release(); if (i + 1 < files.size) ui.postDelayed({ play(files, i + 1) }, 110) else play(files, files.size) }
+        fun over() { if (player !== m) return; player = null; m.release(); if (i + 1 < files.size) ui.postDelayed({ play(files, i + 1, hot) }, 110) else play(files, files.size, hot) }
         try {
             m.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-            ctx.assets.openFd(path(files[i])).use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+            ctx.assets.openFd(path(files[i], hot)).use { m.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
             m.setVolume(vol, vol); m.setOnCompletionListener { over() }; m.setOnErrorListener { _, _, _ -> over(); true }; m.setOnPreparedListener { it.start() }; m.prepareAsync()
         } catch (e: Exception) { android.util.Log.e("SixSuns", "voice ${files[i]}", e); over() }
     }
@@ -152,7 +162,7 @@ class Commentary(private val ctx: Context) {
 
     /** The lights go out. */
     fun start(r: Race, sun: String, planet: String, final: Boolean = false) {
-        last.clear(); ui.removeCallbacks(farewell); saidNow.clear(); inFinal = final
+        last.clear(); ui.removeCallbacks(farewell); saidNow.clear(); inFinal = final; race = r
         // two lines that make no sense in the last race: there is no next planet, and the Star Captain is only now being made
         if (final) { saidNow.add("LYRAFirst across the line! The Star Captain is watching!"); saidNow.add("DEXP{n}. There's always the next planet.")
             saidNow.add("LYRA¡Cruzas la meta antes que nadie! ¡El Capitán Estelar te está mirando!"); saidNow.add("DEXP{n}. Siempre queda el próximo planeta.") }
@@ -248,7 +258,7 @@ class Commentary(private val ctx: Context) {
     private val last = ArrayList<Pair<String, String?>>(); private var lastWho: Who? = null
     fun goodbye(captain: String?) {
         if (!on) return
-        last.clear(); lastWho = null; ui.removeCallbacks(farewell)
+        last.clear(); lastWho = null; ui.removeCallbacks(farewell); race = null   // the goodbye is calm again
         if (captain != null) { last.add((if (captain.isEmpty()) "captain_you" else "captain") to captain); last.add("captain_cheer" to null); last.add("bye_gp" to null); last.add("invite_gp" to null) }
         else { last.add("bye" to null); last.add("invite" to null) }
         ui.postDelayed(farewell, 1500)

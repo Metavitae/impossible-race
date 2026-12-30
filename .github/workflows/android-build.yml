@@ -44,17 +44,47 @@ jobs:
 
       - name: Build APK
         run: |
-          gradle assembleDebug --no-daemon
+          gradle assembleLabDebug assembleBetaDebug assemblePlayDebug --no-daemon
           mkdir -p out && cp app/build/outputs/apk/*/debug/*.apk out/
           # the same beta, inspectable: only for copying saves on the test phones
           gradle assembleBetaDebug -Pinspect --no-daemon
+
+      # The store file for Google Play, signed with the upload key from the repo's secrets, then checked (as in Handloft).
+      - name: Play store file (.aab)
+        env:
+          KEY_B64: ${{ secrets.SIXSUNS_UPLOAD_KEY_B64 }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.SIXSUNS_UPLOAD_KEY_PASSWORD }}
+          UPLOAD_KEY_FILE: ${{ runner.temp }}/upload.jks
+        run: |
+          echo "$KEY_B64" | base64 -d > "$UPLOAD_KEY_FILE"
+          gradle bundlePlayRelease --no-daemon
+          rm -f "$UPLOAD_KEY_FILE"
+          AAB=app/build/outputs/bundle/playRelease/app-play-release.aab
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/sig.txt"; grep -q "jar verified" "$RUNNER_TEMP/sig.txt"; echo "signed: ok"
+          M=$(find app/build/intermediates/merged_manifests/playRelease app/build/intermediates/packaged_manifests/playRelease -name AndroidManifest.xml 2>/dev/null | head -1)
+          grep -oE 'package="[^"]*"|uses-permission android:name="[^"]*"|android:allowBackup="[^"]*"|targetSdkVersion="[^"]*"|version(Code|Name)="[^"]*"|android:debuggable="[^"]*"' "$M"
+          grep -q 'package="com.kithe.sixsunsgp"' "$M"
+          if grep -qE 'REQUEST_INSTALL|TestActivity|GateActivity|debuggable="true"' "$M"; then echo "something of ours is in the Play app"; exit 1; fi
+          test "$(grep -c 'android:exported="true"' "$M")" -le 2
+          mkdir -p "$RUNNER_TEMP/aab" && unzip -qo "$AAB" -d "$RUNNER_TEMP/aab"
+          # the invite server, the updater's address and Nightlife's calls must not be anywhere in the code
+          for t in supabase.co sixsuns-test "/latest_version" NIGHTLIFE claim_code; do
+            if grep -rqaF -- "$t" "$RUNNER_TEMP/aab/base/dex"; then echo "found in the Play app: $t"; exit 1; fi; done
+          for f in $(find "$RUNNER_TEMP/aab/base/lib/arm64-v8a" -name '*.so'); do
+            A=$(readelf -lW "$f" | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' '); echo "$(basename $f) $A"
+            case "$A" in *0x1000*|"") echo "not ready for 16 KB pages"; exit 1;; esac
+          done
+          V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
+          mkdir -p store && cp "$AAB" store/SixSunsGP-Play-$V-b${{ github.run_number }}.aab; ls -l store
+      - uses: actions/upload-artifact@v4
+        with: { name: play-aab, path: store/*.aab, retention-days: 7, if-no-files-found: error }
 
       - name: Name the APKs
         run: |
           V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp out/app-lab-debug.apk ImpossibleRace-$V-b${{ github.run_number }}.apk
           cp out/app-beta-debug.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk
-          cp out/app-circle-debug.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk
+          cp out/app-play-debug.apk SixSunsGP-Play-$V-b${{ github.run_number }}.apk   # the Play edition with the test key, only to try on our phones
           cp app/build/outputs/apk/beta/debug/app-beta-debug.apk inspect-$V-b${{ github.run_number }}.apk
           mkdir -p rel && mv *-$V-b${{ github.run_number }}.apk rel/
       - uses: actions/upload-artifact@v4
@@ -74,6 +104,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(grep versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
-          gh release create "b${{ github.run_number }}" inspect-$V-b${{ github.run_number }}.apk ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk SixSunsGP-Test-$V-b${{ github.run_number }}.apk \
+          gh release create "b${{ github.run_number }}" inspect-$V-b${{ github.run_number }}.apk ImpossibleRace-$V-b${{ github.run_number }}.apk SixSunsGP-beta-$V-b${{ github.run_number }}.apk SixSunsGP-Play-$V-b${{ github.run_number }}.apk \
             --prerelease --title "Impossible Race (working name) $V build ${{ github.run_number }}" \
             --notes "Test build (test-only signing key). Commit ${{ github.sha }}."

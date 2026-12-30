@@ -22,6 +22,7 @@ class Diary(private val ctx: Context, private val folder: String, name: String) 
 
     /** Writes everything so far (overwrites the same file each time). */
     fun save() {
+        if (BuildConfig.PLAY) return   // the Google Play edition leaves no diaries on the phone
         try {
             val r = ctx.contentResolver
             if (uri == null) {

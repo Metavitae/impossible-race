@@ -161,7 +161,7 @@ class HomeActivity : Activity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }; val w = (462 * dp).toInt()
         fun add(v: View, top: Int, h: Int = -2) { col.addView(v, LinearLayout.LayoutParams(w, if (h > 0) (h * dp).toInt() else h).apply { topMargin = (top * dp).toInt() }); menuButtons.add(v) }
         // hold the name: the hidden VENUE screen (the bar's name and specials for the commentators)
-        add(Look.text(this, 23f, bold = true).apply { text = Names.APP + if (BuildConfig.LAB) " · LAB" else ""; letterSpacing = 0.06f; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)); setOnLongClickListener { venueScreen(); true } }, 0)
+        add(Look.text(this, 23f, bold = true).apply { text = Names.APP + if (BuildConfig.LAB) " · LAB" else ""; letterSpacing = 0.06f; setShadowLayer(16f, 0f, 0f, Color.argb(0xAA, 255, 185, 56)); if (!BuildConfig.PLAY) setOnLongClickListener { venueScreen(); true } }, 0)
         fun head(t: String) = Look.text(this, 14f, bold = true).apply { text = t }
         fun door(t: String, line: String, c: FloatArray, main: Boolean, go: () -> Unit): Pair<View, TextView> {
             val l = Look.text(this, 13f, if (main) Color.WHITE else Color.argb(0xCC, 255, 255, 255)).apply { text = line; maxLines = 1
@@ -192,7 +192,7 @@ class HomeActivity : Activity() {
         return row
     }
     /** Only for the testing days (founder, Dec 26): the start and the finish of a race, then of the final. Turn it off before the game goes out. */
-    private val PARTY_BUTTON = true
+    private val PARTY_BUTTON = !BuildConfig.PLAY
     private fun watchParty() {
         fun go(room: Boolean) {
             if (room && checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { requestPermissions(arrayOf(Manifest.permission.CAMERA), 77); return }

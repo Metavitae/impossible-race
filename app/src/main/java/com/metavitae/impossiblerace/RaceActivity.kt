@@ -211,7 +211,7 @@ class RaceActivity : Activity() {
                 "up" -> if (now - upAt > 260) { upAt = now; sounds.play("swish", 0.35f * k, 1.6f) } } } }
         view.onWinner = { who -> ui.post { onWinner(who) } }
         // Nightlife (bar nights): this phone's own screen can go to the bar's TVs; nothing is sent without Nightlife on the wifi
-        if (testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay") && Age.friends(this)) {
+        if (!BuildConfig.PLAY && testStep == null && tutorial == null && !selfFly && !intent.hasExtra("replay") && Age.friends(this)) {
             door = ForNightlife.door(this)
             view.afterFrame = { w, h -> ForNightlife.afterFrame(w, h) }
         }

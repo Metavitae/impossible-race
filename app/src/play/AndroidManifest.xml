@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- The Google Play edition (founder, Dec 30). INTERNET stays: Android asks for it even to race a friend on the same
+         wifi or hotspot. Nothing is sent to us. No other app can open a screen inside the game; no test screens, no invite gate. -->
+    <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup">
+        <activity android:name=".TestActivity" tools:node="remove" />
+        <activity android:name=".GateActivity" tools:node="remove" />
+        <activity android:name=".HomeActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".RaceActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".GpActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".FilmActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".PlanetFilmActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".ChooseActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".PhonesActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".SettingsActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".ScenesActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".EndingActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".StarCaptainActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".RivalCaptainActivity" android:exported="false" tools:replace="android:exported" />
+        <activity android:name=".RoadsActivity" android:exported="false" tools:replace="android:exported" />
+    </application>
+</manifest>

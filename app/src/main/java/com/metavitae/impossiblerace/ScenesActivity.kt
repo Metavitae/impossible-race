@@ -50,7 +50,7 @@ class ScenesActivity : Activity() {
         val bar = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(px(16), px(10), px(24), px(8)); setBackgroundColor(Color.argb(0xE6, 6, 5, 20)) }
         bar.addView(Look.text(this, 13f, bold = true).apply { text = tr("‹ BACK"); gravity = Gravity.CENTER; background = Look.glass(this@ScenesActivity, 16f); setPadding(px(16), px(10), px(16), px(10)); setOnClickListener { finish() } })
         bar.addView(Look.text(this, 20f, bold = true).apply { text = if (only < 0) tr("FILMS") else Cosmos.SUNS[only.coerceIn(0, 5)].name.uppercase(); letterSpacing = 0.1f; setPadding(px(16), 0, px(14), 0) })
-        bar.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = if (BuildConfig.TESTER) tr("Race on to open the next one.") else tr("Tap one to watch it. Your Grand Prix stays as it is.") })
+        bar.addView(Look.text(this, 12f, Color.argb(0xAA, 255, 255, 255)).apply { text = if (LOCKED) tr("Race on to open the next one.") else tr("Tap one to watch it. Your Grand Prix stays as it is.") })
         root.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.TOP))
         setContentView(root)
     }
@@ -62,7 +62,7 @@ class ScenesActivity : Activity() {
     private fun row(col: LinearLayout, items: List<Item>, top: Int) {
         val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((i, it) in items.withIndex()) {
-            val open = !BuildConfig.TESTER || when (it.need) { ENDING -> Gp.endingEarned(this); RIVAL -> Gp.rivalEarned(this); in STAR..STAR + 5 -> Gp.starEarned(this, it.need - STAR); else -> Gp.scenesTo(this) >= it.need }
+            val open = !LOCKED || when (it.need) { ENDING -> Gp.endingEarned(this); RIVAL -> Gp.rivalEarned(this); in STAR..STAR + 5 -> Gp.starEarned(this, it.need - STAR); else -> Gp.scenesTo(this) >= it.need }
             val v = Look.text(this, if (it.strong) 15f else 13f, bold = true).apply { text = if (open) it.name else "🔒"; contentDescription = if (open) it.name else tr("Not reached yet"); alpha = if (open) 1f else 0.45f; gravity = Gravity.CENTER; maxLines = 2; setPadding(px(6), px(6), px(6), px(6)); minHeight = px(48)
                 background = Look.glass(this@ScenesActivity, 14f, if (it.strong) Palette.argb(it.color, 0.38f) else Color.argb(0x66, 10, 12, 30), Palette.argb(it.color, if (it.strong) 1f else 0.65f))
                 if (open) setOnClickListener { _ -> it.go() } }
@@ -79,6 +79,9 @@ class ScenesActivity : Activity() {
             IntArray(3) { Crew.shipAt(three[it]) - 1 }, FloatArray(9) { Gp.pilotColor(three[it / 3])[it % 3] }, final,
             Cosmos.planet(if (final) Gp.RACES - 1 else 0).let { "${it.sun.name} · ${it.name}" }))
     }
-    companion object { fun sun(c: android.content.Context, i: Int) = Intent(c, ScenesActivity::class.java).putExtra("sun", i)
+    companion object {
+        /** Testers and Google Play players open the films by racing; our own phones see them all. */
+        private val LOCKED = BuildConfig.TESTER || BuildConfig.PLAY
+        fun sun(c: android.content.Context, i: Int) = Intent(c, ScenesActivity::class.java).putExtra("sun", i)
         private const val ENDING = 999; private const val RIVAL = 998; private const val STAR = 1000; private val GOLD = floatArrayOf(1f, 0.82f, 0.35f) }
 }

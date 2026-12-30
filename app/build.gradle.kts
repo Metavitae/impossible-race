@@ -11,8 +11,8 @@ android {
         applicationId = "com.metavitae.impossiblerace"
         minSdk = 29
         targetSdk = 36
-        versionCode = 152
-        versionName = "0.96"
+        versionCode = 153
+        versionName = "0.97"
     }
     buildFeatures { buildConfig = true; resValues = true }
 
@@ -27,6 +27,7 @@ android {
             buildConfigField("boolean", "LAB", "true")
             buildConfigField("String", "FILES", "\"ImpossibleRace\"")
             buildConfigField("boolean", "TESTER", "false")
+            buildConfigField("boolean", "PLAY", "false")
         }
         create("beta") {
             dimension = "edition"
@@ -35,6 +36,7 @@ android {
             buildConfigField("boolean", "LAB", "false")
             buildConfigField("String", "FILES", "\"SixSunsGP\"")
             buildConfigField("boolean", "TESTER", "false")
+            buildConfigField("boolean", "PLAY", "false")
         }
         // circle = the testers' edition (founder 2026-11-12, "full Handloft copy"): the beta plus the Kithe VIP Circle invite
         // code, a daily report of races played, and UPDATE. Never on the founder's own phones.
@@ -45,6 +47,18 @@ android {
             buildConfigField("boolean", "LAB", "false")
             buildConfigField("String", "FILES", "\"SixSunsGPTest\"")
             buildConfigField("boolean", "TESTER", "true")
+            buildConfigField("boolean", "PLAY", "false")
+        }
+        // play = the Google Play edition (founder, Dec 30): no Lab tools, invite gate, self-updater, diaries in Download, Nightlife
+        // door or party button. Its own app id, permanent once it is on Play, so it can sit beside the beta on a test phone.
+        create("play") {
+            dimension = "edition"
+            applicationId = "com.kithe.sixsunsgp"
+            resValue("string", "app_name", "Six Suns GP")
+            buildConfigField("boolean", "LAB", "false")
+            buildConfigField("String", "FILES", "\"SixSunsGP\"")
+            buildConfigField("boolean", "TESTER", "false")
+            buildConfigField("boolean", "PLAY", "true")
         }
     }
 
@@ -57,13 +71,24 @@ android {
             keyPassword = "android"
         }
     }
+    // The Play upload key: never in this repo. CI writes it from the repo's secrets; without it the .aab stays unsigned.
+    val uploadKey = System.getenv("UPLOAD_KEY_FILE")
+    if (uploadKey != null) signingConfigs.create("upload") {
+        storeFile = file(uploadKey)
+        storePassword = System.getenv("UPLOAD_KEY_PASSWORD")
+        keyAlias = "sixsuns"
+        keyPassword = System.getenv("UPLOAD_KEY_PASSWORD")
+    }
     buildTypes {
+        getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("upload") }
         // not inspectable: Android double-checks every drawing call of an inspectable app, which made the POCO stutter (Dec 25).
         // -Pinspect makes the same version inspectable, only to copy and restore saves on the test phones (run-as).
         getByName("debug") { signingConfig = signingConfigs.getByName("debug"); isDebuggable = project.hasProperty("inspect") }
     }
     // The race rules are plain Java, shared with the computer tests.
     sourceSets["main"].java.srcDirs("src/main/java", "../engine/src/main/java")
+    // the invite gate, testers' report, updater and Nightlife's door: in every edition except Google Play's
+    for (e in listOf("lab", "beta", "circle")) sourceSets.getByName(e).java.srcDir("src/ours/java")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

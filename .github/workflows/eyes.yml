@@ -10,13 +10,13 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { include: [ { a: StarCaptainActivity, s: 60, t: captain }, { a: RoadsActivity, s: 80, t: roads }, { a: EndingActivity, s: 65, t: credits }, { a: ScenesActivity, s: 8, t: scenes }, { a: StarCaptainActivity, s: 60, t: tavo, x: "--ei who 4" }, { a: EndingActivity, s: 24, t: credbram, x: "--ei who 2" }, { a: RoadsActivity, s: 26, t: roadmira, x: "--ei who 5" }, { a: RivalCaptainActivity, s: 15, t: rival, x: "--ei who 1" }, { a: RivalCaptainActivity, s: 24, t: rivalstart, x: "--ei who 1" }, { a: NamesActivity, s: 4, t: names }, { a: IntroActivity, s: 33, t: intro }, { a: CinemaActivity, s: 40, t: origin, x: "--es mode origin" }, { a: FilmActivity, s: 52, t: brasa, x: "--ei sun 2" } ] } }
+    strategy: { fail-fast: false, matrix: { l: [en, es], t: [start, race] } }
     steps:
       - uses: actions/checkout@v4
         if: ${{ inputs.only == '' || inputs.only == matrix.t }}
       - if: ${{ inputs.only == '' || inputs.only == matrix.t }}
         run: |
-          gh release download "$TAG" -D apk -p '*beta*'
+          gh release download "$TAG" -D apk -p '*Play*'
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
         env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ inputs.tag }}" }
       - uses: reactivecircus/android-emulator-runner@v2
@@ -28,7 +28,7 @@ jobs:
           cores: 4
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: bash narration/eyes.sh ${{ matrix.a }} ${{ matrix.s }} ${{ matrix.t }} ${{ matrix.x }}
+          script: bash narration/play_eyes.sh ${{ matrix.l }} ${{ matrix.t }}
       - uses: actions/upload-artifact@v4
         if: ${{ always() && (inputs.only == '' || inputs.only == matrix.t) }}
-        with: { name: "eyes_${{ matrix.t }}", path: shots, retention-days: 3 }
+        with: { name: "eyes_${{ matrix.l }}_${{ matrix.t }}", path: shots, retention-days: 3 }

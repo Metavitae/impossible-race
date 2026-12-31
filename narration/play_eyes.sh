@@ -18,6 +18,11 @@ if [ "$2" = start ]; then
   echo "== words on Home:"; dump | grep -o 'text="[^"]\+"' | sort -u; adb shell input swipe 1100 200 1100 200 1500; sleep 2; shot home_held
   for a in SettingsActivity ScenesActivity GpActivity; do go $a; sleep 7; shot $a; done
   go FilmActivity --ei sun 2; for i in 1 2 3 4 5 6; do sleep 5; shot film; done
+elif [ "$2" = first ]; then   # the very first race: nothing may start before "Got it"
+  adb shell "echo '<map><boolean name=\"tutorial\" value=\"true\"/></map>' > /data/data/$K/shared_prefs/app.xml; chown \$(stat -c %u:%g /data/data/$K) /data/data/$K/shared_prefs/app.xml; restorecon /data/data/$K/shared_prefs/app.xml"
+  go RaceActivity --ez space true --ei gp 0; for i in $(seq 1 8); do sleep 3; shot card; done
+  [ $L = es ] && tapon 'text="Entendido"' || tapon 'text="Got it"'; for i in $(seq 1 10); do sleep 1; shot after; done
+  go FilmActivity --ei sun 2; sleep 24; for i in $(seq 1 14); do sleep 1; shot film; done
 else
   adb shell "echo '<map><boolean name=\"howto\" value=\"true\"/><boolean name=\"tutorial\" value=\"true\"/><boolean name=\"moonSeen\" value=\"true\"/></map>' > /data/data/$K/shared_prefs/app.xml; chown \$(stat -c %u:%g /data/data/$K) /data/data/$K/shared_prefs/app.xml; restorecon /data/data/$K/shared_prefs/app.xml"
   if [ $2 = party ]; then go RaceActivity --ez party true --ez space true; else go RaceActivity --ez space true --ez auto true --ei gp $2; fi

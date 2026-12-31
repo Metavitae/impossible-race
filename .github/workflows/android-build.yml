@@ -64,7 +64,7 @@ jobs:
           M=$(find app/build/intermediates/merged_manifests/playRelease app/build/intermediates/packaged_manifests/playRelease -name AndroidManifest.xml 2>/dev/null | head -1)
           grep -oE 'package="[^"]*"|uses-permission android:name="[^"]*"|android:allowBackup="[^"]*"|targetSdkVersion="[^"]*"|version(Code|Name)="[^"]*"|android:debuggable="[^"]*"' "$M"
           grep -q 'package="com.kithe.sixsunsgp"' "$M"
-          if grep -qE 'REQUEST_INSTALL|TestActivity|GateActivity|debuggable="true"' "$M"; then echo "something of ours is in the Play app"; exit 1; fi
+          if grep -qE 'REQUEST_INSTALL|RECORD_AUDIO|FOREGROUND_SERVICE|RecService|TestActivity|GateActivity|debuggable="true"' "$M"; then echo "something of ours is in the Play app"; exit 1; fi
           test "$(grep -c 'android:exported="true"' "$M")" -le 2
           mkdir -p "$RUNNER_TEMP/aab" && unzip -qo "$AAB" -d "$RUNNER_TEMP/aab"
           # the invite server, the updater's address and Nightlife's calls must not be anywhere in the code

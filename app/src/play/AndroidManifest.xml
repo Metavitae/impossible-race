@@ -3,7 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
     <!-- The Google Play edition (founder, Dec 30). INTERNET stays: Android asks for it even to race a friend on the same
          wifi or hotspot. Nothing is sent to us. No other app can open a screen inside the game; no test screens, no invite gate. -->
+    <!-- no REC button in this edition (founder, Dec 30): no microphone, no screen recording -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup">
+        <service android:name=".RecService" tools:node="remove" />
         <activity android:name=".TestActivity" tools:node="remove" />
         <activity android:name=".GateActivity" tools:node="remove" />
         <activity android:name=".HomeActivity" android:exported="false" tools:replace="android:exported" />

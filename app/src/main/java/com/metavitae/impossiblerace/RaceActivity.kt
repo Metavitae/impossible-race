@@ -145,7 +145,7 @@ class RaceActivity : Activity() {
     private lateinit var pipFrame: FrameLayout; private lateinit var pipLabel: TextView
     private var pipH = 0
     private var cardAtTop: Boolean? = null
-    private var howTo: View? = null
+    private var howTo: View? = null; private var waitsForCard = false
 
     private var testPlanet: Cosmos.Planet? = null
     /** A Grand Prix race: the planet (0..29) comes from the GP, not from the practice choices. */
@@ -218,7 +218,9 @@ class RaceActivity : Activity() {
         view.onAudio = { list -> for (a in list) sounds.loop(a.key, a.name, a.vol, a.pan, a.rate); sounds.keepOnly(list.map { it.key }.toSet()) }
         setContentView(buildScreen())
         if (tutorial != null) { buildLessonCard(); view.cam = RaceView.Cam.CHASE; viewBtn.text = camName(RaceView.Cam.POV); pipLabel.text = camName(RaceView.Cam.POV) }
-        if (remote) startWatching() else if (!ar) startCountdown()
+        // the very first race on the screen waits for "Got it": it used to start behind the How to race card (Dec 30)
+        waitsForCard = !remote && !ar && !together && !auto && testStep == null && tutorial == null && !Prefs.seenHowTo(this)
+        if (remote) startWatching() else if (!ar && !waitsForCard) startCountdown()
         ui.post(tick)
         if (testStep == null && tutorial == null && !Prefs.seenHowTo(this)) showHowTo()
         if (tutorial != null) Prefs.setSeenHowTo(this)
@@ -341,8 +343,11 @@ class RaceActivity : Activity() {
         fun extra(b: TextView) { extras.addView(b, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }) }
         fun pad(b: TextView) = b.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
         // REC: the game's own screen recorder (the 8T's own one failed him); into the gallery, Movies › Six Suns GP
-        recBtn = pad(roundButton(tr("● REC"), 44, 12f) { toggleRec() })
-        menu.addView(recBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        // not in the Google Play edition (founder, Dec 30): there it would need the microphone and one more review
+        if (!BuildConfig.PLAY) {
+            recBtn = pad(roundButton(tr("● REC"), 44, 12f) { toggleRec() })
+            menu.addView(recBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        }
         // PAUSE: solo races only (a race shared with friends can't stop for one phone)
         pauseBtn = pad(roundButton(tr("PAUSE"), 44, 12f) { togglePause() }).apply { visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
         menu.addView(pauseBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
@@ -1536,7 +1541,7 @@ class RaceActivity : Activity() {
         for (l in lines) { card.addView(text(14f).apply { text = l; maxWidth = (440 * dp).toInt() }, LinearLayout.LayoutParams(-2, -2)); card.addView(space(8)) }
         card.addView(space(6))
         val ok = text(15f, bold = true).apply { text = tr("Got it"); gravity = Gravity.CENTER; background = GradientDrawable().apply { setColor(Palette.argb(Palette.player, 0.85f)); cornerRadius = 22 * dp }; setPadding(0, (12 * dp).toInt(), 0, (12 * dp).toInt()) }
-        ok.setOnClickListener { Prefs.setSeenHowTo(this); (card.parent as? ViewGroup)?.removeView(card); howTo = null }
+        ok.setOnClickListener { Prefs.setSeenHowTo(this); (card.parent as? ViewGroup)?.removeView(card); howTo = null; if (waitsForCard) { waitsForCard = false; startCountdown() } }
         card.addView(ok, LinearLayout.LayoutParams(-1, -2))
         (window.decorView as ViewGroup).findViewById<FrameLayout>(android.R.id.content).addView(card, lp(-2, -2, Gravity.CENTER))
         howTo = card

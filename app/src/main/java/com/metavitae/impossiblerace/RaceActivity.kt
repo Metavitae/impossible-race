@@ -343,8 +343,11 @@ class RaceActivity : Activity() {
         fun extra(b: TextView) { extras.addView(b, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { topMargin = (8 * dp).toInt() }) }
         fun pad(b: TextView) = b.apply { setPadding((16 * dp).toInt(), 0, (16 * dp).toInt(), 0) }
         // REC: the game's own screen recorder (the 8T's own one failed him); into the gallery, Movies › Six Suns GP
-        recBtn = pad(roundButton(tr("● REC"), 44, 12f) { toggleRec() })
-        menu.addView(recBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        // not in the Google Play edition (founder, Dec 30): there it would need the microphone and one more review
+        if (!BuildConfig.PLAY) {
+            recBtn = pad(roundButton(tr("● REC"), 44, 12f) { toggleRec() })
+            menu.addView(recBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })
+        }
         // PAUSE: solo races only (a race shared with friends can't stop for one phone)
         pauseBtn = pad(roundButton(tr("PAUSE"), 44, 12f) { togglePause() }).apply { visibility = if (remote || together || testStep != null) View.GONE else View.VISIBLE }
         menu.addView(pauseBtn, LinearLayout.LayoutParams(-2, (44 * dp).toInt()).apply { marginEnd = (12 * dp).toInt() })

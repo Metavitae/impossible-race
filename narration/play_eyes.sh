@@ -19,9 +19,12 @@ if [ "$2" = start ]; then
   for a in SettingsActivity ScenesActivity GpActivity; do go $a; sleep 7; shot $a; done
   go FilmActivity --ei sun 2; for i in 1 2 3 4 5 6; do sleep 5; shot film; done
 else
-  for g in 0 7 12 22; do go RaceActivity --ez space true --ez auto true --ei gp $g; sleep 9; for i in 1 2 3 4 5 6 7 8 9 10; do sleep 2; shot race$g; done; done
-  adb shell input keyevent 4; sleep 5
-  go RaceActivity --ez party true --ez space true; for i in $(seq 1 30); do sleep 2; shot party; done
+  adb shell "echo '<map><boolean name=\"howto\" value=\"true\"/><boolean name=\"tutorial\" value=\"true\"/><boolean name=\"moonSeen\" value=\"true\"/></map>' > /data/data/$K/shared_prefs/app.xml; chown \$(stat -c %u:%g /data/data/$K) /data/data/$K/shared_prefs/app.xml; restorecon /data/data/$K/shared_prefs/app.xml"
+  if [ $2 = party ]; then go RaceActivity --ez party true --ez space true; else go RaceActivity --ez space true --ez auto true --ei gp $2; fi
+  sleep 6; for i in $(seq 1 6); do sleep 1; shot table; done
+  adb shell input tap 150 130; for i in $(seq 1 16); do sleep 1.2; shot chase; done
+  adb shell input keyevent 4; sleep 6; shot after_back
+  adb shell 'ls -l /data/anr; for f in /data/anr/*; do grep -A28 "\"main\" prio" $f | head -45; done' 
 fi
 echo "== files left where other apps can see them (must be none):"; adb shell 'find /sdcard/Download /sdcard/Documents /sdcard/Movies /sdcard/Pictures -type f'
 echo "== crashes (must be none):"; adb logcat -d | grep -E "FATAL EXCEPTION|ANR in|E AndroidRuntime" | head -30

@@ -10,7 +10,7 @@ jobs:
   look:
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    strategy: { fail-fast: false, matrix: { l: [en, es], t: [start, race] } }
+    strategy: { fail-fast: false, matrix: { l: [en, es], t: ["0", "7", "12", "22", party] } }
     steps:
       - uses: actions/checkout@v4
         if: ${{ inputs.only == '' || inputs.only == matrix.t }}

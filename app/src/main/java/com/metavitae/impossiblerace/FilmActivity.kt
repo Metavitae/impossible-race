@@ -117,7 +117,10 @@ class FilmActivity : Activity(), Choreographer.FrameCallback {
         if (c != null && subsOn) { val now = tr(c.third); if (sub.text != now) sub.text = now; sub.alpha = 1f } else sub.alpha = (sub.alpha - 0.08f).coerceAtLeast(0f)
         val ts = plan.system + 3.7f
         title.alpha = if (t > ts) ((t - ts) / 1.6f).coerceIn(0f, 1f) * (1f - ((t - (plan.end - 1.4f)) / 1.2f).coerceIn(0f, 1f)) else 0f
-        if (t > ts && title.text.isEmpty()) title.text = Cosmos.SUNS[sunIx].name.uppercase() + "\n" + tr(SUBTITLES[sunIx]) + tr(" · {0} OF 6", sunIx + 1)
+        if (t > ts && title.text.isEmpty()) { title.text = Cosmos.SUNS[sunIx].name.uppercase() + "\n" + tr(SUBTITLES[sunIx]) + tr(" · {0} OF 6", sunIx + 1)
+            // the Spanish line is longer: the title gets smaller instead of breaking into three lines (Dec 30)
+            val wide = title.text.split("\n").maxOf { title.paint.measureText(it) }; val room = title.width * 0.94f
+            if (room > 0 && wide > room) title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, title.textSize * room / wide) }
         flat.t = t; flat.invalidate()
         if (t >= plan.end) { end(); return }
         Choreographer.getInstance().postFrameCallback(this)
